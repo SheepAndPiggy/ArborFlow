@@ -6,6 +6,7 @@ namespace diffibm::three {
 struct Sums {
     double volume,energy,derivative,momentum[6];
     double weak,flux,div,area,molecular,subgrid,power;
+    double upwind,jump,gradDiv,normal;
     double minH,maxH,maxEddy,maxSpeed,courant,diffusive;
     double solid,solidArea,slip,band,invalid;
 };

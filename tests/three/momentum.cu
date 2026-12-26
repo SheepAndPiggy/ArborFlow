@@ -1,4 +1,5 @@
 #include "three/forest.cuh"
+#include "three/report.cuh"
 #include "three/momentum.cuh"
 #include "three/projection.cuh"
 #include "three/mortar.cuh"
@@ -142,6 +143,15 @@ int main() {
         }
         double faces=jumpPower(g,u,flow,stress,nu);
         double defect=power+faces+sgs+visc+divLoss;
+        Monitor<double> monitor;
+        auto device=monitor.collect(g,field.data(),field.data(),rt.data(),result.data(),
+            momentum.stress(),nullptr,.001,nu,step.data(),0,solver.stats());
+        auto stats=fetch(device,1)[0];
+        require(stats.budgetValid && stats.finite,"unmasked DG budget must be available");
+        closeTo((stats.upwindLoss+stats.jumpLoss+stats.normalLoss-faces)/(1+faces),0,1e-11,
+                "GPU surface loss");
+        closeTo((stats.gradDivLoss-divLoss)/(1+divLoss),0,1e-11,"GPU grad-div loss");
+        closeTo(stats.budgetError/(1+std::abs(power)),0,1e-11,"GPU budget closure");
         std::cout<<"cw="<<cw<<" net_momentum="<<sqrt(square(mean))<<" dE="<<power
                  <<" face_loss="<<faces<<" SGS="<<sgs<<" molecular="<<visc
                  <<" grad_div="<<divLoss<<" budget="<<defect<<'\n';

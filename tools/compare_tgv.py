@@ -22,20 +22,47 @@ def reference(path):
     return rows
 
 
+def dissipation(rows):
+    """Trapezoidal integral of separately measured spatial losses."""
+    def integral(key):
+        return .5*sum((v["t"]-u["t"])*(v[key]+u[key]) for u,v in zip(rows,rows[1:]))
+    total = -integral("rhs_power")
+    molecular = integral("molecular")
+    sgs = integral("sgs")
+    if total <= 0 or molecular < 0 or sgs < 0 or molecular+sgs > total+1e-10:
+        raise ValueError("unphysical energy losses")
+    detail = ""
+    if "budget_valid" in rows[0]:
+        if not all(r["budget_valid"] == 1 for r in rows):
+            raise ValueError("full budget requires a periodic unmasked case")
+        maximum = max(abs(r["budget_error"]) for r in rows)
+        keys = ("upwind", "jump", "grad_div", "normal")
+        if maximum > 1e-9 or min(r[k] for r in rows for k in keys) < -1e-12:
+            raise ValueError("DG energy budget does not close")
+        detail = " ".join(f"{k}={integral(k)/total:.6g}" for k in keys)
+        detail += f" max_budget_error={maximum:.3g}"
+    change = rows[0]["energy"]-rows[-1]["energy"]
+    return (f"molecular={molecular/total:.6g} sgs={sgs/total:.6g} "
+            f"numerical={(total-molecular-sgs)/total:.6g} "
+            f"integral_rel={change/total-1:.6g} {detail}").strip()
+
+
 def compare(path, dns):
     time = [s[0] for s in dns]
     with path.open() as f:
         rows = [{k: float(v) for k, v in r.items()} for r in csv.DictReader(f)]
-    if not rows or rows[0]['step'] != 0 or rows[-1]['t_star'] < 19.9999:
+    if not rows or rows[0]['step'] != 0 or abs(rows[-1]['t_star']-20) > 1e-6:
         raise ValueError(f"{path} does not cover 0 <= t* <= 20")
+    if any(not math.isfinite(x) for row in rows for x in row.values()):
+        raise ValueError("non-finite history")
+    if any(b["t"] <= a["t"] for a,b in zip(rows, rows[1:])):
+        raise ValueError("non-increasing sample times")
     energy, rate, ref_e, ref_d = [], [], [], []
     peak = (0, 0)
     for row in rows:
         if row['pcg_failures'] or not row['finite'] or row['flux_div'] > 1e-6:
             raise ValueError(f"invalid trajectory in {path}")
         t = row['t_star']
-        if t > 20.000001:
-            break
         k = min(len(dns)-1, max(1, bisect_left(time, t)))
         s = (t-time[k-1])/(time[k]-time[k-1])
         ref_e.append((1-s)*dns[k-1][1]+s*dns[k][1])
@@ -54,6 +81,8 @@ def compare(path, dns):
           f"peak_t={peak[1]:.6g} DNS_peak_t={tr:.6g} "
           f"max_div={max(r['fluid_div'] for r in rows):.6g} "
           f"max_flux_div={max(r['flux_div'] for r in rows):.6g}")
+
+    print(f"{path.name} {dissipation(rows)}")
 
 
 if __name__ == '__main__':

@@ -51,6 +51,9 @@ struct Report {
     Tangent momentum;
     double weakDivergence, fluxDivergence, fluidDivergence;
     double molecularLoss, subgridLoss, momentumPower;
+    // Closed semidiscrete budget only in an unmasked periodic box.
+    double upwindLoss, jumpLoss, gradDivLoss, normalLoss, budgetError;
+    int budgetValid;
     double maxEddy, maxSpeed, courant, diffusive;
     double solidSlip, bandSlip, finite;
 };

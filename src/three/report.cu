@@ -1,5 +1,6 @@
 #include "report.cuh"
 #include "mixed.cuh"
+#include "mortar.cuh"
 
 namespace diffibm::three {
 namespace {
@@ -17,6 +18,10 @@ __device__ void add(Sums& a,const Sums& b) {
     a.molecular+=b.molecular;
     a.subgrid+=b.subgrid;
     a.power+=b.power;
+    a.upwind+=b.upwind;
+    a.jump+=b.jump;
+    a.gradDiv+=b.gradDiv;
+    a.normal+=b.normal;
     a.minH=fmin(a.minH,b.minH);
     a.maxH=fmax(a.maxH,b.maxH);
     a.maxEddy=fmax(a.maxEddy,b.maxEddy);
@@ -44,6 +49,39 @@ __device__ Sums reduce(Sums a) {
     return a;
 }
 
+// Visit a physical face exactly once. For a hanging face the fine
+// side owns the quadrature and evaluates the opposite coarse trace.
+template<class T>
+__device__ void faceLosses(Grid g,int c,const Vec<T>* v,const Vec<T>* flow,
+                           const Stress<T>* stress,double nu,Sums& a) {
+    double h=g.cells[c].h;
+    for(int f=0;f<6;f++) {
+        const auto& side=g.face(c,f);
+        if(side.piece==4 || (side.piece<0 && f%2==0)) continue;
+        int j=side.neighbor[0];
+        for(int t=0;t<9;t++) {
+            int k=faceNode(c,f,t);
+            Point u=value(v[k]),other{};
+            double eddy=0;
+            if(side.piece<0) {
+                int b=faceNode(j,f^1,t);
+                other=value(v[b]);
+                eddy=value(stress[b].eddy);
+            } else for(int l=0;l<9;l++) {
+                int b=faceNode(j,f^1,l);
+                other=other+value(v[b])*fromLarge(side.piece,t,l);
+                eddy+=value(stress[b].eddy)*weight(l%3)*weight(l/3);
+            }
+            double area=h*h*weight(t%3)*weight(t/3);
+            auto du=u-other;
+            double jump=area*dot(du,du),m=value(flow[k][f/2]);
+            a.upwind+=jump*.5*sqrt(m*m+1e-28);
+            a.jump+=jump*6/h*(nu+.5*(value(stress[k].eddy)+eddy));
+            a.normal+=area*du[f/2]*du[f/2]*normalPenalty(u,other);
+        }
+    }
+}
+
 template<class T>
 __global__ void accumulate(Grid g,const Vec<T>* u,const Vec<T>* w,const Vec<T>* flux,
                            const Vec<T>* rate,const Stress<T>* stress,const Boundary<T>* band,
@@ -54,6 +92,7 @@ __global__ void accumulate(Grid g,const Vec<T>* u,const Vec<T>* w,const Vec<T>* 
     if(c<g.count) {
         double h=g.cells[c].h,volume=h*h*h;
         a.minH=a.maxH=h;
+        if(!band) faceLosses(g,c,w,flux,stress,nu,a);
         auto b=divergence(g,u,c);
         for(double r:b.v) a.weak+=r*r/volume;
         for(int j=0;j<nodes;j++) {
@@ -91,6 +130,7 @@ __global__ void accumulate(Grid g,const Vec<T>* u,const Vec<T>* w,const Vec<T>* 
                     dm+=deriv(i,l)*value(flux[p][axis])/h;
                 }
             }
+            if(!band) a.gradDiv+=weight*du*value(stress[k].gradDiv);
             a.flux+=weight*dm*dm;
             if(!band || value(band[k].distance)>=0) {
                 a.div+=weight*du*du;
@@ -112,7 +152,7 @@ __global__ void accumulate(Grid g,const Vec<T>* u,const Vec<T>* w,const Vec<T>* 
     if(!threadIdx.x) out[blockIdx.x]=a;
 }
 __global__ void finish(Grid g,const Sums* partial,int n,const int* step,double dt,
-                       int changes,const SolveStats* status,Report* output) {
+                       int changes,const SolveStats* status,bool unmasked,Report* output) {
     Sums a{};
     a.minH=1;
     for(int i=threadIdx.x;i<n;i+=threads) add(a,partial[i]);
@@ -136,13 +176,19 @@ __global__ void finish(Grid g,const Sums* partial,int n,const int* step,double d
     r.molecularLoss=a.molecular;
     r.subgridLoss=a.subgrid;
     r.momentumPower=a.power;
+    r.upwindLoss=a.upwind;
+    r.jumpLoss=a.jump;
+    r.gradDivLoss=a.gradDiv;
+    r.normalLoss=a.normal;
+    r.budgetValid=unmasked;
+    if(unmasked) r.budgetError=a.power+a.molecular+a.subgrid+a.upwind+a.jump+a.gradDiv+a.normal;
     r.maxEddy=a.maxEddy;
     r.maxSpeed=a.maxSpeed;
     r.courant=a.courant;
     r.diffusive=a.diffusive;
     r.solidSlip=a.solidArea ? sqrt(a.solid/a.solidArea) : 0;
     r.bandSlip=a.band ? sqrt(a.slip/a.band) : 0;
-    r.finite=!a.invalid && isfinite(a.weak+a.flux+a.div+a.power+a.energy+a.derivative);
+    r.finite=!a.invalid && isfinite(a.weak+a.flux+a.div+a.power+a.energy+a.derivative+r.budgetError);
     *output=r;
 }
 }
@@ -154,7 +200,7 @@ const Report* Monitor<T>::collect(Grid g,const Vec<T>* u,const Vec<T>* w,const V
     int n=blocks(g.count);
     intermediate_.resizeDiscard(n);
     accumulate<<<n,threads>>>(g,u,w,massFlux,rate,stress,band,dt,viscosity,intermediate_.data());
-    finish<<<1,threads>>>(g,intermediate_.data(),n,step,dt,changes,status,result_.data());
+    finish<<<1,threads>>>(g,intermediate_.data(),n,step,dt,changes,status,!band,result_.data());
     gpu::check(cudaGetLastError(),"3D diagnostics");
     return result_.data();
 }

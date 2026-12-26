@@ -43,9 +43,13 @@ void write(std::ostream& os,Report a,const Load& l) {
       <<','<<a.solidSlip<<','<<a.bandSlip<<','<<a.pressure.calls<<','<<a.pressure.iterations
       <<','<<a.pressure.maximum<<','<<a.pressure.failures<<','<<a.finite
       <<','<<l.force.x.v<<','<<l.force.y.v<<','<<l.force.z.v
-      <<','<<l.force.x.d<<','<<l.force.y.d<<','<<l.force.z.d<<','<<l.interval<<','<<l.valid<<'\n';
+      <<','<<l.force.x.d<<','<<l.force.y.d<<','<<l.force.z.d<<','<<l.interval<<','<<l.valid
+      <<','<<a.upwindLoss<<','<<a.jumpLoss<<','<<a.gradDivLoss<<','<<a.normalLoss
+      <<','<<a.budgetError<<','<<a.budgetValid<<'\n';
 }
 void check(Report a) {
+    if(a.budgetValid && std::abs(a.budgetError)>1e-9*(1+std::abs(a.momentumPower)))
+        throw std::runtime_error("DG energy budget did not close");
     if(!a.finite || a.pressure.failures || a.weakDivergence>1e-6 || a.fluxDivergence>1e-6)
         throw std::runtime_error("invalid trajectory, check time step, pressure and wall resolution");
 }
@@ -82,7 +86,7 @@ template<class T> void run(const Run& r) {
         f<<"step,t,t_star,leaves,mortars,changes,h_min,h_max,volume,energy,d_energy,weak_div,flux_div,fluid_div,"
            "molecular,sgs,rhs_power,max_eddy,max_speed,cfl,diffusive,solid_slip,band_slip,"
            "pcg_calls,pcg_iterations,pcg_max,pcg_failures,finite,"
-           "fx,fy,fz,d_fx,d_fy,d_fz,load_dt,load_valid\n";
+           "fx,fy,fz,d_fx,d_fy,d_fz,load_dt,load_valid,upwind,jump,grad_div,normal,budget_error,budget_valid\n";
         write(f,a,l);
     }
     check(a);
