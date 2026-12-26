@@ -1,0 +1,220 @@
+#include "forest.cuh"
+#include <LocalPartition.cuh>
+#include <Refit.cuh>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace diffibm::three {
+namespace {
+using Tree=octree::OcTreeDeviceView;
+
+__global__ void pose(Body body, const int* step, double dt, Frame* frame) {
+    double time=dt*(*step), omega=2*pi*body.frequency;
+    double oscillation=sin(omega*time), speed=omega*cos(omega*time);
+    Dual scale=exponential(body.stretch*oscillation);
+    Dual x=body.origin.x+body.speed*time, y=body.origin.y+body.heave*oscillation;
+    *frame={{x-floor(x.v),y-floor(y.v),body.origin.z-floor(body.origin.z)},
+            {body.radius*scale,body.radius/scale,body.radius},
+            {body.speed,body.heave*speed,0},
+            cosine(body.spin*time),sine(body.spin*time),body.spin,body.stretch*speed};
+}
+
+// Dyadic cube patches give a spatially ordered, fixed connectivity hierarchy.
+// Only triangle coordinates and conservative ArborMesh boxes change per frame.
+__global__ void hierarchy(int n, int* left, int* right, int* parents) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=n-1) return;
+    left[i]=2*i+1;
+    right[i]=2*i+2;
+    parents[2*i+1]=parents[2*i+2]=i;
+    if(!i) parents[0]=-1;
+}
+__global__ void surfaceFrame(int n, int div, const Frame* state, surface::TriangleD* tri) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=n) return;
+    auto center=value(state->center), axes=value(state->axes);
+    int patch=k/(2*div*div), face=patch%6, axis=face/2, image=patch/6;
+    // Nearest periodic image in each direction, including crossed seams.
+    for(int d=0;d<3;d++) if(image&(1<<d)) center[d]+=center[d]<0.5 ? 1 : -1;
+    int i=0,j=0;
+    for(int stride=1,bits=k/2;stride<div;stride*=2,bits/=4) {
+        i+=(bits&1)*stride;
+        j+=((bits>>1)&1)*stride;
+    }
+    double co=state->cosine.v, si=state->sine.v;
+    for(int l=0;l<3;l++) {
+        int corner=(k&1) ? (l==0 ? 1 : l==1 ? 3 : 2) : (l==2 ? 2 : l);
+        Point p{};
+        p[axis]=face%2 ? 1 : -1;
+        p[tangential(axis,0)]=2.*(i+(corner&1))/div-1;
+        p[tangential(axis,1)]=2.*(j+(corner>>1))/div-1;
+        double r=1/sqrt(dot(p,p));
+        auto* v=tri[k].v[l];
+        v[0]=center.x+r*(co*axes.x*p.x-si*axes.y*p.y);
+        v[1]=center.y+r*(si*axes.x*p.x+co*axes.y*p.y);
+        v[2]=center.z+r*axes.z*p.z;
+    }
+}
+
+__device__ unsigned across(Tree tree, const unsigned (&u)[3], unsigned size, int dir, int q=0) {
+    unsigned p[3]={u[0],u[1],u[2]};
+    int a=dir/2;
+    unsigned length=tree.grid.unitCount[a];
+    p[a]=(dir&1) ? (u[a]+size)%length : (u[a]+length-1)%length;
+    if(q&1) p[tangential(a,0)]+=size/2;
+    if(q&2) p[tangential(a,1)]+=size/2;
+    return octree::findLeaf(tree.codes,tree.count,morton::encode(p[0],p[1],p[2]));
+}
+
+// ArborMesh balances interior faces. At periodic seams a fine leaf can
+// still see a much coarser one. Fine leaves mark the opposite coarse
+// leaf, so a hanging subface cannot be overlooked.
+__global__ void periodicBalance(Tree tree, unsigned* words) {
+    unsigned c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c>=tree.count || tree.levels[c]<3) return;
+    unsigned u[3];
+    morton::decode(tree.codes[c],u[0],u[1],u[2]);
+    unsigned h=octree::cellUnits(tree.grid,tree.levels[c]);
+    for(int a=0;a<3;a++) {
+        if(u[a] && u[a]+h!=tree.grid.unitCount[a]) continue;
+        unsigned id=across(tree,u,h,2*a+(u[a]!=0));
+        if(tree.levels[id]+1<tree.levels[c])
+            atomicOr(words+id/4,1u<<(8*(id%4)));
+    }
+}
+
+__global__ void importGrid(mesh3d::DeviceMesh3D mesh, Cell* cells, Face* faces,
+                           std::uint64_t* codes, std::uint8_t* levels,
+                           std::uint8_t* flags, unsigned* invalid) {
+    unsigned c=blockIdx.x*blockDim.x+threadIdx.x;
+    auto tree=mesh.view.tree;
+    if(c>=tree.count) return;
+    auto box=octree::cellBox(tree.grid,tree.codes[c],tree.levels[c]);
+    auto h=octree::longestEdge(tree.grid,tree.codes[c],tree.levels[c]);
+    cells[c]={{box.lo[0],box.lo[1],box.lo[2]},h};
+    codes[c]=tree.codes[c];
+    levels[c]=tree.levels[c];
+    flags[c]=tree.flags ? tree.flags[c] : 0;
+    unsigned u[3];
+    morton::decode(tree.codes[c],u[0],u[1],u[2]);
+    unsigned size=octree::cellUnits(tree.grid,tree.levels[c]);
+    constexpr int sides[6]={4,2,1,3,0,5};
+    for(int f=0;f<6;f++) {
+        int axis=f/2;
+        Face face{{-1,-1,-1,-1},-1};
+        auto adj=mesh.adjacent(c,sides[f]);
+        bool periodic=adj.boundary==mesh3d::Boundary::Domain;
+        unsigned first=periodic ? across(tree,u,size,f) : adj.cells[0].cell;
+        if(first>=tree.count) { atomicOr(invalid,1u); continue; }
+        int delta=int(tree.levels[first])-int(tree.levels[c]);
+        if(delta>1 || delta< -1) { atomicOr(invalid,2u); continue; }
+        if(delta>0) face.piece=4;
+        if(delta<0) face.piece=(u[tangential(axis,0)]/size%2)+2*(u[tangential(axis,1)]/size%2);
+        if(!periodic && adj.count!=unsigned(face.count())) atomicOr(invalid,4u);
+        for(int q=0;q<face.count();q++) {
+            unsigned id=periodic ? across(tree,u,size,f,q) : adj.cells[q].cell;
+            if(id>=tree.count || int(tree.levels[id])!=int(tree.levels[c])+delta)
+                atomicOr(invalid,8u);
+            else face.neighbor[q]=int(id);
+        }
+        faces[6*c+f]=face;
+    }
+}
+__global__ void changed(Tree tree, Grid previous, unsigned* result) {
+    unsigned c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c<tree.count && (tree.codes[c]!=previous.codes[c] || tree.levels[c]!=previous.levels[c]))
+        atomicOr(result,1u);
+}
+}
+
+void setFrame(Body body, const int* step, double dt, Frame* frame) {
+    pose<<<1,1>>>(body,step,dt,frame);
+    gpu::check(cudaGetLastError(),"octree pose");
+}
+
+Grid Topology::view() const {
+    return {int(cells_.size()),cells_.data(),faces_.data(),codes_.data(),levels_.data(),flags_.data(),unitLevel_};
+}
+void Topology::assign(mesh3d::DeviceMesh3D mesh) {
+    auto tree=mesh.view.tree;
+    const auto& g=tree.grid;
+    if(!tree.count || !mesh.neighbors || mesh.view.active || mesh.view.nearCount || g.overset ||
+       mesh.cellCount()!=tree.count || !tree.codes || !tree.levels)
+        throw std::invalid_argument("expected a complete IBM octree with device neighbors");
+    if(tree.count>unsigned(std::numeric_limits<int>::max()/81))
+        throw std::length_error("too many DG cells");
+    for(int a=0;a<3;a++) {
+        if(g.origin[a]!=0 || g.rootCount[a]!=g.rootCount[0] ||
+           g.rootSize[a]!=1./g.rootCount[0])
+            throw std::invalid_argument("expected cubic roots in the unit periodic box");
+    }
+    unitLevel_=g.unitLevel;
+    cells_.resizeDiscard(tree.count);
+    faces_.resizeDiscard(6*tree.count);
+    codes_.resizeDiscard(tree.count);
+    levels_.resizeDiscard(tree.count);
+    flags_.resizeDiscard(tree.count);
+    invalid_.fillBytes(0);
+    importGrid<<<blocks(tree.count),threads>>>(mesh,cells_.data(),faces_.data(),codes_.data(),
+                                                levels_.data(),flags_.data(),invalid_.data());
+    gpu::check(cudaGetLastError(),"ArborMesh face import");
+    if(invalid_.download()[0]) throw std::invalid_argument("unbalanced or incomplete octree face");
+}
+bool Topology::same(Tree tree) {
+    if(tree.count!=cells_.size() || tree.grid.unitLevel!=unitLevel_) return false;
+    invalid_.fillBytes(0);
+    changed<<<blocks(tree.count),threads>>>(tree,view(),invalid_.data());
+    gpu::check(cudaGetLastError(),"compare octrees");
+    return !invalid_.download()[0];
+}
+
+Forest::Forest(GridOptions options) : options_(options), divisions_(8) {
+    if(options.roots<2 || options.roots>256 || options.level<1 || options.level>12)
+        throw std::invalid_argument("invalid octree resolution");
+    double h=std::nextafter(1./options.roots,0.);
+    tree_.buildBaseGrid({{0,0,0},{1,1,1}},{h,h,h});
+    if(tree_.grid().rootCount[0]!=unsigned(options.roots) || options.level>int(tree_.grid().unitLevel))
+        throw std::invalid_argument("unrepresentable octree");
+    int resolution=options.roots<<(options.level-1);
+    while(divisions_<64 && divisions_*divisions_<resolution) divisions_*=2;
+}
+void Forest::update(const Frame* frame) {
+    int n=8*6*2*divisions_*divisions_;
+    if(triangles_.empty()) {
+        triangles_.resizeDiscard(n);
+        boxes_.resizeDiscard(2*n-1);
+        left_.resizeDiscard(n-1);
+        right_.resizeDiscard(n-1);
+        parents_.resizeDiscard(2*n-1);
+        arrivals_.resizeDiscard(n-1);
+        hierarchy<<<blocks(n),threads>>>(n,left_.data(),right_.data(),parents_.data());
+    }
+    surfaceFrame<<<blocks(n),threads>>>(n,divisions_,frame,triangles_.data());
+    gpu::check(cudaGetLastError(),"moving refinement surface");
+    surface::LbvhView bvh{boxes_.data(),left_.data(),right_.data(),triangles_.data(),nullptr,nullptr,n};
+    surface::refitTriangles(bvh,parents_.data(),arrivals_.data(),boxes_.data());
+    update(bvh);
+}
+void Forest::update(surface::LbvhView surface) {
+    adaptive_.update(tree_,surface,options_.level,options_.layers);
+    for(;;) {
+        auto tree=tree_.deviceView();
+        marks_.resizeDiscard((tree.count+3)/4);
+        marks_.fillBytes(0);
+        periodicBalance<<<blocks(tree.count),threads>>>(tree,marks_.data());
+        gpu::check(cudaGetLastError(),"periodic balance");
+        if(!tree_.splitLeaves(reinterpret_cast<const std::uint8_t*>(marks_.data()))) break;
+        tree_.balance();
+    }
+}
+mesh3d::DeviceMesh3D Forest::mesh() {
+    auto tree=tree_.deviceView();
+    octree::LocalPartition::indexFaces(tree,neighbors_);
+    mesh3d::DeviceMesh3D mesh;
+    mesh.view.tree=tree;
+    mesh.view.backgroundCount=tree.count;
+    mesh.neighbors=neighbors_.data();
+    return mesh;
+}
+} // namespace diffibm::three

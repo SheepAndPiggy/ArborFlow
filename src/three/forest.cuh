@@ -1,0 +1,44 @@
+#pragma once
+#include "basis.cuh"
+#include <AdaptiveLayout3D.hpp>
+#include <DeviceMesh3D.hpp>
+
+namespace diffibm::three {
+// Owned layout survives invalidation of the generator's borrowed device view.
+class Topology {
+public:
+    Grid view() const;
+    void assign(mesh3d::DeviceMesh3D mesh);
+    bool same(octree::OcTreeDeviceView tree);
+private:
+    gpu::DeviceArray<Cell> cells_;
+    gpu::DeviceArray<Face> faces_;
+    gpu::DeviceArray<std::uint64_t> codes_;
+    gpu::DeviceArray<std::uint8_t> levels_,flags_;
+    gpu::DeviceArray<unsigned> invalid_{1};
+    unsigned unitLevel_=0;
+};
+
+class Forest {
+public:
+    explicit Forest(GridOptions options);
+    // The supplied frame is device-resident. It determines the refinement
+    // surface only. The solver uses the analytic distance, not facet normals.
+    void update(const Frame* frame);
+    void update(surface::LbvhView surface);
+    octree::OcTreeDeviceView leaves() const { return tree_.deviceView(); }
+    mesh3d::DeviceMesh3D mesh();
+private:
+    GridOptions options_;
+    octree::OcTreeData tree_;
+    octree::AdaptiveLayout3D adaptive_;
+    gpu::DeviceArray<unsigned> neighbors_;
+    gpu::DeviceArray<unsigned> marks_;
+    gpu::DeviceArray<surface::TriangleD> triangles_;
+    gpu::DeviceArray<surface::BoxF> boxes_;
+    gpu::DeviceArray<int> left_,right_,parents_,arrivals_;
+    int divisions_;
+};
+
+void setFrame(Body body, const int* step, double dt, Frame* frame);
+} // namespace diffibm::three

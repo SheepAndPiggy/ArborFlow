@@ -50,3 +50,7 @@
 独立目录 build-verify 重新配置并构建，8/8 测试通过，提取的数值输出与 [回归记录](docs/verification/cuda-regression.txt) 逐字节相同。相邻生成器在验证期间独立推进，最终复核其 HEAD 为 3eca28f，含本地修改。仅引用该目录，不在其中写入。依赖摘要可运行 `sha256sum -c docs/verification/arbor-inputs.sha256` 对照。
 
 最终 [动态椭圆加密结果](docs/verification/ellipse-refinement.txt) 统一 dt=0.0002 和 250 步。24²、48²、96² 的流体侧 W 内部散度 RMS 依次为 0.3940、0.2199、0.0860。M 散度 RMS 均小于 3e-13，跳跃为 0。48² 和 96² 的加权动能分别为 0.01914313 和 0.01796229，差约 6.57%。最终 [动态求解器计时](docs/verification/solver-benchmark.txt) 包含近壁重构和 RT1。早期压力优化计时不代表此版本。
+
+## 三维主线
+
+1. 链接相邻生成器并实现 GPU 动态八叉树、周期平衡、设备邻接和守恒重映射。构建使用 `cmake -S . -B build-3d -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120` 和 `cmake --build build-3d -j 7`。9/9 CTest 通过。运行 `compute-sanitizer --tool memcheck --error-exitcode 99 build-3d/test_3d_forest` 未报告错误。跨周期变形体前后 3961→4108 叶，668→702 个粗细交界粗面，双向转移最多跨三级，Q2 及方向导数最大绝对误差 2.77e-14。直接消费上游 AdaptiveMotion3D 的四面体位姿更新 897→1002 叶，含 492 个来自细化的目标叶和 20 个合并目标叶。全部随机速度分量和切线体积分误差低于 1e-11。见 [三维数值设计](docs/three/design.md)。

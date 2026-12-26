@@ -1,0 +1,27 @@
+# 三维设计、数值依据和数据路径
+
+## 生成器接入
+
+基线为相邻的 MeshRefineCUDA 主线 3eca28f。通过其 CMake 的 arbormesh 静态库构建，未把文件拷进求解器。三维主路径保留全部 IBM 背景叶，包括 CUT 和固体，以连续核函数施加边界。它使用该生成器的轴对齐**局部加密八叉树**，存储量按叶数而非最细级均匀网格分配。早期二维均匀网格只用于对照。
+
+- 初始化用 OcTreeData 的根层和单位坐标规则。GPU 上建立以六个立方体面为参数域的球面三角片层次，按物体运动和保体积形变更新顶点。周期方向纳入最近镜像。该三角化只控制加密，BDIM 物面和导数用连续几何计算，防止用平面片法向替代解析曲面法向。
+- 调用生成器自己的 surface::refitTriangles、AdaptiveLayout3D::update 及 LocalPartition::indexFaces。与 IbmMotion3D 的动网格同源，允许解析形变以及只在显存中保存的时刻。对生成器没有覆盖的周期接缝单独检查层差，细侧标记粗侧，调用 splitLeaves 和 balance 直至没有违规面。
+- 生成器对动态布局换缓冲区，update 后旧指针不再可靠。Topology 保存设备端副本，导入 DeviceMesh3D 的 0–4 个邻居及层级，将 z−、y−、x+、y+、x−、z+ 变为按轴排列的六个面。较大面四个子面的编号按切向坐标升序，第一轴占低位。只接受完整、无挖孔、周期接缝满足 2:1 的单位立方体叶分区。外部输入可使用生成器的 AdaptiveMotion3D。tests/three/forest.cu 同时验证了两条路径。
+- 生成器代码在更新期间将循环前沿长度、溢出状态和新叶总数等控制标量读回主机。求解器不下载树作 CPU 连通性、排序或重映射。初始化、控制和报告的传输与流场计算分开分析。GPU 操作使用默认流，跨流调用方须先建立事件依赖。
+
+## 节点和转移
+
+每个六面体有独立的 27 个 Q2 GLL 节点，x 优先，局部坐标为 0、1/2、1，单元平均的一维权重为 (1,4,1)/6。面到子面用 Q2 插值，数值通量的逆向提升用其面积质量加权转置，一维包含 1/2 的尺寸因子。这个离散面算子和拓扑变化的体投影用途不同。
+
+转移时用 Morton 闭区间的两个端点寻找相交旧叶。相同空间叶直接拷贝，细化在原多项式上求值，粗化对所有覆盖旧叶逐一作精确 L² 体积分，不限于正好八个同层兄弟。归一化到 [0,1]，第 i 个新节点的对偶基为
+
+    Kᵢ(s) = Σₖ₌₀² (2k+1) Pₖ(2sᵢ−1) Pₖ(2s−1)
+
+在每个来源区间限制 Kᵢ，与旧节点基作精确质量内积，按来源与目标长度比缩放，最后张量积。主值和方向导数应用相同线性算子。积分守恒不等同于任意不连续高阶场的动能也严格守恒。离散分裂/合并决策没有经典导数，形状导数在拓扑序列固定的意义下定义。
+
+## 查阅依据
+
+- Wang 等，[An efficient GPU-based h-adaptation framework via linear trees for the flux reconstruction method](https://arxiv.org/abs/2306.06744)，本地 RAG PDF 第 10–12 页，式 (8)–(13)、算法 7。使用细化插值和粗化 L² 投影，额外处理一次更新跨越多级的情况。
+- Friedrich 等，[An entropy stable h/p non-conforming discontinuous Galerkin method with the summation-by-parts property](https://arxiv.org/abs/1712.10234)，RAG PDF 第 19 页，式 (2.53)–(2.57)。面质量相容关系是守恒耦合依据，仅采用相容投影不意味着任意非线性通量都自动满足熵稳定性。
+- [Trixi.jl 的投影算子](https://github.com/trixi-framework/Trixi.jl/blob/b69b8e16bc536ba49abeabcaef848e2fed96bf38/src/solvers/dgsem/l2projection.jl)和[三维自适应转移](https://github.com/trixi-framework/Trixi.jl/blob/b69b8e16bc536ba49abeabcaef848e2fed96bf38/src/callbacks_step/amr_dg3d.jl)，用于对照面映射和八子树体投影。
+- [ExaDG 湍流模型](https://github.com/exadg/exadg/blob/c72fc5e292b06781d8277b6eddef71ffe45cbeeb/include/exadg/incompressible_navier_stokes/spatial_discretization/turbulence_model.cpp)的滤宽和 WALE 分支，[WaterLily 的动量更新](https://github.com/WaterLily-jl/WaterLily.jl/blob/eef2e64b31d4172deb95ef09b4b988b3d8606935/src/Flow.jl)及 [libCEED 的 CUDA 算子生成](https://github.com/CEED/libCEED/blob/e7b706ffe6cc3bf9bc18eb88397780e90754333b/backends/cuda-gen/ceed-cuda-gen-operator-build.cpp)用作算法和执行路径参照。仓库在本机临时目录只读研究，不作为运行依赖。

@@ -9,22 +9,24 @@ set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 find_package(CUDAToolkit REQUIRED)
 
 set(ARBOR "${CMAKE_CURRENT_SOURCE_DIR}/../MeshRefineCUDA" CACHE PATH "ArborMesh source")
-add_library(arbor2d STATIC
-    ${ARBOR}/src/2D/QuadTreeData.cu
-    ${ARBOR}/src/2D/SurfaceData2D.cu
-    ${ARBOR}/src/2D/Geometry2D.cpp)
-target_include_directories(arbor2d PUBLIC ${ARBOR}/include)
-target_link_libraries(arbor2d PUBLIC CUDA::cudart)
+include(CTest)
+# Reuse the generator target and its complete 3D motion implementation.
+# Keep its applications, tests and optional Foundation exporter out of this build.
+function(import_arbor)
+    set(BUILD_TESTING OFF)
+    set(ARBORMESH_ENABLE_DMH OFF)
+    add_subdirectory("${ARBOR}" "${CMAKE_BINARY_DIR}/arbor" EXCLUDE_FROM_ALL)
+endfunction()
+import_arbor()
 
 add_library(diffibm STATIC src/mesh.cu src/geometry.cu src/dg.cu src/wall.cu src/pressure.cu src/solver.cu)
 target_include_directories(diffibm PUBLIC include PRIVATE src)
-target_link_libraries(diffibm PUBLIC arbor2d)
+target_link_libraries(diffibm PUBLIC arbormesh)
 target_compile_options(diffibm PRIVATE -Xcompiler=-Wall,-Wextra -lineinfo)
 
 add_executable(diffibm_run apps/run.cu)
 target_link_libraries(diffibm_run PRIVATE diffibm)
 
-include(CTest)
 if(BUILD_TESTING)
     add_executable(diffibm_bench tests/benchmark.cu)
     target_link_libraries(diffibm_bench PRIVATE diffibm)
@@ -36,4 +38,18 @@ if(BUILD_TESTING)
     endforeach()
     add_test(NAME default_run COMMAND diffibm_run)
     add_test(NAME refined_run COMMAND diffibm_run --n 48 --steps 12 --dt 0.0005)
+endif()
+
+add_library(diffibm3 STATIC src/three/forest.cu src/three/transfer.cu)
+target_include_directories(diffibm3 PUBLIC include PRIVATE src "${ARBOR}/src/3D")
+target_link_libraries(diffibm3 PUBLIC arbormesh)
+target_compile_options(diffibm3 PRIVATE -Xcompiler=-Wall,-Wextra -lineinfo)
+
+if(BUILD_TESTING)
+    foreach(name forest)
+        add_executable(test_3d_${name} tests/three/${name}.cu)
+        target_include_directories(test_3d_${name} PRIVATE src tests)
+        target_link_libraries(test_3d_${name} PRIVATE diffibm3)
+        add_test(NAME octree_${name} COMMAND test_3d_${name})
+    endforeach()
 endif()
