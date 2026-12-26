@@ -63,6 +63,8 @@ def windows(path, start, end):
             if last >= start-1e-10 and t <= end+1e-10:
                 result.append((last, t, rows))
             last = t
+    if math.isfinite(end) and last < end-1e-10:
+        raise ValueError("channel history ends before the requested comparison window")
     if not result:
         raise ValueError("Need at least one complete window in the requested interval")
     return result
@@ -99,6 +101,17 @@ def compare(path, dns, start, end, output=None):
     print(f"{path.name} n={data[0][2][0]['n']:.0f} t_outer={data[0][0]:g}..{data[-1][1]:g} "
           f"windows={len(data)} bulk_plus={bulk:.6g} drag_ratio={drag:.6g} urms_peak={fluct:.6g} "
           + " ".join(err))
+    if "whole_fluid_volume" in data[0][2][0]:
+        # These are the values at the ends of the windows. They are
+        # independent of the more frequently sampled moment averages.
+        endpoints = [(t1-t0, rows[0]) for t0,t1,rows in data]
+        if any(abs(r["whole_fluid_volume"]-.5)>1e-10 or r["speed_l1"]<=0 or
+               r["normal_mean_l1"]<=0 for _,r in endpoints):
+            raise ValueError("incomplete channel or undefined velocity norm")
+        duration = data[-1][1]-data[0][0]
+        div = sum(dt*.25*r["div_l1"]/r["speed_l1"] for dt,r in endpoints)/duration
+        jump = sum(dt*r["normal_jump_l1"]/r["normal_mean_l1"] for dt,r in endpoints)/duration
+        print(f"{path.name} endpoint_mean_eps_D={div:.6g} endpoint_mean_eps_C={jump:.6g}")
     if output:
         with output.open("w") as f:
             writer = csv.writer(f, lineterminator="\n")

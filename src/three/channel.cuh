@@ -2,6 +2,7 @@
 #include "basis.cuh"
 #include <diffibm/three/boundary.cuh>
 #include <MeshIR.hpp>
+#include <Morton.hpp>
 
 namespace diffibm::three {
 // Use an open pair of plates as the refinement input. The physical
@@ -20,10 +21,15 @@ template<class T>
 __global__ void plateGeometry(Grid g,double eps,Boundary<T>* out) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=g.count*nodes) return;
-    double d=g.cells[k/nodes].node(k%nodes).y-.5;
+    // Both traces of an aligned wall must have distance exactly zero,
+    // even for non-dyadic root counts. Use the doubled Morton lattice.
+    int c=k/nodes,units=g.roots<<(g.unitLevel-1);
+    int h=1<<(g.unitLevel-g.levels[c]);
+    int y=2*int(morton::compactBits(g.codes[c]>>1))+h*coordinate(k%nodes,1);
+    int d=y-units;
     Boundary<T> b{};
     b.normal.y=d<0 ? 1 : -1;
-    out[k]=moments(b,T(.25-fabs(d)),eps);
+    out[k]=moments(b,T((units-2*abs(d))/(4.*units)),eps);
 }
 template<class T>
 void stationaryPlates(Grid g,const Frame*,double eps,const int*,double,Boundary<T>* out) {

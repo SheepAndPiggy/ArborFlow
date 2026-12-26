@@ -65,6 +65,7 @@ target_link_libraries(diffibm_control PRIVATE diffibm3)
 
 if(BUILD_TESTING)
     add_test(NAME octree_channel COMMAND diffibm_channel --steps 12 --sample-every 3 --report-every 6)
+    add_test(NAME octree_channel_alignment COMMAND diffibm_channel --roots 10 --steps 2 --sample-every 1 --report-every 2)
     add_test(NAME octree_wall_model COMMAND diffibm_channel --wall-model --steps 12 --sample-every 3 --report-every 6)
     add_test(NAME octree_wall_profile COMMAND diffibm_channel --wall-profile --steps 12 --sample-every 3 --report-every 6)
     add_executable(bench_3d_flow tests/three/bench_flow.cu)

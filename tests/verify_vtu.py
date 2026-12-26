@@ -49,6 +49,22 @@ def audit(path, history):
     mask = field('mu0')[conn] if g.GetPointData().HasArray('mu0') else 1.
     energy = (w*mask*np.sum(u*u, axis=2)).sum()/2
     assert math.isclose(energy, float(last['energy']), rel_tol=2e-12)
+    if 'whole_fluid_volume' in last:
+        # Reconstruct the Q2 derivatives from VTK parameter positions.
+        # Tensor indices in the reshaped arrays are (cell, z, y, x).
+        order = np.argsort(param @ [2, 6, 18])
+        whole = ((field('band_distance')[conn] >= 0).all(axis=1)
+                 if g.GetPointData().HasArray('band_distance') else np.ones(n, dtype=bool))
+        velocity = field('velocity')[conn[whole][:, order]].reshape(-1, 3, 3, 3, 3)
+        d = np.array([[-3., 4., -1.], [-1., 0., 1.], [1., -4., 3.]])
+        div = (np.einsum('ij,nzyj->nzyi', d, velocity[...,0])
+               + np.einsum('ij,nzjx->nzix', d, velocity[...,1])
+               + np.einsum('ij,njyx->niyx', d, velocity[...,2]))
+        mass = w[whole][:, order].reshape(-1, 3, 3, 3)
+        expected = [float(last[k]) for k in ('whole_fluid_volume', 'speed_l1', 'div_l1')]
+        actual = [mass.sum(), (mass*np.linalg.norm(velocity, axis=4)).sum(),
+                  (mass*np.abs(div)/h[whole,None,None,None]).sum()]
+        np.testing.assert_allclose(actual, expected, rtol=1e-11, atol=1e-12)
     assert abs((w*field('p_modified')[conn]).sum()) < 1e-9
     for name in ('p_modified', 'd_p_modified'):
         if g.GetPointData().HasArray(name + '_q2'):

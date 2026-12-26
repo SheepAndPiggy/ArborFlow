@@ -83,6 +83,13 @@ def compare(path, dns):
           f"max_flux_div={max(r['flux_div'] for r in rows):.6g}")
 
     print(f"{path.name} {dissipation(rows)}")
+    if "whole_fluid_volume" in rows[0]:
+        if any(abs(r["whole_fluid_volume"]-1) > 1e-10 or r["speed_l1"]<=0 or
+               r["normal_mean_l1"]<=0 for r in rows):
+            raise ValueError("incomplete domain or undefined velocity norm")
+        div = [r["div_l1"]/(2*math.pi*r["speed_l1"]) for r in rows]
+        jump = [r["normal_jump_l1"]/r["normal_mean_l1"] for r in rows]
+        print(f"{path.name} max_eps_D={max(div):.6g} max_eps_C={max(jump):.6g}")
 
 
 if __name__ == '__main__':

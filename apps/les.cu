@@ -44,7 +44,9 @@ void write(std::ostream& os,Report a,const Load& l) {
       <<','<<l.force.x.v<<','<<l.force.y.v<<','<<l.force.z.v
       <<','<<l.force.x.d<<','<<l.force.y.d<<','<<l.force.z.d<<','<<l.interval<<','<<l.valid
       <<','<<a.upwindLoss<<','<<a.jumpLoss<<','<<a.gradDivLoss<<','<<a.normalLoss
-      <<','<<a.budgetError<<','<<a.budgetValid<<'\n';
+      <<','<<a.budgetError<<','<<a.budgetValid<<','
+      <<a.wholeFluidVolume<<','<<a.divergenceL1<<','<<a.speedL1<<','
+      <<a.normalJumpL1<<','<<a.normalMeanL1<<'\n';
 }
 void check(Report a) {
     if(a.budgetValid && std::abs(a.budgetError)>1e-9*(1+std::abs(a.momentumPower)))
@@ -73,7 +75,8 @@ template<class T> void run(const Run& r) {
         f<<"step,t,t_star,leaves,mortars,changes,h_min,h_max,volume,energy,d_energy,weak_div,flux_div,fluid_div,"
            "molecular,sgs,rhs_power,max_eddy,max_speed,cfl,diffusive,solid_slip,band_slip,"
            "pcg_calls,pcg_iterations,pcg_max,pcg_failures,finite,"
-           "fx,fy,fz,d_fx,d_fy,d_fz,load_dt,load_valid,upwind,jump,grad_div,normal,budget_error,budget_valid\n";
+           "fx,fy,fz,d_fx,d_fy,d_fz,load_dt,load_valid,upwind,jump,grad_div,normal,budget_error,budget_valid,"
+           "whole_fluid_volume,div_l1,speed_l1,normal_jump_l1,normal_mean_l1\n";
         write(f,a,l);
     }
     check(a);

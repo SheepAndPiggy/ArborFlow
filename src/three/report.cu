@@ -33,6 +33,11 @@ __device__ void add(Sums& a,const Sums& b) {
     a.slip+=b.slip;
     a.band+=b.band;
     a.invalid+=b.invalid;
+    a.wholeFluidVolume+=b.wholeFluidVolume;
+    a.divergenceL1+=b.divergenceL1;
+    a.speedL1+=b.speedL1;
+    a.normalJumpL1+=b.normalJumpL1;
+    a.normalMeanL1+=b.normalMeanL1;
 }
 __device__ Sums reduce(Sums a) {
     __shared__ Sums scratch[threads];
@@ -49,16 +54,30 @@ __device__ Sums reduce(Sums a) {
     return a;
 }
 
+// Exclude cut and solid elements from these diagnostics. A wall-aligned
+// fluid cell includes its wall trace, but never the adjacent ghost trace.
+template<class T>
+__global__ void fluidCells(int count,const Boundary<T>* band,std::uint8_t* whole) {
+    int c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c>=count) return;
+    bool fluid=true;
+    for(int j=0;j<nodes;j++) {
+        if(value(band[c*nodes+j].distance)<0) { fluid=false; break; }
+    }
+    whole[c]=fluid;
+}
+
 // Visit a physical face exactly once. For a hanging face the fine
 // side owns the quadrature and evaluates the opposite coarse trace.
 template<class T>
-__device__ void faceLosses(Grid g,int c,const Vec<T>* v,const Vec<T>* flow,
-                           const Stress<T>* stress,double nu,Sums& a) {
+__device__ void faceIntegrals(Grid g,int c,const Vec<T>* v,const Vec<T>* flow,
+                           const Stress<T>* stress,double nu,const std::uint8_t* whole,Sums& a) {
     double h=g.cells[c].h;
     for(int f=0;f<6;f++) {
         const auto& side=g.face(c,f);
         if(side.piece==4 || (side.piece<0 && f%2==0)) continue;
         int j=side.neighbor[0];
+        if(whole && !whole[j]) continue;
         for(int t=0;t<9;t++) {
             int k=faceNode(c,f,t);
             Point u=value(v[k]),other{};
@@ -66,14 +85,17 @@ __device__ void faceLosses(Grid g,int c,const Vec<T>* v,const Vec<T>* flow,
             if(side.piece<0) {
                 int b=faceNode(j,f^1,t);
                 other=value(v[b]);
-                eddy=value(stress[b].eddy);
+                if(!whole) eddy=value(stress[b].eddy);
             } else for(int l=0;l<9;l++) {
                 int b=faceNode(j,f^1,l);
                 other=other+value(v[b])*fromLarge(side.piece,t,l);
-                eddy+=value(stress[b].eddy)*weight(l%3)*weight(l/3);
+                if(!whole) eddy+=value(stress[b].eddy)*weight(l%3)*weight(l/3);
             }
             double area=h*h*weight(t%3)*weight(t/3);
             auto du=u-other;
+            a.normalJumpL1+=area*fabs(du[f/2]);
+            a.normalMeanL1+=area*.5*fabs(u[f/2]+other[f/2]);
+            if(whole) continue; // the unmasked energy identity is inapplicable
             double jump=area*dot(du,du),m=value(flow[k][f/2]);
             a.upwind+=jump*.5*sqrt(m*m+1e-28);
             a.jump+=jump*6/h*(nu+.5*(value(stress[k].eddy)+eddy));
@@ -85,14 +107,18 @@ __device__ void faceLosses(Grid g,int c,const Vec<T>* v,const Vec<T>* flow,
 template<class T>
 __global__ void accumulate(Grid g,const Vec<T>* u,const Vec<T>* w,const Vec<T>* flux,
                            const Vec<T>* rate,const Stress<T>* stress,const Boundary<T>* band,
-                           double dt,double nu,Sums* out) {
+                           const std::uint8_t* whole,double dt,double nu,Sums* out) {
     Sums a{};
     a.minH=1;
     int c=blockIdx.x*blockDim.x+threadIdx.x;
     if(c<g.count) {
         double h=g.cells[c].h,volume=h*h*h;
         a.minH=a.maxH=h;
-        if(!band) faceLosses(g,c,w,flux,stress,nu,a);
+        bool fluid=!whole || whole[c];
+        if(fluid) {
+            a.wholeFluidVolume=volume;
+            faceIntegrals(g,c,w,flux,stress,nu,whole,a);
+        }
         auto b=divergence(g,u,c);
         for(double r:b.v) a.weak+=r*r/volume;
         for(int j=0;j<nodes;j++) {
@@ -132,6 +158,10 @@ __global__ void accumulate(Grid g,const Vec<T>* u,const Vec<T>* w,const Vec<T>* 
             }
             if(!band) a.gradDiv+=weight*du*value(stress[k].gradDiv);
             a.flux+=weight*dm*dm;
+            if(fluid) {
+                a.divergenceL1+=weight*fabs(du);
+                a.speedL1+=weight*speed;
+            }
             if(!band || value(band[k].distance)>=0) {
                 a.div+=weight*du*du;
                 a.area+=weight;
@@ -188,7 +218,13 @@ __global__ void finish(Grid g,const Sums* partial,int n,const int* step,double d
     r.diffusive=a.diffusive;
     r.solidSlip=a.solidArea ? sqrt(a.solid/a.solidArea) : 0;
     r.bandSlip=a.band ? sqrt(a.slip/a.band) : 0;
-    r.finite=!a.invalid && isfinite(a.weak+a.flux+a.div+a.power+a.energy+a.derivative+r.budgetError);
+    r.wholeFluidVolume=a.wholeFluidVolume;
+    r.divergenceL1=a.divergenceL1;
+    r.speedL1=a.speedL1;
+    r.normalJumpL1=a.normalJumpL1;
+    r.normalMeanL1=a.normalMeanL1;
+    r.finite=!a.invalid && isfinite(a.weak+a.flux+a.div+a.power+a.energy+a.derivative+r.budgetError)
+             && isfinite(a.divergenceL1+a.speedL1+a.normalJumpL1+a.normalMeanL1);
     *output=r;
 }
 }
@@ -199,7 +235,12 @@ const Report* Monitor<T>::collect(Grid g,const Vec<T>* u,const Vec<T>* w,const V
                                  double dt,double viscosity,const int* step,int changes,const SolveStats* status) {
     int n=blocks(g.count);
     intermediate_.resizeDiscard(n);
-    accumulate<<<n,threads>>>(g,u,w,massFlux,rate,stress,band,dt,viscosity,intermediate_.data());
+    if(band) {
+        whole_.resizeDiscard(g.count);
+        fluidCells<<<n,threads>>>(g.count,band,whole_.data());
+    }
+    accumulate<<<n,threads>>>(g,u,w,massFlux,rate,stress,band,band ? whole_.data() : nullptr,
+                               dt,viscosity,intermediate_.data());
     finish<<<1,threads>>>(g,intermediate_.data(),n,step,dt,changes,status,!band,result_.data());
     gpu::check(cudaGetLastError(),"3D diagnostics");
     return result_.data();

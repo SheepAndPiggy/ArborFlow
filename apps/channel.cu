@@ -129,7 +129,8 @@ void run(const Run& r) {
     if(r.history) {
         file.exceptions(std::ios::badbit | std::ios::failbit);
         file.open(r.history);
-        file<<"step,t,t_outer,leaves,n,samples,y_delta,y_plus,u,v,w,uu,vv,ww,uv,load_ratio,bulk_plus,sgs,flux_div\n";
+        file<<"step,t,t_outer,leaves,n,samples,y_delta,y_plus,u,v,w,uu,vv,ww,uv,load_ratio,bulk_plus,sgs,flux_div,"
+              "whole_fluid_volume,div_l1,speed_l1,normal_jump_l1,normal_mean_l1\n";
         file<<std::setprecision(15);
     }
     flow.sampleLoad();
@@ -155,10 +156,12 @@ void run(const Run& r) {
         double outer=a.time*ut/half;
         std::cout<<"step="<<a.step<<" t_outer="<<outer<<" bulk_plus="<<bulk<<" centre="<<profile.back().u
                  <<" load_ratio="<<drag<<" sgs="<<a.subgridLoss<<" max="<<a.maxSpeed
-                 <<" CFL="<<a.courant<<" flux_div="<<a.fluxDivergence<<" failures="<<a.pressure.failures
+                 <<" fluid_cells_volume="<<a.wholeFluidVolume<<" CFL="<<a.courant<<" flux_div="<<a.fluxDivergence<<" failures="<<a.pressure.failures
                  <<" it="<<double(a.pressure.iterations)/a.pressure.calls<<" ms="<<elapsed/a.step<<'\n';
         if(!load.valid || !a.finite || a.pressure.failures || a.fluxDivergence>1e-7 ||
            a.maxSpeed>4 || a.subgridLoss<=0) throw std::runtime_error("invalid channel trajectory");
+        if(std::abs(a.wholeFluidVolume-2*half)>1.e-10)
+            throw std::runtime_error("aligned channel cells do not cover the fluid volume");
         for(int i=0;i<bins;i++) {
             auto m=profile[i];
             int samples=r.report/r.sample;
@@ -170,7 +173,8 @@ void run(const Run& r) {
             if(r.history) file<<a.step<<','<<a.time<<','<<outer<<','<<g.count<<','<<n<<','<<samples
                 <<','<<y<<','<<ret*y<<','<<m.u<<','<<m.v<<','<<m.w
                 <<','<<m.uu<<','<<m.vv<<','<<m.ww<<','<<m.uv<<','<<drag<<','<<bulk
-                <<','<<a.subgridLoss<<','<<a.fluxDivergence<<'\n';
+                <<','<<a.subgridLoss<<','<<a.fluxDivergence<<','<<a.wholeFluidVolume
+                <<','<<a.divergenceL1<<','<<a.speedL1<<','<<a.normalJumpL1<<','<<a.normalMeanL1<<'\n';
         }
         if(r.history) file.flush();
     }

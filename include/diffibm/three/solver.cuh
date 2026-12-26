@@ -66,6 +66,11 @@ struct Report {
     std::uint64_t budgetValid; // no uninitialized padding in device reports
     double maxEddy, maxSpeed, courant, diffusive;
     double solidSlip, bandSlip, finite;
+    // Absolute GLL integrals of the momentum stencil W on cells whose
+    // nodes are all on the fluid side, and faces shared by two such cells.
+    // For nonzero denominators use L*divergenceL1/speedL1 and
+    // normalJumpL1/normalMeanL1 with the physical length L of the case.
+    double wholeFluidVolume, divergenceL1, speedL1, normalJumpL1, normalMeanL1;
 };
 
 // Net force from the fluid on all immersed bodies at unit density.

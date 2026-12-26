@@ -1,0 +1,12 @@
+Before (10 roots)
+Re_tau=182.088 nu=6.864812618e-05 drive=0.01 first_y_plus=9.1044 leaves=24800 mortars=2000 probe_gap=2 cache=1 wall_model=0 profile=0 dt=0.001
+step=2 t_outer=0.0004 bulk_plus=15.7371719 centre=18.30030452 load_ratio=55.31027915 sgs=0.0001846268554 max=1.054245681 fluid_cells_volume=0.475 CFL=0.04662190672 flux_div=6.372964842e-13 failures=0 it=46.6 ms=98.04265
+DiffIBM channel: aligned channel cells do not cover the fluid volume
+After: aligned Morton coordinates. Two steps starting from the initial disturbance. GPU shared, not timing evidence.
+roots=6 step=2 t_outer=0.0004 bulk_plus=15.72081758 centre=18.30030073 load_ratio=458.9970586 sgs=0.0001766605297 max=1.062848377 fluid_cells_volume=0.5 CFL=0.03054173046 flux_div=5.783384832e-13 failures=0 it=44.4 ms=56.817208
+roots=7 step=2 t_outer=0.0004 bulk_plus=15.74238826 centre=18.30029556 load_ratio=249.5872823 sgs=0.0002768408823 max=1.063740854 fluid_cells_volume=0.5 CFL=0.03311863558 flux_div=6.899126253e-13 failures=0 it=31.6 ms=58.442927
+roots=8 step=2 t_outer=0.0004 bulk_plus=15.74676634 centre=18.30030052 load_ratio=143.8651679 sgs=0.0001073548818 max=1.06290691 fluid_cells_volume=0.5 CFL=0.03879752885 flux_div=5.589666821e-13 failures=0 it=34.2 ms=75.1095375
+roots=9 step=2 t_outer=0.0004 bulk_plus=15.70753044 centre=18.1396891 load_ratio=87.23126113 sgs=0.0001775007396 max=1.058666764 fluid_cells_volume=0.5 CFL=0.03988484352 flux_div=6.212962132e-13 failures=0 it=32.6 ms=73.891364
+roots=10 step=2 t_outer=0.0004 bulk_plus=15.7371719 centre=18.30030452 load_ratio=55.31027915 sgs=0.0001846268554 max=1.054245681 fluid_cells_volume=0.5 CFL=0.04662190672 flux_div=6.373114218e-13 failures=0 it=46.6 ms=97.3716985
+roots=11 step=2 t_outer=0.0004 bulk_plus=15.7304789 centre=18.30029986 load_ratio=36.42129807 sgs=0.0002033785134 max=1.061770245 fluid_cells_volume=0.5 CFL=0.04530998364 flux_div=5.487629242e-13 failures=0 it=36.6 ms=95.9454445
+roots=12 step=2 t_outer=0.0004 bulk_plus=15.72457285 centre=18.30030073 load_ratio=27.53592198 sgs=0.0001700516682 max=1.062838722 fluid_cells_volume=0.5 CFL=0.05283800194 flux_div=6.924777097e-13 failures=0 it=56.6 ms=131.495653

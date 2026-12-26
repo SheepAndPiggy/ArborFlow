@@ -48,16 +48,19 @@ template<class T> std::vector<T> fetch(const T* p,int n) {
     gpu::check(cudaMemcpy(data.data(),p,sizeof(T)*n,cudaMemcpyDeviceToHost),"audit output");
     return data;
 }
-double jumpPower(Grid g,const std::vector<Point>& u,const std::vector<Point>& flow,
-                 const std::vector<Stress<double>>& stress,double nu) {
+struct FaceIntegrals { double power=0,jump=0,mean=0; };
+FaceIntegrals faceReference(Grid g,const std::vector<Point>& u,const std::vector<Point>& flow,
+                            const std::vector<Stress<double>>& stress,double nu,
+                            const std::vector<bool>& whole={}) {
     auto faces=fetch(g.faces,6*g.count);
     auto cells=fetch(g.cells,g.count);
-    double power=0;
+    FaceIntegrals result;
     // Independently integrate over each physical piece exactly once.
     for(int c=0;c<g.count;c++) for(int f=0;f<6;f++) {
         const auto& face=faces[6*c+f];
         if(face.piece==4 || (face.piece==-1 && f%2==0)) continue;
         int j=face.neighbor[0];
+        if(!whole.empty() && !(whole[c] && whole[j])) continue;
         double h=cells[c].h;
         for(int t=0;t<9;t++) {
             int k=nodes*c+node(f/2,2*(f%2),t%3,t/3);
@@ -74,11 +77,14 @@ double jumpPower(Grid g,const std::vector<Point>& u,const std::vector<Point>& fl
             double alpha=0.5*sqrt(flow[k][f/2]*flow[k][f/2]+1e-28);
             double penalty=6/h*(nu+0.5*(stress[k].eddy+mu));
             double c=stabilization*sqrt(0.5*(square(other)+square(u[k]))+1e-24);
+            double area=weight(t%3)*weight(t/3)*h*h;
+            result.mean+=area*std::abs(.5*(other[f/2]+u[k][f/2]));
             for(int d=0;d<3;d++) other[d]-=u[k][d];
-            power+=weight(t%3)*weight(t/3)*h*h*((alpha+penalty)*square(other)+c*other[f/2]*other[f/2]);
+            result.jump+=area*std::abs(other[f/2]);
+            result.power+=area*((alpha+penalty)*square(other)+c*other[f/2]*other[f/2]);
         }
     }
-    return power;
+    return result;
 }
 }
 int main() {
@@ -123,6 +129,9 @@ int main() {
         auto rate=result.download();
         auto stress=fetch(momentum.stress(),count);
         long double power=0,sgs=0,visc=0,divLoss=0;
+        long double divL1[2]{},speedL1[2]{},vol[2]{};
+        std::vector<bool> whole(g.count);
+        for(int c=0;c<g.count;c++) whole[c]=(c%5!=0);
         Point mean{};
         for(int k=0;k<count;k++) {
             double a=mass(k%27)*std::pow(cells[k/27].h,3);
@@ -137,17 +146,46 @@ int main() {
                 for(int l=0;l<3;l++)
                     div+=u[k+(l-i)*stride(axis)][axis]*deriv(i,l)/cells[k/27].h;
             }
+            for(int m=0;m<=int(whole[k/27]);m++) {
+                divL1[m]+=a*std::abs(div);
+                speedL1[m]+=a*sqrt(square(u[k]));
+                vol[m]+=a;
+            }
             divLoss+=a*(stabilization/3)*cells[k/27].h*sqrt(square(u[k])+1e-24)*div*div;
             sgs+=2*a*stress[k].eddy*stress[k].strain2;
             visc+=2*a*nu*stress[k].strain2;
         }
-        double faces=jumpPower(g,u,flow,stress,nu);
+        auto all=faceReference(g,u,flow,stress,nu);
+        double faces=all.power;
         double defect=power+faces+sgs+visc+divLoss;
         Monitor<double> monitor;
         auto device=monitor.collect(g,field.data(),field.data(),rt.data(),result.data(),
             momentum.stress(),nullptr,.001,nu,step.data(),0,solver.stats());
         auto stats=fetch(device,1)[0];
         require(stats.budgetValid && stats.finite,"unmasked DG budget must be available");
+        auto verify=[&](const Report& r,FaceIntegrals f,int part) {
+            closeTo(r.wholeFluidVolume,vol[part],1e-12,"whole fluid volume");
+            closeTo(r.divergenceL1,divL1[part],1e-11,"L1 velocity divergence");
+            closeTo(r.speedL1,speedL1[part],1e-12,"L1 velocity norm");
+            closeTo(r.normalJumpL1,f.jump,1e-10,"normal jump");
+            closeTo(r.normalMeanL1,f.mean,1e-10,"mean trace");
+        };
+        verify(stats,all,0);
+        // One excluded node must remove its entire cell and every
+        // incident physical face, including nonconforming pieces.
+        std::vector<Boundary<double>> mask(count);
+        for(int k=0;k<count;k++) {
+            bool valid=whole[k/27] || k%27!=13;
+            mask[k].distance=valid ? .1 : -.1;
+            mask[k].mu0=valid;
+        }
+        gpu::DeviceArray<Boundary<double>> band;
+        band.upload(mask);
+        device=monitor.collect(g,field.data(),field.data(),rt.data(),result.data(),
+            momentum.stress(),band.data(),.001,nu,step.data(),0,solver.stats());
+        auto partial=fetch(device,1)[0];
+        require(!partial.budgetValid && partial.finite,"masked diagnostics");
+        verify(partial,faceReference(g,u,flow,stress,nu,whole),1);
         closeTo((stats.upwindLoss+stats.jumpLoss+stats.normalLoss-faces)/(1+faces),0,1e-11,
                 "GPU surface loss");
         closeTo((stats.gradDivLoss-divLoss)/(1+divLoss),0,1e-11,"GPU grad-div loss");

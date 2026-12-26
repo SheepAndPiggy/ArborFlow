@@ -9,6 +9,7 @@ struct Sums {
     double upwind,jump,gradDiv,normal;
     double minH,maxH,maxEddy,maxSpeed,courant,diffusive;
     double solid,solidArea,slip,band,invalid;
+    double wholeFluidVolume,divergenceL1,speedL1,normalJumpL1,normalMeanL1;
 };
 template<class T> class Monitor {
 public:
@@ -21,6 +22,7 @@ public:
                           double dt,double viscosity,const int* step,int changes,const SolveStats* status);
 private:
     gpu::DeviceArray<Sums> intermediate_;
+    gpu::DeviceArray<std::uint8_t> whole_;
     gpu::DeviceArray<Report> result_{1};
     gpu::DeviceArray<Load> load_{1};
     gpu::DeviceArray<Tangent> partialMomentum_,centered_{1};
