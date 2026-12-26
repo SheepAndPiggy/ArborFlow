@@ -86,7 +86,7 @@ __global__ void periodicBalance(Tree tree, unsigned* words) {
 
 __global__ void importGrid(mesh3d::DeviceMesh3D mesh, Cell* cells, Face* faces,
                            std::uint64_t* codes, std::uint8_t* levels,
-                           std::uint8_t* flags, unsigned* invalid) {
+                           std::uint8_t* flags, unsigned* invalid,int* mortars) {
     unsigned c=blockIdx.x*blockDim.x+threadIdx.x;
     auto tree=mesh.view.tree;
     if(c>=tree.count) return;
@@ -102,7 +102,7 @@ __global__ void importGrid(mesh3d::DeviceMesh3D mesh, Cell* cells, Face* faces,
     constexpr int sides[6]={4,2,1,3,0,5};
     for(int f=0;f<6;f++) {
         int axis=f/2;
-        Face face{{-1,-1,-1,-1},-1};
+        Face face{{-1,-1,-1,-1},-1,-1};
         auto adj=mesh.adjacent(c,sides[f]);
         bool periodic=adj.boundary==mesh3d::Boundary::Domain;
         unsigned first=periodic ? across(tree,u,size,f) : adj.cells[0].cell;
@@ -118,8 +118,19 @@ __global__ void importGrid(mesh3d::DeviceMesh3D mesh, Cell* cells, Face* faces,
                 atomicOr(invalid,8u);
             else face.neighbor[q]=int(id);
         }
+        if(face.piece==4) {
+            face.mortar=atomicAdd(invalid+1,1u);
+            mortars[face.mortar]=6*c+f;
+        }
         faces[6*c+f]=face;
     }
+}
+__global__ void fineMortars(int count,const int* mortars,Face* faces) {
+    int m=blockIdx.x*blockDim.x+threadIdx.x;
+    if(m>=count) return;
+    int f=mortars[m];
+    for(int q=0;q<4;q++)
+        faces[6*faces[f].neighbor[q]+(f%6^1)].mortar=m;
 }
 __global__ void changed(Tree tree, Grid previous, unsigned* result) {
     unsigned c=blockIdx.x*blockDim.x+threadIdx.x;
@@ -134,7 +145,7 @@ void setFrame(Body body, const int* step, double dt, Frame* frame) {
 }
 
 Grid Topology::view() const {
-    return {int(cells_.size()),cells_.data(),faces_.data(),codes_.data(),levels_.data(),flags_.data(),unitLevel_,roots_};
+    return {int(cells_.size()),cells_.data(),faces_.data(),codes_.data(),levels_.data(),flags_.data(),unitLevel_,roots_,mortars_.data(),mortarCount_};
 }
 void Topology::assign(mesh3d::DeviceMesh3D mesh) {
     auto tree=mesh.view.tree;
@@ -156,11 +167,18 @@ void Topology::assign(mesh3d::DeviceMesh3D mesh) {
     codes_.resizeDiscard(tree.count);
     levels_.resizeDiscard(tree.count);
     flags_.resizeDiscard(tree.count);
+    mortars_.resizeDiscard(6*tree.count);
     invalid_.fillBytes(0);
     importGrid<<<blocks(tree.count),threads>>>(mesh,cells_.data(),faces_.data(),codes_.data(),
-                                                levels_.data(),flags_.data(),invalid_.data());
+                                                levels_.data(),flags_.data(),invalid_.data(),mortars_.data());
     gpu::check(cudaGetLastError(),"ArborMesh face import");
-    if(invalid_.download()[0]) throw std::invalid_argument("unbalanced or incomplete octree face");
+    auto status=invalid_.download();
+    if(status[0]) throw std::invalid_argument("unbalanced or incomplete octree face");
+    mortarCount_=int(status[1]);
+    if(mortarCount_) {
+        fineMortars<<<blocks(mortarCount_),threads>>>(mortarCount_,mortars_.data(),faces_.data());
+        gpu::check(cudaGetLastError(),"attach fine mortar IDs");
+    }
 }
 bool Topology::same(Tree tree) {
     if(tree.count!=cells_.size() || tree.grid.unitLevel!=unitLevel_ || tree.grid.rootCount[0]!=roots_) return false;

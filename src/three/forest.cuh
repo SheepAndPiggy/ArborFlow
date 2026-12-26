@@ -15,7 +15,9 @@ private:
     gpu::DeviceArray<Face> faces_;
     gpu::DeviceArray<std::uint64_t> codes_;
     gpu::DeviceArray<std::uint8_t> levels_,flags_;
-    gpu::DeviceArray<unsigned> invalid_{1};
+    gpu::DeviceArray<int> mortars_;
+    int mortarCount_=0;
+    gpu::DeviceArray<unsigned> invalid_{2};
     unsigned unitLevel_=0, roots_=0;
 };
 

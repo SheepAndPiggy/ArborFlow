@@ -68,7 +68,7 @@ struct Cell {
 // Whole=-1, fine-to-coarse quadrant=0..3, split into four neighbors=4.
 struct Face {
     int neighbor[4];
-    int piece;
+    int piece, mortar;
     __host__ __device__ int count() const { return piece==4 ? 4 : 1; }
 };
 struct Grid {
@@ -79,6 +79,8 @@ struct Grid {
     const std::uint8_t* levels;
     const std::uint8_t* flags;
     unsigned unitLevel, roots;
+    const int* mortars; // coarse oriented face IDs
+    int mortarCount;
     __host__ __device__ const Face& face(int c, int f) const { return faces[6*c+f]; }
 };
 } // namespace diffibm::three
