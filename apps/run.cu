@@ -21,11 +21,13 @@ void save(const char* path, const Solver& solver, int n) {
     file.exceptions(std::ios::badbit|std::ios::failbit);
     gpu::DeviceArray<Node> nodes(9*n*n);
     solver.snapshot(nodes.data());
-    file<<"x,y,u,v,du,dv,p_modified,dp_modified,mu0,dmu0\n"<<std::setprecision(17);
+    file<<"x,y,u,v,du,dv,p_modified,dp_modified,mu0,dmu0,shear_valid,wall_shear,dwall_shear,u_projected,v_projected,du_projected,dv_projected\n"<<std::setprecision(17);
     for(auto a:nodes.download())
         file<<a.x<<','<<a.y<<','<<a.velocity.x.v<<','<<a.velocity.y.v<<','
             <<a.velocity.x.d<<','<<a.velocity.y.d<<','<<a.pressure.v<<','
-            <<a.pressure.d<<','<<a.mu0.v<<','<<a.mu0.d<<'\n';
+            <<a.pressure.d<<','<<a.mu0.v<<','<<a.mu0.d<<','
+            <<a.shearValid<<','<<a.wallShear.v<<','<<a.wallShear.d<<','
+            <<a.projected.x.v<<','<<a.projected.y.v<<','<<a.projected.x.d<<','<<a.projected.y.d<<'\n';
     file.close();
 }
 }
@@ -72,9 +74,11 @@ int main(int argc, char** argv) try {
     if(seed!="none") std::cout<<" d_energy_d_"<<seed<<'='<<a.energy.d;
     std::cout
              <<" weak_div="<<a.weakDivergence<<" interior_div="<<a.interiorDivergence
+             <<" stencil_weak_div="<<a.stencilWeakDivergence<<" fluid_div="<<a.fluidInteriorDivergence
              <<" solid_slip="<<a.solidSlip<<" band_slip="<<a.bandSlip
              <<" pcg_max="<<a.maxIterations<<" failures="<<a.failures<<'\n';
     if(a.failures || !std::isfinite(a.energy.v) || !std::isfinite(a.energy.d) ||
+       !std::isfinite(a.stencilWeakDivergence) || !std::isfinite(a.fluidInteriorDivergence) ||
        !std::isfinite(a.interiorDivergence) || !std::isfinite(a.weakDivergence))
         throw std::runtime_error("invalid run, check time step and pressure convergence");
     if(path) save(path,s,c.n);

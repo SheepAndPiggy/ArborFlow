@@ -9,12 +9,20 @@ using BoundaryLauncher=void (*)(const Cell* cells, int count, Motion motion,
                                 Boundary* output);
 
 // Supply the normal pointing into the fluid and a solenoidal wall extension.
-// Signed distance is positive in the fluid and truncated outside the band.
-__device__ inline Boundary moments(Boundary b, Dual d, double eps) {
+// d>0 in fluid. Preserve a ghost layer behind the wall for the DG stencil.
+// The BDIM moments themselves retain their original compact support.
+__device__ inline Boundary moments(Boundary b, Dual d, double eps, Dual depth=0) {
     constexpr double pi=3.14159265358979323846;
     b.mu0=0;
     b.mu1=0;
-    if(d.v<=-eps) { b.distance=-eps; return b; }
+    if(depth.v==0) depth=2*eps;
+    b.extension=0;
+    if(d.v<=-depth.v) { b.distance=-depth; return b; }
+    if(d.v<0) {
+        Dual q=(depth+d)/eps;
+        b.extension=q.v>=1 ? Dual(1) : q*q*(3-2*q);
+    }
+    if(d.v<=-eps) { b.distance=d; return b; }
     if(d.v>=eps) { b.distance=eps; b.mu0=1; return b; }
     b.distance=d;
     Dual q=d/eps, sn=sine(pi*q), cs=cosine(pi*q);

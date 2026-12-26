@@ -1,5 +1,6 @@
 #include <diffibm/solver.cuh>
 #include "pressure.cuh"
+#include "wall.cuh"
 #include <algorithm>
 #include <cmath>
 #include <climits>
@@ -45,13 +46,13 @@ __device__ double eval(Modes m, int i, int j) {
     return m.c+(i-1)*m.x+(j-1)*(m.y+(i-1)*m.xy);
 }
 __global__ void pack(int size, double dt, const Cell* cells, const Boundary* band,
-                     const Velocity* u, const Modes* q, const Modes* dq, Node* out) {
+                     const Velocity* u, const Velocity* projected, const Modes* q, const Modes* dq, Node* out) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=size) return;
     int c=k/9, i=k%3, j=k/3%3;
     Cell cell=cells[c];
     Dual p{eval(q[c],i,j),eval(dq[c],i,j)};
-    out[k]={cell.x+0.5*cell.h*i,cell.y+0.5*cell.h*j,u[k],p*(cell.h/dt),band[k].mu0};
+    out[k]={cell.x+0.5*cell.h*i,cell.y+0.5*cell.h*j,u[k],projected[k],p*(cell.h/dt),band[k].mu0,{},false};
 }
 __global__ void extractValues(int size, const Velocity* u, Vector* v) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
@@ -61,14 +62,16 @@ __global__ void extractValues(int size, const Velocity* u, Vector* v) {
 // finite-difference checks of scalar objectives reproducible.
 __global__ void summarize(int n, const int* steps, double dt, const Cell* cells,
                           const Boundary* band, const Velocity* u, const Vector* v,
-                          const Convergence* pcg, Diagnostics* result) {
-    struct Sums { double energy, derivative, weak, strong, solid, solidArea, slip, area; };
+                          const Vector* physical, const Convergence* pcg, Diagnostics* result) {
+    struct Sums { double energy, derivative, weak, strong, solid, solidArea, slip, area, stencil, fluid, fluidArea; };
     __shared__ Sums sums[threads];
     Sums a{};
     for(int c=threadIdx.x;c<n;c+=threads) {
         auto cell=cells[c];
         auto b=transpose(cell,c,v);
         a.weak+=b.c*b.c+3*(b.x*b.x+b.y*b.y)+9*b.xy*b.xy;
+        auto p=transpose(cell,c,physical);
+        a.stencil+=p.c*p.c+3*(p.x*p.x+p.y*p.y)+9*p.xy*p.xy;
         for(int l=0;l<9;l++) {
             int k=c*9+l, i=l%3, j=l/3;
             double w=weight(i)*weight(j);
@@ -83,10 +86,16 @@ __global__ void summarize(int n, const int* steps, double dt, const Cell* cells,
             double fraction=w*band[k].mu0.v*(1-band[k].mu0.v);
             a.slip+=fraction*slip;
             a.area+=fraction;
-            double div=0;
+            double div=0, local=0;
             constexpr double d[3][3]={{-3,4,-1},{-1,0,1},{1,-4,3}};
-            for(int r=0;r<3;r++)
+            for(int r=0;r<3;r++) {
                 div+=d[i][r]*v[9*c+3*j+r].x+d[j][r]*v[9*c+3*r+i].y;
+                local+=d[i][r]*physical[9*c+3*j+r].x+d[j][r]*physical[9*c+3*r+i].y;
+            }
+            if(band[k].distance.v>=0) {
+                a.fluid+=w*local*local;
+                a.fluidArea+=w;
+            }
             a.strong+=w*div*div;
         }
     }
@@ -100,6 +109,7 @@ __global__ void summarize(int n, const int* steps, double dt, const Cell* cells,
             a.weak+=b.weak; a.strong+=b.strong;
             a.solid+=b.solid; a.solidArea+=b.solidArea;
             a.slip+=b.slip; a.area+=b.area;
+            a.stencil+=b.stencil; a.fluid+=b.fluid; a.fluidArea+=b.fluidArea;
             sums[i]=a;
         }
         __syncthreads();
@@ -108,7 +118,8 @@ __global__ void summarize(int n, const int* steps, double dt, const Cell* cells,
     if(i==0) *result={*steps,pcg->maxIterations,pcg->failures,*steps*dt,
                       {a.energy/n,a.derivative/n},sqrt(a.weak),sqrt(a.strong),
                       a.solidArea>0 ? sqrt(a.solid/a.solidArea) : 0.,
-                      a.area>0 ? sqrt(a.slip/a.area) : 0.};
+                      a.area>0 ? sqrt(a.slip/a.area) : 0.,
+                      sqrt(a.stencil),a.fluidArea>0 ? sqrt(a.fluid*n/a.fluidArea) : 0.};
 }
 }
 struct Solver::Impl {
@@ -116,21 +127,27 @@ struct Solver::Impl {
     int count;
     bool tangent;
     BoundaryLauncher geometry;
+    gpu::DeviceArray<int> inverse;
     gpu::DeviceArray<Cell> grid;
     gpu::DeviceArray<int> step;
     gpu::DeviceArray<Boundary> band;
     gpu::DeviceArray<Velocity> u, freeFlow, predictor, corrector;
+    gpu::DeviceArray<Velocity> physical;
     Projection projection;
     int scheduled=0;
-    Impl(Config config, BoundaryLauncher custom)
-        : cfg(config), count(cfg.n*cfg.n), tangent(custom || seeded(cfg)),
-          geometry(custom ? custom : measure), grid(makeGrid(cfg.n)),
+    Impl(Config config, BoundaryLauncher custom, InitialLauncher initial)
+        : cfg(config), count(cfg.n*cfg.n), tangent(custom || initial || seeded(cfg)),
+          geometry(custom ? custom : measure), grid(makeGrid(cfg.n,&inverse)),
           step(1), band(count*9), u(count*9), freeFlow(count*9), predictor(count*9),
-          corrector(count*9), projection(count) {
+          corrector(count*9),
+          physical(cfg.wallReconstruction && (custom || cfg.motion.radius.v>0) ? count*9 : 0),
+          projection(count) {
         step.fillBytes(0);
-        initialField<<<blocks(9*count),threads>>>(cfg,grid.data(),freeFlow.data());
+        if(initial) initial(cfg,grid.data(),freeFlow.data());
+        else initialField<<<blocks(9*count),threads>>>(cfg,grid.data(),freeFlow.data());
         prepare();
         constrain(u.data());
+        recover(u.data());
     }
     void prepare() {
         geometry(grid.data(),count,cfg.motion,cfg.epsilonCells,step.data(),cfg.dt,band.data());
@@ -140,22 +157,28 @@ struct Solver::Impl {
         immerse(grid.data(),count,band.data(),freeFlow.data(),dst);
         projection.project(grid.data(),dst,cfg.maxIterations,cfg.tolerance,tangent);
     }
+    const Velocity* recover(const Velocity* projected) {
+        if(physical.empty()) return projected;
+        reconstruct(grid.data(),inverse.data(),cfg.n,cfg.epsilonCells,band.data(),projected,physical.data());
+        return physical.data();
+    }
     void advance() {
         tick<<<1,1>>>(step.data());
         if(geometry!=measure || cfg.motion.radius.v>0) prepare();
-        predict(grid.data(),count,u.data(),u.data(),cfg.viscosity,cfg.dt,freeFlow.data());
+        predict(grid.data(),count,u.data(),physical.empty() ? u.data() : physical.data(),cfg.viscosity,cfg.dt,freeFlow.data());
         constrain(predictor.data());
-        predict(grid.data(),count,u.data(),predictor.data(),cfg.viscosity,cfg.dt,freeFlow.data());
+        predict(grid.data(),count,u.data(),recover(predictor.data()),cfg.viscosity,cfg.dt,freeFlow.data());
         constrain(corrector.data());
         average<<<blocks(9*count),threads>>>(9*count,predictor.data(),corrector.data(),u.data());
         gpu::check(cudaGetLastError(),"Heun step");
+        recover(u.data());
     }
 };
 
-Solver::Solver(Config config, BoundaryLauncher custom) {
+Solver::Solver(Config config, BoundaryLauncher custom, InitialLauncher initial) {
     validate(config,custom!=nullptr);
     if(!config.maxIterations) config.maxIterations=std::max(320,10*config.n);
-    impl_=std::make_unique<Impl>(config,custom);
+    impl_=std::make_unique<Impl>(config,custom,initial);
 }
 Solver::~Solver()=default;
 void Solver::advance(int steps) {
@@ -163,23 +186,30 @@ void Solver::advance(int steps) {
     for(int i=0;i<steps;i++) impl_->advance();
     impl_->scheduled+=steps;
 }
-const Velocity* Solver::velocity() const { return impl_->u.data(); }
+const Velocity* Solver::velocity() const {
+    return impl_->physical.empty() ? projected() : impl_->physical.data();
+}
+const Velocity* Solver::projected() const { return impl_->u.data(); }
 const Cell* Solver::cells() const { return impl_->grid.data(); }
 const Boundary* Solver::boundary() const { return impl_->band.data(); }
 Diagnostics Solver::diagnostics() const {
     const auto& s=*impl_;
     gpu::DeviceArray<Diagnostics> output(1);
     gpu::DeviceArray<Vector> values(9*s.count);
-    extractValues<<<blocks(9*s.count),threads>>>(9*s.count,velocity(),values.data());
-    summarize<<<1,threads>>>(s.count,s.step.data(),s.cfg.dt,cells(),boundary(),velocity(),
-                             values.data(),s.projection.status(),output.data());
+    extractValues<<<blocks(9*s.count),threads>>>(9*s.count,projected(),values.data());
+    gpu::DeviceArray<Vector> stencil(9*s.count);
+    extractValues<<<blocks(9*s.count),threads>>>(9*s.count,velocity(),stencil.data());
+    summarize<<<1,threads>>>(s.count,s.step.data(),s.cfg.dt,cells(),boundary(),projected(),
+                             values.data(),stencil.data(),s.projection.status(),output.data());
     gpu::check(cudaGetLastError(),"diagnostics");
     return output.download()[0];
 }
 void Solver::snapshot(Node* deviceOutput) const {
     const auto& s=*impl_;
-    pack<<<blocks(9*s.count),threads>>>(9*s.count,s.cfg.dt,cells(),boundary(),velocity(),
+    pack<<<blocks(9*s.count),threads>>>(9*s.count,s.cfg.dt,cells(),boundary(),velocity(),projected(),
         s.projection.pressure(),s.projection.tangentPressure(),deviceOutput);
     gpu::check(cudaGetLastError(),"snapshot");
+    recoverShear(s.inverse.data(),s.cfg.n,s.cfg.epsilonCells,s.cfg.viscosity,
+                 boundary(),projected(),deviceOutput);
 }
 } // namespace diffibm

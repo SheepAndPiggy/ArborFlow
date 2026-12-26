@@ -28,7 +28,7 @@ int main() {
             auto b=values[9*k+j];
             double x=c.x+0.5*c.h*(j%3), y=c.y+0.5*c.h*(j/3);
             double d=std::hypot(x-std::round(x),y-std::round(y))-m.radius.v;
-            closeTo(b.distance.v,std::clamp(d,-c.h,c.h),2e-14,"circle distance");
+            closeTo(b.distance.v,std::clamp(d,-2*c.h,c.h),2e-14,"circle distance");
             if(std::abs(d)<1e-14) {
                 closeTo(b.mu0.v,0.5,1e-13,"zeroth moment");
                 closeTo(b.mu1.v,c.h*(0.25-1/(pi*pi)),1e-14,"first moment");

@@ -40,7 +40,8 @@ struct Cell {
     int neighbor[4]; // x-, x+, y-, y+
 };
 struct Boundary {
-    Dual distance, mu0, mu1;
+    Dual distance, mu0, mu1, extension;
     Velocity normal, wall, wallNormalDerivative;
+    Dual wallStrain; // t . (grad V + grad V^T) n, t = (-n.y,n.x)
 };
 } // namespace diffibm

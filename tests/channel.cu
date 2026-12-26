@@ -25,6 +25,74 @@ void channel(const Cell* cells, int count, Motion motion, double width,
     slab<<<(9*count+127)/128,128>>>(cells,9*count,motion.speed,width,step,dt,out);
     gpu::check(cudaGetLastError(),"moving planar channel");
 }
+
+// Move the lower wall to five different fractional cell positions. Evaluate
+// the first fluid-side Q2 trace and its raw derivative independently of
+// the three-probe wall stress. Exact stress uses t=(-ny,nx).
+void offsets(bool corrected) {
+    constexpr int n=128;
+    constexpr double time=0.0625;
+    double slip=0, gradient=0, stress=0, peak=0, rms=0;
+    for(int phase=0;phase<5;phase++) {
+        Config c;
+        c.n=n;
+        c.dt=0.000125;
+        c.maxIterations=4;
+        c.initial=Initial::Shear;
+        c.wallReconstruction=corrected;
+        c.motion.speed=c.background.y=(2+phase*0.2)/(n*time);
+        Solver solver(c,channel);
+        solver.advance(500);
+        auto diag=solver.diagnostics();
+        require(!diag.failures && diag.weakDivergence<1e-9,"offset projection");
+        gpu::DeviceArray<Node> device(9*n*n);
+        solver.snapshot(device.data());
+        auto nodes=device.download();
+        double k=2*std::acos(-1.), decay=exp(-k*k*c.viscosity.v*time);
+        double slope=k*decay;
+        double wall=time*c.background.y;
+        int faces=0, probes=0, points=0;
+        double err=0, tau=0;
+        // The exact profile is x-independent, so every x trace is equivalent.
+        for(int cell=0;cell<n*n;cell++) {
+            const Node* p=nodes.data()+9*cell;
+            double d=p[0].y-wall;
+            double a=p[0].velocity.x.v, b=p[3].velocity.x.v, e=p[6].velocity.x.v;
+            double r=-n*d;
+            if(r>=0 && r<1) {
+                double u=a*(1-r)*(1-2*r)+4*b*r*(1-r)+e*r*(2*r-1);
+                double g=n*((4*r-3)*a+(4-8*r)*b+(4*r-1)*e);
+                slip+=u*u/n;
+                gradient+=std::pow(g/slope-1,2)/n;
+                faces++;
+            }
+            for(int j=0;j<3;j++) {
+                auto& sample=p[3*j];
+                if(std::abs(sample.y-wall)>=1./n) continue;
+                require(sample.shearValid,"invalid wall sample");
+                double rel=std::abs(sample.wallShear.v/(-c.viscosity.v*slope)-1);
+                tau+=rel*rel;
+                peak=std::max(peak,rel);
+                probes++;
+            }
+            for(int j=0;j<40;j++) {
+                double s=(j+0.5)/40, y=d+s/n;
+                if(y<0 || y>0.5) continue;
+                double u=a*(1-s)*(1-2*s)+4*b*s*(1-s)+e*s*(2*s-1);
+                err+=std::pow(u-sin(k*y)*decay,2);
+                points++;
+            }
+        }
+        require(faces==n && probes>0 && points>0,"wall sampling coverage");
+        rms+=err/points;
+        stress+=tau/probes;
+    }
+    std::cout<<"offsets n="<<n<<" corrected="<<corrected<<" slip="<<sqrt(slip/5)
+             <<" raw_gradient_rel="<<sqrt(gradient/5)<<" stress_rel="<<sqrt(stress/5)
+             <<" peak_stress_rel="<<peak<<" full_RMS="<<sqrt(rms/5)<<'\n';
+    if(corrected) require(sqrt(slip/5)<1e-4 && sqrt(gradient/5)<0.025
+                          && peak<0.01 && sqrt(rms/5)<2e-4,"moving wall accuracy");
+}
 }
 int main() {
     std::cout<<std::unitbuf<<std::setprecision(10);
@@ -105,6 +173,8 @@ int main() {
         previousCore=core;
         previousTangent=coreGrad;
     }
-    require(previousTotal<1e-3 && previousCore<1e-6 && previousBand<5e-3,
+    require(previousTotal<2e-4 && previousCore<1e-6 && previousBand<8e-4,
             "fine-grid channel error");
+    offsets(false);
+    offsets(true);
 }

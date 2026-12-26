@@ -22,7 +22,7 @@ __global__ void connect(quadtree::DeviceView tree, int n, const int* inverse, Ce
                inverse[i+n*((j+n-1)%n)],inverse[i+n*((j+1)%n)]}};
 }
 }
-gpu::DeviceArray<Cell> makeGrid(int n) {
+gpu::DeviceArray<Cell> makeGrid(int n, gpu::DeviceArray<int>* map) {
     if(n<3 || n>15000) throw std::invalid_argument("invalid grid resolution");
     double base=std::nextafter(1.0/n,0.0);
     quadtree::QuadTreeData tree({{0,0},{1,1}},{base,base});
@@ -32,6 +32,7 @@ gpu::DeviceArray<Cell> makeGrid(int n) {
     indexRoots<<<blocks(n*n),threads>>>(tree.deviceView(),n,inverse.data());
     connect<<<blocks(n*n),threads>>>(tree.deviceView(),n,inverse.data(),cells.data());
     gpu::check(cudaGetLastError(),"periodic mesh");
+    if(map) map->swap(inverse);
     return cells;
 }
 } // namespace diffibm

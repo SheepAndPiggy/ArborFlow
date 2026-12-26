@@ -15,6 +15,7 @@ Result simulate(Config c, int steps) {
     auto d=solver.diagnostics();
     std::cout<<"n="<<c.n<<" steps="<<steps<<" energy="<<d.energy.v<<" dE="<<d.energy.d
              <<" weak="<<d.weakDivergence<<" internal="<<d.interiorDivergence
+             <<" stencil_weak="<<d.stencilWeakDivergence<<" fluid_div="<<d.fluidInteriorDivergence
              <<" solid="<<d.solidSlip<<" band="<<d.bandSlip<<" pcg="<<d.maxIterations
              <<" fails="<<d.failures<<'\n';
     require(d.steps==steps && !d.failures && d.weakDivergence<1e-7,"step or projection failed");
@@ -37,7 +38,7 @@ void derivative(Config c, int steps, bool speed) {
         auto a=perturb(-h), b=perturb(h);
         double fd=(b.d.energy.v-a.d.energy.v)/(2*h);
         double rel=std::abs(fd/ref.d.energy.d-1);
-        double diff=0, scale=0, pdiff=0, pscale=0;
+        double diff=0, scale=0, pdiff=0, pscale=0, sdiff=0, sscale=0;
         for(size_t i=0;i<ref.nodes.size();i++) {
             auto u=a.nodes[i], v=b.nodes[i], w=ref.nodes[i];
             auto square=[](double x){return x*x;};
@@ -46,10 +47,16 @@ void derivative(Config c, int steps, bool speed) {
             scale+=square(w.velocity.x.d)+square(w.velocity.y.d);
             pdiff+=square((v.pressure.v-u.pressure.v)/(2*h)-w.pressure.d);
             pscale+=square(w.pressure.d);
+            if(u.shearValid && v.shearValid && w.shearValid) {
+                sdiff+=square((v.wallShear.v-u.wallShear.v)/(2*h)-w.wallShear.d);
+                sscale+=square(w.wallShear.d);
+            }
         }
         std::cout<<(speed ? "speed" : "stretch")<<" h="<<h<<" FD="<<fd<<" energy_rel="<<rel
-                 <<" velocity_rel="<<sqrt(diff/scale)<<" pressure_rel="<<sqrt(pdiff/pscale)<<'\n';
-        if(h<5e-5) require(rel<1e-4 && sqrt(diff/scale)<1e-4 && sqrt(pdiff/pscale)<1e-4,
+                 <<" velocity_rel="<<sqrt(diff/scale)<<" pressure_rel="<<sqrt(pdiff/pscale)
+                 <<" shear_rel="<<sqrt(sdiff/sscale)<<'\n';
+        if(h<5e-5) require(rel<1e-4 && sqrt(diff/scale)<1e-4 && sqrt(pdiff/pscale)<1e-4
+                          && sqrt(sdiff/sscale)<1e-4,
                           "directional derivative mismatch");
     }
 }
