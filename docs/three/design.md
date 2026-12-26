@@ -145,3 +145,16 @@ GPU 根据参考顶点、枢轴和时间产生变形后的绝对顶点。位姿�
 `--history FILE.csv` 输出报告时刻的数值，`--vtu FINAL.vtu` 单独输出最终帧。VTU 使用 [VTK XML UnstructuredGrid 的 appended raw 格式](https://docs.vtk.org/en/latest/vtk_file_formats/vtkxml_file_format.html)，小端、UInt64 块长度、无压缩。每个叶独立对应一个 VTK_TRIQUADRATIC_HEXAHEDRON（29），27 个独立点。邻居即使位置相同也不能焊接节点，否则 DG 跳跃会丢失。GPU 分块完成重排、Q1 压力求值、速度导数和 Q=−tr((∇W)²)/2 计算，主机分块接收并顺序写文件。涡量与 Q 用单元内部多项式导数，不含跳跃提升。在 mu0<0.5 的固体侧包含虚拟值，物理解读需遮罩。refinement_cut 表示加密三角片而非物面解析相交标志。只有 shear_valid=1 时 wall_foot 和 wall_shear 有意义。band_distance 是核带距离数据，带外可截断。p_modified 是末次压力冲量除以 Δt，未执行真实物理压力恢复。
 
 `pvpython tests/verify_vtu.py output/wing.vtu output/wing.csv` 用 VTK 自己的参数坐标校验全部单元节点与容积，按独立读取的质量积分复核报告。当前机器的系统 Python 模块 vtk 9.2.20220823 读取其官方写出的未压缩 appended raw VTU 也报 XML token 错误。ParaView 自带的 pvpython 可正确回读，结果见 [VTK 核对记录](data/vtu-audit.txt)。
+
+## 相切单元与性能边界
+
+初始代理球体与网格恰好相切时，24 根 L2 先生成 16568 叶，重复同一姿态后为 16624 叶。独立检查发现 8 个细单元在同一个闭合面上相交，而父单元的分离轴测试因中心及半宽的末位舍入拒绝了接触。仅将单位盒内的解析加密代理半轴保守地向外扩 32 个机器精度，连续物面和三角输入不变。现 12、24、48 根的同姿态重复测试及复位计时通过。相切点处的早期布局规模只适用于当时版本，后续对照必须保持网格一致。该修复不修改生成器本身的通用几何谓词。
+
+性能入口 bench_3d_flow 的参数依次为 body、wing 或 tgv，每方向根数，最大层级，是否求导，计时步数，翼型时还需给出 VTU 路径。dt=0.0004，热身三步，每轮从初始状态重置再热身，重复五轮。报告墙钟含同步和动态拓扑的控制开销，事件包围同一批步骤。计时之外独立核对状态。尖峰分析可用以下命令，Nsight 只采集第一轮的推进，不包含初始化和报告。
+
+```bash
+nsys profile --sample=none --cpuctxsw=none --trace=cuda --capture-range=cudaProfilerApi --capture-range-end=stop --export=sqlite -o build/body-profile build/bench_3d_flow body 8 4 0 16
+python3 tools/profile_sqlite.py build/body-profile.sqlite
+```
+
+[首轮跟踪](data/nsys-initial.txt)的三组参数分别为 body 8 4 0 16、wing 8 5 0 5、tgv 48 2 0 4。API 墙钟中的阻塞复制会等待前面的 GPU 工作，不能再与 kernel 时间相加。mesh_other 包括设备端前缀和和其他未归类 kernel。

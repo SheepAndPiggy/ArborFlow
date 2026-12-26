@@ -3,6 +3,7 @@
 #include <Refit.cuh>
 #include <algorithm>
 #include <cmath>
+#include <cfloat>
 #include <limits>
 
 namespace diffibm::three {
@@ -39,6 +40,10 @@ __global__ void surfaceFrame(int n, int div, const Frame* state, surface::Triang
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=n) return;
     auto center=value(state->center), axes=value(state->axes);
+    // A closed surface tangent to a non-dyadic face can otherwise be
+    // rejected by the parent's SAT while its child accepts it. Enlarge
+    // ONLY the refinement proxy by a roundoff guard in the unit box.
+    for(int a=0;a<3;a++) axes[a]+=32*DBL_EPSILON;
     int patch=k/(2*div*div), face=patch%6, axis=face/2, image=patch/6;
     // Nearest periodic image in each direction, including crossed seams.
     for(int d=0;d<3;d++) if(image&(1<<d)) center[d]+=center[d]<0.5 ? 1 : -1;

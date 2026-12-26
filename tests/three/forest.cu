@@ -144,6 +144,19 @@ int main() {
     checkTransfer(old.view(),next.view());
     checkTransfer(next.view(),old.view());
 
+    // Exact tangencies at 3/8 and 1/2 triggered additional splits on
+    // repeat calls at non-power-of-two resolutions.
+    step.fillBytes(0);
+    setFrame({},step.data(),1.,frame.data());
+    for(int n:{12,24,48}) {
+        Forest repeated({n,2,2});
+        repeated.update(frame.data());
+        old.assign(repeated.mesh());
+        repeated.update(frame.data());
+        require(old.same(repeated.leaves()),"identical frame changed the octree");
+        std::cout<<"repeat roots="<<n<<" leaves="<<old.view().count<<'\n';
+    }
+
     // Consume the upstream public motion API itself and verify that a
     // second call, which invalidates the borrowed view, preserves our copy.
     octree::MotionGrid3D cfg{{{0,0,0},{1,1,1}}, {.125,.125,.125},{.01,.01,.01},

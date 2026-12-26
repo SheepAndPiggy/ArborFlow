@@ -1,4 +1,4 @@
-#include <diffibm/three/solver.cuh>
+#include "periodic.cuh"
 #include <DeviceArray.hpp>
 #include <StlReader.hpp>
 #include <VtuReader.hpp>
@@ -9,13 +9,13 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <numbers>
 #include <string_view>
 
 namespace {
 using namespace diffibm::three;
 using Clock=std::chrono::steady_clock;
-constexpr double wave=2*std::numbers::pi;
+using benchmark_case::wave;
+using benchmark_case::periodic;
 
 template<class T> T number(std::string_view text) {
     T v;
@@ -25,21 +25,6 @@ template<class T> T number(std::string_view text) {
     return v;
 }
 
-template<class T,bool tgv>
-__global__ void periodicField(Grid g,Vec<T>* u) {
-    int k=blockIdx.x*blockDim.x+threadIdx.x;
-    if(k>=27*g.count) return;
-    auto p=g.cells[k/27].node(k%27)*wave;
-    if constexpr(tgv) {
-        u[k]={sin(p.x)*cos(p.y)*cos(p.z),-cos(p.x)*sin(p.y)*cos(p.z),0.};
-    } else {
-        u[k]={.5*(sin(p.z)+cos(p.y)),.5*(sin(p.x)+cos(p.z)),.5*(sin(p.y)+cos(p.x))};
-    }
-}
-template<class T,bool tgv>
-void periodic(Grid g,const Options&,Vec<T>* u) {
-    periodicField<T,tgv><<<(27*g.count+127)/128,128>>>(g,u);
-}
 struct Run {
     Options cfg;
     std::string_view problem="body",seed="none";
