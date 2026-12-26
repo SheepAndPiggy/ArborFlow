@@ -1,6 +1,6 @@
 # 三维验证摘要
 
-[编译与算例](../../README.md) · [方程、离散、依据](design.md) · [流体侧壁压](pressure.md) · [湍流通道](channel.md) · [控制实验](control.md) · [原始数据](data/)
+[编译与算例](../../README.md) · [方程、离散、依据](design.md) · [流体侧壁压](pressure.md) · [湍流通道](channel.md) · [控制实验](control.md) · [验证数据索引](data/README.md)
 
 DiffIBM 以相邻 MeshRefineCUDA 的三维 IBM 八叉树为主网格。叶内用 Q2 间断 Galerkin 有限元求速度，Q1 求压力冲量。粗细面用质量相容的子面算子，细化与合并分别做插值和守恒 L² 投影。动体用 BDIM 的零阶与一阶核矩、变系数压力投影和流体侧延拓。默认开启 WALE。以下数据来自单卡 FP64 计算。
 
