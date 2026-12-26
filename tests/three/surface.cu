@@ -1,0 +1,112 @@
+#include "three/surface.cuh"
+#include "check.hpp"
+#include <algorithm>
+#include <iomanip>
+using namespace diffibm::three;
+namespace {
+constexpr Point origin{.418,.524,.472},half{.135,.093,.119};
+mesh::Geometry box() {
+    mesh::Geometry g;
+    for(int i=0;i<8;i++)
+        g.positions.push_back({origin.x+(i&1 ? half.x : -half.x),
+                               origin.y+(i&2 ? half.y : -half.y),
+                               origin.z+(i&4 ? half.z : -half.z)});
+    for(int a=0;a<3;a++) for(int s=0;s<2;s++) {
+        unsigned i=s<<a,j=1u<<tangential(a,0),k=1u<<tangential(a,1);
+        if(s==(a==1)) std::swap(j,k);
+        g.triangles.push_back({i,i+j,i+j+k});
+        g.triangles.push_back({i,i+j+k,i+k});
+    }
+    return g;
+}
+double exact(Point x,const Body& b,double t,double delta) {
+    const double w=2*pi*b.frequency;
+    double co=cos(b.spin.v*t),si=sin(b.spin.v*t);
+    double a=exp((b.stretch.v+delta)*sin(w*t));
+    double dx=x.x-origin.x-b.speed.v*t,dy=x.y-origin.y-b.heave.v*sin(w*t);
+    double u=std::abs(co*dx+si*dy)-a*half.x;
+    double v=std::abs(co*dy-si*dx)-half.y/a;
+    double z=std::abs(x.z-origin.z)-half.z;
+    return std::hypot(std::max(u,0.),std::max(v,0.),std::max(z,0.))+std::min(std::max({u,v,z}),0.);
+}
+}
+int main() {
+    std::cout<<std::setprecision(12)<<std::unitbuf;
+    Options cfg;
+    cfg.body.origin=origin;
+    cfg.body.stretch={0.21,1.};
+    cfg.body.spin=1.37;
+    cfg.dt=.001;
+    auto wall=box();
+    MovingSurface generator(cfg,wall);
+    gpu::DeviceArray<Frame> frame(1);
+    gpu::DeviceArray<int> step(1);
+    Topology mesh;
+    for(int i:{0,100,300}) {
+        step.upload(&i,1);
+        setFrame(cfg.body,step.data(),cfg.dt,frame.data());
+        generator.pose(frame.data(),true);
+        auto view=generator.mesh();
+        if(i) require(!mesh.same(view.view.tree),"expected vertex-driven adaptivity");
+        mesh.assign(view);
+        auto grid=mesh.view();
+        constexpr double eps=1./32;
+        gpu::DeviceArray<Boundary<diffibm::Dual>> data(27*grid.count);
+        generator.measure(grid,frame.data(),eps,data.data());
+        std::vector<Cell> cells(grid.count);
+        gpu::check(cudaMemcpy(cells.data(),grid.cells,grid.count*sizeof(Cell),cudaMemcpyDeviceToHost),"check cells");
+        auto values=data.download();
+        double worst=0,worstTangent=0,normalError=0;
+        int band=0;
+        for(int k=0;k<grid.count*27;k++) {
+            auto x=cells[k/27].node(k%27);
+            auto b=values[k];
+            double time=i*cfg.dt;
+            double d=exact(x,cfg.body,time,0);
+            double s=std::clamp(d/eps,-1.,1.);
+            double mask=0.5*(1+s+sin(pi*s)/pi);
+            closeTo(b.mu0.v,mask,1e-11,"triangle SDF sign or distance");
+            if(std::abs(d)>=eps) continue;
+            band++;
+            double fd=(exact(x,cfg.body,time,1e-6)-exact(x,cfg.body,time,-1e-6))/2e-6;
+            double normal=0;
+            for(int a=0;a<3;a++) normal+=b.normal[a].v*b.normal[a].v;
+            normalError=std::max(normalError,std::abs(normal-1));
+            worst=std::max(worst,std::abs(b.distance.v-d));
+            worstTangent=std::max(worstTangent,std::abs(b.distance.d-fd));
+        }
+        std::cout<<"vertices="<<generator.vertexCount()<<" step="<<i<<" leaves="<<grid.count
+                 <<" mortars="<<grid.mortarCount<<" band="<<band<<" shape_max="<<worst
+                 <<" tangent_max="<<worstTangent<<" normal_max="<<normalError<<'\n';
+        require(worst<1e-11 && worstTangent<1e-7 && normalError<1e-10 && band>300,"surface accuracy");
+    }
+    for(int bad=0;bad<2;bad++) {
+        auto broken=wall;
+        if(bad) for(auto& t:broken.triangles) std::swap(t.v0,t.v1);
+        else broken.triangles.pop_back();
+        bool failed=false;
+        try { MovingSurface invalid(cfg,broken); }
+        catch(const std::invalid_argument&) { failed=true; }
+        require(failed,"invalid surface accepted");
+    }
+    DifferentiableFlow solver(cfg,wall);
+    solver.advance(24);
+    auto r=solver.report();
+    std::cout<<"steps="<<r.step<<" changes="<<r.changes<<" energy="<<r.energy.v<<" dE="<<r.energy.d
+             <<" weak="<<r.weakDivergence<<" fails="<<r.pressure.failures<<'\n';
+    require(r.finite && r.changes>0 && !r.pressure.failures && r.weakDivergence<1e-7 &&
+            std::abs(r.energy.d)>1e-9,"deformed surface solve");
+    auto energy=[&](double delta) {
+        Options o=cfg;
+        o.body.stretch={cfg.body.stretch.v+delta,0};
+        Flow perturbed(o,wall);
+        perturbed.advance(24);
+        auto a=perturbed.report();
+        require(a.finite && a.leaves==r.leaves && a.changes==r.changes &&
+                !a.pressure.failures,"vertex perturbation mesh changed");
+        return a.energy.v;
+    };
+    double fd=(energy(1e-6)-energy(-1e-6))/2e-6;
+    std::cout<<"surface FD="<<fd<<" relative="<<std::abs(fd/r.energy.d-1)<<'\n';
+    require(std::abs(fd/r.energy.d-1)<1e-4,"vertex-driven trajectory derivative");
+}

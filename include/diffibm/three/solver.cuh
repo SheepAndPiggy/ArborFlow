@@ -2,6 +2,7 @@
 #include "boundary.cuh"
 #include <memory>
 
+namespace mesh { struct Geometry; }
 namespace mesh3d { struct DeviceMesh3D; }
 
 namespace diffibm::three {
@@ -51,6 +52,9 @@ public:
     Solver(Options options,InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr);
     Solver(Options options,const mesh3d::DeviceMesh3D& mesh,
            InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr);
+    // Closed, oriented reference in world coordinates. The motion is
+    // relative to options.body.origin. The mesh must stay inside the box.
+    Solver(Options options,const mesh::Geometry& wall,InitialLauncher<T> initial=nullptr);
     ~Solver();
     void advance(int steps);
     void reset();

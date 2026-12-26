@@ -1,4 +1,5 @@
 #include "ibm.cuh"
+#include "kinematics.cuh"
 #include "mortar.cuh"
 
 namespace diffibm::three {
@@ -30,16 +31,6 @@ __device__ Tangent foot(Tangent p,Tangent a,double lo,double hi) {
     return y;
 }
 
-__device__ Tangent rotate(Tangent u,Dual c,Dual s) {
-    return {c*u.x-s*u.y,s*u.x+c*u.y,u.z};
-}
-__device__ Tangent stretch(Tangent u,const Frame& frame) {
-    auto p=rotate(u,frame.cosine,-frame.sine);
-    return rotate({p.x,-p.y,0},frame.cosine,frame.sine)*frame.rate;
-}
-__device__ Tangent spin(Tangent u,const Frame& frame) {
-    return {-frame.spin*u.y,frame.spin*u.x,0};
-}
 template<class T>
 __device__ Boundary<T> ellipsoid(Point point,const Frame& frame,double eps) {
     Boundary<T> b{};

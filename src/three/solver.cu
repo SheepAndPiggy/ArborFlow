@@ -4,6 +4,7 @@
 #include "projection.cuh"
 #include "report.cuh"
 #include "transfer.cuh"
+#include "surface.cuh"
 #include <climits>
 #include <cmath>
 #include <type_traits>
@@ -60,6 +61,7 @@ template<class T> struct Solver<T>::Impl {
     int resolution,scheduled=0,changes=0;
     double epsilon;
     std::unique_ptr<Forest> forest;
+    std::unique_ptr<MovingSurface> surface;
     Topology current,next;
     gpu::DeviceArray<Sources> sources;
     gpu::DeviceArray<int> step{1};
@@ -73,14 +75,18 @@ template<class T> struct Solver<T>::Impl {
     Monitor<T> monitor;
 
     Impl(Options o,InitialLauncher<T> init,BoundaryLauncher<T> boundary,
-         const mesh3d::DeviceMesh3D* external)
+         const mesh3d::DeviceMesh3D* external,const mesh::Geometry* triangles=nullptr)
         : cfg(o),initial(init),custom(boundary),projection(o.pressure) {
-        validate(cfg,custom,external);
+        validate(cfg,custom || triangles,external || triangles);
         resolution=o.grid.roots<<(o.grid.level-1);
         epsilon=o.epsilonCells/resolution;
         if(external) {
             checkMesh(*external);
             current.assign(*external);
+        } else if(triangles) {
+            if(!(cfg.body.radius.v>0) || cfg.body.radius.d!=0)
+                throw std::invalid_argument("a reference surface uses its own size, use a stretch or motion seed");
+            surface=std::make_unique<MovingSurface>(cfg,*triangles);
         } else forest=std::make_unique<Forest>(cfg.grid);
         reset();
     }
@@ -112,7 +118,8 @@ template<class T> struct Solver<T>::Impl {
         if(!topology && !cfg.immersed) return;
         auto g=current.view();
         if(cfg.immersed) {
-            if(custom) custom(g,frame.data(),epsilon,step.data(),cfg.dt,band.data());
+            if(surface) surface->measure(g,frame.data(),epsilon,band.data());
+            else if(custom) custom(g,frame.data(),epsilon,step.data(),cfg.dt,band.data());
             else measure(g,frame.data(),epsilon,band.data());
             fluidSupport(g,epsilon,band.data(),support.data());
         }
@@ -135,7 +142,10 @@ template<class T> struct Solver<T>::Impl {
         scheduled=changes=0;
         projection.clearStats();
         setFrame(cfg.body,step.data(),cfg.dt,frame.data());
-        if(forest) {
+        if(surface) {
+            surface->pose(frame.data(),true);
+            current.assign(surface->mesh());
+        } else if(forest) {
             forest->update(frame.data());
             current.assign(forest->mesh());
         }
@@ -167,7 +177,7 @@ template<class T> struct Solver<T>::Impl {
         ++changes;
     }
     void regrid(const mesh3d::DeviceMesh3D& mesh) {
-        if(forest) throw std::logic_error("use an external mesh solver for manual regridding");
+        if(forest || surface) throw std::logic_error("use an external mesh solver for manual regridding");
         checkMesh(mesh);
         if(current.same(mesh.view.tree)) return;
         transferTo(mesh,false);
@@ -188,10 +198,13 @@ template<class T> struct Solver<T>::Impl {
         ++scheduled;
         setFrame(cfg.body,step.data(),cfg.dt,frame.data());
         bool changed=false;
-        if(forest && cfg.adaptEvery && scheduled%cfg.adaptEvery==0) {
-            forest->update(frame.data());
-            if(!current.same(forest->leaves())) {
-                transferTo(forest->mesh(),true);
+        bool adapt=cfg.adaptEvery && scheduled%cfg.adaptEvery==0;
+        if(surface) surface->pose(frame.data(),adapt);
+        if(forest && adapt) forest->update(frame.data());
+        if(adapt && (forest || surface)) {
+            auto leaves=surface ? surface->leaves() : forest->leaves();
+            if(!current.same(leaves)) {
+                transferTo(surface ? surface->mesh() : forest->mesh(),true);
                 changed=true;
             }
         }
@@ -212,6 +225,8 @@ template<class T> Solver<T>::Solver(Options o,InitialLauncher<T> init,BoundaryLa
 template<class T> Solver<T>::Solver(Options o,const mesh3d::DeviceMesh3D& mesh,
                                     InitialLauncher<T> init,BoundaryLauncher<T> body)
     : impl_(std::make_unique<Impl>(o,init,body,&mesh)) {}
+template<class T> Solver<T>::Solver(Options o,const mesh::Geometry& wall,InitialLauncher<T> init)
+    : impl_(std::make_unique<Impl>(o,init,nullptr,nullptr,&wall)) {}
 template<class T> Solver<T>::~Solver()=default;
 template<class T> void Solver<T>::advance(int steps) {
     if(steps<0 || steps>INT_MAX-impl_->scheduled) throw std::invalid_argument("invalid step count");

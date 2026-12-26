@@ -1,5 +1,8 @@
 #include <diffibm/three/solver.cuh>
 #include <DeviceArray.hpp>
+#include <StlReader.hpp>
+#include <VtuReader.hpp>
+#include <filesystem>
 #include <algorithm>
 #include <charconv>
 #include <chrono>
@@ -42,6 +45,7 @@ struct Run {
     std::string_view problem="body",seed="none";
     int steps=10,interval=0;
     const char* file=nullptr;
+    const char* surface=nullptr;
 };
 void write(std::ostream& os,Report a) {
     os<<std::setprecision(15)<<a.step<<','<<a.time<<','<<a.time*wave<<','<<a.leaves<<','<<a.mortars
@@ -61,7 +65,14 @@ template<class T> void run(const Run& r) {
     InitialLauncher<T> initial=nullptr;
     if(r.problem=="tgv") initial=periodic<T,true>;
     if(r.problem=="abc") initial=periodic<T,false>;
-    Solver<T> solver(r.cfg,initial);
+    std::unique_ptr<Solver<T>> instance;
+    if(r.surface) {
+        auto ext=std::filesystem::path(r.surface).extension();
+        if(ext!=".stl" && ext!=".vtu") throw std::invalid_argument("surface must be .stl or .vtu");
+        auto ref=ext==".stl" ? mesh::readStl(r.surface) : mesh::readVtu(r.surface);
+        instance=std::make_unique<Solver<T>>(r.cfg,ref.geometry,initial);
+    } else instance=std::make_unique<Solver<T>>(r.cfg,initial);
+    auto& solver=*instance;
     Report a=solver.report();
     double setup=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
     std::ofstream f;
@@ -109,6 +120,7 @@ int main(int argc,char** argv) try {
             std::cout<<"diffibm_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K]\n"
                        "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE]\n"
                        "  [--radius R] [--speed U] [--spin W] [--heave H] [--stretch A] [--background U]\n"
+                       "  [--surface WALL.stl|WALL.vtu] [--pivot X Y Z]\n"
                        "  [--seed none|radius|speed|spin|heave|stretch|nu|wale] [--no-wall-reconstruction]\n";
             return 0;
         }
@@ -116,6 +128,13 @@ int main(int argc,char** argv) try {
         if(++i==argc) throw std::invalid_argument("missing argument");
         auto text=argv[i];
         if(k=="--case") r.problem=text;
+        else if(k=="--surface") r.surface=text;
+        else if(k=="--pivot") {
+            if(i+2>=argc) throw std::invalid_argument("--pivot requires three coordinates");
+            o.body.origin.x=number<double>(text);
+            o.body.origin.y=number<double>(argv[++i]);
+            o.body.origin.z=number<double>(argv[++i]);
+        }
         else if(k=="--steps") r.steps=number<int>(text);
         else if(k=="--dt") o.dt=number<double>(text);
         else if(k=="--roots") o.grid.roots=number<int>(text);
@@ -137,6 +156,7 @@ int main(int argc,char** argv) try {
     }
     if(r.interval<0 || r.steps<0) throw std::invalid_argument("invalid step count");
     if(r.problem=="abc" || r.problem=="tgv") {
+        if(r.surface) throw std::invalid_argument("surface requires the body case");
         o.immersed=false;
         if(!meshSet) o.adaptEvery=0;
         if(r.problem=="tgv" && !viscositySet) o.viscosity=1/(wave*1600);
