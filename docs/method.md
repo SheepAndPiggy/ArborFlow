@@ -12,3 +12,11 @@ FixedMotion2D::initialize 会 download 再 makeMesh，prepare 会在主机遍历
 - Maertens & Weymouth, [Accurate Cartesian-grid simulations of near-body flows at intermediate Reynolds numbers](https://doi.org/10.1016/j.cma.2014.09.007)，Zotero K7U4NZQE，RAG PDF 第 6、9–10、12 页。核矩和速度来自式 (15)–(17)，变系数投影与 Heun 来自式 (26)–(35)。流体侧距离为正。所选变形保持面积，故式 (29) 的体积源为零。原文使用交错网格，DG 耦合需独立检验。式 (32) 的物理压力修正、式 (36)–(37) 的力积分不在本版中。
 - Fehn, Wall & Kronbichler, [On the stability of projection methods for the incompressible Navier–Stokes equations based on high-order discontinuous Galerkin discretizations](https://arxiv.org/abs/1706.09252)，Zotero CMUTB3Q7，RAG PDF 第 1、11 页，式 (44)–(50)。速度、压力分部积分及中心通量需配对。这里选择混合阶和周期边界。
 - Weymouth & Font, [WaterLily.jl: A differentiable and backend-agnostic Julia solver for incompressible viscous flow around dynamic bodies](https://doi.org/10.1016/j.cpc.2025.109748)，RAG PDF 第 3、8 页。参考带符号距离、运动映射和前向微分思路。其有限体积结果不能作为本项目 DG 验证数据。
+
+## DG 与投影
+
+速度每单元有 3×3 个独立取值，坐标为 0、1/2、1。张量积质量 W 的一维权重为 (1,4,1)/6。对流是守恒形式的强 DGSEM，面通量使用对称的 Rusanov 波速上界。黏性采用 SIPG，惩罚系数 9/h。非线性体积分使用节点配点，存在混叠风险。压力每单元有 (1,ξ,η,ξη) 四个系数，ξ、η 在 [-1,1]。
+
+令 G 为乘 h 后的中心通量 DG 梯度，B = Gᵀ W 为负弱散度乘 h。令 w = 0.0001 + 0.9999 μ₀，A = B w G。每次投影解 A q = B u*，更新 u = u* − w G q，其中 q = Δt p̃ / h，消除 q 的常数均值。G 和 B 都由面迹和体积分直接计算。Jacobi 对角包含邻居的提升项。PCG 全程设备归约，按预条件残差相对范数停止，有每单元 1e-15 的绝对均方根下限，迭代耗尽计为失败。原式的 μ₀ 在深固体中为零，正下限是本实现的压力正则化，会允许微量速度渗漏。
+
+给定一个输入方向，速度和几何均保留双精度值和切线。对收敛的离散方程做隐式求导，解 A δq = B(δu* − δw Gq)，再减去 δw Gq + w Gδq。没有对迭代次数或残差停止分支求导。该导数需随压力容差一起检查。
