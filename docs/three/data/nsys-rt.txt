@@ -1,0 +1,106 @@
+capture=rt-shuffle-0.sqlite steps=16
+pcg                                           calls=    32 ms/step=  7.977246
+correction                                    calls=    32 ms/step=  1.356465
+assemble                                      calls=    16 ms/step=  0.697694
+geometry                                      calls=    16 ms/step=  0.533039
+residual                                      calls=    32 ms/step=  0.435269
+stresses                                      calls=    32 ms/step=  0.279275
+invert                                        calls=    16 ms/step=  0.217890
+correct                                       calls=    32 ms/step=  0.157231
+fluxKernel                                    calls=    32 ms/step=  0.123474
+rhs                                           calls=    32 ms/step=  0.114396
+rates                                         calls=    32 ms/step=  0.104758
+discover                                      calls=    16 ms/step=  0.088076
+blend                                         calls=    32 ms/step=  0.073873
+product                                       calls=    28 ms/step=  0.047771
+jumps                                         calls=    32 ms/step=  0.047211
+propagate                                     calls=    48 ms/step=  0.030357
+boundary ms/step=1.980212
+mesh_other ms/step=0.164327
+momentum ms/step=0.888389
+pressure_setup ms/step=0.950404
+projection ms/step=8.472974
+transfer ms/step=0.013464
+total active kernel ms/step=12.469769
+CUDA copies excluding API arguments
+Device-to-Device: 12 calls, total=78650 bytes, max=6602 bytes
+Device-to-Host: 112 calls, total=2192 bytes, max=100 bytes
+CUDA runtime time (overlaps GPU work, do not sum with kernels)
+cudaMemcpy_v3020 112 calls 11.674384 ms/step
+cudaEventSynchronize_v3020 1 calls 0.731186 ms/step
+cudaFree_v3020 65 calls 0.326237 ms/step
+cudaLaunchKernel_v7000 1244 calls 0.196320 ms/step
+cudaStreamSynchronize_v3020 32 calls 0.163677 ms/step
+cudaMalloc_v3020 65 calls 0.026181 ms/step
+cudaMemset_v3020 156 calls 0.024577 ms/step
+cuKernelGetName 1244 calls 0.006076 ms/step
+cudaLaunchCooperativeKernel_v9000 32 calls 0.005923 ms/step
+cudaMemcpyAsync_v3020 12 calls 0.003429 ms/step
+capture=rt-shuffle-1.sqlite steps=5
+pcg                                           calls=    10 ms/step= 22.939231
+correction                                    calls=    10 ms/step=  5.987396
+query                                         calls=     5 ms/step=  5.705222
+assemble                                      calls=     5 ms/step=  3.154011
+residual                                      calls=    10 ms/step=  2.126308
+stresses                                      calls=    10 ms/step=  1.280502
+invert                                        calls=    10 ms/step=  0.994167
+correct                                       calls=    10 ms/step=  0.758298
+fluxKernel                                    calls=    10 ms/step=  0.563517
+rhs                                           calls=    10 ms/step=  0.521385
+blend                                         calls=    10 ms/step=  0.365965
+rates                                         calls=    10 ms/step=  0.250660
+discover                                      calls=     5 ms/step=  0.214768
+product                                       calls=     9 ms/step=  0.169641
+predict                                       calls=    10 ms/step=  0.121628
+jumps                                         calls=    10 ms/step=  0.115048
+boundary ms/step=12.190783
+mesh_other ms/step=0.403277
+momentum ms/step=3.929519
+pressure_setup ms/step=4.232628
+projection ms/step=25.109789
+transfer ms/step=0.033908
+total active kernel ms/step=45.899903
+CUDA copies excluding API arguments
+Device-to-Device: 9 calls, total=386944 bytes, max=52272 bytes
+Device-to-Host: 50 calls, total=1020 bytes, max=100 bytes
+CUDA runtime time (overlaps GPU work, do not sum with kernels)
+cudaMemcpy_v3020 50 calls 37.986650 ms/step
+cudaEventSynchronize_v3020 1 calls 7.303461 ms/step
+cudaFree_v3020 20 calls 1.010682 ms/step
+cudaLaunchKernel_v7000 462 calls 0.230715 ms/step
+cudaStreamSynchronize_v3020 15 calls 0.117558 ms/step
+cudaMemset_v3020 73 calls 0.032784 ms/step
+cudaMalloc_v3020 20 calls 0.030495 ms/step
+cudaMemcpyAsync_v3020 9 calls 0.008546 ms/step
+cuKernelGetName 462 calls 0.007754 ms/step
+cudaEventRecord_v3020 2 calls 0.007213 ms/step
+capture=rt-shuffle-2.sqlite steps=4
+pcg                                           calls=     8 ms/step= 25.930594
+residual                                      calls=     8 ms/step=  8.565602
+stresses                                      calls=     8 ms/step=  4.919155
+correct                                       calls=     8 ms/step=  2.830168
+fluxKernel                                    calls=     8 ms/step=  2.235054
+rhs                                           calls=     8 ms/step=  1.179660
+predict                                       calls=     8 ms/step=  0.530506
+gauge                                         calls=     8 ms/step=  0.445704
+combine                                       calls=     4 ms/step=  0.327085
+product                                       calls=     8 ms/step=  0.207036
+extrapolate                                   calls=     8 ms/step=  0.198532
+rates                                         calls=     8 ms/step=  0.129266
+jumps                                         calls=     8 ms/step=  0.056761
+coarseFlux                                    calls=     8 ms/step=  0.039665
+remember                                      calls=     8 ms/step=  0.025576
+pose                                          calls=     4 ms/step=  0.004536
+mesh_other ms/step=0.006424
+momentum ms/step=14.528376
+projection ms/step=33.091988
+total active kernel ms/step=47.626789
+CUDA copies excluding API arguments
+No CUDA memcpy records
+CUDA runtime time (overlaps GPU work, do not sum with kernels)
+cudaEventSynchronize_v3020 1 calls 47.587472 ms/step
+cudaLaunchKernel_v7000 116 calls 0.074230 ms/step
+cudaEventRecord_v3020 2 calls 0.007140 ms/step
+cudaLaunchCooperativeKernel_v9000 8 calls 0.005331 ms/step
+cuProfilerStart 1 calls 0.002715 ms/step
+cuKernelGetName 116 calls 0.002372 ms/step

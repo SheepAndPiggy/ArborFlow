@@ -88,3 +88,5 @@
 15. 共享物面几何和探针。2360 叶球面测试 63720 个独立 DG 点使用 23291 个几何代表，逐迹赋不同场并与逐点运算核对，主值与切线最大差分别低于 1e-11、1e-10。wall 的 initcheck、memcheck、synccheck 通过。[跟踪](docs/three/data/nsys-shared.txt)中三角翼最近点由 13.06 降为 5.80 ms/步，近壁速度恢复从 10.77 到 5.73 ms/步。[完整对照](docs/three/data/flow-benchmark-shared.txt)中翼型从 62.49 到 50.47 ms/步，24382 叶动体从 60.69 到 54.16 ms/步。
 
 16. 两次一维提升取代稠密二维回送，导数矩阵改为解析列。1224 叶、232 个 coarse faces 的随机非均匀测试 WALE 动能预算闭合差 2.92e-14，动量残差 6.66e-16，四项 CUDA 检查通过。[测速](docs/three/data/flow-benchmark-mortar.txt)中翼型 50.47→46.71 ms，L5 动体 54.16→49.63，121064 叶涡 48.69→47.24。
+
+17. 测试同一 warp 负责一个单元，Nsight 在 121064 叶上测得 RT1 kernel 从 3.19 降到 2.19 ms/步，但动量残差从 8.29 增到 9.69 ms/步。保留 RT1，舍弃该版动量改动，见[被拒绝的试验](docs/three/data/flow-rejected-warp.txt)。消除无物体场两次设备复制。[整步对照](docs/three/data/flow-benchmark-rt.txt)中 121064 叶 TGV 45.83 ms、31564 叶翼型 46.26 ms、2206 叶动体 4.72 ms，均为 5 次中位数。mixed 的 memcheck、initcheck、synccheck 均通过。[跟踪](docs/three/data/nsys-rt.txt)中静态涡无显式复制。924328 叶初步运行 12 步无失败，nvidia-smi 显示约 5792 MiB 进程占用。

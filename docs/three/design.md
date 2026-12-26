@@ -170,3 +170,7 @@ python3 tools/profile_sqlite.py build/body-profile.sqlite
 ## 低阶张量核
 
 共享几何只合并物理采样点，面通量仍需要全部独立的 DG 迹。参考 [Trixi 的 GPU 三维 mortar 实现](https://github.com/trixi-framework/Trixi.jl/blob/b69b8e16bc536ba49abeabcaef848e2fed96bf38/src/solvers/dgsem_p4est/dg_3d_gpu.jl) 和 [libCEED 的共享内存张量核](https://github.com/CEED/libCEED/blob/e7b706ffe6cc3bf9bc18eb88397780e90754333b/include/ceed/jit-source/cuda/cuda-shared-basis-tensor.h)，将 36→9 的逆映射分解成 36→18→9 两个相同的一维运算。六列的一维矩阵来自质量相容关系，两个中点迹分别入算。Q2 导数矩阵可按列写为 2i−3、4(1−i)、2i−1，避免动态索引局部数组。对照测试直接对物理子面逐点积分耗散，不共享该实现。
+
+## RT1 张量积执行方式
+
+参考 [NVIDIA 的 warp 同步语义](https://developer.nvidia.com/blog/using-cuda-warp-level-primitives/)。按 27 个有效 lane 组织一个单元。先在各方向设置法向端点迹，粗侧子面矩单独累加。用端点变化的反号之和乘 1/4 补偿中点，保持法向均值。再沿两个切向各作一次离散 P1 投影。子组内每个活跃线程执行相同的交换序列，参与掩码包含全部 27 个节点。实际测速仅 RT1 采用这种实现。无浸入边界的预测结果直接交换设备缓冲区。

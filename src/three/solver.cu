@@ -134,11 +134,10 @@ template<class T> struct Solver<T>::Impl {
         mobility(g,band.data(),fluid.data(),weight.data(),dweight.data());
         projection.prepare(g,weight.data(),dweight.data(),topology);
     }
-    void constrain(Vec<T>* dst,Stage stage=Stage::Independent) {
-        if(cfg.immersed) immerse(current.view(),band.data(),trial.data(),dst);
-        else gpu::check(cudaMemcpyAsync(dst,trial.data(),size()*sizeof(Vec<T>),cudaMemcpyDeviceToDevice),
-                        "unmasked stage");
-        projection.project(dst,stage);
+    void constrain(gpu::DeviceArray<Vec<T>>& dst,Stage stage=Stage::Independent) {
+        if(cfg.immersed) immerse(current.view(),band.data(),trial.data(),dst.data());
+        else dst.swap(trial);
+        projection.project(dst.data(),stage);
     }
     void reconstruct(const Vec<T>* projected) {
         auto g=current.view();
@@ -163,7 +162,7 @@ template<class T> struct Solver<T>::Impl {
         else uniform<<<blocks(size()),threads>>>(size(),cfg.background,trial.data());
         gpu::check(cudaGetLastError(),"initial velocity");
         prepare(true);
-        constrain(u.data());
+        constrain(u);
         reconstruct(u.data());
     }
     void transferTo(const mesh3d::DeviceMesh3D& mesh,bool includeTrial) {
@@ -218,11 +217,11 @@ template<class T> struct Solver<T>::Impl {
             }
         }
         prepare(changed);
-        constrain(first.data(),Stage::Predictor);
+        constrain(first,Stage::Predictor);
         reconstruct(first.data());
         evaluate(corrected() ? physical.data() : first.data());
         predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,trial.data());
-        constrain(u.data(),Stage::Corrector);
+        constrain(u,Stage::Corrector);
         combine<<<blocks(size()),threads>>>(size(),first.data(),u.data());
         reconstruct(u.data());
         gpu::check(cudaGetLastError(),"3D projected Heun");

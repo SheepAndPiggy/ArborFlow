@@ -6,7 +6,7 @@ from pathlib import Path
 
 GROUPS = {
     "momentum": {"stresses", "jumps", "rates", "residual", "predict", "combine"},
-    "projection": {"pcg", "gauge", "correct", "rhs", "fluxKernel"},
+    "projection": {"pcg", "gauge", "correct", "rhs", "fluxKernel", "coarseFlux", "remember", "extrapolate", "product"},
     "pressure_setup": {"assemble", "invert", "classify", "countAncestors", "prefix",
                        "identify", "connectivity", "meanWeight", "coarsen", "scaling"},
     "boundary": {"geometry", "blend", "coefficients", "supportWeights",
@@ -34,10 +34,14 @@ def summarize(path):
             print(f"{key} ms/step={grouped[key]:.6f}")
         print(f"total active kernel ms/step={sum(grouped.values()):.6f}")
         print("CUDA copies excluding API arguments")
-        for kind, n, b, peak in db.execute(
-                "select label,count(*),sum(bytes),max(bytes) from CUPTI_ACTIVITY_KIND_MEMCPY m "
-                "join ENUM_CUDA_MEMCPY_OPER e on m.copyKind=e.id group by label"):
-            print(f"{kind}: {n} calls, total={b} bytes, max={peak} bytes")
+        table = db.execute("select name from sqlite_master where name='CUPTI_ACTIVITY_KIND_MEMCPY'").fetchone()
+        if table is None:
+            print("No CUDA memcpy records")
+        else:
+            for kind, n, b, peak in db.execute(
+                    "select label,count(*),sum(bytes),max(bytes) from CUPTI_ACTIVITY_KIND_MEMCPY m "
+                    "join ENUM_CUDA_MEMCPY_OPER e on m.copyKind=e.id group by label"):
+                print(f"{kind}: {n} calls, total={b} bytes, max={peak} bytes")
         print("CUDA runtime time (overlaps GPU work, do not sum with kernels)")
         for name, n, ns in db.execute(
                 "select value,count(*),sum(end-start) from CUPTI_ACTIVITY_KIND_RUNTIME r "
