@@ -16,9 +16,12 @@ Result simulate(Config c, int steps) {
     std::cout<<"n="<<c.n<<" steps="<<steps<<" energy="<<d.energy.v<<" dE="<<d.energy.d
              <<" weak="<<d.weakDivergence<<" internal="<<d.interiorDivergence
              <<" stencil_weak="<<d.stencilWeakDivergence<<" fluid_div="<<d.fluidInteriorDivergence
+             <<" flux_div="<<d.fluxDivergence<<" flux_jump="<<d.maxFluxJump
              <<" solid="<<d.solidSlip<<" band="<<d.bandSlip<<" pcg="<<d.maxIterations
              <<" fails="<<d.failures<<'\n';
     require(d.steps==steps && !d.failures && d.weakDivergence<1e-7,"step or projection failed");
+    require(d.fluxDivergence<1e-7 && d.maxFluxJump<1e-12,"RT1 mass balance");
+    closeTo(d.fluxDivergence,d.weakDivergence,1e-11,"RT1 divergence commuting property");
     gpu::DeviceArray<Node> buffer(9*c.n*c.n);
     solver.snapshot(buffer.data());
     return {d,buffer.download()};

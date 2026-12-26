@@ -9,15 +9,40 @@ __device__ double D(int i, int j) {
 }
 __device__ Dual component(Velocity u, int axis) { return axis==0 ? u.x : u.y; }
 
+// RT1 = Q(2,1) x Q(1,2). Project each normal component onto P1
+// tangentially, imposing the central numerical normal trace on both faces.
+// The middle normal node preserves both interior moments (1 and tangent).
+__device__ Dual linearTrace(const Velocity* u, int c, int axis, int l, int t) {
+    Dual left=component(u[faceNode(c,axis,l,0)],axis);
+    Dual mid=component(u[faceNode(c,axis,l,1)],axis);
+    Dual right=component(u[faceNode(c,axis,l,2)],axis);
+    return (left+4*mid+right)/6+(right-left)*(0.5*(t-1));
+}
+__device__ Dual normalFlux(const Cell& cell, int c, const Velocity* u, int axis, int i, int t) {
+    int left=cell.neighbor[2*axis], right=cell.neighbor[2*axis+1];
+    Dual lo=linearTrace(u,c,axis,0,t), hi=linearTrace(u,c,axis,2,t);
+    Dual a=0.5*(lo+linearTrace(u,left,axis,2,t));
+    Dual b=0.5*(hi+linearTrace(u,right,axis,0,t));
+    if(i==0) return a;
+    if(i==2) return b;
+    return linearTrace(u,c,axis,1,t)+0.25*((lo-a)+(hi-b));
+}
+__global__ void reconstructFlux(const Cell* cells, int size, const Velocity* u, Velocity* flux) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=size) return;
+    int c=k/9, i=k%3, j=k/3%3;
+    flux[k]={normalFlux(cells[c],c,u,0,i,j),normalFlux(cells[c],c,u,1,j,i)};
+}
+
 // Strong DGSEM on a single coordinate line. Both traces use the same
 // Rusanov speed, a smooth upper bound for 2 max(|u_n^-|,|u_n^+|).
 __device__ Velocity line(const Cell& cell, int c, int axis, int i, int t,
-                         const Velocity* field, Dual nu) {
+                         const Velocity* field, const Velocity* flux, Dual nu) {
     Velocity u[3];
     Velocity convection{}, laplace{};
     for(int j=0;j<3;j++) {
         u[j]=field[faceNode(c,axis,j,t)];
-        convection=convection-u[j]*(component(u[j],axis)*D(i,j));
+        convection=convection-u[j]*(component(flux[faceNode(c,axis,j,t)],axis)*D(i,j));
         laplace=laplace+u[j]*(j==1 ? -8. : 4.);
     }
     for(int side=0;side<2;side++) {
@@ -28,10 +53,11 @@ __device__ Velocity line(const Cell& cell, int c, int axis, int i, int t,
         // SIPG adjoint consistency term lifts onto all three test functions.
         laplace=laplace+jump*(0.5*sign*D(f,i)/weight(i));
         if(i!=f) continue;
-        Dual a=component(inside,axis), b=component(outside,axis);
+        Dual a=component(flux[faceNode(c,axis,f,t)],axis);
+        Dual b=component(flux[faceNode(other,axis,2-f,t)],axis);
         Dual speed=2*root(a*a+b*b+1e-20);
         convection=convection+((inside*a-outside*b)*sign-jump*speed)*(0.5/weight(i));
-        Dual normalJump=(a-b)*root(0.5*(norm2(inside)+norm2(outside))+1e-20);
+        Dual normalJump=component(jump,axis)*root(0.5*(norm2(inside)+norm2(outside))+1e-20);
         if(axis==0) convection.x=convection.x-normalJump*(0.25/weight(i));
         else convection.y=convection.y-normalJump*(0.25/weight(i));
         Velocity diff{};
@@ -58,12 +84,12 @@ __device__ Velocity penalty(const Velocity* u, int i, int j, double h) {
     return result*(0.25/(3*h));
 }
 __global__ void advanceFree(const Cell* cells, int size, const Velocity* old,
-                            const Velocity* stage, Dual nu, double dt, Velocity* result) {
+                            const Velocity* stage, const Velocity* flux, Dual nu, double dt, Velocity* result) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=size) return;
     int c=k/9, i=k%3, j=k/3%3;
-    auto x=line(cells[c],c,0,i,j,stage,nu);
-    auto y=line(cells[c],c,1,j,i,stage,nu);
+    auto x=line(cells[c],c,0,i,j,stage,flux,nu);
+    auto y=line(cells[c],c,1,j,i,stage,flux,nu);
     result[k]=old[k]+(x+y-penalty(stage+9*c,i,j,cells[c].h))*dt;
 }
 
@@ -95,9 +121,13 @@ __global__ void blend(const Cell* cells, int size, const Boundary* boundary,
     result[k]=b.wall+(freeFlow[k]-b.wall)*b.mu0+dn*b.mu1;
 }
 }
+void massFlux(const Cell* cells, int count, const Velocity* projected, Velocity* flux) {
+    reconstructFlux<<<blocks(9*count),threads>>>(cells,9*count,projected,flux);
+    gpu::check(cudaGetLastError(),"RT1 mass flux");
+}
 void predict(const Cell* cells, int count, const Velocity* old, const Velocity* stage,
-             Dual viscosity, double dt, Velocity* freeFlow) {
-    advanceFree<<<blocks(9*count),threads>>>(cells,9*count,old,stage,viscosity,dt,freeFlow);
+             const Velocity* flux, Dual viscosity, double dt, Velocity* freeFlow) {
+    advanceFree<<<blocks(9*count),threads>>>(cells,9*count,old,stage,flux,viscosity,dt,freeFlow);
     gpu::check(cudaGetLastError(),"DG predictor");
 }
 void immerse(const Cell* cells, int count, const Boundary* boundary,

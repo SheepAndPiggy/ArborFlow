@@ -77,8 +77,23 @@ int main() {
     std::cout<<"max_Schur_error="<<worst<<'\n';
     gpu::DeviceArray<Velocity> f, a(9*n), b(9*n);
     f.upload(field);
-    predict(grid.data(),n,f.data(),f.data(),0.,1.,a.data());
-    predict(grid.data(),n,f.data(),f.data(),0.01,1.,b.data());
+    gpu::DeviceArray<Velocity> flux(9*n);
+    massFlux(grid.data(),n,f.data(),flux.data());
+    // Even before pressure correction both normal traces must coincide.
+    auto fluxValues=flux.download();
+    auto cells=grid.download();
+    for(int c=0;c<n;c++) {
+        for(int t=0;t<3;t++) {
+            auto x=fluxValues[9*c+3*t+2].x;
+            auto y=fluxValues[9*c+6+t].y;
+            auto xn=fluxValues[9*cells[c].neighbor[1]+3*t].x;
+            auto yn=fluxValues[9*cells[c].neighbor[3]+t].y;
+            closeTo(std::abs(x.v-xn.v)+std::abs(y.v-yn.v),0,1e-14,"RT1 normal traces");
+            closeTo(std::abs(x.d-xn.d)+std::abs(y.d-yn.d),0,1e-14,"RT1 tangent traces");
+        }
+    }
+    predict(grid.data(),n,f.data(),f.data(),flux.data(),0.,1.,a.data());
+    predict(grid.data(),n,f.data(),f.data(),flux.data(),0.01,1.,b.data());
     auto adv=a.download(), visc=b.download();
     double sx=0,sy=0,dissipation=0,tx=0,ty=0;
     for(int k=0;k<9*n;k++) {

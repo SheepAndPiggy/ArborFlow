@@ -75,9 +75,10 @@ int main(int argc, char** argv) try {
     std::cout
              <<" weak_div="<<a.weakDivergence<<" interior_div="<<a.interiorDivergence
              <<" stencil_weak_div="<<a.stencilWeakDivergence<<" fluid_div="<<a.fluidInteriorDivergence
+             <<" flux_div="<<a.fluxDivergence<<" flux_jump="<<a.maxFluxJump
              <<" solid_slip="<<a.solidSlip<<" band_slip="<<a.bandSlip
              <<" pcg_max="<<a.maxIterations<<" failures="<<a.failures<<'\n';
-    if(a.failures || !std::isfinite(a.energy.v) || !std::isfinite(a.energy.d) ||
+    if(a.failures || !std::isfinite(a.fluxDivergence) || !std::isfinite(a.energy.v) || !std::isfinite(a.energy.d) ||
        !std::isfinite(a.stencilWeakDivergence) || !std::isfinite(a.fluidInteriorDivergence) ||
        !std::isfinite(a.interiorDivergence) || !std::isfinite(a.weakDivergence))
         throw std::runtime_error("invalid run, check time step and pressure convergence");

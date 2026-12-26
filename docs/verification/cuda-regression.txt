@@ -1,0 +1,49 @@
+1: geometry grid=23 wall=16 ellipse=328
+2: adjoint=-5.10703e-15 weak_rms=1.07142
+2: max_Schur_error=1.02358e-15
+2: momentum=7.83573e-16 diffusion_power=-50.4565
+2: PCG iterations=104 failures=0
+2: adjoint=-1.51268e-15 weak_rms=1.88366e-12
+2: adjoint=-1.34892e-14 weak_rms=1.38672e-10
+3: n=8 steps=80 pcg=13 fails=0 weak=6.43730972e-15 interior=0.4453502558 TGV_L2=0.01210670571 order=0
+3: n=16 steps=80 pcg=35 fails=0 weak=5.488565232e-14 interior=0.2938238026 TGV_L2=0.004511244668 order=1.424208917
+3: n=32 steps=80 pcg=68 fails=0 weak=7.947607136e-14 interior=0.1121598662 TGV_L2=0.0009158096497 order=2.300405861
+3: n=64 steps=80 pcg=122 fails=0 weak=2.883648923e-13 interior=0.03443591568 TGV_L2=0.0001452653721 order=2.656356928
+3: n=12 steps=10 pcg=0 fails=0 weak=1.670288888e-15 interior=1.363541564e-15
+3: n=12 steps=20 pcg=0 fails=0 weak=6.222758667e-16 interior=1.13402808e-15 shear_delta=5.384768855e-07 order=0
+3: n=12 steps=40 pcg=0 fails=0 weak=1.032113941e-15 interior=1.14485371e-15 shear_delta=9.077768988e-08 order=2.568474737
+3: n=12 steps=80 pcg=0 fails=0 weak=1.454354679e-15 interior=1.811855792e-15 shear_delta=1.959575503e-08 order=2.211796614
+3: n=12 steps=160 pcg=0 fails=0 weak=1.481556129e-15 interior=2.200593069e-15 shear_delta=4.597406815e-09 order=2.091648923
+3: n=12 steps=320 pcg=0 fails=0 weak=2.110483693e-15 interior=2.356883341e-15 shear_delta=1.115836328e-09 order=2.042694906
+4: n=24 steps=12 energy=0.1172143438 dE=0 weak=1.626107001e-17 internal=0 stencil_weak=9.745160773e-16 fluid_div=1.409226049e-16 flux_div=0 flux_jump=0 solid=0 band=1.260310808e-18 pcg=0 fails=0
+4: n=24 steps=16 energy=0.01989851183 dE=-7.8463491e-05 weak=6.039722278e-14 internal=0.3282857741 stencil_weak=1.191630092 fluid_div=0.4864901934 flux_div=6.041035445e-14 flux_jump=0 solid=7.426030418e-06 band=0.29206172 pcg=218 fails=0
+4: n=24 steps=16 energy=0.01989851986 dE=0 weak=6.031135934e-14 internal=0.3282658758 stencil_weak=1.191502283 fluid_div=0.4864779744 flux_div=6.03125145e-14 flux_jump=0 solid=7.425423316e-06 band=0.2920589568 pcg=214 fails=0
+4: n=24 steps=16 energy=0.01989850417 dE=0 weak=6.048076068e-14 internal=0.3283056845 stencil_weak=1.191757969 fluid_div=0.4865024308 flux_div=6.04939852e-14 flux_jump=0 solid=7.426637453e-06 band=0.2920644901 pcg=214 fails=0
+4: stretch h=0.0001 FD=-7.846273112e-05 energy_rel=9.684482985e-06 velocity_rel=6.427711989e-06 pressure_rel=2.096226959e-05 shear_rel=4.054808927e-06
+4: n=24 steps=16 energy=0.01989851262 dE=0 weak=6.041299651e-14 internal=0.3282837838 stencil_weak=1.191617308 fluid_div=0.4864889707 flux_div=6.04380099e-14 flux_jump=0 solid=7.425969711e-06 band=0.2920614434 pcg=214 fails=0
+4: n=24 steps=16 energy=0.01989851105 dE=0 weak=6.045196406e-14 internal=0.3282877647 stencil_weak=1.191642876 fluid_div=0.4864914163 flux_div=6.048819175e-14 flux_jump=0 solid=7.426091125e-06 band=0.2920619967 pcg=214 fails=0
+4: stretch h=1e-05 FD=-7.846349109e-05 energy_rel=1.104514702e-09 velocity_rel=1.059141152e-10 pressure_rel=2.756442572e-08 shear_rel=8.158419212e-11
+4: n=24 steps=16 energy=0.01989851183 dE=0.04680841232 weak=6.039722278e-14 internal=0.3282857741 stencil_weak=1.191630092 fluid_div=0.4864901934 flux_div=6.041035445e-14 flux_jump=0 solid=7.426030418e-06 band=0.29206172 pcg=215 fails=0
+4: n=24 steps=16 energy=0.01989383133 dE=0 weak=6.035007583e-14 internal=0.3282516246 stencil_weak=1.191514587 fluid_div=0.4864456372 flux_div=6.033932878e-14 flux_jump=0 solid=7.424909243e-06 band=0.2920311787 pcg=214 fails=0
+4: n=24 steps=16 energy=0.01990319301 dE=0 weak=6.047331641e-14 internal=0.3283199291 stencil_weak=1.191745586 fluid_div=0.4865347482 flux_div=6.054161e-14 flux_jump=0 solid=7.427150989e-06 band=0.2920922635 pcg=214 fails=0
+4: speed h=0.0001 FD=0.04680841221 energy_rel=2.345746042e-09 velocity_rel=1.055083163e-06 pressure_rel=4.911469167e-06 shear_rel=6.293846254e-07
+4: n=24 steps=16 energy=0.01989804375 dE=0 weak=6.03861517e-14 internal=0.3282823589 stencil_weak=1.191618542 fluid_div=0.4864857379 flux_div=6.042940628e-14 flux_jump=0 solid=7.425918328e-06 band=0.2920586658 pcg=214 fails=0
+4: n=24 steps=16 energy=0.01989897992 dE=0 weak=6.040919269e-14 internal=0.3282891894 stencil_weak=1.191641642 fluid_div=0.486494649 flux_div=6.045948376e-14 flux_jump=0 solid=7.426142502e-06 band=0.2920647743 pcg=214 fails=0
+4: speed h=1e-05 FD=0.04680841232 energy_rel=5.772826661e-12 velocity_rel=4.846110277e-11 pressure_rel=7.193495726e-08 shear_rel=4.693056372e-11
+4: n=24 steps=200 energy=0.03322056519 dE=0.0132972032 weak=9.023365604e-14 internal=0.2071728815 stencil_weak=1.173699985 fluid_div=0.3565335226 flux_div=9.025923017e-14 flux_jump=0 solid=3.608062446e-06 band=0.2063850754 pcg=220 fails=0
+4: n=24 steps=200 energy=0.03322043223 dE=0 weak=9.018935035e-14 internal=0.2071706387 stencil_weak=1.173688141 fluid_div=0.356527241 flux_div=9.022037321e-14 flux_jump=0 solid=3.60803779e-06 band=0.2063844751 pcg=214 fails=0
+4: n=24 steps=200 energy=0.03322069817 dE=0 weak=9.025514111e-14 internal=0.2071751244 stencil_weak=1.17371183 fluid_div=0.3565398042 flux_div=9.034701243e-14 flux_jump=0 solid=3.608087103e-06 band=0.2063856758 pcg=214 fails=0
+4: large displacement stretch energy_rel=2.413059041e-08
+5: channel n=16 fails=0 weak=1.782514074e-15 full_RMS=0.003853232814 core_RMS=0.0004601677843 core_dnu_RMS=0.1735069983 band_RMS=0.00766513857 outside_RMS=0.0004601677843 outside_dnu_RMS=0.1735069983
+5: channel n=32 fails=0 weak=4.113092425e-15 full_RMS=0.0008220284897 core_RMS=2.726499258e-05 core_dnu_RMS=0.0112158555 band_RMS=0.002274139786 outside_RMS=0.000182887528 outside_dnu_RMS=0.08481235223
+5: channel n=64 fails=0 weak=4.591457934e-15 full_RMS=0.0002927110062 core_RMS=2.56899226e-06 core_dnu_RMS=0.0007482342912 band_RMS=0.001088196948 outside_RMS=0.0001115655661 outside_dnu_RMS=0.03779311352
+5: channel n=128 fails=0 weak=8.404640787e-15 full_RMS=0.0001106323202 core_RMS=2.798804621e-07 core_dnu_RMS=5.828950345e-05 band_RMS=0.0005043817758 outside_RMS=6.654209258e-05 outside_dnu_RMS=0.01313879041
+5: offsets n=128 corrected=0 slip=0.00836730247 raw_gradient_rel=0.4115613627 stress_rel=0.02596479995 peak_stress_rel=0.02699995686 full_RMS=0.000772693108
+5: offsets n=128 corrected=1 slip=4.954724818e-05 raw_gradient_rel=0.01859836061 stress_rel=0.004578107024 peak_stress_rel=0.004756497872 full_RMS=0.000101738932
+6: couette n=48 correction=0 weak=1.3162233e-13 internal=0.012703687 pcg=169 failed=0 rms=0.0011376777 near=0.0024780872 shear0=0.008827981 dspin0=0.0088335172 shear1=0.0050456531 dspin1=0.0050470711
+6: couette n=48 correction=1 weak=1.1336931e-13 internal=0.012746618 pcg=169 failed=0 rms=5.7527804e-05 near=0.00011772085 shear0=0.0088292771 dspin0=0.0088314835 shear1=0.0050707994 dspin1=0.0050723895
+6: couette n=96 correction=0 weak=2.9121409e-13 internal=0.0087607715 pcg=338 failed=0 rms=0.0003594566 near=0.0011119315 shear0=0.0018563658 dspin0=0.001854031 shear1=0.00034174606 dspin1=0.00034284774
+6: couette n=96 correction=1 weak=2.9344301e-13 internal=0.0084993897 pcg=338 failed=0 rms=2.4322445e-05 near=7.1485122e-05 shear0=0.0017724961 dspin0=0.0017725601 shear1=0.00073607613 dspin1=0.00073635928
+7: n=32 steps=40 time=0.06 energy=0.0193497330314 d_energy_d_stretch=-0.00306181099887 weak_div=1.05784913028e-13 interior_div=0.262852018672 stencil_weak_div=1.05973099411 fluid_div=0.336891299949 flux_div=1.057894192e-13 flux_jump=0 solid_slip=4.44220586751e-06 band_slip=0.228339549003 pcg_max=278 failures=0
+8: n=48 steps=12 time=0.006 energy=0.0178300407516 d_energy_d_stretch=0.00366215847061 weak_div=1.80252948491e-13 interior_div=0.473486036007 stencil_weak_div=0.938998098211 fluid_div=0.741544369831 flux_div=1.80235069776e-13 flux_jump=0 solid_slip=3.39951217002e-06 band_slip=0.316462701886 pcg_max=394 failures=0
+100% tests passed, 0 tests failed out of 8

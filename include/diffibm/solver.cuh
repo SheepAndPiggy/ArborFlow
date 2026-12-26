@@ -23,6 +23,7 @@ struct Diagnostics {
     Dual energy; // integral of mu0 |projected|^2 / 2
     double weakDivergence, interiorDivergence, solidSlip, bandSlip; // projected field
     double stencilWeakDivergence, fluidInteriorDivergence; // reconstructed field
+    double fluxDivergence, maxFluxJump; // RT1 advecting flux
 };
 struct Node {
     double x,y;
@@ -44,6 +45,7 @@ public:
     const Velocity* velocity() const;
     // Smoothed BDIM field satisfying the discrete divergence constraint.
     const Velocity* projected() const;
+    const Velocity* transportFlux() const;
     const Cell* cells() const;
     const Boundary* boundary() const;
     // Write 9*n*n records on the device in cell-major, x-fastest order.
