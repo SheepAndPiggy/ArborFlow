@@ -1,4 +1,5 @@
 #include "vtu.cuh"
+#include "ibm.cuh"
 #include <bit>
 #include <fstream>
 #include <iomanip>
@@ -9,7 +10,7 @@ namespace {
 enum Field {
     Position,Velocity,Projected,MassFlux,ModifiedPressure,Eddy,Vorticity,QCriterion,
     Fluid,Distance,Shear,Foot,Valid,VelocityTangent,PressureTangent,MaskTangent,ShearTangent,
-    Recovered,RecoveredTangent,WallYPlus,SpacingPlus,Level,Cut,Connectivity,Offsets,Types
+    Recovered,RecoveredTangent,WallYPlus,SpacingPlus,InwardMu,Level,Cut,Connectivity,Offsets,Types
 };
 struct Array {
     Field id;
@@ -71,6 +72,7 @@ __global__ void pack(Snapshot<T> s,Field field,int begin,int n,double* data) {
     case ShearTangent: v=tangent(s.samples[k].shear); break;
     case Foot: v=value(s.samples[k].foot); break;
     case Valid: data[i]=s.samples[k].valid; return;
+    case InwardMu: data[i]=inwardWeight(s.grid,s.wall,s.epsilon,k); return;
     case WallYPlus:
     case SpacingPlus: {
         // Unit density. Report only real fluid-side samples, never an
@@ -146,6 +148,7 @@ void writeSnapshot(const char* path,Snapshot<T> s) {
     if(s.wall) {
         add({Fluid,"mu0"});
         add({Distance,"band_distance"});
+        add({InwardMu,"inward_mu0"});
         add({Shear,"wall_shear","Float64",3});
         add({Foot,"wall_foot","Float64",3});
         add({Valid,"shear_valid"});

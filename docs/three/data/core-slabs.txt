@@ -1,0 +1,5 @@
+sphere leaves=2360 band=10896 probes=10896 wall_nodes=48 shear_max=4.94049246e-15 tangent_max=6.612488335e-13
+grouped_sample_error=1.479315877e-13
+trace_nodes=63720 sample_locations=23291
+slab_half=0.125 samples=2016 positive=0
+slab_half=0.0078125 samples=2520 positive=2520

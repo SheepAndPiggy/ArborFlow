@@ -50,6 +50,19 @@ __global__ void checkSamples(Grid g,const Tangent* u,const Dual* support,double*
     }
     err[id]=d;
 }
+__global__ void slab(Grid g,double half,double h,Boundary<Dual>* band) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=g.count*nodes) return;
+    double x=g.cells[k/nodes].node(k%nodes).x-.09375;
+    x-=nearbyint(x);
+    Boundary<Dual> b{};
+    b.normal.x=x<0 ? -1 : 1;
+    band[k]=moments(b,Dual(fabs(x)-half),h);
+}
+__global__ void checkDepth(Grid g,double eps,const Boundary<Dual>* band,double* result) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k<g.count*nodes) result[k]=inwardWeight(g,band,eps,k);
+}
 }
 int main() {
     Forest forest({8,3,2});
@@ -158,4 +171,18 @@ int main() {
     support.fillBytes(0);
     shear(g,h,32,band.data(),support.data(),dst.data(),Dual(1),stress.data());
     for(auto s:stress.download()) require(!s.valid,"blocked probe must not return stress");
+    errors.resizeDiscard(count);
+    // Thick periodic slab straddles x=0. No point of the thin slab
+    // is one kernel width inside the wall, irrespective of alignment.
+    for(double half:{.125,.25*h}) {
+        slab<<<blocks(count),threads>>>(g,half,h,band.data());
+        checkDepth<<<blocks(count),threads>>>(g,h,band.data(),errors.data());
+        int active=0,missing=0;
+        for(auto m:errors.download()) {
+            require(m==-1 || (m>=0 && m<=1),"invalid inward weight");
+            if(m>=0) { ++active; missing+=m>0; }
+        }
+        std::cout<<"slab_half="<<half<<" samples="<<active<<" positive="<<missing<<'\n';
+        require(active>0 && (half>h ? missing==0 : missing==active),"solid sample at offset");
+    }
 }

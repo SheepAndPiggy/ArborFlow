@@ -1,0 +1,12 @@
+inward checks 59 positive weight 0 of 6808
+fluid samples 6808 of 6808 spacing_plus median, p95, max [2.82987986 3.30771751 3.42580661]
+inward-sphere.vtu cells 2164 points 58428 levels 1 3 energy 0.002887814326927824 valid_wall_samples 10914
+inward checks 19 positive weight 22636 of 36288
+fluid samples 36288 of 36288 spacing_plus median, p95, max [4.27081815 4.97379728 5.85671403]
+inward-wing64.vtu cells 8170 points 220590 levels 1 4 energy 0.031155311695945508 valid_wall_samples 60396
+inward checks 27 positive weight 37486 of 133732
+fluid samples 133732 of 133732 spacing_plus median, p95, max [3.03068198 3.73951744 4.52954084]
+inward-wing128.vtu cells 31396 points 847692 levels 1 5 energy 0.031223810837078734 valid_wall_samples 245480
+inward checks 26 positive weight 72648 of 521414
+fluid samples 521414 of 521414 spacing_plus median, p95, max [2.15120585 2.72858017 3.69866476]
+inward-wing256.vtu cells 128416 points 3467232 levels 1 6 energy 0.03125632225936724 valid_wall_samples 1000360

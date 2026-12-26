@@ -11,6 +11,34 @@ from vtkmodules.vtkCommonExecutionModel import vtkStreamingDemandDrivenPipeline
 from vtkmodules.vtkIOXML import vtkXMLUnstructuredGridReader
 
 
+def check_inward(field, points, conn, lo, h, eps, ok):
+    """Independent brute-force checks on a subset away from cell/node ties."""
+    d = field('band_distance')
+    inward = field('inward_mu0')
+    proposed = (d >= 0) & (d < eps)
+    assert np.all(inward[~proposed] == -1.)
+    assert np.all((inward[proposed] >= 0) & (inward[proposed] <= 1))
+    ids = np.flatnonzero(ok & proposed & (d > eps*1e-5))
+    width = np.empty(len(points))
+    width[conn] = h[:, None]
+    foot, mu = field('wall_foot'), field('mu0')
+    checked = 0
+    for k in ids[::max(1, len(ids)//64)]:
+        normal = (points[k]-foot[k])/d[k]
+        p = (foot[k]-(eps+np.sqrt(3)*width[k]/4)*normal) % 1.
+        cell = np.flatnonzero(np.all((lo <= p) & (p < lo+h[:, None]), axis=1))
+        if len(cell)!=1:
+            continue
+        c = cell[0]
+        local = 4*(p-lo[c])/h[c]
+        if np.min(np.abs(local[:, None]-[0,1,3,4])) < 1e-7:
+            continue
+        j = np.argmin(np.linalg.norm(points[conn[c]]-p, axis=1))
+        assert inward[k] == mu[conn[c,j]]
+        checked += 1
+    print("inward checks", checked, "positive weight", (inward > 0).sum(), "of", proposed.sum())
+
+
 def audit(path, history):
     reader = vtkXMLUnstructuredGridReader()
     reader.SetFileName(str(path))
@@ -90,6 +118,8 @@ def audit(path, history):
             nu = metadata.GetArray('kinematic_viscosity').GetTuple1(0)
             eps = metadata.GetArray('bdim_epsilon').GetTuple1(0)
             assert eps > 0 and nu >= 0
+            if g.GetPointData().HasArray('inward_mu0'):
+                check_inward(field, points, conn, lo, h, eps, ok)
             for key in ('wall_y_plus', 'nodal_spacing_plus'):
                 assert bool(g.GetPointData().HasArray(key)) == (nu > 0)
             if nu > 0:

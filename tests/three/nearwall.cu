@@ -181,12 +181,15 @@ __global__ void error(Grid g,double eps,double speed,double nu,double time,
     out[c]=a;
 }
 template<bool curved>
-void study(int roots,int level,int steps) {
+void study(int roots,int level,int steps,double dt=.000125) {
     Options o;
     o.grid={roots,level,2};
     o.body.speed=.2;
     o.body.heave=0;
-    o.dt=.000125;
+    o.dt=dt;
+    // Rigid rotation of the circular cylinder is steady in Eulerian
+    // coordinates. Its sampled geometry and wall velocities are fixed.
+    o.stationaryBoundary=curved;
     o.viscosity=.002;
     // The rotating annulus is an exact laminar solution. The translating
     // planar shear also verifies that the WALE closure switches off.
@@ -220,12 +223,13 @@ void study(int roots,int level,int steps) {
         }
         double near=sqrt(a.near/a.strip);
         std::cout<<(curved ? "annulus" : "channel")<<" n="<<n<<" cells="<<r.leaves
-                 <<" mortars="<<r.mortars<<" corrected="<<enabled<<" t="<<r.time
+                 <<" mortars="<<r.mortars<<" corrected="<<enabled<<" steps="<<steps<<" dt="<<dt<<" t="<<r.time
                  <<" full_RMS="<<sqrt(a.sum/a.area)<<" strip_RMS="<<near
                  <<" shear_rel="<<sqrt(a.shear/a.samples)<<" peak_rel="<<sqrt(a.peak)
                  <<" wall0="<<sqrt(a.err[0]/a.used[0])<<" wall1="<<sqrt(a.err[1]/a.used[1])
                  <<" probes="<<a.samples<<"/"<<a.total<<" weak="<<r.weakDivergence
-                 <<" div="<<r.fluidDivergence<<" max_eddy="<<r.maxEddy<<'\n';
+                 <<" div="<<r.fluidDivergence<<" flux_div="<<r.fluxDivergence
+                 <<" max_eddy="<<r.maxEddy<<'\n';
         if(!enabled) reference=near;
         else {
             require(near<reference && a.samples>0.9*a.total,"near-wall accuracy or coverage");
@@ -236,18 +240,23 @@ void study(int roots,int level,int steps) {
     }
 }
 }
-int main(int argc,char** argv) {
+int main(int argc,char** argv) try {
     std::cout<<std::unitbuf<<std::setprecision(10);
     if(argc==5 || argc==6) {
         int roots=std::stoi(argv[2]),level=std::stoi(argv[3]),steps=std::stoi(argv[4]);
-        if(std::string(argv[1])=="channel") study<false>(roots,level,steps);
-        else if(std::string(argv[1])=="force") forceStudy(roots,level,steps,argc==6 ? std::stod(argv[5]) : 0);
-        else if(std::string(argv[1])=="annulus") study<true>(roots,level,steps);
+        double extra=argc==6 ? std::stod(argv[5]) : .000125;
+        if(std::string(argv[1])=="channel") study<false>(roots,level,steps,extra);
+        else if(std::string(argv[1])=="force") forceStudy(roots,level,steps,argc==6 ? extra : 0);
+        else if(std::string(argv[1])=="annulus") study<true>(roots,level,steps,extra);
         else throw std::invalid_argument("expected channel, force or annulus");
     } else {
+        require(argc==1,"usage: test_3d_nearwall [channel|annulus|force roots level steps [dt|offset]]");
         study<false>(6,3,40);
         study<true>(6,4,12);
         forceStudy(6,3,32);
         forceStudy(6,3,32,.25);
     }
+} catch(const std::exception& e) {
+    std::cerr<<e.what()<<'\n';
+    return 1;
 }
