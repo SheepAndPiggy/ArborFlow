@@ -8,3 +8,7 @@ tgv-compact-r64.csv n=279840 samples=201 E_rel=0.0234141 E20_rel=0.087236 diss_r
 tgv-compact-r64.csv molecular=0.739935 sgs=0.136322 numerical=0.123743 integral_rel=2.31205e-05
 tgv-rt-r96.csv n=924328 samples=201 E_rel=0.0120595 E20_rel=-0.0208515 diss_rel=0.0426381 peak_rel=-0.0253354 peak_t=8.9 DNS_peak_t=8.98 max_div=1.83963 max_flux_div=2.06558e-12
 tgv-rt-r96.csv molecular=0.858444 sgs=0.0798688 numerical=0.0616874 integral_rel=5.27082e-05
+tgv-r64-wale-0325.csv n=279840 samples=201 E_rel=0.0174853 E20_rel=0.0413843 diss_rel=0.085831 peak_rel=-0.050311 peak_t=8.7 DNS_peak_t=8.98 max_div=2.32252 max_flux_div=1.46174e-12
+tgv-r64-wale-0325.csv molecular=0.785816 sgs=0.0661652 numerical=0.148019 integral_rel=3.01042e-05 upwind=0.0676828 jump=0.0313061 grad_div=0.0281349 normal=0.0208953 max_budget_error=6.42e-16
+tgv-r96-wale-0325.csv n=924328 samples=201 E_rel=0.0103829 E20_rel=-0.0386603 diss_rel=0.0363644 peak_rel=-0.00929469 peak_t=8.9 DNS_peak_t=8.98 max_div=2.03358 max_flux_div=2.21955e-12
+tgv-r96-wale-0325.csv molecular=0.891902 sgs=0.0372333 numerical=0.0708648 integral_rel=5.59564e-05 upwind=0.0297694 jump=0.0181462 grad_div=0.0129212 normal=0.0100281 max_budget_error=8.45e-16
