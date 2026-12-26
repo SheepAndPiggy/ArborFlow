@@ -1,0 +1,50 @@
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
+n=32 tangent=0 warmup=3 steps=16 rep=0 gpu_ms=7.92553377151 wall_ms=7.938753625 E=0.0192438798693 dE=0 weak=1.0202984352e-13 pcg_max=260
+n=32 tangent=0 warmup=3 steps=16 rep=1 gpu_ms=7.84628009796 wall_ms=7.92145525 E=0.0192438798693 dE=0 weak=1.0202984352e-13 pcg_max=260
+n=32 tangent=0 warmup=3 steps=16 rep=2 gpu_ms=7.92122411728 wall_ms=7.921906625 E=0.0192438798693 dE=0 weak=1.0202984352e-13 pcg_max=260
+n=32 tangent=0 warmup=3 steps=16 rep=3 gpu_ms=7.99965810776 wall_ms=8.0129365 E=0.0192438798693 dE=0 weak=1.0202984352e-13 pcg_max=260
+n=32 tangent=0 warmup=3 steps=16 rep=4 gpu_ms=7.85353183746 wall_ms=7.8743950625 E=0.0192438798693 dE=0 weak=1.0202984352e-13 pcg_max=260
+median n=32 tangent=0 gpu_ms=7.92122411728 wall_ms=7.921906625 min=7.84628009796 max=7.99965810776 Mnodes_per_s=1.16345653949
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
+n=32 tangent=1 warmup=3 steps=16 rep=0 gpu_ms=14.7703037262 wall_ms=14.7713645 E=0.0192438798693 dE=0.00428239492526 weak=1.0202984352e-13 pcg_max=261
+n=32 tangent=1 warmup=3 steps=16 rep=1 gpu_ms=14.7571239471 wall_ms=14.757896125 E=0.0192438798693 dE=0.00428239492526 weak=1.0202984352e-13 pcg_max=261
+n=32 tangent=1 warmup=3 steps=16 rep=2 gpu_ms=15.0827198029 wall_ms=15.0930270625 E=0.0192438798693 dE=0.00428239492526 weak=1.0202984352e-13 pcg_max=261
+n=32 tangent=1 warmup=3 steps=16 rep=3 gpu_ms=15.0266542435 wall_ms=15.0274574375 E=0.0192438798693 dE=0.00428239492526 weak=1.0202984352e-13 pcg_max=261
+n=32 tangent=1 warmup=3 steps=16 rep=4 gpu_ms=15.0989255905 wall_ms=15.0999395625 E=0.0192438798693 dE=0.00428239492526 weak=1.0202984352e-13 pcg_max=261
+median n=32 tangent=1 gpu_ms=15.0266542435 wall_ms=15.0274574375 min=14.7571239471 max=15.0989255905 Mnodes_per_s=0.613310178745
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
+n=64 tangent=0 warmup=3 steps=12 rep=0 gpu_ms=20.1624234517 wall_ms=20.1636565 E=0.0174096367857 dE=0 weak=2.30080518907e-13 pcg_max=518
+n=64 tangent=0 warmup=3 steps=12 rep=1 gpu_ms=20.6147168477 wall_ms=20.6157823333 E=0.0174096367857 dE=0 weak=2.30080518907e-13 pcg_max=518
+n=64 tangent=0 warmup=3 steps=12 rep=2 gpu_ms=20.5512237549 wall_ms=20.5523304167 E=0.0174096367857 dE=0 weak=2.30080518907e-13 pcg_max=518
+n=64 tangent=0 warmup=3 steps=12 rep=3 gpu_ms=20.4425468445 wall_ms=20.4437674167 E=0.0174096367857 dE=0 weak=2.30080518907e-13 pcg_max=518
+n=64 tangent=0 warmup=3 steps=12 rep=4 gpu_ms=20.2642161051 wall_ms=20.265314 E=0.0174096367857 dE=0 weak=2.30080518907e-13 pcg_max=518
+median n=64 tangent=0 gpu_ms=20.4425468445 wall_ms=20.4437674167 min=20.1624234517 max=20.6147168477 Mnodes_per_s=1.80329781218
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
+n=64 tangent=1 warmup=3 steps=12 rep=0 gpu_ms=38.9957529704 wall_ms=38.9976515833 E=0.0174096367857 dE=0.00388281839346 weak=2.30080518907e-13 pcg_max=520
+n=64 tangent=1 warmup=3 steps=12 rep=1 gpu_ms=39.3982645671 wall_ms=39.399988 E=0.0174096367857 dE=0.00388281839346 weak=2.30080518907e-13 pcg_max=520
+n=64 tangent=1 warmup=3 steps=12 rep=2 gpu_ms=39.9287287394 wall_ms=39.930496 E=0.0174096367857 dE=0.00388281839346 weak=2.30080518907e-13 pcg_max=520
+n=64 tangent=1 warmup=3 steps=12 rep=3 gpu_ms=39.5796025594 wall_ms=39.5813431667 E=0.0174096367857 dE=0.00388281839346 weak=2.30080518907e-13 pcg_max=520
+n=64 tangent=1 warmup=3 steps=12 rep=4 gpu_ms=38.3629099528 wall_ms=38.4332105833 E=0.0174096367857 dE=0.00388281839346 weak=2.30080518907e-13 pcg_max=520
+median n=64 tangent=1 gpu_ms=39.3982645671 wall_ms=39.399988 min=38.3629099528 max=39.9287287394 Mnodes_per_s=0.935675731028
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
+n=96 tangent=0 warmup=3 steps=8 rep=0 gpu_ms=44.0700111389 wall_ms=44.083292375 E=0.0168116842772 dE=0 weak=3.47319316675e-13 pcg_max=775
+n=96 tangent=0 warmup=3 steps=8 rep=1 gpu_ms=44.0296325684 wall_ms=44.031880375 E=0.0168116842772 dE=0 weak=3.47319316675e-13 pcg_max=775
+n=96 tangent=0 warmup=3 steps=8 rep=2 gpu_ms=45.7738723755 wall_ms=45.817739875 E=0.0168116842772 dE=0 weak=3.47319316675e-13 pcg_max=775
+n=96 tangent=0 warmup=3 steps=8 rep=3 gpu_ms=44.9670181274 wall_ms=44.969517625 E=0.0168116842772 dE=0 weak=3.47319316675e-13 pcg_max=775
+n=96 tangent=0 warmup=3 steps=8 rep=4 gpu_ms=43.8746948242 wall_ms=43.877013375 E=0.0168116842772 dE=0 weak=3.47319316675e-13 pcg_max=775
+median n=96 tangent=0 gpu_ms=44.0700111389 wall_ms=44.083292375 min=43.8746948242 max=45.7738723755 Mnodes_per_s=1.88209618869
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
+n=128 tangent=0 warmup=3 steps=5 rep=0 gpu_ms=81.1819763184 wall_ms=81.1858818 E=0.0164788656735 dE=0 weak=4.74004830811e-13 pcg_max=1031
+n=128 tangent=0 warmup=3 steps=5 rep=1 gpu_ms=83.2692810059 wall_ms=83.2731868 E=0.0164788656735 dE=0 weak=4.74004830811e-13 pcg_max=1031
+n=128 tangent=0 warmup=3 steps=5 rep=2 gpu_ms=84.7636230469 wall_ms=84.7673826 E=0.0164788656735 dE=0 weak=4.74004830811e-13 pcg_max=1031
+n=128 tangent=0 warmup=3 steps=5 rep=3 gpu_ms=80.7674926758 wall_ms=80.789582 E=0.0164788656735 dE=0 weak=4.74004830811e-13 pcg_max=1031
+n=128 tangent=0 warmup=3 steps=5 rep=4 gpu_ms=80.7544433594 wall_ms=80.8055088 E=0.0164788656735 dE=0 weak=4.74004830811e-13 pcg_max=1031
+median n=128 tangent=0 gpu_ms=81.1819763184 wall_ms=81.1858818 min=80.7544433594 max=84.7636230469 Mnodes_per_s=1.81636376308
+process_name
+/usr/libexec/gnome-remote-desktop-daemon

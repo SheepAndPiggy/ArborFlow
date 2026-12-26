@@ -1,0 +1,45 @@
+compute-sanitizer --tool memcheck --error-exitcode 99 build/diffibm_run --n 24 --dt 0.001 --steps 3 --seed stretch --csv build/verified-memcheck.csv
+========= COMPUTE-SANITIZER
+n=24 steps=3 time=0.003 energy=0.0174525567176 d_energy_d_stretch=0.00359870046278 weak_div=1.5727999239e-13 interior_div=0.58412363556 stencil_weak_div=1.17784394262 fluid_div=0.86624642051 flux_div=1.5735803913e-13 flux_jump=0 solid_slip=1.12149482118e-05 band_slip=0.442781789954 pcg_max=205 failures=0
+========= ERROR SUMMARY: 0 errors
+compute-sanitizer --tool initcheck --error-exitcode 99 build/diffibm_run --n 24 --dt 0.001 --steps 3 --seed stretch --csv build/verified-initcheck.csv
+========= COMPUTE-SANITIZER
+n=24 steps=3 time=0.003 energy=0.0174525567176 d_energy_d_stretch=0.00359870046278 weak_div=1.5727999239e-13 interior_div=0.58412363556 stencil_weak_div=1.17784394262 fluid_div=0.86624642051 flux_div=1.5735803913e-13 flux_jump=0 solid_slip=1.12149482118e-05 band_slip=0.442781789954 pcg_max=205 failures=0
+========= ERROR SUMMARY: 0 errors
+compute-sanitizer --tool synccheck --error-exitcode 99 build/diffibm_run --n 24 --dt 0.001 --steps 3 --seed stretch --csv build/verified-synccheck.csv
+========= COMPUTE-SANITIZER
+n=24 steps=3 time=0.003 energy=0.0174525567176 d_energy_d_stretch=0.00359870046278 weak_div=1.5727999239e-13 interior_div=0.58412363556 stencil_weak_div=1.17784394262 fluid_div=0.86624642051 flux_div=1.5735803913e-13 flux_jump=0 solid_slip=1.12149482118e-05 band_slip=0.442781789954 pcg_max=205 failures=0
+========= ERROR SUMMARY: 0 errors
+compute-sanitizer --tool racecheck --error-exitcode 99 build/diffibm_run --n 24 --dt 0.001 --steps 3 --seed stretch --csv build/verified-racecheck.csv
+========= COMPUTE-SANITIZER
+n=24 steps=3 time=0.003 energy=0.0174525567176 d_energy_d_stretch=0.00359870046278 weak_div=1.5727999239e-13 interior_div=0.58412363556 stencil_weak_div=1.17784394262 fluid_div=0.86624642051 flux_div=1.5735803913e-13 flux_jump=0 solid_slip=1.12149482118e-05 band_slip=0.442781789954 pcg_max=205 failures=0
+========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+f8594d49613fb419fc0c02c0629b9351cbc6256d8fd2753d72fe0a4f175759b4  build/check-memcheck.csv
+f8594d49613fb419fc0c02c0629b9351cbc6256d8fd2753d72fe0a4f175759b4  build/verified-initcheck.csv
+f8594d49613fb419fc0c02c0629b9351cbc6256d8fd2753d72fe0a4f175759b4  build/verified-memcheck.csv
+f8594d49613fb419fc0c02c0629b9351cbc6256d8fd2753d72fe0a4f175759b4  build/verified-racecheck.csv
+f8594d49613fb419fc0c02c0629b9351cbc6256d8fd2753d72fe0a4f175759b4  build/verified-synccheck.csv
+nsys profile --sample=none --cpuctxsw=none --trace=cuda --export=sqlite -o build/trace-5235b2f build/diffibm_run --n 24 --steps 3 --seed stretch
+CUDA kernel name, instances, first start, last end (ns)
+('roots', 1, 488495332, 488496132)
+('DeviceRadixSortSingleTileKernel', 1, 488563397, 488575430)
+('indexRoots', 1, 492162784, 492163456)
+('connect', 1, 492179232, 492180608)
+('initialField', 1, 499648572, 499649820)
+('geometry', 4, 499835937, 540182904)
+('weights', 4, 499918083, 540184024)
+('factor', 4, 499920899, 540200025)
+('blend', 7, 507584836, 544446436)
+('extract', 7, 507598052, 544447332)
+('solve', 14, 507615557, 548917204)
+('fixGauge', 14, 509631736, 548919412)
+('correct', 14, 509636504, 548921812)
+('reconstructFlux', 7, 511346979, 548933013)
+('correctTangential', 7, 522222388, 548969910)
+('tick', 3, 522263509, 540126583)
+('advanceFree', 6, 522341687, 544442052)
+('average', 3, 530617192, 548923444)
+('extractValues', 2, 548973686, 548975222)
+('summarize', 1, 548978230, 549070104)
+Copies by kind, bytes, start, end [(8, 4608, 488575686, 488576358), (2, 104, 549076120, 549077144)]
+No CUDA memcpy from first tick through summary reduction.

@@ -206,6 +206,8 @@ const Boundary* Solver::boundary() const { return impl_->band.data(); }
 Diagnostics Solver::diagnostics() const {
     const auto& s=*impl_;
     gpu::DeviceArray<Diagnostics> output(1);
+    // Reports are copied byte-for-byte, including host ABI alignment gaps.
+    output.fillBytes(0);
     gpu::DeviceArray<Vector> values(9*s.count);
     extractValues<<<blocks(9*s.count),threads>>>(9*s.count,projected(),values.data());
     gpu::DeviceArray<Vector> stencil(9*s.count);
@@ -217,6 +219,8 @@ Diagnostics Solver::diagnostics() const {
 }
 void Solver::snapshot(Node* deviceOutput) const {
     const auto& s=*impl_;
+    // Initialize the trailing padding after Node::shearValid before export.
+    gpu::check(cudaMemsetAsync(deviceOutput,0,sizeof(Node)*9*s.count),"clear snapshot");
     pack<<<blocks(9*s.count),threads>>>(9*s.count,s.cfg.dt,cells(),boundary(),velocity(),projected(),
         s.projection.pressure(),s.projection.tangentPressure(),deviceOutput);
     gpu::check(cudaGetLastError(),"snapshot");

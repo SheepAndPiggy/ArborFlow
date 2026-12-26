@@ -44,3 +44,9 @@
 - 16 步变形椭圆以 1e-5 扰动检查了有效采样点上的壁面剪切导数，形变、平移两方向相对差均小于 1e-9。200 步形变动能导数相对差 2.60e-9。动量重构速度和投影速度分开记录，前者不具备后者的弱散度约束。
 
 8. 对流改用局部 RT1 质量通量，经过 8 项 CTest。保留 [CUDA 回归输出](docs/verification/cuda-regression.txt)。64² Taylor–Green 的速度节点 RMS 为 1.453e-4，32→64 阶为 2.66。24²、200 步动态椭圆的 RT1 散度 RMS 为 9.03e-14，最大法向跳跃为 0。投影场单元内部散度 RMS 为 0.207，重构速度在流体节点上的内部散度 RMS 为 0.357，两者不具备 RT1 的逐点性质。形变方向最终动能切线与中心差分的相对差为 2.41e-8。96² 旋转圆环核带速度 RMS 为 7.15e-5，内外壁剪切误差分别为 0.177% 和 0.0736%。
+
+9. 设备检查和独立全量复测。Compute Sanitizer 初次 initcheck 报告 5185 次回传未初始化数据，涉及 1 个诊断结构和 5184 个节点结构的对齐填充。输出前清零，memcheck、initcheck、synccheck、racecheck 都通过，CSV 与修复前逐字节一致。三步 Nsight 跟踪记录到初始化时 4608 字节设备内复制及归约后 104 字节回传，时间推进无显式 memcpy。日志见 [device.txt](docs/verification/device.txt)。
+
+独立目录 build-verify 重新配置并构建，8/8 测试通过，提取的数值输出与 [回归记录](docs/verification/cuda-regression.txt) 逐字节相同。相邻生成器在验证期间独立推进，最终复核其 HEAD 为 3eca28f，含本地修改。仅引用该目录，不在其中写入。依赖摘要可运行 `sha256sum -c docs/verification/arbor-inputs.sha256` 对照。
+
+最终 [动态椭圆加密结果](docs/verification/ellipse-refinement.txt) 统一 dt=0.0002 和 250 步。24²、48²、96² 的流体侧 W 内部散度 RMS 依次为 0.3940、0.2199、0.0860。M 散度 RMS 均小于 3e-13，跳跃为 0。48² 和 96² 的加权动能分别为 0.01914313 和 0.01796229，差约 6.57%。最终 [动态求解器计时](docs/verification/solver-benchmark.txt) 包含近壁重构和 RT1。早期压力优化计时不代表此版本。
