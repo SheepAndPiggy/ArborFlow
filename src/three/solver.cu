@@ -20,8 +20,11 @@ void validate(const Options& o,bool custom,bool external) {
        !std::isfinite(o.wakeTolerance) || o.wakeTolerance<0 ||
        o.adaptEvery<0 || !std::isfinite(o.dt) || o.dt<=0 ||
        !finite(o.viscosity) || o.viscosity.v<0 || !finite(o.wale) || o.wale.v<0 ||
-       !std::isfinite(o.epsilonCells) || o.epsilonCells<=0)
-        throw std::invalid_argument("invalid octree, viscosity, LES or temporal parameters");
+       !std::isfinite(o.epsilonCells) || o.epsilonCells<=0 ||
+       !std::isfinite(o.probeGap) || o.probeGap<1 ||
+       (o.immersed && o.wallReconstruction &&
+        (o.epsilonCells+o.probeGap+2)/(o.grid.roots<<(o.grid.level-1))>=1))
+        throw std::invalid_argument("invalid octree, wall probe, viscosity, LES or temporal parameters");
     for(int a=0;a<3;a++)
         if(!std::isfinite(o.background[a]) || !std::isfinite(o.body.origin[a]) || !finite(o.drive[a]))
             throw std::invalid_argument("non-finite initial velocity, drive or origin");
@@ -107,13 +110,13 @@ template<class T> struct Solver<T>::Impl {
             throw std::invalid_argument("bending requires a surface and spanwise mode");
         if(cfg.wakeTolerance>0 && (external || custom))
             throw std::invalid_argument("flow refinement needs an internally managed mesh and wall");
-        if(cfg.stationaryBoundary && (!custom || !external))
-            throw std::invalid_argument("stationaryBoundary requires an external mesh and wall callback");
+        if((cfg.stationaryBoundary || cfg.fixedMask) && (!custom || !external))
+            throw std::invalid_argument("a cached mask requires an external mesh and wall callback");
         resolution=o.grid.roots<<(o.grid.level-1);
         epsilon=o.epsilonCells/resolution;
         if(external) {
             checkMesh(*external);
-            current.assign(*external,cfg.immersed && (!custom || cfg.stationaryBoundary),cfg.grid.level);
+            current.assign(*external,cfg.immersed && (!custom || cfg.stationaryBoundary || cfg.fixedMask),cfg.grid.level);
         } else if(triangles) {
             if(!(cfg.body.radius.v>0) || cfg.body.radius.d!=0)
                 throw std::invalid_argument("a reference surface uses its own size, use a stretch or motion seed");
@@ -155,6 +158,7 @@ template<class T> struct Solver<T>::Impl {
             if(surface) surface->measure(g,frame.data(),epsilon,band.data());
             else if(custom) custom(g,frame.data(),epsilon,step.data(),cfg.dt,band.data());
             else measure(g,frame.data(),epsilon,band.data());
+            if(!topology && cfg.fixedMask) return;
             fluidSupport(g,epsilon,band.data(),support.data());
         }
         mobility(g,band.data(),fluid.data(),weight.data(),dweight.data());
@@ -179,7 +183,8 @@ template<class T> struct Solver<T>::Impl {
             gpu::check(cudaMemcpyAsync(physical.data(),projected,size()*sizeof(Vec<T>),cudaMemcpyDeviceToDevice),
                        "initialize custom wall profile");
             profile(cfg,g,band.data(),projected,physical.data());
-        } else if(corrected()) recover(g,epsilon,resolution,band.data(),support.data(),projected,physical.data());
+        } else if(corrected()) recover(g,epsilon,resolution,band.data(),support.data(),projected,
+                                     physical.data(),cfg.probeGap);
     }
     void updateGeometry(bool adapt) {
         // For a coupled surface/flow layout, feed the posed LBVH to
@@ -218,7 +223,7 @@ template<class T> struct Solver<T>::Impl {
         reconstruct(u.data());
     }
     void transferTo(const mesh3d::DeviceMesh3D& mesh,bool includeTrial) {
-        next.assign(mesh,cfg.immersed && (!custom || cfg.stationaryBoundary),cfg.grid.level);
+        next.assign(mesh,cfg.immersed && (!custom || cfg.stationaryBoundary || cfg.fixedMask),cfg.grid.level);
         auto from=current.view(), to=next.view();
         sources.resizeDiscard(to.count);
         mapSources(from,to,sources.data());
@@ -332,7 +337,7 @@ template<class T> void Solver<T>::pressureField(T* out) const {
 template<class T> void Solver<T>::wallShear(WallSample<T>* out) const {
     if(!boundary()) throw std::logic_error("shear requires an immersed wall");
     shear(grid(),impl_->epsilon,impl_->resolution,boundary(),impl_->support.data(),
-          projected(),select<T>(impl_->cfg.viscosity),out);
+          projected(),select<T>(impl_->cfg.viscosity),out,impl_->cfg.probeGap);
 }
 template<class T>
 void Solver<T>::sample(const Point* coordinates,int count,Probe<T>* output) const {

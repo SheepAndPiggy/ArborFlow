@@ -1,5 +1,6 @@
 #include <diffibm/three/solver.cuh>
 #include "three/forest.cuh"
+#include "three/channel.cuh"
 #include "number.hpp"
 #include "channel_stress.cuh"
 #include <algorithm>
@@ -14,28 +15,6 @@ namespace {
 // friction Reynolds number. Our periodic directions are shorter (4 delta).
 constexpr double half=.25,ut=.05,ret=182.088,nu=ut*half/ret;
 constexpr double drive=ut*ut/half;
-mesh::Geometry plates() {
-    mesh::Geometry m;
-    for(double y:{.25,.75}) {
-        unsigned v=m.positions.size();
-        for(int j=0;j<4;j++) m.positions.push_back({double(j%2),y,double(j/2)});
-        m.triangles.push_back({v,v+1,v+2});
-        m.triangles.push_back({v+1,v+3,v+2});
-    }
-    return m;
-}
-__global__ void geometry(Grid g,double eps,Boundary<double>* band) {
-    int k=blockIdx.x*blockDim.x+threadIdx.x;
-    if(k>=g.count*nodes) return;
-    double y=g.cells[k/nodes].node(k%nodes).y-.5;
-    Boundary<double> b{};
-    b.normal.y=y<0 ? 1 : -1;
-    band[k]=moments(b,half-fabs(y),eps);
-}
-void wall(Grid g,const Frame*,double eps,const int*,double,Boundary<double>* b) {
-    geometry<<<blocks(g.count*nodes),threads>>>(g,eps,b);
-}
-
 // A disturbed sixth-power profile, inspired by ExaDG. Use periodic
 // Fourier modes in place of rank-dependent random perturbations.
 // The wall-normal disturbance is paired with a spanwise derivative of
@@ -111,7 +90,7 @@ __global__ void normalize(int n,Moments* sums) {
 
 struct Run {
     int roots=8,level=3,layers=2,steps=40,sample=5,report=20;
-    double dt=.001;
+    double dt=.001,probeGap=2;
     const char* history=nullptr;
     bool cache=true,wallModel=false,profile=false;
 };
@@ -126,20 +105,21 @@ void run(const Run& r) {
     Options o;
     o.grid={r.roots,r.level,unsigned(r.layers)};
     o.dt=r.dt;
+    o.probeGap=r.probeGap;
     o.viscosity=nu;
     o.drive.x=drive;
     o.adaptEvery=0;
     o.stationaryBoundary=r.cache;
     Forest forest(o.grid);
     surface::SurfaceData shape;
-    shape.build(plates(),{},false);
+    shape.build(channelPlates(),{},false);
     forest.update(shape.view());
     channel_model::PlaneStress<double> model;
     WallLauncher<double> closure;
     if(r.wallModel) closure=std::ref(model);
     WallProfile<double> profile;
     if(r.profile) profile=model.reconstruction();
-    Flow flow(o,forest.mesh(),initial,wall,closure,profile);
+    Flow flow(o,forest.mesh(),initial,stationaryPlates<double>,closure,profile);
     if(r.wallModel && !r.profile) model.setup(flow.grid(),n);
     auto g=flow.grid();
     if(!g.mortarCount) throw std::runtime_error("expected a locally refined mesh");
@@ -155,7 +135,7 @@ void run(const Run& r) {
     flow.sampleLoad();
     std::cout<<std::unitbuf<<std::setprecision(10)<<"Re_tau="<<ret<<" nu="<<nu<<" drive="<<drive
              <<" first_y_plus="<<ret/(2*n*half)<<" leaves="<<g.count<<" mortars="<<g.mortarCount
-             <<" cache="<<r.cache<<" wall_model="<<r.wallModel<<" profile="<<r.profile<<" dt="<<r.dt<<'\n';
+             <<" probe_gap="<<r.probeGap<<" cache="<<r.cache<<" wall_model="<<r.wallModel<<" profile="<<r.profile<<" dt="<<r.dt<<'\n';
     using Clock=std::chrono::steady_clock;
     auto start=Clock::now();
     for(int window=0;window<r.steps/r.report;window++) {
@@ -203,7 +183,7 @@ int main(int argc,char** argv) try {
         std::string_view k=argv[i];
         if(k=="--help") {
             std::cout<<"diffibm_channel [--roots N --level L --layers K --dt DT --steps K]\n"
-                       "  [--sample-every S --report-every R --history FILE --no-cache] [--wall-model|--wall-profile]\n";
+                       "  [--sample-every S --report-every R --history FILE --no-cache] [--wall-model|--wall-profile] [--probe-gap H]\n";
             return 0;
         }
         if(k=="--wall-profile") { r.profile=r.wallModel=true; continue; }
@@ -212,6 +192,7 @@ int main(int argc,char** argv) try {
         if(++i==argc) throw std::invalid_argument("missing argument");
         if(k=="--history") r.history=argv[i];
         else if(k=="--dt") r.dt=cli::number<double>(argv[i]);
+        else if(k=="--probe-gap") r.probeGap=cli::number<double>(argv[i]);
         else if(k=="--roots") r.roots=cli::number<int>(argv[i]);
         else if(k=="--level") r.level=cli::number<int>(argv[i]);
         else if(k=="--layers") r.layers=cli::number<int>(argv[i]);

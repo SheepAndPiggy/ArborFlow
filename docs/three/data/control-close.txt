@@ -1,0 +1,6 @@
+torch flexible {'step': 16, 'leaves': 8170, 'changes': 1, 'failures': 0, 'energy': 0.03126049181208097, 'energy_tangent': 4.029278250370846e-05, 'flux_divergence': 6.138089633381369e-13, 'finite': 1.0} probe_relative 1.1106546918479375e-05 load_relative 1.2977352172975933e-05
+torch adaptive wing 8492 9710
+torch closed_loop {'step': 20, 'leaves': 1371, 'changes': 2, 'failures': 0, 'energy': 0.001131440909095976, 'energy_tangent': 0.0, 'flux_divergence': 5.175422701252915e-13, 'finite': 1.0} probe_y_derivative -0.0004253516454093456 relative 3.826676753249103e-10 load_relative 9.292359736141728e-09
+cupy flexible {'step': 16, 'leaves': 8170, 'changes': 1, 'failures': 0, 'energy': 0.03126049181208097, 'energy_tangent': 4.0292782503708456e-05, 'flux_divergence': 6.138022901216735e-13, 'finite': 1.0} probe_relative 1.1106546918479374e-05 load_relative 1.2977352173970726e-05
+cupy adaptive wing 8492 9710
+cupy closed_loop {'step': 20, 'leaves': 1371, 'changes': 2, 'failures': 0, 'energy': 0.001131440909095976, 'energy_tangent': 0.0, 'flux_divergence': 5.175422701252915e-13, 'finite': 1.0} probe_y_derivative -0.0004253516454093456 relative 3.826676753249103e-10 load_relative 9.292359736141728e-09

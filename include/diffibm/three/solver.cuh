@@ -27,6 +27,9 @@ struct Options {
     Point background{};
     Tangent drive{}; // uniform acceleration applied to the fluid
     double epsilonCells=1;
+    // Distance from the outer BDIM kernel edge to the first wall probe,
+    // in finest-cell widths. Use 2 for the wider verification stencil.
+    double probeGap=1;
     // Additional fluid-only refinement above h max|curl u|, in velocity
     // units. Zero disables the indicator. Decisions are not differentiated.
     double wakeTolerance=0;
@@ -37,6 +40,10 @@ struct Options {
     // Explicit promise for an external, time-independent wall callback.
     // Coincident traces must give identical geometry and wall kinematics.
     bool stationaryBoundary=false;
+    // For prescribed wall motion along a fixed surface the callback
+    // still runs each step. Its distances, fractions and support (and
+    // their tangents) must remain constant until a regrid or reset.
+    bool fixedMask=false;
 };
 
 // Each fixed world probe has five scalar channels. Invalid locations or

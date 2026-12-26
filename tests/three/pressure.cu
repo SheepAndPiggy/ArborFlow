@@ -1,5 +1,6 @@
 #include <diffibm/three/solver.cuh>
 #include "three/forest.cuh"
+#include "three/channel.cuh"
 #include "three/mixed.cuh"
 #include "check.hpp"
 #include <algorithm>
@@ -18,34 +19,16 @@ __global__ void pressureGradient(Grid g,double dt,Tangent* v) {
 void initial(Grid g,const Options& o,Tangent* v) {
     pressureGradient<<<blocks(g.count*nodes),threads>>>(g,o.dt,v);
 }
-__global__ void plates(Grid g,double eps,Boundary<Dual>* b) {
-    int k=blockIdx.x*blockDim.x+threadIdx.x;
-    if(k>=nodes*g.count) return;
-    double d=g.cells[k/nodes].node(k%nodes).y-.5;
-    Boundary<Dual> q{};
-    q.normal.y=d<0 ? 1 : -1;
-    b[k]=moments(q,Dual(.25-fabs(d)),eps);
-}
-void wall(Grid g,const Frame*,double eps,const int*,double,Boundary<Dual>* b) {
-    plates<<<blocks(g.count*nodes),threads>>>(g,eps,b);
-}
 struct Error { double full,strip,fraction; };
 Error study(int roots,int level,unsigned layers) {
     require(roots>=4 && roots<=128 && !(roots%4) && level>=2 && level<=8 && layers>0,"pressure grid");
     Options o;
     o.grid={roots,level,layers};
-    mesh::Geometry shape;
-    for(double d:{.25,.75}) {
-        unsigned start=shape.positions.size();
-        for(int i=0;i<4;i++) shape.positions.push_back({double(i%2),d,double(i/2)});
-        shape.triangles.push_back({start,start+1,start+2});
-        shape.triangles.push_back({start+1,start+3,start+2});
-    }
     Forest forest(o.grid);
     surface::SurfaceData surface;
-    surface.build(shape,{},false);
+    surface.build(channelPlates(),{},false);
     forest.update(surface.view());
-    DifferentiableFlow flow(o,forest.mesh(),initial,wall);
+    DifferentiableFlow flow(o,forest.mesh(),initial,stationaryPlates<Dual>);
     Grid g=flow.grid();
     auto before=flow.report();
     gpu::DeviceArray<Dual> field(nodes*g.count);

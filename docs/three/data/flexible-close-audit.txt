@@ -1,0 +1,4 @@
+flex-gap1.vtu cells 38172 points 1030644 levels 1 5 energy 0.03138452600180415 valid_wall_samples 254624
+flex-gap1-wall.vtu t 0.25 vertices 2178 triangles 4352 position_max 1.1102230246251565e-16 normal_max 5.551115123125783e-16 volume_relative 4.440892098500626e-16
+xy leaves 937 range h 0.0078125 0.125 wall points 129
+zy leaves 850 range h 0.0078125 0.125 wall points 215

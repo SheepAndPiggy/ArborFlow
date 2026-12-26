@@ -69,6 +69,7 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | --roots N、--level L | 每轴根数和最大层级，最细边长 1/(N·2^(L−1))。根层为 1 |
 | --layers K、--adapt-every J | CUT 邻域层数，每 J 步请求更新。J=0 保留初始布局，动体默认 J=1 |
 | --wake-tol U | [涡量驱动的尾迹加密](docs/three/design.md#随流场移动的加密区)，默认关闭。正值时叠加在物面要求上，阈值有速度量纲 |
+| --probe-gap H | 首个法向探针距核带外缘的最细叶宽数。通用求解默认 1，通道基准默认 2。见[振荡层对照](docs/three/design.md#振荡黏性层与探针距离) |
 | --steps、--dt | 子步数和固定步长。显式离散须同时控制运动、对流、黏性和稳定项的步长约束 |
 | --nu、--wale | 分子运动黏度和 WALE 系数。默认 Cw=0.5，设 0 可做光滑解析对照 |
 | --pivot X Y Z、--speed、--spin、--heave | 初始中心或枢轴、x 平移速度、角速度、升沉振幅 |
@@ -118,6 +119,6 @@ Report r = solver.report();
 ## 验证边界
 
 - 采用非共形高阶有限元、守恒 L² 转移、BDIM 两个核矩、流体侧连续插值和压力投影。几何、流场、投影、重映射、WALE 计算与切线在 GPU 执行。主机负责数据输入、分配、调度、控制量和可选输出。动态生成器及压力布局会回读队列长度、尺寸或有效性标量。没有将网格或流场下载到 CPU 求解。
-- [三维近壁测试](docs/three/data/nearwall-sweep.txt)区分开关切向修正。通道和圆环采用解析初值和短时推进，不能据此外推任意几何或湍流壁面精度。
+- [三维近壁测试](docs/three/data/nearwall-close.txt)区分开关近壁恢复。通道和圆环采用解析初值和短时推进，不能据此外推任意几何或湍流壁面精度。
 - [DNS 对照](docs/three/data/dns-comparison.txt)包含早期试验和修正后的 TGV 结果。早期与当前生成器的相切规则不同，复现时以实际叶数和版本为准。
 - 当前默认单 GPU、单位立方体、周期外边界。只考虑保体积运动，不处理自交、拓扑变化的连续导数或任意薄壁。LES 不是壁面函数，分离层、尾迹和高 Reynolds 数近壁仍需独立分辨率与步长研究。

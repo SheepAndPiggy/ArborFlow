@@ -1,5 +1,6 @@
 #include "channel_stress.cuh"
 #include "three/forest.cuh"
+#include "three/channel.cuh"
 #include "check.hpp"
 #include <iomanip>
 
@@ -64,18 +65,6 @@ void constitutive() {
     require(worst<2e-8,"stress derivative");
 }
 
-template<class T> __global__ void plane(Grid g,double eps,Boundary<T>* wall) {
-    int k=blockIdx.x*blockDim.x+threadIdx.x;
-    if(k>=g.count*nodes) return;
-    auto y=g.cells[k/nodes].node(k%nodes).y-.5;
-    Boundary<T> b{};
-    b.normal.y=y<0 ? 1. : -1.;
-    wall[k]=moments(b,T(.25-fabs(y)),eps);
-}
-template<class T>
-void measure(Grid g,const Frame*,double eps,const int*,double,Boundary<T>* wall) {
-    plane<<<blocks(g.count*nodes),threads>>>(g,eps,wall);
-}
 template<class T>
 Load run(const mesh3d::DeviceMesh3D& mesh,Dual viscosity,int steps,bool profile) {
     Options o;
@@ -86,7 +75,7 @@ Load run(const mesh3d::DeviceMesh3D& mesh,Dual viscosity,int steps,bool profile)
     o.background={.45,0,-.6};
     o.drive.x=.01;
     channel_model::PlaneStress<T> model;
-    Solver<T> flow(o,mesh,nullptr,measure<T>,std::ref(model),
+    Solver<T> flow(o,mesh,nullptr,stationaryPlates<T>,std::ref(model),
                    profile ? model.reconstruction() : WallProfile<T>{});
     if(!profile) model.setup(flow.grid(),32);
     flow.sampleLoad();
@@ -98,15 +87,8 @@ Load run(const mesh3d::DeviceMesh3D& mesh,Dual viscosity,int steps,bool profile)
     return f;
 }
 void integrated(bool profile) {
-    mesh::Geometry m;
-    for(double y:{.25,.75}) {
-        unsigned k=m.positions.size();
-        for(int i=0;i<4;i++) m.positions.push_back({double(i%2),y,double(i/2)});
-        m.triangles.push_back({k,k+1,k+2});
-        m.triangles.push_back({k+1,k+3,k+2});
-    }
     surface::SurfaceData shape;
-    shape.build(m,{},false);
+    shape.build(channelPlates(),{},false);
     Forest forest({8,3,2});
     forest.update(shape.view());
     auto mesh=forest.mesh();

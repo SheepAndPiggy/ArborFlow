@@ -1,4 +1,5 @@
 #include "three/forest.cuh"
+#include "three/channel.cuh"
 #include <diffibm/three/solver.cuh>
 #include "check.hpp"
 #include <algorithm>
@@ -12,16 +13,15 @@ constexpr double C=1./(1./(ri*ri)-1./(ro*ro));
 // Input triangulations for the generator only. The verification uses
 // analytic distances and independently evaluated exact profiles.
 mesh::Geometry surfaceMesh(bool curved,double shift=0) {
+    if(!curved) return channelPlates(shift);
     mesh::Geometry shape;
-    int pieces=curved ? 192 : 1;
+    constexpr int pieces=192;
     for(int j=0;j<2;j++) for(int i=0;i<pieces;i++) {
         double r=j ? ro : ri;
-        double y=(j ? .75 : .25)+shift;
         auto a=unsigned(shape.positions.size());
         for(int q=0;q<4;q++) {
             double f=double(i+q%2)/pieces;
-            if(curved) shape.positions.push_back({.5+r*cos(2*pi*f),.5+r*sin(2*pi*f),double(q/2)});
-            else shape.positions.push_back({f,y,double(q/2)});
+            shape.positions.push_back({.5+r*cos(2*pi*f),.5+r*sin(2*pi*f),double(q/2)});
         }
         shape.triangles.push_back({a,a+1,a+2});
         shape.triangles.push_back({a+1,a+3,a+2});
