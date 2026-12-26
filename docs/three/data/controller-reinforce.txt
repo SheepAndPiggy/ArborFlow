@@ -1,0 +1,14 @@
+update=1 gain=0.14999891 return_before_update=-7.83863983
+update=2 gain=0.29439859 return_before_update=-7.77105311
+update=3 gain=0.42444058 return_before_update=-7.70158440
+update=4 gain=0.54630697 return_before_update=-7.65868577
+update=5 gain=0.66351549 return_before_update=-7.61272019
+update=6 gain=0.78051778 return_before_update=-7.58447253
+update=7 gain=0.90640422 return_before_update=-7.54505205
+update=8 gain=1.02262703 return_before_update=-7.51156652
+update=9 gain=1.13185649 return_before_update=-7.48749134
+update=10 gain=1.23680496 return_before_update=-7.47407211
+train baseline=-7.83175526 policy=-7.44363153 rms0=0.01769944 rms1=0.01718930 changes=3
+train baseline=-7.83175526 policy=-7.44363153 rms0=0.01769944 rms1=0.01718930 changes=3
+held_out baseline=-3.94354222 policy=-3.74206549 rms0=0.01255953 rms1=0.01217461 changes=2
+held_out baseline=-3.94354222 policy=-3.74206549 rms0=0.01255953 rms1=0.01217461 changes=2

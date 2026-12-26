@@ -79,3 +79,24 @@ with FlowEnv(xyz, surface="build/flexible/wing.vtu", bend_mode="build/flexible/b
 ## 流动加密
 
 外部策略可在创建 `FlowEnv` 时给出 `wake_tol` 和 `adapt_every`。底层新入口 diffibm_create_adaptive 按独立参数传入阈值，保留之前两个创建函数和配置结构体的布局。[测试记录](data/control-wake.txt)中 `wake_tol=.02`，每 4 步更新一次。有限翼 4 个动作后由 8492 叶变为 9738 叶。注意这条回归只核验加密和设备接口。动作切线的整段有限差分另以几何加密验证，额外的流场加密切线验算见[跨接缝与弯曲试验](data/wake-derivatives.txt)。
+
+## 用 CFD 切线直接更新策略
+
+[WaterLily 的可微分浸入边界示例](https://arxiv.org/abs/2407.16032)展示了通过离散流体演化获取目标函数导数。本例把前向方向导数接入一个可核验的标量闭环策略。记 q=v/0.02，a=tanh(g q)，实际角速度增量为 2a。增益 g 的种子为 1，每个动作的导数为 2(1−a²)(q+g q′)，q′ 来自上一步流场。费用包括归一化横向探针速度平方和动作平方。轨迹回报及其导数都在 CUDA 上累加，Adam 也显式使用设备步数状态。每段结束同步健康信息。每轮打印更新后增益和更新前回报。JVP 模式为确定性目标优化，REINFORCE 模式对带噪策略采样。两者训练中的回报并不等价，最终对照统一使用无噪策略。
+
+```bash
+export PYTHONPATH="$PWD/python"
+export DIFFIBM_LIBRARY="$PWD/build/libdiffibm_control.so"
+python examples/train_spin.py --method reinforce --updates 10 --seed 41
+python examples/train_spin.py --method jvp --updates 10 --seed 41
+```
+
+下表采用包含法向重构的同一物理配置，策略在留出速度和升沉幅度上不再更新。单个情景有 10 个动作、50 个求解步。原始两种正负升沉为镜像。
+
+| 方案 | 最终增益 | 无噪留出回报 | 留出横向 RMS | 相对下降 |
+|---|---:|---:|---:|---:|
+| 无控制 | 0 | −3.94354 | 0.01255953 | — |
+| [REINFORCE](data/controller-reinforce.txt) | 1.23680 | −3.74207 | 0.01217461 | 3.06% |
+| [闭环 JVP](data/controller-jvp.txt) | 1.40260 | −3.72803 | 0.01214047 | 3.34% |
+
+闭环 JVP 对比增益扰动 ±1e-5 下的原始求解器回报中心差分。零增益时相对差 4.97e-9，训练后非零增益时为 3.05e-10。这里没有为任意参数量的 PyTorch 模型实现反向传播。单次训练和单一留出速度仅说明短时控制链可工作，不能据此比较两类方法的普遍优劣。
