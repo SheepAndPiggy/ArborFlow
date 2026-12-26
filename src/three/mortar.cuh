@@ -21,6 +21,8 @@ __device__ inline double toLarge(int q,int big,int small) {
 }
 template<class T>
 void mortarJumps(Grid g,const Vec<T>* u,Vec<T>* lifts);
+// Consumes the jumps produced above for this velocity, replacing
+// them in-place with the strong-form face corrections.
 template<class T>
 void mortarRates(Grid g,const Vec<T>* u,const Vec<T>* flow,const Stress<T>* stress,
                  T viscosity,Vec<T>* lifts);

@@ -49,6 +49,88 @@ template<class T> std::vector<T> fetch(const T* p,int n) {
     return data;
 }
 struct FaceIntegrals { double power=0,jump=0,mean=0; };
+
+// Compare the optimized volume terms to the original split product
+// and explicit mass-adjoint gradient. Use the same numerical face flux,
+// which is checked separately by faceReference below.
+__global__ void directForm(Grid g,const Tangent* u,const Tangent* flow,
+                           const Stress<diffibm::Dual>* s,const Tangent* lifts,
+                           diffibm::Dual nu,Tangent* out,diffibm::Dual* penalty) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=g.count*nodes) return;
+    int c=k/nodes,l=k%nodes;
+    double h=g.cells[c].h;
+    Tangent sum{};
+    diffibm::Dual div=0;
+    for(int a=0;a<3;a++) {
+        int i=coordinate(l,a);
+        auto m=flow[k][a];
+        for(int j=0;j<3;j++) {
+            int p=k+(j-i)*stride(a);
+            auto v=flow[p][a];
+            div=div+u[p][a]*deriv(i,j);
+            auto adv=(u[p]*(m+v)+u[k]*v)*.5;
+            sum=sum+(s[p].tau.column(a)-adv)*deriv(i,j);
+            sum[a]=sum[a]-s[p].gradDiv*(weight(j)*deriv(j,i)/weight(i));
+        }
+        if(i==1) continue;
+        int f=2*a+i/2,t=faceIndex(l,a);
+        auto face=g.face(c,f);
+        Tangent sat{};
+        if(face.piece==-1) {
+            int p=faceNode(face.neighbor[0],f^1,t);
+            auto jump=u[k]-u[p];
+            auto tau=s[p].tau.column(a)-s[k].tau.column(a);
+            auto mu=(nu+.5*(s[k].eddy+s[p].eddy))*(6/h);
+            sat=(tau+jump*m)*(.5*(i-1))-jump*(.5*safeSqrt(m*m+1e-28)+mu);
+            sat[a]=sat[a]-jump[a]*normalPenalty(u[k],u[p]);
+        } else sat=lifts[liftId(face,t)];
+        sum=sum+sat*(1./weight(i));
+    }
+    penalty[k]=div*safeSqrt(dot(u[k],u[k])+1e-24)*(stabilization/3);
+    out[k]=sum*(1./h);
+}
+
+void compareForms(Grid g,const std::vector<Point>& v) {
+    using diffibm::Dual;
+    int n=g.count*nodes;
+    std::vector<Tangent> values(n),advecting(n);
+    // Intentionally include non-solenoidal mass fluxes. Dropping the
+    // divergence term in the split form must fail this test.
+    for(int i=0;i<n;i++) for(int j=0;j<3;j++) {
+        values[i][j]={v[i][j],v[n-1-i][j]};
+        advecting[i][j]={v[(i+347)%n][j],v[(i+5)%n][j]};
+    }
+    gpu::DeviceArray<Tangent> u,m,rate(n),expected(n),lifts(mortarSize*g.mortarCount);
+    gpu::DeviceArray<Dual> penalty(n);
+    u.upload(values);
+    m.upload(advecting);
+    Momentum<Dual> op;
+    Dual nu(.002,.003);
+    op.evaluate(g,u.data(),m.data(),nullptr,nu,Dual(.5,.2),rate.data());
+    mortarJumps(g,u.data(),lifts.data());
+    mortarRates(g,u.data(),m.data(),op.stress(),nu,lifts.data());
+    directForm<<<blocks(n),threads>>>(g,u.data(),m.data(),op.stress(),lifts.data(),nu,expected.data(),penalty.data());
+    auto actual=rate.download(),ref=expected.download();
+    auto s=fetch(op.stress(),n);
+    auto grad=penalty.download();
+    double worst=0;
+    auto compare=[&](int node,int component,Dual a,Dual b){
+        double err=std::max(std::abs(a.v-b.v)/(1+std::abs(b.v)),std::abs(a.d-b.d)/(1+std::abs(b.d)));
+        if(!(err<1.e-11)) {
+            std::cerr<<std::setprecision(17)<<"node="<<node<<" component="<<component
+                     <<" actual=("<<a.v<<","<<a.d<<") expected=("<<b.v<<","<<b.d<<") err="<<err<<'\n';
+            throw std::runtime_error("direct and factored momentum or tangent");
+        }
+        worst=std::max(worst,err);
+    };
+    for(int i=0;i<n;i++) {
+        compare(i,3,s[i].gradDiv,grad[i]);
+        for(int j=0;j<3;j++) compare(i,j,actual[i][j],ref[i][j]);
+    }
+    std::cout<<"direct_form_error="<<worst<<'\n';
+}
+
 FaceIntegrals faceReference(Grid g,const std::vector<Point>& u,const std::vector<Point>& flow,
                             const std::vector<Stress<double>>& stress,double nu,
                             const std::vector<bool>& whole={}) {
@@ -105,6 +187,7 @@ int main() {
     auto random=[&]() { return std::uniform_real_distribution<double>(-1.,1.)(gen); };
     std::vector<Point> u(count);
     for(auto& x:u) x={random(),random(),random()};
+    compareForms(g,u);
     gpu::DeviceArray<Point> field,rt(count),result(count);
     field.upload(u);
     gpu::DeviceArray<double> w;

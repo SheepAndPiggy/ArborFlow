@@ -4,16 +4,19 @@
 namespace diffibm::three {
 namespace {
 template<class T>
-__device__ Vec<T> derivative(Grid g,const Vec<T>* u,const Vec<T>* lifts,int k,int axis) {
+__device__ Vec<T> derivative(Grid g,const Vec<T>* u,const Vec<T>* lifts,int k,int axis,T& div) {
     int c=k/nodes,l=k%nodes, i=coordinate(l,axis);
     Vec<T> grad{};
     for(int j=0;j<3;j++) grad=grad+u[k+(j-i)*stride(axis)]*deriv(i,j);
+    // The divergence penalty uses the volume derivative before BR1
+    // lifting. Both endpoint weights of Q2 on [0,1] equal 1/6.
+    div=div+grad[axis];
     if(i!=1) {
         int f=2*axis+i/2,t=faceIndex(l,axis);
         auto& side=g.face(c,f);
         auto jump=side.piece==-1 ? u[faceNode(side.neighbor[0],f^1,t)]-u[k]
                                  : lifts[liftId(side,t)];
-        grad=grad+jump*(0.5*(i-1)/weight(i));
+        grad=grad+jump*(3.*(i-1));
     }
     return grad*(1/g.cells[c].h);
 }
@@ -24,16 +27,12 @@ __global__ void stresses(Grid grid,const Vec<T>* u,const Vec<T>* lifts,
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=grid.count*nodes) return;
     Gradient<T> g;
-    for(int axis=0;axis<3;axis++) g.col[axis]=derivative(grid,u,lifts,k,axis);
+    T div=0;
+    for(int axis=0;axis<3;axis++) g.col[axis]=derivative(grid,u,lifts,k,axis,div);
     auto s=strain(g);
     T ss=s.square();
     T eddy=wale(g,ss,grid.cells[k/nodes].h,cw);
     if(fluid) eddy=eddy*fluid[k];
-    T div=0;
-    for(int a=0;a<3;a++) {
-        int i=coordinate(k%nodes,a);
-        for(int j=0;j<3;j++) div=div+u[k+(j-i)*stride(a)][a]*deriv(i,j);
-    }
     // div contains the reference h, cancelling the h/(p+1) factor.
     T gradDiv=div*safeSqrt(dot(u[k],u[k])+1e-24)*(stabilization/3);
     stress[k]={s.scaled(2*(nu+eddy)),eddy,ss,gradDiv};
@@ -49,17 +48,24 @@ __global__ void residual(Grid g,const Vec<T>* u,const Vec<T>* flow,const Stress<
     int c=k/nodes,l=k%nodes;
     double h=g.cells[c].h;
     Vec<T> sum{};
+    // Factor u[k] out of the advective split. Keep the divergence of
+    // the supplied mass flux, including its residual and its tangent.
+    T divm=0;
     for(int a=0;a<3;a++) {
         int i=coordinate(l,a);
         T m=flow[k][a];
         for(int j=0;j<3;j++) {
             int p=k+(j-i)*stride(a);
             T adv=flow[p][a];
-            auto x=stress[p].tau.column(a)-(u[p]*(m+adv)+u[k]*adv)*0.5;
+            auto x=stress[p].tau.column(a)-u[p]*(.5*(m+adv));
+            divm=divm+adv*deriv(i,j);
+            // -M^{-1} D^T M = D - M^{-1} B. Apply D together with
+            // the normal stress and subtract the endpoint term below.
+            x[a]=x[a]+stress[p].gradDiv;
             sum=sum+x*deriv(i,j);
-            sum[a]=sum[a]-stress[p].gradDiv*(weight(j)*deriv(j,i)/weight(i));
         }
         if(i==1) continue;
+        sum[a]=sum[a]-stress[k].gradDiv*(6.*(i-1));
         int f=2*a+i/2,t=faceIndex(l,a);
         auto& face=g.face(c,f);
         Vec<T> sat;
@@ -73,9 +79,9 @@ __global__ void residual(Grid g,const Vec<T>* u,const Vec<T>* flow,const Stress<
         } else {
             sat=lifts[liftId(face,t)];
         }
-        sum=sum+sat*(1./weight(i));
+        sum=sum+sat*6.;
     }
-    rate[k]=sum*(1./h);
+    rate[k]=(sum-u[k]*(.5*divm))*(1./h);
 }
 }
 
