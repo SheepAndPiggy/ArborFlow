@@ -82,5 +82,5 @@ int main(int argc, char** argv) {
     std::sort(setup.begin(),setup.end());
     std::sort(solve.begin(),solve.end());
     std::cout<<"median roots="<<roots<<" level="<<level<<" beta="<<strength<<" leaves="<<n<<" setup_ms="<<setup[2]
-             <<" matrix_bytes="<<solver.matrixBytes()<<" solve_ms="<<solve[2]<<" range="<<solve[0]<<","<<solve[4]<<'\n';
+             <<" matrix_bytes="<<solver.matrixBytes()<<" owner_bytes="<<solver.ownerBytes()<<" solve_ms="<<solve[2]<<" range="<<solve[0]<<","<<solve[4]<<'\n';
 }

@@ -17,6 +17,7 @@ public:
     const Pressure* derivative() const { return dq_.data(); }
     const SolveStats* stats() const { return stats_.data(); }
     size_t matrixBytes() const { return matrix_.matrixBytes(); }
+    size_t ownerBytes() const { return matrix_.ownerBytes(); }
     void clearStats() { stats_.fillBytes(0); }
 private:
     PressureOptions options_;

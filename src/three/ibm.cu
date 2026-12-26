@@ -81,11 +81,10 @@ template<class T>
 __global__ void coefficients(int count,const Boundary<T>* b,T* fluid,double* w,double* dw) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=count) return;
-    constexpr double minimum=1e-4;
     T fraction=b ? b[k].mu0 : T(1);
     if(fluid) fluid[k]=fraction;
-    w[k]=minimum+(1-minimum)*value(fraction);
-    if(dw) dw[k]=(1-minimum)*tangent(fraction);
+    w[k]=minimumMobility+(1-minimumMobility)*value(fraction);
+    if(dw) dw[k]=(1-minimumMobility)*tangent(fraction);
 }
 
 // Only used at the edge of the refined strip. Evaluate the neighbor's

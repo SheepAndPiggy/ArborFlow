@@ -2,12 +2,20 @@
 
 namespace diffibm::three {
 namespace {
+// Each oriented face is matching, fine or coarse. A fine cell's
+// octant supplies all its tangential subface numbers. Equal levels
+// have identical h in the complete (non-overset) ArborMesh domain.
+constexpr int shapes=729; // 3^6
 // One warp classifies a cell. Equality here is exact, including all
 // neighbor samples on the face. Never threshold away a small physical jump.
-__global__ void classify(Grid grid,const double* w,Stencil* stencil,int* total) {
+__global__ void classify(Grid grid,const double* w,Stencil* stencil,int* total,int* owners) {
     int k=blockIdx.x*blockDim.x+threadIdx.x, c=k/32, i=k%32;
     if(c>=grid.count) return;
     bool constant=__all_sync(0xffffffff,i>=27 || w[27*c+i]==w[27*c]);
+    double mobility=w[27*c];
+    bool reusable=constant && (mobility==1. || mobility==minimumMobility);
+    int shape=0;
+    bool quadrant=false;
     unsigned bits=0;
     for(int f=0;f<6;f++) {
         int axis=f/2,l=2*(f%2);
@@ -20,12 +28,35 @@ __global__ void classify(Grid grid,const double* w,Stencil* stencil,int* total) 
         }
         same=__all_sync(0xffffffff,same);
         constant=constant && same;
+        if(reusable) {
+            if(face.piece<0) reusable=same;
+            else if(face.piece==4) {
+                // A coarse diagonal includes the external lifts from
+                // all four fine traces. A fine lift uses its own w only.
+                bool pure=true;
+                for(int j=i;j<36;j+=32) {
+                    int t=j%9,n=face.neighbor[j/9];
+                    pure=pure && w[27*n+node(axis,2-l,t%3,t/3)]==mobility;
+                }
+                reusable=__all_sync(0xffffffff,pure);
+            } else quadrant=true;
+            shape=3*shape+(face.piece<0 ? 0 : face.piece==4 ? 2 : 1);
+        }
         if(!same && face.piece!=4) bits|=1u<<f;
         if(i==0) stencil[c].scale[f]=same ? a*grid.cells[c].h : 0.;
     }
     if(!i) {
         stencil[c].dense=bits;
-        stencil[c].first=constant ? -1 : atomicAdd(total,2+__popc(bits));
+        if(constant) { stencil[c].first=-1; return; }
+        if(reusable) {
+            int level=grid.levels[c];
+            int octant=quadrant ? (grid.codes[c]>>(3*(grid.unitLevel-level)))&7 : 0;
+            int phase=mobility==1. ? 0 : 1;
+            int id=(((level-1)*2+phase)*8+octant)*shapes+shape;
+            int owner=atomicCAS(owners+id,-1,c);
+            if(owner!=-1) { stencil[c].first=-2-owner; return; }
+        }
+        stencil[c].first=atomicAdd(total,2+__popc(bits));
     }
 }
 // Product of two tangential test functions integrated on a GLL plane.
@@ -116,6 +147,14 @@ __global__ void invert(int n,const Stencil* st,Block* data) {
     for(int j=0;j<8;j++) data[pos+1].col[j][i]=inv[j];
 }
 
+// Separate launch: no consumer can observe a partially assembled
+// block. Kernels applying the matrix need no special shared-row path.
+__global__ void resolve(int n,Stencil* stencil) {
+    int c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c<n && stencil[c].first< -1)
+        stencil[c].first=stencil[-2-stencil[c].first].first;
+}
+
 __global__ void product(Matrix a, const Pressure* x, Pressure* y,bool precondition) {
     int k=blockIdx.x*blockDim.x+threadIdx.x, c=k/8, i=k%8;
     if(c>=a.grid.count) return;
@@ -131,13 +170,16 @@ void Schur::prepare(Grid grid,const double* mobility) {
     int n=grid.count;
     layout_.resizeDiscard(n);
     size_.fillBytes(0);
-    classify<<<blocks(32*n),threads>>>(grid,mobility,layout_.data(),size_.data());
+    owners_.resizeDiscard(grid.unitLevel*2*8*shapes);
+    owners_.fillBytes(0xff);
+    classify<<<blocks(32*n),threads>>>(grid,mobility,layout_.data(),size_.data(),owners_.data());
     gpu::check(cudaGetLastError(),"classify pressure blocks");
     int stored=size_.download()[0];
     data_.resizeDiscard(stored);
     if(!stored) return;
     assemble<<<blocks(64*n),threads>>>(view(),mobility,data_.data());
     invert<<<blocks(8*n),threads>>>(n,layout_.data(),data_.data());
+    resolve<<<blocks(n),threads>>>(n,layout_.data());
     gpu::check(cudaGetLastError(),"assemble pressure blocks");
 }
 void Schur::multiply(const Pressure* x,Pressure* y) const {

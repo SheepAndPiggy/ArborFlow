@@ -242,3 +242,9 @@ build/diffibm_les --case tgv --roots 32 --level 2 --wale .325 --dt 0.00079577471
   --steps 4000 --report-every 20 --history output/budget.csv
 python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/budget.csv
 ```
+
+### 复用常系数粗细面矩阵
+
+参考 [MFEM 关于局部算子与存储量的权衡](https://mfem.org/performance/)。完全匹配的常系数行仍用解析表达式。其余单元只有在本叶 27 个系数均严格等于 1 或压力迁移率下限，且各个外部提升真正使用的权重也相同时才允许共享。细侧梯度提升仅依赖本叶权重。粗侧依赖四个子面的全部 36 个细侧系数，不能只检查相邻叶中的一个。
+
+共享键包括层级、两种常系数相位、六个面的三进制连接类型，以及存在细接粗面时 Morton 码中的子八分体位。后者确定全部表面象限。单位立方体非 OverSet 网格保证等层等 h。GPU 先选择每类的一个所有者，仅由它装配并求逆，再通过独立 kernel 解析其他单元的地址。迭代过程直接用最终地址。矩阵字节数包括逐叶布局与实际使用的稠密块，临时索引区单独计量。所有权地址随 GPU 排程变化，但相同键对应完全相同的离散积分。

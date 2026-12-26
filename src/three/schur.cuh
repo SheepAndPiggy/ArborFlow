@@ -29,13 +29,14 @@ public:
     size_t matrixBytes() const {
         return layout_.size()*sizeof(Stencil)+data_.size()*sizeof(Block);
     }
+    size_t ownerBytes() const { return owners_.size()*sizeof(int); }
     void multiply(const Pressure* x,Pressure* y) const;
     void precondition(const Pressure* x, Pressure* y) const;
 private:
     Grid grid_{};
     gpu::DeviceArray<Stencil> layout_;
     gpu::DeviceArray<Block> data_;
-    gpu::DeviceArray<int> size_{1};
+    gpu::DeviceArray<int> size_{1},owners_;
 };
 
 __device__ inline double row(const Block& a, int i, const Pressure& x) {

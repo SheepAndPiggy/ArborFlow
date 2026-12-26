@@ -7,6 +7,7 @@ constexpr int threads=128;
 inline int blocks(int n) { return (n+threads-1)/threads; }
 constexpr double pi=3.14159265358979323846;
 constexpr int nodes=27;
+constexpr double minimumMobility=1e-4;
 
 __host__ __device__ constexpr int stride(int axis) { return axis==0 ? 1 : axis==1 ? 3 : 9; }
 __host__ __device__ constexpr int coordinate(int k, int axis) { return k/stride(axis)%3; }

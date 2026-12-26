@@ -1,6 +1,8 @@
 #include "three/forest.cuh"
 #include "three/schur.cuh"
 #include "check.hpp"
+#include <bit>
+#include <set>
 #include <random>
 #include <iomanip>
 #include <algorithm>
@@ -125,10 +127,36 @@ int main() {
         worst=std::max(worst,std::abs(ap[c].v[i]-assembled[c].v[i]));
     }
     std::cout<<"Schur_max="<<worst<<" inverse_max="<<invError<<'\n';
-    for(int pass=0;pass<2;pass++) {
-        for(int k=0;k<27*n;k++) w[k]=pass && k/27<100 ? w[k]*0.5 : 1.;
+    for(int pass=0;pass<4;pass++) {
+        for(int k=0;k<27*n;k++) {
+            w[k]=1.;
+            if(pass==1 && k/27<100) w[k]=.5;
+            if(pass==2 && k%137==0) w[k]=.01+(.96*std::abs(random()));
+            if(pass==3) w[k]=.0001;
+        }
         dw.upload(w);
         matrix.prepare(g,dw.data());
+        gpu::check(cudaMemcpy(layout.data(),matrix.view().layout,n*sizeof(Stencil),cudaMemcpyDeviceToHost),
+                   "read shared pressure rows");
+        std::set<int> active;
+        int dense=0;
+        for(auto& l:layout) {
+            require(l.first>=-1,"unresolved row owner");
+            if(l.first>=0) { dense++; active.insert(l.first); }
+        }
+        if(pass==0 || pass==3) require(dense>int(active.size()),"expected repeated pure-phase block layouts");
+        gpu::check(cudaMemcpy(diag.data(),matrix.view().data,matrix.matrixBytes()-n*sizeof(Stencil),
+                              cudaMemcpyDeviceToHost),"read cached blocks");
+        matrix.precondition(dp.data(),b.data());
+        auto pre=b.download();
+        for(int c=0;c<n;c++) for(int i=0;i<8;i++) {
+            double value=0;
+            if(layout[c].first<0)
+                value=pre[c].v[i]*layout[c].scale[0]*(18+12*std::popcount(unsigned(i)));
+            else for(int j=0;j<8;j++)
+                value+=diag.at(layout[c].first).col[j][i]*pre[c].v[j];
+            closeTo(value,p[c].v[i],1e-10,"shared block inverse");
+        }
         matrix.multiply(dp.data(),b.data());
         auto compact=b.download();
         applyMixed(g,dp.data(),dw.data(),grad.data(),b.data());
@@ -138,7 +166,7 @@ int main() {
             closeTo(compact[c].v[j],reference[c].v[j],1e-11,"compact pressure");
             maxErr=std::max(maxErr,std::abs(compact[c].v[j]-reference[c].v[j]));
         }
-        std::cout<<"compact="<<pass<<" max="<<maxErr<<" bytes="<<matrix.matrixBytes()<<'\n';
+        std::cout<<"compact="<<pass<<" max="<<maxErr<<" dense="<<dense<<" unique="<<active.size()<<" bytes="<<matrix.matrixBytes()<<'\n';
     }
     for(auto& m:p) m={{1}};
     dp.upload(p);
