@@ -39,10 +39,12 @@ void validate(const Options& o,bool custom,bool external) {
     }
 }
 template<class T>
-__global__ void tick(int* step, AngularState* state,const T* spinOffset,double dt) {
+__global__ void tick(int* step, ControlState* state,const T* spinOffset,const T* bendSpeed,double dt) {
     ++*step;
     state->speed=spinOffset ? Dual(*spinOffset) : Dual(0);
     state->angle=state->angle+state->speed*dt;
+    state->bendSpeed=bendSpeed ? Dual(*bendSpeed) : Dual(0);
+    state->bend=state->bend+state->bendSpeed*dt;
 }
 template<class T>
 __global__ void uniform(int n,Point background,Vec<T>* u) {
@@ -75,7 +77,7 @@ template<class T> struct Solver<T>::Impl {
     gpu::DeviceArray<Sources> sources;
     gpu::DeviceArray<int> step{1};
     gpu::DeviceArray<Frame> frame{1};
-    gpu::DeviceArray<AngularState> control{1};
+    gpu::DeviceArray<ControlState> control{1};
     gpu::DeviceArray<Vec<T>> u,trial,first,flux,physical;
     gpu::DeviceArray<Boundary<T>> band;
     gpu::DeviceArray<double> weight,dweight;
@@ -212,7 +214,7 @@ template<class T> struct Solver<T>::Impl {
         momentum.evaluate(current.view(),stencil,flux.data(),fluid.data(),
                           select<T>(cfg.viscosity),select<T>(cfg.wale),trial.data());
     }
-    void advance(const T* spinOffset) {
+    void advance(const T* spinOffset,const T* bendSpeed) {
         // Evaluate on the old grid. Extend the fluid-side tangential
         // polynomial before applying the new BDIM kernel to avoid
         // convolving the old wall profile twice. Keep the projected
@@ -220,7 +222,7 @@ template<class T> struct Solver<T>::Impl {
         evaluate(velocity());
         if(corrected()) u.swap(physical);
         predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,cfg.drive,trial.data());
-        tick<<<1,1>>>(step.data(),control.data(),spinOffset,cfg.dt);
+        tick<<<1,1>>>(step.data(),control.data(),spinOffset,bendSpeed,cfg.dt);
         ++scheduled;
         if(!cfg.stationaryBoundary) setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
         bool changed=false;
@@ -259,11 +261,13 @@ template<class T> Solver<T>::Solver(Options o,const mesh::Geometry& wall,Initial
                                     std::span<const double> spanMode)
     : impl_(std::make_unique<Impl>(o,init,nullptr,nullptr,&wall,spanMode)) {}
 template<class T> Solver<T>::~Solver()=default;
-template<class T> void Solver<T>::advance(int steps,const T* spinOffset) {
+template<class T> void Solver<T>::advance(int steps,const T* spinOffset,const T* bendSpeed) {
     if(steps<0 || steps>INT_MAX-impl_->scheduled) throw std::invalid_argument("invalid step count");
     if(spinOffset && impl_->cfg.stationaryBoundary)
         throw std::invalid_argument("cannot actuate a stationary wall");
-    for(int i=0;i<steps;i++) impl_->advance(spinOffset);
+    if(bendSpeed && (!impl_->surface || !impl_->surface->hasMode()))
+        throw std::invalid_argument("bend control requires a spanwise mode");
+    for(int i=0;i<steps;i++) impl_->advance(spinOffset,bendSpeed);
 }
 template<class T> void Solver<T>::reset() { impl_->reset(); }
 template<class T> void Solver<T>::regrid(const mesh3d::DeviceMesh3D& mesh) { impl_->regrid(mesh); }

@@ -1,9 +1,7 @@
 #include <diffibm/three/control.h>
 #include <diffibm/three/solver.cuh>
-#include <StlReader.hpp>
-#include <VtuReader.hpp>
+#include <diffibm/three/surface_input.hpp>
 #include <DeviceArray.hpp>
-#include <filesystem>
 #include <string>
 
 namespace {
@@ -23,10 +21,11 @@ struct Event {
 };
 struct Env {
     int device;
+    bool flexible=false;
     Event ready,done;
     std::unique_ptr<Flow> flow;
     std::unique_ptr<DifferentiableFlow> dual;
-    explicit Env(const DiffibmConfig& cfg) {
+    Env(const DiffibmConfig& cfg,const DiffibmCase* scenario) {
         gpu::check(cudaGetDevice(&device),"get CUDA device");
         if(cfg.layers<0) throw std::invalid_argument("invalid layers");
         Options o;
@@ -41,12 +40,17 @@ struct Env {
         o.body.heave=cfg.heave;
         o.body.spin=cfg.spin;
         o.body.stretch=cfg.stretch;
+        if(scenario) {
+            o.background.x=scenario->background;
+            o.drive.x=scenario->drive;
+            o.body.bend=scenario->bend;
+            flexible=scenario->mode!=nullptr;
+            if(flexible && !cfg.surface) throw std::invalid_argument("bending requires a surface");
+        }
         if(cfg.surface) {
-            auto ext=std::filesystem::path(cfg.surface).extension();
-            if(ext!=".stl" && ext!=".vtu") throw std::invalid_argument("expected .stl or .vtu");
-            auto mesh=ext==".stl" ? mesh::readStl(cfg.surface) : mesh::readVtu(cfg.surface);
-            if(cfg.directional) dual=std::make_unique<DifferentiableFlow>(o,mesh.geometry);
-            else flow=std::make_unique<Flow>(o,mesh.geometry);
+            auto input=readSurface(cfg.surface,flexible ? scenario->mode : nullptr);
+            if(cfg.directional) dual=std::make_unique<DifferentiableFlow>(o,input.wall,nullptr,input.mode);
+            else flow=std::make_unique<Flow>(o,input.wall,nullptr,input.mode);
         } else if(cfg.directional) dual=std::make_unique<DifferentiableFlow>(o);
         else flow=std::make_unique<Flow>(o);
     }
@@ -71,17 +75,23 @@ __global__ void packLoad(const Load* load,T* out) {
 }
 template<class T>
 void step(Solver<T>& solver,int reset,int n,const double* action,const double* positions,
-          int count,double* output) {
+          int count,double* output,bool flexible) {
     if(reset) solver.reset();
-    if(n) solver.advance(n,reinterpret_cast<const T*>(action));
+    if(n) {
+        auto data=reinterpret_cast<const T*>(action);
+        solver.advance(n,data,flexible ? data+1 : nullptr);
+    }
     solver.sample(reinterpret_cast<const Point*>(positions),count,reinterpret_cast<Probe<T>*>(output));
 }
 }
 
 extern "C" const char* diffibm_error() { return lastError.c_str(); }
-extern "C" void* diffibm_create(const DiffibmConfig* cfg) try {
+extern "C" void* diffibm_create(const DiffibmConfig* cfg) {
+    return diffibm_create_case(cfg,nullptr);
+}
+extern "C" void* diffibm_create_case(const DiffibmConfig* cfg,const DiffibmCase* scenario) try {
     if(!cfg) throw std::invalid_argument("missing configuration");
-    return new Env(*cfg);
+    return new Env(*cfg,scenario);
 } catch(const std::exception& e) {
     lastError=e.what();
     return nullptr;
@@ -100,8 +110,8 @@ extern "C" int diffibm_step(void* handle,int reset,int steps,const double* omega
     if(steps) env.checkPointer(omega);
     auto caller=static_cast<cudaStream_t>(stream);
     env.ready.join(caller,nullptr);
-    if(env.dual) step(*env.dual,reset,steps,omega,xyz,count,obs);
-    else step(*env.flow,reset,steps,omega,xyz,count,obs);
+    if(env.dual) step(*env.dual,reset,steps,omega,xyz,count,obs,env.flexible);
+    else step(*env.flow,reset,steps,omega,xyz,count,obs,env.flexible);
     env.done.join(nullptr,caller);
     return 0;
 } catch(const std::exception& e) {

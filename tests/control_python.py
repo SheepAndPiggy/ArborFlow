@@ -1,7 +1,48 @@
 """Optional device-interoperability test. Invoke with torch or cupy."""
 import sys
+from pathlib import Path
 
 from diffibm import FlowEnv
+
+
+def wing(backend, array, folder):
+    # Deliberately vary both actuation channels and their joint direction.
+    xyz = array([[.54,.608,.578],[.808,.528,.516]])
+    settings = dict(roots=8, level=4, dt=.0004, steps_per_action=4, pivot=(.45,.5,.5),
+                    speed=0., heave=.005, spin=.8, stretch=.04, background=.25, drive=.01,
+                    surface=folder/"wing.vtu", bend_mode=folder/"bend.disp", bend=.85)
+    controls = [(.02, .35, .5, 1.), (-.12, .16, -.3, .7), (.07, -.37, .2, -.9),
+                (.03, -.49, .1, -.6)]
+
+    def rollout(env, delta=None):
+        env.reset()
+        env.load()
+        for a, b, da, db in controls:
+            q = [[a, da], [b, db]] if delta is None else [a+delta*da, b+delta*db]
+            obs = env.step(array(q))
+        load = env.load()
+        status = env.report()
+        assert not status["failures"] and status["finite"] and status["changes"] > 0
+        return obs, load, status
+
+    with FlowEnv(xyz, directional=True, **settings) as env:
+        obs, force, state = rollout(env)
+        assert float(obs[:,4,0].min()) == float(force[4,0]) == 1
+        assert abs(float(force[3,0])-.0064) < 1e-14
+        repeat, duplicate, _ = rollout(env)
+        assert float(abs(obs-repeat).max()) < 1e-9
+        assert float(abs(force-duplicate).max()) < 1e-9
+    with FlowEnv(xyz, **settings) as env:
+        h = 1e-5
+        lo, low, x = rollout(env, -h)
+        hi, high, y = rollout(env, h)
+        assert all(x[k] == y[k] == state[k] for k in ("leaves", "changes"))
+        fd = (hi[:, :3]-lo[:, :3])/(2*h)
+        fl = (high[:3]-low[:3])/(2*h)
+        vel_err = float(abs(fd-obs[:,:3,1]).max()/abs(fd).max())
+        force_err = float(abs(fl-force[:3,1]).max()/abs(fl).max())
+        print(backend, "flexible", state, "probe_relative", vel_err, "load_relative", force_err)
+        assert max(vel_err,force_err) < 1e-4
 
 
 def run(backend):
@@ -20,6 +61,8 @@ def run(backend):
             return cupy.asarray(data, dtype=cupy.float64)
 
     with context:
+        if len(sys.argv)>2:
+            wing(backend, array, Path(sys.argv[2]))
         xyz = array([[.65, .52, .505], [.38, .5, .5], [2, .25, .25]])
         settings = dict(roots=6, dt=.001, steps_per_action=4, pivot=(.381,.506,.494), stretch=.13)
         with FlowEnv(xyz, directional=True, **settings) as env:

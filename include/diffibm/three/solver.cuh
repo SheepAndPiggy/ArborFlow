@@ -96,9 +96,10 @@ public:
     Solver(Options options,const mesh::Geometry& wall,InitialLauncher<T> initial=nullptr,
            std::span<const double> spanMode={});
     ~Solver();
-    // Optional angular velocity increment is one device scalar held for
-    // this interval. Reset clears both its integrated angle and the flow.
-    void advance(int steps,const T* spinOffset=nullptr);
+    // Each optional control is a device scalar held for this interval.
+    // The bend rate requires a supplied span mode. Reset clears both
+    // integrated increments and the flow.
+    void advance(int steps,const T* spinOffset=nullptr,const T* bendSpeed=nullptr);
     void sample(const Point* deviceCoordinates,int count,Probe<T>* deviceOutput) const;
     void reset();
     void regrid(const mesh3d::DeviceMesh3D& mesh);

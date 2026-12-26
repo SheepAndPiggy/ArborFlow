@@ -1,8 +1,7 @@
 #include "periodic.cuh"
 #include "number.hpp"
 #include <DeviceArray.hpp>
-#include <StlReader.hpp>
-#include <VtuReader.hpp>
+#include <diffibm/three/surface_input.hpp>
 #include <filesystem>
 #include <algorithm>
 #include <chrono>
@@ -10,7 +9,6 @@
 #include <iomanip>
 #include <iostream>
 #include <string_view>
-#include <vector>
 
 namespace {
 using namespace diffibm::three;
@@ -60,20 +58,8 @@ template<class T> void run(const Run& r) {
     if(r.problem=="abc") initial=periodic<T,false>;
     std::unique_ptr<Solver<T>> instance;
     if(r.surface) {
-        auto ext=std::filesystem::path(r.surface).extension();
-        if(ext!=".stl" && ext!=".vtu") throw std::invalid_argument("surface must be .stl or .vtu");
-        auto ref=ext==".stl" ? mesh::readStl(r.surface) : mesh::readVtu(r.surface);
-        std::vector<double> bend;
-        if(r.mode) {
-            std::ifstream data(r.mode);
-            bend.resize(ref.geometry.positions.size());
-            double x,z;
-            for(auto& y:bend)
-                if(!(data>>x>>y>>z) || x!=0 || z!=0)
-                    throw std::invalid_argument("expected one 0 dy 0 displacement per vertex");
-            if(!(data>>std::ws).eof()) throw std::invalid_argument("extra bending-mode entries");
-        }
-        instance=std::make_unique<Solver<T>>(r.cfg,ref.geometry,initial,bend);
+        auto input=readSurface(r.surface,r.mode);
+        instance=std::make_unique<Solver<T>>(r.cfg,input.wall,initial,input.mode);
     } else instance=std::make_unique<Solver<T>>(r.cfg,initial);
     auto& solver=*instance;
     Report a=solver.report();

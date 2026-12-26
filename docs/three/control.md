@@ -50,3 +50,28 @@ reward = -fx * valid
 ```
 
 此例假设固定世界轴上的正 x 合力为希望减小的方向。若存在来流方向变化，须先投影到实际阻力方向。训练时应将失败轨迹单独终止或屏蔽。物理假设和精度见[动量平衡](design.md#周期控制体合力)。
+
+## 同时控制转速和弯曲
+
+先按 [README](../../README.md) 用 `--flexible` 生成参考翼和缩放后的 `bend.disp`。带有弯曲模态的环境动作改为 [转速增量, 模态系数的附加速率]。第二项按时间积分并叠加到规定的正弦幅值。角度和位移两种状态都跨动作保留。reset 同时清零，动作变化不会回改上一时刻的形状。Python 的 bend 默认为零，表示只有控制输入引起弯曲。命令行有模态且省略 --bend 时会播放单位振幅的规定运动。
+
+```python
+import torch
+from diffibm import FlowEnv
+
+xyz = torch.tensor([[.54, .608, .578]], dtype=torch.float64, device="cuda")
+with FlowEnv(xyz, surface="build/flexible/wing.vtu", bend_mode="build/flexible/bend.disp",
+             pivot=(.45, .5, .5), speed=0., spin=.8, heave=.005, stretch=.04, bend=.85,
+             dt=.0004, nu=.0000625, roots=8, level=4, background=.25, drive=.01,
+             directional=True) as env:
+    env.load()
+    action = xyz.new_tensor([[.02, .5], [.35, 1.]])
+    obs = env.step(action)
+    force = env.load()  # [5,2], Fx/Fy/Fz/dt/valid with directional derivatives
+```
+
+常规动作形状为 (2,)，方向模式为 (2,2)，每行的第二列都是该通道的种子。未提供模态时，原单通道 API 的形状不变。C 接口 `diffibm_create_case` 用独立的 DiffibmCase 扩展场景，保留原有 DiffibmConfig 和创建函数。
+
+`python tests/control_python.py torch build/flexible` 和 CuPy 同一用例对四个时变动作做整段中心差分。[非默认流结果](data/control-flexible.txt)中方向模式与相同输入复位结果一致。16 个子步的速度和合力导数相对差分别约 6.23e-6 和 1.31e-5。一阶前向导数对拓扑跳变、接触和执行器饱和不作光滑保证。动作必须自行限制在几何包络内。
+
+[三点重构版本的 REINFORCE 复测](data/feedback-cubic.txt)仍用 10 次 Adam 更新和固定种子 41。留出工况的横向速度 RMS 为 0.01251505 和 0.01213820，下降 3.01%。上下镜像并不增加独立样本数。该实验使用单一转速控制，双动作接口另外用导数和复位检验。

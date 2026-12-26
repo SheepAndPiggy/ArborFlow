@@ -18,6 +18,11 @@ class _Config(ct.Structure):
     _fields_ += [("pivot", ct.c_double * 3), ("surface", ct.c_char_p)]
 
 
+class _Case(ct.Structure):
+    _fields_ = [(k, ct.c_double) for k in ("background", "drive", "bend")]
+    _fields_ += [("mode", ct.c_char_p)]
+
+
 class _Health(ct.Structure):
     _fields_ = [(k, ct.c_int) for k in ("step", "leaves", "changes", "failures")]
     _fields_ += [(k, ct.c_double) for k in
@@ -30,8 +35,8 @@ def _library(path):
         path = os.environ.get("DIFFIBM_LIBRARY", default)
     lib = ct.CDLL(os.fspath(path))
     ptr, integer = ct.c_void_p, ct.c_int
-    lib.diffibm_create.argtypes = [ct.POINTER(_Config)]
-    lib.diffibm_create.restype = ptr
+    lib.diffibm_create_case.argtypes = [ct.POINTER(_Config), ct.POINTER(_Case)]
+    lib.diffibm_create_case.restype = ptr
     lib.diffibm_step.argtypes = [ptr, integer, integer, ptr, ptr, integer, ptr, ptr]
     lib.diffibm_step.restype = integer
     lib.diffibm_load.argtypes = [ptr, ptr, ptr]
@@ -54,12 +59,17 @@ class FlowEnv:
     The last dimension always means [value, directional derivative]. This
     propagates a forward sensitivity along the whole action history. It
     does not register a PyTorch backward function.
+
+    With bend_mode, use two actions (spin offset and mode rate), shape
+    (2,) or (2,2) with tangents. The actuator rate is integrated on the
+    device in addition to the sinusoidal bend amplitude.
     """
 
     def __init__(self, probes, *, steps_per_action=4, roots=8, level=3, layers=2,
                  adapt_every=1, directional=False, dt=0.0005, nu=0.001, wale=0.5,
                  radius=0.125, speed=0.45, heave=0.035, spin=1., stretch=0.1,
-                 pivot=(0.375, 0.5, 0.5), surface=None, library=None):
+                 pivot=(0.375, 0.5, 0.5), surface=None, library=None,
+                 background=0., drive=0., bend_mode=None, bend=0.):
         self._handle = None
         self._lock = Lock()
         if not isinstance(steps_per_action, int) or not 0 < steps_per_action < 2**31:
@@ -71,6 +81,11 @@ class FlowEnv:
                 raise ValueError("invalid grid or update parameter")
         self._steps = steps_per_action
         self._directional = bool(directional)
+        self._flexible = bend_mode is not None
+        if self._flexible and surface is None:
+            raise ValueError("bend_mode requires a reference surface")
+        if not self._flexible and bend != 0:
+            raise ValueError("bend requires a spanwise mode")
         self._torch = type(probes).__module__.split(".")[0] == "torch"
         if self._torch:
             import torch as xp
@@ -92,8 +107,10 @@ class FlowEnv:
         cfg = _Config(roots, level, layers, adapt_every, self._directional, dt, nu,
                       wale, radius, speed, heave, spin, stretch, (ct.c_double*3)(*pivot),
                       None if surface is None else os.fsencode(surface))
+        scenario = _Case(background, drive, bend,
+                         None if bend_mode is None else os.fsencode(bend_mode))
         with self._guard():
-            self._handle = self._lib.diffibm_create(ct.byref(cfg))
+            self._handle = self._lib.diffibm_create_case(ct.byref(cfg), ct.byref(scenario))
             if not self._handle:
                 raise RuntimeError(self._error())
 
@@ -147,8 +164,11 @@ class FlowEnv:
 
     def step(self, action):
         self._check(action)
-        if action.shape != ((2,) if self._directional else (1,)):
-            raise ValueError("expected one spin increment and, in directional mode, its tangent")
+        shape = (2,) if self._directional else (1,)
+        if self._flexible:
+            shape = (2, 2) if self._directional else (2,)
+        if action.shape != shape:
+            raise ValueError(f"expected action shape {shape}")
         return self._sample(False, action)
 
     def reset(self):

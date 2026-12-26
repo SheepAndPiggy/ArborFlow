@@ -15,6 +15,7 @@ public:
     template<class T>
     void measure(Grid g,const Frame* frame,double eps,Boundary<T>* band) const;
     const mesh::Vec3d* vertices() const { return posed_.data(); }
+    bool hasMode() const { return !sectionZ_.empty(); }
     size_t vertexCount() const { return posed_.size(); }
     const double* referenceMoments() const { return moments_.data(); }
 private:

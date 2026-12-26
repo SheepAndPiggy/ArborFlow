@@ -12,15 +12,25 @@ typedef struct {
     const char* surface;
 } DiffibmConfig;
 
+// Additional initial and forcing conditions for the flexible-wing case.
+// The original config and creation function keep their binary layout.
+typedef struct {
+    double background, drive, bend;
+    const char* mode;
+} DiffibmCase;
+
 typedef struct {
     int step, leaves, changes, failures;
     double energy, energy_tangent, flux_divergence, finite;
 } DiffibmHealth;
 
 void* diffibm_create(const DiffibmConfig* config);
+void* diffibm_create_case(const DiffibmConfig* config,const DiffibmCase* scenario);
 void diffibm_destroy(void* handle);
 const char* diffibm_error(void);
-// xyz: [count,3]. omega: [1] or [2] (value, tangent). obs: [count,5]
+// xyz: [count,3]. omega: [1] or [2] (value, tangent). With a supplied
+// span mode, append one matching scalar for the extra bend rate, giving
+// [2] or [2,2] in directional mode. obs: [count,5]
 // or [count,5,2]. Five channels are u, v, w, modified pressure and validity.
 // With reset=1 reset before applying the action. steps=0 only samples.
 int diffibm_step(void* handle,int reset,int steps,const double* omega,
