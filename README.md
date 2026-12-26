@@ -91,7 +91,7 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | --roots N、--level L | 每轴根数和最大层级，最细边长 1/(N·2^(L−1))。根层为 1 |
 | --layers K、--adapt-every J | CUT 邻域层数，每 J 步请求更新。J=0 保留初始布局，动体默认 J=1 |
 | --wake-tol U | [涡量驱动的尾迹加密](docs/three/design.md#随流场移动的加密区)，默认关闭。正值时叠加在物面要求上，阈值有速度量纲 |
-| --probe-gap H | 首个法向探针距核带外缘的最细叶宽数。通用求解默认 1，通道基准默认 2。见[振荡层对照](docs/three/design.md#振荡黏性层与探针距离) |
+| --probe-gap H | 首个法向探针距核带外缘的最细叶宽数。通用求解及通道 --wall-gradient 默认 1，其他通道基准默认 2。见[振荡层对照](docs/three/design.md#振荡黏性层与探针距离) |
 | --steps、--dt | 子步数和固定步长。显式离散须同时控制运动、对流、黏性和稳定项的步长约束 |
 | --nu、--wale | 分子运动黏度和 WALE 系数。默认 Cw=0.5，设 0 可做光滑解析对照 |
 | --pivot X Y Z、--speed、--spin、--heave | 初始中心或枢轴、x 平移速度、角速度、升沉振幅 |
@@ -105,7 +105,7 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | --wall-vtu | 输入三角物面当前的真实 GPU 顶点位置和法向，另存为 VTU |
 | --history、--vtu | 指定历史 CSV 和末帧高阶 VTU。已有同名文件会被覆盖 |
 
-**湍流通道**。另有 `build/diffibm_channel`，包含可选的静止平板平均应力修正、GPU 剖面积分和 [Lee–Moser DNS 对照](docs/three/channel.md)。
+**湍流通道**。另有 `build/diffibm_channel`，包含静止平板平均应力修正、GPU 剖面积分和 [Lee–Moser DNS 对照](docs/three/channel.md)。用 `--wall-gradient` 选用[平面平均切向梯度](docs/three/channel.md#同一探针距离下的梯度修正)，仅用于网格对齐、水平统计均匀的平行壁。
 
 ## 物理量和接口
 

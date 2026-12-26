@@ -4,6 +4,7 @@ Usage after building the solver:
   python3 tools/validation_plots.py tgv --dns /path/to/TGV_Re1600.dat
   python3 tools/validation_plots.py timing
   python3 tools/validation_plots.py channel --dns /path/to/channel180
+  python3 tools/validation_plots.py stress --dns /path/to/channel180
 """
 import argparse
 import csv
@@ -178,6 +179,35 @@ def channel(directory):
     return fig
 
 
+def stress(directory):
+    fig, (a, b) = pair()
+    a.set_title("Near-wall velocity", loc="left", weight="bold", pad=9)
+    b.set_title("Total shear imbalance", loc="left", weight="bold", pad=9)
+    for name, color, label, marker in [
+            ("channel64-close.csv", ORANGE, "Mean traction", "o"),
+            ("channel64-mean-gradient.csv", BLUE, "Mean traction and gradient", "s")]:
+        windows = compare_channel.windows(DATA / name, 4, 8)
+        assert len(windows)==40 and all(r[0]["n"]==64 and r[0]["samples"]==20 for _,_,r in windows)
+        sol = compare_channel.profile(windows)
+        shear = compare_channel.stress_profile(windows, sol)
+        y = [p[0]*182.088 for p in sol]
+        for ax, u in [(a,[p[1] for p in sol]), (b,[p[2]-p[3] for p in shear])]:
+            end = 9 if ax==a else len(y)
+            ax.plot(y[:end], u[:end], lw=1.25, color=color, label=label, marker=marker,
+                    ms=4 if ax==a else 3, mec="white", mew=.4)
+    dns = compare_channel.reference(directory)
+    dns = dns[:1+next(i for i, p in enumerate(dns) if p[0]*182.088 >= 46)]
+    a.plot([p[0]*182.088 for p in dns], [p[1] for p in dns], color=INK, ls="--",
+           lw=1.05, label="Lee–Moser DNS")
+    a.set(xlim=(-.7,46), xticks=[0,10,20,30,40], ylim=(-.25,16), ylabel="Velocity  U+")
+    b.axhline(0., color=INK, lw=.8, ls="--", zorder=1)
+    b.set(xlim=(-2,185), xticks=[0,45,90,135,180], ylabel="Excess shear in wall units")
+    for ax in (a,b):
+        ax.set_xlabel("Wall distance  y+")
+    legend(fig, a)
+    return fig
+
+
 def section(data, tag):
     # Sample the full local Q2 velocity polynomial at subcell centres.
     # Neighbouring DG traces never share values, even at identical points.
@@ -253,17 +283,18 @@ def save(fig, args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("plot", choices=["tgv","timing","channel","wing"])
+    parser.add_argument("plot", choices=["tgv","timing","channel","stress","wing"])
     parser.add_argument("--out", type=Path, default=Path("output/figures"))
     parser.add_argument("--dns", type=Path)
     parser.add_argument("--sections", type=Path, default=DATA / "wing-planes.npz")
     parser.add_argument("--audit", action="store_true", help="run optional external panel-alignment checks")
     args = parser.parse_args()
-    if args.plot in ("tgv","channel") and args.dns is None:
+    if args.plot in ("tgv","channel","stress") and args.dns is None:
         parser.error("provide --dns for a DNS comparison")
     if args.plot == "wing":
         save(wing(args.sections), args)
     elif args.plot == "timing":
         save(timing(), args)
     else:
-        save((tgv if args.plot=="tgv" else channel)(args.dns), args)
+        draw = {"tgv":tgv, "channel":channel, "stress":stress}[args.plot]
+        save(draw(args.dns), args)

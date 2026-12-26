@@ -9,6 +9,7 @@
 using namespace diffibm::three;
 namespace {
 using diffibm::Dual;
+using channel_model::Treatment;
 constexpr double nu=.00006864812618,match=.0625;
 
 // Independent scalar bisection in extended precision.
@@ -113,8 +114,68 @@ void stressProfile(const mesh3d::DeviceMesh3D& mesh) {
     std::cout<<"plane_shear_max="<<error<<'\n';
 }
 
+// Give the walls distinct matching speeds and perturb the first fluid
+// midpoints. Compare every changed node to the ordinary BDIM stencil.
+void gradientProfile(const mesh3d::DeviceMesh3D& mesh) {
+    Topology grid;
+    grid.assign(mesh);
+    auto g=grid.view();
+    Options o;
+    o.grid={8,3,2};
+    o.viscosity=nu;
+    constexpr int n=32;
+    constexpr double h=1./n,speed[2]={.75,.55};
+    int count=g.count*nodes;
+    std::vector<Cell> cells(g.count);
+    gpu::check(cudaMemcpy(cells.data(),g.cells,g.count*sizeof(Cell),cudaMemcpyDeviceToHost),"channel cells");
+    std::vector<Point> init(count);
+    for(int i=0;i<count;i++) {
+        auto p=cells[i/nodes].node(i%nodes);
+        double u=speed[p.y>.5];
+        if(.25-std::abs(p.y-.5)==.5*h) u+=.05*(p.x-.5);
+        init[i]={.6*u,0,-.8*u};
+    }
+    gpu::DeviceArray<Point> projected,baseline(count),adjusted(count);
+    gpu::DeviceArray<Boundary<double>> band(count);
+    gpu::DeviceArray<double> support(g.count);
+    projected.upload(init);
+    stationaryPlates(g,nullptr,h,nullptr,0,band.data());
+    fluidSupport(g,h,band.data(),support.data());
+    recover(g,h,n,band.data(),support.data(),projected.data(),baseline.data());
+    channel_model::PlaneStress<double> model;
+    model.reconstruction(Treatment::Gradient)(o,g,band.data(),projected.data(),adjusted.data());
+    auto before=baseline.download(),after=adjusted.download();
+    double delta[2]{},tau[2]{},volume=0;
+    int samples[2]{};
+    for(int i=0;i<count;i++) {
+        auto cell=cells[i/nodes];
+        auto p=cell.node(i%nodes);
+        int side=p.y>.5;
+        double d=.25-std::abs(p.y-.5),dx=after[i].x-before[i].x;
+        double w=mass(i%nodes)*cell.h*cell.h*cell.h;
+        volume+=w*dx;
+        closeTo(after[i].y,before[i].y,0,"normal field changed");
+        closeTo(after[i].z-before[i].z,-4.*dx/3,1.e-13,"tangential direction changed");
+        if(d==.5*h || d==-.5*h) {
+            double u=d>0 ? dx : -dx;
+            if(!samples[side]++) delta[side]=u;
+            closeTo(u,delta[side],1e-13,"midpoint fluctuations or ghost reflection changed");
+        } else closeTo(dx,0.,0.,"endpoint changed");
+        if(d==0 && std::abs(cell.node(13).y-.5)<.25) {
+            int step=side ? -3 : 3;
+            tau[side]+=nu*(-3*after[i].x+4*after[i+step].x-after[i+2*step].x)*w*6/(h*h);
+        }
+    }
+    for(int s=0;s<2;s++) {
+        require(samples[s]==18*n*n && std::abs(delta[s])>1e-4,"missing plane correction");
+        closeTo(tau[s],.6*shear(speed[s],nu),1e-13,"mean tangential gradient");
+    }
+    closeTo(volume,0.,1e-13,"mirror momentum balance");
+    std::cout<<"gradient bottom="<<tau[0]<<" top="<<tau[1]<<" added_momentum="<<volume<<'\n';
+}
+
 template<class T>
-Load run(const mesh3d::DeviceMesh3D& mesh,Dual viscosity,int steps,bool profile) {
+Load run(const mesh3d::DeviceMesh3D& mesh,Dual viscosity,int steps,Treatment mode) {
     Options o;
     o.grid={8,3,2};
     o.dt=.0005;
@@ -124,8 +185,8 @@ Load run(const mesh3d::DeviceMesh3D& mesh,Dual viscosity,int steps,bool profile)
     o.drive.x=.01;
     channel_model::PlaneStress<T> model;
     Solver<T> flow(o,mesh,nullptr,stationaryPlates<T>,std::ref(model),
-                   profile ? model.reconstruction() : WallProfile<T>{});
-    if(!profile) model.setup(flow.grid(),32);
+                   model.reconstruction(mode));
+    if(mode==Treatment::Stress) model.setup(flow.grid(),32);
     flow.sampleLoad();
     flow.advance(steps);
     Load f;
@@ -134,23 +195,24 @@ Load run(const mesh3d::DeviceMesh3D& mesh,Dual viscosity,int steps,bool profile)
     require(f.valid && a.finite && a.pressure.failures==0 && a.fluxDivergence<1e-8,"channel trajectory");
     return f;
 }
-void integrated(bool profile) {
+void integrated(Treatment mode) {
     surface::SurfaceData shape;
     shape.build(channelPlates(),{},false);
     Forest forest({8,3,2});
     forest.update(shape.view());
     auto mesh=forest.mesh();
-    if(!profile) stressProfile(mesh);
-    auto initial=run<double>(mesh,nu,1,profile);
+    if(mode==Treatment::Stress) stressProfile(mesh);
+    if(mode==Treatment::Gradient) gradientProfile(mesh);
+    auto initial=run<double>(mesh,nu,1,mode);
     double expected=2*shear(.75,nu);
     std::cout<<"one step Fx="<<initial.force.x.v<<" Fz="<<initial.force.z.v
              <<" expected="<<expected<<" relative="<<fabs(initial.force.x.v/(.6*expected)-1)<<'\n';
     closeTo(initial.force.x.v,.6*expected,expected*1e-4,"streamwise momentum balance");
     closeTo(initial.force.z.v,-.8*expected,expected*1e-4,"spanwise momentum balance");
     closeTo(initial.force.y.v,0.,1e-10,"normal force");
-    auto ad=run<Dual>(mesh,{nu,1.},6,profile);
+    auto ad=run<Dual>(mesh,{nu,1.},6,mode);
     double h=1e-8;
-    auto plus=run<double>(mesh,nu+h,6,profile),minus=run<double>(mesh,nu-h,6,profile);
+    auto plus=run<double>(mesh,nu+h,6,mode),minus=run<double>(mesh,nu-h,6,mode);
     double fd=(plus.force.x.v-minus.force.x.v)/(2*h);
     std::cout<<"viscosity tangent="<<ad.force.x.d<<" fd="<<fd
              <<" relative="<<fabs(ad.force.x.d/fd-1)<<'\n';
@@ -160,6 +222,7 @@ void integrated(bool profile) {
 int main() {
     std::cout<<std::unitbuf<<std::setprecision(12);
     constitutive();
-    integrated(false);
-    integrated(true);
+    integrated(Treatment::Stress);
+    integrated(Treatment::Profile);
+    integrated(Treatment::Gradient);
 }

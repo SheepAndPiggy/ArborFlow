@@ -86,6 +86,16 @@ def integral(values):
     return (sum(values)-.5*(values[0]+values[-1]))/(len(values)-1)
 
 
+def stress_profile(data, sol):
+    duration = data[-1][1]-data[0][0]
+    result = []
+    for i, row in enumerate(sol):
+        viscous, model = (sum((hi-lo)*rows[i][k] for lo, hi, rows in data)/duration
+                          for k in ("viscous_xy", "sgs_xy"))
+        result.append((viscous, model, row[5]+viscous+model, 1.-row[0]))
+    return result
+
+
 def compare(path, dns, start, end, output=None):
     data = windows(path, start, end)
     sol = profile(data)
@@ -115,13 +125,8 @@ def compare(path, dns, start, end, output=None):
     extra = [()] * len(sol)
     names = []
     if "viscous_xy" in data[0][2][0]:
-        duration = data[-1][1]-data[0][0]
         names = ["viscous_xy", "sgs_xy", "total_xy", "developed_xy"]
-        extra = []
-        for i, row in enumerate(sol):
-            viscous, model = (sum((hi-lo)*rows[i][k] for lo,hi,rows in data)/duration
-                              for k in ("viscous_xy", "sgs_xy"))
-            extra.append((viscous, model, row[5]+viscous+model, 1.-row[0]))
+        extra = stress_profile(data, sol)
         # The spatial BDIM traction correction has support up to 2h.
         # The residual also contains transient and DG numerical flux terms.
         def relative(points):

@@ -11,6 +11,7 @@
 #include <iostream>
 
 using namespace diffibm::three;
+using channel_model::Treatment;
 namespace {
 // Scale the Lee-Moser nominal 180 case to a unit box. Keep the measured
 // friction Reynolds number. Our periodic directions are shorter (4 delta).
@@ -47,13 +48,14 @@ struct Run {
     int roots=8,level=3,layers=2,steps=40,sample=5,report=20;
     double dt=.001,probeGap=2;
     const char* history=nullptr;
-    bool cache=true,wallModel=false,profile=false;
+    bool cache=true;
+    Treatment wall=Treatment::None;
 };
 void run(const Run& r) {
     if(r.roots<2 || r.roots>128 || r.level<2 || r.level>7 || r.layers<1 ||
        r.steps<=0 || r.sample<=0 || r.report<=0 || r.steps%r.report || r.report%r.sample)
         throw std::invalid_argument("require complete sampling and report windows, positive size and layers");
-    if(r.wallModel && !r.cache)
+    if(r.wall!=Treatment::None && !r.cache)
         throw std::invalid_argument("the channel stress model requires stationary wall metadata");
     int n=r.roots<<(r.level-1);
     if(n<24 || n%4) throw std::invalid_argument("require finest resolution >=24 and divisible by 4");
@@ -71,11 +73,9 @@ void run(const Run& r) {
     forest.update(shape.view());
     channel_model::PlaneStress<double> model;
     WallLauncher<double> closure;
-    if(r.wallModel) closure=std::ref(model);
-    WallProfile<double> profile;
-    if(r.profile) profile=model.reconstruction();
-    Flow flow(o,forest.mesh(),initial,stationaryPlates<double>,closure,profile);
-    if(r.wallModel && !r.profile) model.setup(flow.grid(),n);
+    if(r.wall!=Treatment::None) closure=std::ref(model);
+    Flow flow(o,forest.mesh(),initial,stationaryPlates<double>,closure,model.reconstruction(r.wall));
+    if(r.wall==Treatment::Stress) model.setup(flow.grid(),n);
     auto g=flow.grid();
     if(!g.mortarCount) throw std::runtime_error("expected a locally refined mesh");
     int bins=n/2+1;
@@ -91,7 +91,9 @@ void run(const Run& r) {
     flow.sampleLoad();
     std::cout<<std::unitbuf<<std::setprecision(10)<<"Re_tau="<<ret<<" nu="<<nu<<" drive="<<drive
              <<" first_y_plus="<<ret/(2*n*half)<<" leaves="<<g.count<<" mortars="<<g.mortarCount
-             <<" probe_gap="<<r.probeGap<<" cache="<<r.cache<<" wall_model="<<r.wallModel<<" profile="<<r.profile<<" dt="<<r.dt<<'\n';
+             <<" probe_gap="<<r.probeGap<<" cache="<<r.cache<<" wall_model="<<(r.wall!=Treatment::None)
+             <<" profile="<<(r.wall==Treatment::Profile)<<" gradient="<<(r.wall==Treatment::Gradient)
+             <<" dt="<<r.dt<<'\n';
     using Clock=std::chrono::steady_clock;
     auto start=Clock::now();
     for(int window=0;window<r.steps/r.report;window++) {
@@ -140,20 +142,32 @@ void run(const Run& r) {
 
 int main(int argc,char** argv) try {
     Run r;
+    bool gapSet=false;
     for(int i=1;i<argc;i++) {
         std::string_view k=argv[i];
         if(k=="--help") {
             std::cout<<"diffibm_channel [--roots N --level L --layers K --dt DT --steps K]\n"
-                       "  [--sample-every S --report-every R --history FILE --no-cache] [--wall-model|--wall-profile] [--probe-gap H]\n";
+                       "  [--sample-every S --report-every R --history FILE --no-cache]\n"
+                       "  [--wall-model|--wall-profile|--wall-gradient] [--probe-gap H]\n"
+                       "  The default probe gap is 1 with --wall-gradient and 2 otherwise.\n";
             return 0;
         }
-        if(k=="--wall-profile") { r.profile=r.wallModel=true; continue; }
-        if(k=="--wall-model") { r.wallModel=true; continue; }
+        if(k=="--wall-profile" || k=="--wall-gradient") {
+            auto mode=k=="--wall-profile" ? Treatment::Profile : Treatment::Gradient;
+            if(r.wall!=Treatment::None && r.wall!=Treatment::Stress && r.wall!=mode)
+                throw std::invalid_argument("choose one wall reconstruction");
+            r.wall=mode;
+            continue;
+        }
+        if(k=="--wall-model") {
+            if(r.wall==Treatment::None) r.wall=Treatment::Stress;
+            continue;
+        }
         if(k=="--no-cache") { r.cache=false; continue; }
         if(++i==argc) throw std::invalid_argument("missing argument");
         if(k=="--history") r.history=argv[i];
         else if(k=="--dt") r.dt=cli::number<double>(argv[i]);
-        else if(k=="--probe-gap") r.probeGap=cli::number<double>(argv[i]);
+        else if(k=="--probe-gap") { r.probeGap=cli::number<double>(argv[i]); gapSet=true; }
         else if(k=="--roots") r.roots=cli::number<int>(argv[i]);
         else if(k=="--level") r.level=cli::number<int>(argv[i]);
         else if(k=="--layers") r.layers=cli::number<int>(argv[i]);
@@ -162,6 +176,7 @@ int main(int argc,char** argv) try {
         else if(k=="--report-every") r.report=cli::number<int>(argv[i]);
         else throw std::invalid_argument("unknown argument, see --help");
     }
+    if(r.wall==Treatment::Gradient && !gapSet) r.probeGap=1;
     run(r);
     return 0;
 } catch(const std::exception& e) {

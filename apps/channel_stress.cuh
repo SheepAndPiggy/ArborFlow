@@ -1,5 +1,6 @@
 #pragma once
 #include <diffibm/three/solver.cuh>
+#include "three/ibm.cuh"
 #include "three/sample.cuh"
 #include <algorithm>
 #include <cmath>
@@ -7,6 +8,7 @@
 
 namespace channel_model {
 using namespace diffibm::three;
+enum class Treatment { None, Stress, Profile, Gradient };
 
 // Spalding's composite law, y+ = Y(u+). The derivative is used both
 // by Newton and by the implicit tangent of u+ Y(u+) = U d / nu.
@@ -68,18 +70,21 @@ __device__ inline int address(Column a,int row,int j,int t) {
     return nodes*a.cell[row]+node(1,a.sign==1 ? j : 2-j,t%3,t/3);
 }
 template<class T>
+__device__ Vec<T> matchingStress(Grid g,int n,Column a,int t,const Vec<T>* u,T nu) {
+    constexpr double match=.0625; // fixed physical height = delta/4
+    auto p=g.cells[a.cell[3]].node(node(1,0,t%3,t/3));
+    Vec<T> x{p.x,a.sign==1 ? .25+match : .75-match,p.z};
+    bool ok=true;
+    return stress(interpolate<T>(g,n,u,x,nullptr,ok),match,nu);
+}
+template<class T>
 __global__ void correct(WallStage<T> s,const Column* columns,int n,Vec<T>* history,
                         double dt,Vec<T> drive,T nu,Vec<T>* traction,Vec<T>* defect) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=18*n*n) return;
     auto a=columns[k/9];
     int t=k%9;
-    constexpr double match=.0625; // fixed physical height = delta/4
-    auto p=s.grid.cells[a.cell[3]].node(node(1,0,t%3,t/3));
-    Vec<T> x{p.x,a.sign==1 ? .25+match : .75-match,p.z};
-    bool ok=true;
-    auto v=interpolate<T>(s.grid,n,s.velocity,x,nullptr,ok);
-    auto tau=stress(v,match,nu);
+    auto tau=matchingStress(s.grid,n,a,t,s.velocity,nu);
     Vec<T> jump{},offset{};
     double h=1./n;
     for(int row=0;row<5;row++) for(int j=0;j<3;j++) {
@@ -165,12 +170,7 @@ __global__ void profile(Grid g,int n,const Column* columns,const Boundary<T>* ba
     if(k>=18*n*n) return;
     auto a=columns[k/9];
     int t=k%9;
-    constexpr double match=.0625;
-    auto p=g.cells[a.cell[3]].node(node(1,0,t%3,t/3));
-    Vec<T> x{p.x,a.sign==1 ? .25+match : .75-match,p.z};
-    bool ok=true;
-    auto sample=interpolate<T>(g,n,u,x,nullptr,ok);
-    auto tau=stress(sample,match,nu);
+    auto tau=matchingStress(g,n,a,t,u,nu);
     auto mid=midpoint(tau,u[address(a,3,2,t)],1./n,nu);
     auto far=u[address(a,4,2,t)].y;
     for(int j=0;j<3;j++) for(int layer=0;layer<2;layer++) {
@@ -186,10 +186,41 @@ __global__ void profile(Grid g,int n,const Column* columns,const Boundary<T>* ba
     }
 }
 
+// A Q2 endpoint gradient is (-3w0 + 4wm - wh)/h. Adjust just the
+// plane mean of wm. Leave both endpoints and the fluctuations intact.
+template<class T>
+__global__ void slopeDefect(Grid g,int n,const Column* columns,const Vec<T>* v,T nu,Vec<T>* out) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=18*n*n) return;
+    auto a=columns[k/9];
+    int t=k%9;
+    auto tau=matchingStress(g,n,a,t,v,nu);
+    auto diff=tau*(1./(n*nu))+v[address(a,3,0,t)]*3.-v[address(a,3,1,t)]*4.+v[address(a,3,2,t)];
+    diff.y=0;
+    out[k]=diff*(.25*weight(t%3)*weight(t/3));
+}
+template<class T>
+__global__ void addSlope(int n,const Column* columns,const Vec<T>* correction,Vec<T>* v) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=18*n*n) return;
+    auto a=columns[k/9];
+    int t=k%9;
+    auto delta=correction[(k/9)/(n*n)]*(1./(n*n));
+    auto& m=v[address(a,3,1,t)];
+    auto& mirror=v[address(a,2,1,t)];
+    m=m+delta;
+    mirror=mirror-delta;
+}
+
 template<class T> class PlaneStress {
     int n_=0,groups_=0;
+    gpu::DeviceArray<T> support_;
     gpu::DeviceArray<Column> columns_;
     gpu::DeviceArray<Vec<T>> history_,traction_,defect_,partials_,mean_{2};
+    void reduce() {
+        meanDefect<<<dim3(groups_,2),threads>>>(9*n_*n_,defect_.data(),partials_.data());
+        meanDefect<<<dim3(1,2),threads>>>(groups_,partials_.data(),mean_.data());
+    }
 public:
     void setup(Grid g,int n) {
         if(n<32) throw std::invalid_argument("wall-stress match requires n >= 32");
@@ -207,21 +238,32 @@ public:
         if(count.download()[0]!=unsigned(2*n*n))
             throw std::invalid_argument("expected three uniform solid cells and two fluid cells at each wall");
     }
-    WallProfile<T> reconstruction() {
-        return [this](const Options& o,Grid g,const Boundary<T>* b,const Vec<T>* v,Vec<T>* w) {
-            reconstruct(o,g,b,v,w);
+    WallProfile<T> reconstruction(Treatment mode) {
+        if(mode==Treatment::None || mode==Treatment::Stress) return {};
+        return [this,mode](const Options& o,Grid g,const Boundary<T>* b,const Vec<T>* v,Vec<T>* w) {
+            if(!n_) setup(g,o.grid.roots<<(o.grid.level-1));
+            int tasks=blocks(18*n_*n_);
+            auto nu=scalar<T>(o.viscosity);
+            if(mode==Treatment::Profile) {
+                profile<<<tasks,threads>>>(g,n_,columns_.data(),b,v,w,nu);
+            } else {
+                double eps=o.kernelCells()/n_;
+                if(support_.empty()) {
+                    support_.resizeDiscard(g.count);
+                    fluidSupport(g,eps,b,support_.data());
+                }
+                recover(g,eps,n_,b,support_.data(),v,w,o.probeGap);
+                slopeDefect<<<tasks,threads>>>(g,n_,columns_.data(),w,nu,defect_.data());
+                reduce();
+                addSlope<<<tasks,threads>>>(n_,columns_.data(),mean_.data(),w);
+            }
+            gpu::check(cudaGetLastError(),"channel velocity profile");
         };
-    }
-    void reconstruct(const Options& o,Grid g,const Boundary<T>* b,const Vec<T>* projected,Vec<T>* out) {
-        if(!n_) setup(g,o.grid.roots<<(o.grid.level-1));
-        profile<<<blocks(18*n_*n_),threads>>>(g,n_,columns_.data(),b,projected,out,scalar<T>(o.viscosity));
-        gpu::check(cudaGetLastError(),"channel velocity profile");
     }
     void operator()(const Options& o,WallStage<T> s) {
         correct<<<blocks(18*n_*n_),threads>>>(s,columns_.data(),n_,history_.data(),o.dt,
                                               convert<T>(o.drive),scalar<T>(o.viscosity),traction_.data(),defect_.data());
-        meanDefect<<<dim3(groups_,2),threads>>>(9*n_*n_,defect_.data(),partials_.data());
-        meanDefect<<<dim3(1,2),threads>>>(groups_,partials_.data(),mean_.data());
+        reduce();
         impose<<<blocks(18*n_*n_),threads>>>(n_,columns_.data(),mean_.data(),traction_.data(),s.candidate);
         gpu::check(cudaGetLastError(),"channel stress correction");
     }
