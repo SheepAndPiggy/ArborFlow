@@ -133,3 +133,22 @@ with FlowEnv(x, membrane=True, surface="examples/plate.vtu", probe_gap=2.5,
 ```
 
 [实际交互记录](data/control-membrane.txt)覆盖 4 个动作、40 个子步和 2 次重映射。膜片总力按物理排水体积为零处理。请留意两侧的流体和有限数值厚度对近壁取样的影响。
+
+## 闭环吞吐量
+
+[bench_control.py](../../examples/bench_control.py)直接调用训练示例中的 episode 和 trajectory_jvp，固定增益为 1，使用非默认 CUDA 流。每次复位后有 10 个动作、每个动作 5 个求解子步，包含探针、策略、代价、复位以及整段健康检查。没有把创建对象、更新优化器和输出 VTU 计入。参考 [PyTorch CUDA 计时说明](https://docs.pytorch.org/docs/stable/notes/cuda.html)，每个配置预热一轮，分开记录 CUDA 事件及以同步为终点的墙钟时间，取 5 轮中位数。带切线和主值的回报在同一更新周期下要相符。
+
+```bash
+export PYTHONPATH="$PWD/python"
+export DIFFIBM_LIBRARY="$PWD/build/libdiffibm_control.so"
+python examples/bench_control.py
+```
+
+[本机 RTX 5070 Ti 记录](data/control-bench.txt)采用 CUDA 13.4 Release 求解库和 CUDA 12.8 版 PyTorch 2.8.0。单环境、FP64，6 根、最高层级 3，dt=0.0015，末帧 1322 叶、3 次网格变化。两种模式都计算相同的 WALE 和 BDIM。两档加密间隔均每步重算物面。
+
+| 请求调整八叉树的间隔 | 主值整段墙钟 | 主值动作/秒 | 带切线整段墙钟 | 切线动作/秒 |
+|---:|---:|---:|---:|---:|
+| 1 步 | 185.14 ms | 54.0 | 362.33 ms | 27.6 |
+| 5 步 | 168.53 ms | 59.3 | 343.56 ms | 29.1 |
+
+两档主值总回报分别为 −6.401025 和 −6.400993。加密间隔改变了轨迹，不能把动作频率的差全部归为等价加速。快速运动或临界小间隙下要重新检查覆盖。这里是给定小规模轨迹的环境交互时长，未测多环境并发或真实训练的样本效率。

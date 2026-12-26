@@ -2,11 +2,23 @@
 
 三维 GPU 非共形八叉树 DG–BDIM–LES 求解器，CUDA C++20、双精度，密度为 1。主程序为 `diffibm_les`，默认启用局部加密、运动浸入边界、近壁重构和 WALE 亚格子模型。可在 GPU 上执行动作、观测与前向灵敏度传播。
 
-[数值设计与论文](docs/three/design.md) · [控制接口及训练](docs/three/control.md) · [原始数据](docs/three/data) · [开发和验证记录](PROGRESS.md) · [二维回归版](docs/two.md)
+[验证摘要与性能](docs/three/validation.md) · [数值设计与论文](docs/three/design.md) · [控制接口及训练](docs/three/control.md) · [原始数据](docs/three/data) · [开发和验证记录](PROGRESS.md) · [二维回归版](docs/two.md)
+
+## 代码入口
+
+| 工作 | 主要位置 |
+|---|---|
+| CUDA 接口、状态推进与复位 | [solver.cuh](include/diffibm/three/solver.cuh)、[solver.cu](src/three/solver.cu) |
+| 生成器接口、顶点与八叉树运动 | [surface.cu](src/three/surface.cu)、[forest.cu](src/three/forest.cu)、[wake.cu](src/three/wake.cu)、[transfer.cu](src/three/transfer.cu) |
+| 非共形 DG 传输、应力与 WALE | [momentum.cu](src/three/momentum.cu)、[mortar.cu](src/three/mortar.cu)、[les.cuh](src/three/les.cuh) |
+| 混合投影与压力预条件 | [mixed.cuh](src/three/mixed.cuh)、[schur.cu](src/three/schur.cu)、[bpx.cu](src/three/bpx.cu)、[projection.cu](src/three/projection.cu) |
+| BDIM 核、速度与剪切恢复 | [boundary.cuh](include/diffibm/three/boundary.cuh)、[ibm.cu](src/three/ibm.cu)、[wall.cu](src/three/wall.cu) |
+| 观测、载荷与控制 | [report.cu](src/three/report.cu)、[probe.cu](src/three/probe.cu)、[load.cu](src/three/load.cu)、[control.cu](src/three/control.cu)、[Python 环境](python/diffibm.py) |
+| 应用和独立核验 | [LES](apps/les.cu)、[通道](apps/channel.cu)、[三维测试](tests/three/)、[VTU 回读](tests/verify_vtu.py) |
 
 ## 编译和自检
 
-需要支持 CUDA cooperative launch 的 NVIDIA 显卡、CUDA Toolkit、CMake ≥ 3.24、C++20 编译器和相邻的 MeshRefineCUDA 源码。生成器应含 IbmMotion3D::updateVertices 和 VertexMemory::Device。三维顶点路径在生成器 ea9b846 上验证。可用 -DARBOR=/path/to/MeshRefineCUDA 改变源码位置。默认使用本机 GPU 架构。RTX 5070 Ti 可显式指定 -DCMAKE_CUDA_ARCHITECTURES=120。
+需要支持 CUDA cooperative launch 的 NVIDIA 显卡、CUDA Toolkit ≥ 12.3（CUB 原位选择）、CMake ≥ 3.24、C++20 编译器和相邻的 MeshRefineCUDA 源码。生成器应含 IbmMotion3D::updateVertices 和 VertexMemory::Device。三维顶点路径从生成器 ea9b846 起进行配对测试，另在 1196ddd 工作区复测。可用 -DARBOR=/path/to/MeshRefineCUDA 改变源码位置。默认使用本机 GPU 架构。RTX 5070 Ti 可显式指定 -DCMAKE_CUDA_ARCHITECTURES=120。
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -56,6 +68,16 @@ python3 -B tests/wing_gradient.py build/diffibm_les build/flexible build/bend-st
 
 [末帧的中截面和展向剖面](docs/three/design.md#可视化与几何回读)使用实际八叉树叶边和导出的三角面。绘图需安装 NumPy 和 Matplotlib。
 
+**刚性薄膜**。对零厚度中面启用 [BDIM-σ](docs/three/membrane.md)，可输入有开边的定向三角片。求解采用随网格缩小的数值厚度。文件和壁面运动保留真实中面。薄膜仅支持刚体运动。
+
+```bash
+build/diffibm_les --surface examples/plate.vtu --membrane --pivot .475 .49375 .5 \
+  --speed .12 --heave .015 --spin .83 --dt .0004 --nu .0000625 --background .25 \
+  --roots 8 --level 4 --layers 3 --probe-gap 2.5 --seed spin --steps 625 --report-every 25 \
+  --history output/membrane.csv --vtu output/membrane.vtu --wall-vtu output/membrane-wall.vtu
+pvpython tests/verify_plate.py output/membrane.vtu output/membrane-wall.vtu
+```
+
 **Taylor–Green 涡**。Re=1600 的无物体 LES，仍在静态局部加密的非共形八叉树上计算。无量纲时间 t*=2πt，黏度默认为 1/(2π·1600)。下例计算至 t*=20。对比脚本接受 [Incompact3d 的 DNS 数据文件](https://github.com/xcompact3d/Incompact3d/blob/abb010e615cff520f949a210278945346995966c/examples/TGV-Taylor-Green-vortex/TGV_Re1600.dat)，来源为 [Dairay 等，JCP 2017](https://doi.org/10.1016/j.jcp.2017.02.035)。
 
 ```bash
@@ -77,8 +99,9 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | --drive | 均匀流体加速度的 x 分量，默认 0。CUDA 接口可设三分量 |
 | --seed | 默认 none。可选 speed、heave、stretch、bend、spin、radius、nu、wale、drive 其中之一 |
 | --bend-mode、--bend | 输入参考顶点顺序的 `0 dy 0` 位移文件和无量纲振幅因子，仅支持分段线性展向模态 |
-| --surface | 单位盒内闭合外向的三角 STL 或 VTU。原始拓扑不变 |
-| --no-wall-reconstruction | 关闭切向修正，便于在相同布局上对照，仍可输出流体侧剪切估计 |
+| --surface | 单位盒内的三角 STL 或 VTU。实体要求闭合且外向。原始拓扑不变 |
+| --membrane | 将 --surface 解释为零厚度中面，使用 BDIM-σ。实体翼型不要开启 |
+| --no-wall-reconstruction | 关闭切向及法向修正，便于在相同布局上对照，仍可输出流体侧剪切估计 |
 | --wall-vtu | 输入三角物面当前的真实 GPU 顶点位置和法向，另存为 VTU |
 | --history、--vtu | 指定历史 CSV 和末帧高阶 VTU。已有同名文件会被覆盖 |
 
@@ -93,12 +116,15 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | projected | BDIM 平滑投影速度 U。弱散度由变系数压力方程约束 |
 | velocity | 用于 DG 动量算子的近壁重构速度 W。固体侧包括 ghost 值 |
 | transport | RT1 输运速度 M。单元内散度对应 U 的弱散度，粗细面以四个双线性矩匹配 |
+| whole_fluid_volume、div_l1、speed_l1、normal_jump_l1、normal_mean_l1 | [完整流体叶上的散度和法向跳跃积分](docs/three/design.md#速度的散度和法向跳跃)，用于按算例特征长度无量纲化 |
 | energy、d_energy | ∫ μ₀‖U‖²/2 及其方向导数 |
 | weak_div、flux_div、fluid_div | 依次为 U 的弱散度 RMS、M 的单元内散度 RMS、W 在流体侧的单元内散度 RMS |
 | molecular、sgs、rhs_power | 分子和亚格子体耗散、动量右端功率。无物体时还要计算面和稳定项耗散才能闭合 |
 | p_modified、p_modified_q2 | 最后一次投影的修正压力和[单元保均值的二次恢复](docs/three/design.md#压力的局部恢复)。两者均未验证为可直接积分的物理壁压 |
 | fx、fy、fz、d_fx、d_fy、d_fz | [周期动量平衡](docs/three/design.md#周期控制体合力)估计的区间平均流体对物体总力及其切线。load_dt 是采样区间，load_valid=0 时不可用 |
 | shear_valid、wall_shear、wall_foot | 有效标记为 1 时的物面切向剪切向量及截点。多个节点可以对应同一截点 |
+| inward_mu0 | [内侧压力支撑检查](docs/three/design.md#薄壁内侧支撑检查)，正值表示该次内侧取样未命中纯固体，−1 表示不适用 |
+| wall_y_plus、nodal_spacing_plus | [黏性壁面单位](docs/three/design.md#壁面单位和-vtu-时间)下的节点离壁距离和本叶轴向间距，−1 为无效。ν=0 时省略 |
 | mu0、band_distance、level、refinement_cut | 核流体权重、带内有符号距离、叶层级、加密三角片的 CUT 标记 |
 
 [三维 CUDA 接口](include/diffibm/three/solver.cuh)提供 Flow 和 DifferentiableFlow。主值和切线在同一离散拓扑序列上传播，对压力方程隐式求导。支持一次一个联合方向。最近特征切换、插值支撑失效、端点和离散网格决策不具有通用光滑导数。未实现反向伴随。

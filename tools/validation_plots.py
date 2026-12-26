@@ -110,8 +110,8 @@ def cases(path, version):
 def timing():
     fig, ax = plt.subplots(figsize=(WIDTH, 92/25.4))
     fig.subplots_adjust(left=.236, right=.956, top=.86, bottom=.16)
-    data = cases(DATA / "flow-tensor.txt", "flow-038c490")
-    final = cases(DATA / "flow-normal.txt", "flow-normal")
+    data = cases(DATA / "flow-ordered.txt", "flow-near-default")
+    final = cases(DATA / "flow-ordered.txt", "flow-ordered")
     assert data.keys() == final.keys()
     names = []
     for i, (key, before) in enumerate(data.items()):

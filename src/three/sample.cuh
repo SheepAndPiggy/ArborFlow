@@ -10,14 +10,21 @@ __device__ Vec<T> evaluateQ2(const Vec<T>* u,Vec<T> s) {
     T lx[3]={ (1-s.x)*(1-2*s.x), 4*s.x*(1-s.x), s.x*(2*s.x-1) };
     T ly[3]={ (1-s.y)*(1-2*s.y), 4*s.y*(1-s.y), s.y*(2*s.y-1) };
     T lz[3]={ (1-s.z)*(1-2*s.z), 4*s.z*(1-s.z), s.z*(2*s.z-1) };
+    // Restriction to the z support plane is exact only if its
+    // coordinate remains fixed along the requested derivative.
+    int iz=__double2int_rn(2*value(s.z));
+    bool slice=unsigned(iz)<3 && value(s.z)==.5*iz && tangent(s.z)==0;
     Vec<T> v{};
+    #pragma unroll
     for(int z=0;z<3;z++) {
+        int planeId=slice ? iz : z;
         Vec<T> plane{};
         for(int y=0;y<3;y++) {
             Vec<T> line{};
-            for(int x=0;x<3;x++) line=line+u[x+3*y+9*z]*lx[x];
+            for(int x=0;x<3;x++) line=line+u[x+3*y+9*planeId]*lx[x];
             plane=plane+line*ly[y];
         }
+        if(slice) return plane;
         v=v+plane*lz[z];
     }
     return v;
@@ -39,12 +46,12 @@ template<class T,bool grouped=false>
 __device__ Vec<T> interpolate(Grid g,int resolution,const Vec<T>* u,Vec<T> x,
                              const T* support,bool& valid) {
     int base[3];
-    Vec<T> offset,blend;
+    Vec<T> blend;
     for(int a=0;a<3;a++) {
         auto t=x[a]*resolution-0.5;
         base[a]=int(floor(value(t)));
-        offset[a]=t-base[a];
-        blend[a]=offset[a]*offset[a]*(3-2*offset[a]);
+        T f=t-base[a];
+        blend[a]=f*f*(3-2*f);
     }
     unsigned units=g.roots<<(g.unitLevel-1);
     unsigned step=units/resolution;
@@ -56,14 +63,23 @@ __device__ Vec<T> interpolate(Grid g,int resolution,const Vec<T>* u,Vec<T> x,
         Vec<T> point;
         for(int a=0;a<3;a++) {
             int bit=(q>>a)&1;
-            id[a]=((base[a]+bit)%resolution+resolution)%resolution;
+            int index=base[a]+bit;
+            id[a]=index;
+            point[a]=x[a];
+            // Apply only the integer shift to a periodic image. The
+            // physical location and its tangent otherwise stay unchanged.
+            if(unsigned(index)>=unsigned(resolution)) {
+                id[a]=(index%resolution+resolution)%resolution;
+                point[a]=x[a]+(id[a]-index)/resolution;
+            }
             w=w*(bit ? blend[a] : 1-blend[a]);
-            point[a]=(id[a]+0.5+offset[a]-bit)/resolution;
         }
         auto key=morton::encode(id[0]*step+step/2,id[1]*step+step/2,id[2]*step+step/2);
         int c=octree::findLeaf(g.codes,g.count,key);
         auto cell=g.cells[c];
-        for(int a=0;a<3;a++) point[a]=(point[a]-cell.lo[a])/cell.h;
+        // Integer reciprocal of the unit-box dyadic cell width.
+        double inverseH=double(g.roots<<(g.levels[c]-1));
+        for(int a=0;a<3;a++) point[a]=(point[a]-cell.lo[a])*inverseH;
         if(support) w=w*support[c];
         if(value(w)>0) {
             sum=sum+evaluateQ2(u+nodes*c,point)*w;

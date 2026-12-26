@@ -30,3 +30,12 @@ channel32-close.csv n=32 t_outer=6..8 windows=20 bulk_plus=15.42 drag_ratio=1.02
 channel32-close.csv endpoint_mean_eps_D=0.0944264 endpoint_mean_eps_C=0.00739009
 channel32-close.csv n=32 t_outer=4..8 windows=40 bulk_plus=15.4531 drag_ratio=1.03652 urms_peak=3.009 u_rel=0.0534076 urms_rel=0.184173 vrms_rel=0.142794 wrms_rel=0.270449 -uv_rel=0.255459
 channel32-close.csv endpoint_mean_eps_D=0.0917431 endpoint_mean_eps_C=0.00719355
+channel64-close.csv n=64 t_outer=4..6 windows=20 bulk_plus=15.4887 drag_ratio=1.02835 urms_peak=2.59843 u_rel=0.0267301 urms_rel=0.0602766 vrms_rel=0.164839 wrms_rel=0.242025 -uv_rel=0.133941
+channel64-close.csv endpoint_mean_eps_D=0.0811294 endpoint_mean_eps_C=0.00530566
+channel64-close.csv total_xy_rel=0.117999 beyond_2h_rel=0.0355303 wall_viscous_xy=0.76138 wall_sgs_xy=6.94228e-07
+channel64-close.csv n=64 t_outer=6..8 windows=20 bulk_plus=15.4448 drag_ratio=1.0273 urms_peak=2.5757 u_rel=0.0266219 urms_rel=0.0728649 vrms_rel=0.134933 wrms_rel=0.254176 -uv_rel=0.129197
+channel64-close.csv endpoint_mean_eps_D=0.0834435 endpoint_mean_eps_C=0.00544476
+channel64-close.csv total_xy_rel=0.131696 beyond_2h_rel=0.0852667 wall_viscous_xy=0.759905 wall_sgs_xy=6.81123e-07
+channel64-close.csv n=64 t_outer=4..8 windows=40 bulk_plus=15.4668 drag_ratio=1.02783 urms_peak=2.58776 u_rel=0.0265954 urms_rel=0.0554743 vrms_rel=0.144036 wrms_rel=0.245642 -uv_rel=0.11653
+channel64-close.csv endpoint_mean_eps_D=0.0822864 endpoint_mean_eps_C=0.00537521
+channel64-close.csv total_xy_rel=0.115359 beyond_2h_rel=0.0285743 wall_viscous_xy=0.760642 wall_sgs_xy=6.87675e-07

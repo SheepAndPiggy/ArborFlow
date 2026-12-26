@@ -7,11 +7,11 @@ from pathlib import Path
 GROUPS = {
     "momentum": {"stresses", "jumps", "rates", "residual", "predict", "combine"},
     "projection": {"pcg", "gauge", "correct", "rhs", "fluxKernel", "coarseFlux", "remember", "extrapolate", "product"},
-    "pressure_setup": {"assemble", "invert", "classify", "countAncestors", "prefix",
+    "pressure_setup": {"assemble", "invert", "classify", "resolve", "countAncestors", "prefix",
                        "identify", "connectivity", "meanWeight", "coarsen", "scaling"},
     "boundary": {"geometry", "blend", "coefficients", "supportWeights",
                  "correction", "query", "moveVertices", "faceNormals", "pseudonormals"},
-    "transfer": {"change", "ranges", "changed", "importGrid", "fineMortars"},
+    "transfer": {"change", "ranges", "changed", "importGrid", "fineMortars", "remap", "indexPoints"},
 }
 
 

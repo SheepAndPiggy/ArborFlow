@@ -20,6 +20,7 @@ private:
     int mortarCount_=0;
     gpu::DeviceArray<unsigned> invalid_{3};
     gpu::DeviceArray<int> representatives_,nextTrace_;
+    gpu::DeviceArray<std::uint8_t> selection_;
     int locations_=0;
     unsigned unitLevel_=0, roots_=0;
 };

@@ -30,6 +30,16 @@ __global__ void checkProfile(Grid g,int n,const Tangent* u,double* error) {
     auto j=interpolate<Dual>(g,n,u,target,nullptr,valid);
     auto p=x-Point{.375,.5,.5};
     error[k]=fabs(j.z.v-(dot(p,p)-radius*radius))+fabs(j.z.d-(2*p.x-2*radius));
+    // Exactly on a plane, changing z must still see the adjacent planes
+    // through the derivative of their basis functions.
+    for(int z=0;z<3;z++) for(int dir=0;dir<2;dir++) {
+        Tangent s{.23,.74,{.5*z,double(dir)}};
+        auto point=cell.lo+value(s)*cell.h-Point{.375,.5,.5};
+        auto a=evaluateQ2(u+nodes*k,s).z;
+        double mismatch=fabs(a.v-(dot(point,point)-radius*radius))
+                       +fabs(a.d-(2*point.z*cell.h*dir-2*radius));
+        error[k]=fmax(error[k],mismatch);
+    }
 }
 // Compare the original one-thread interpolation with every lane of a
 // group, including partial stencils, seams and a non-multiple grid tail.
@@ -50,6 +60,45 @@ __global__ void checkSamples(Grid g,const Tangent* u,const Dual* support,double*
     }
     err[id]=d;
 }
+// Use a single smooth polynomial near x=0 on both periodic images.
+// It need not agree near x=.5, well outside the sampled support.
+__global__ void seamField(Grid g,Tangent* u) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=nodes*g.count) return;
+    auto cell=g.cells[k/nodes];
+    auto p=cell.node(k%nodes);
+    double x=p.x-(cell.lo.x>=.5);
+    u[k]={x*(x+.2)+p.y*p.z,0,0};
+}
+__global__ void seamQueries(Grid g,int n,const Tangent* u,double* errors) {
+    int k=threadIdx.x;
+    double x=(k-32.)/(40*n),y=.313+.005*k,z=.5;
+    Tangent p{{x+(k%2),1.},{y,-.4},{z,.6}};
+    bool valid=true;
+    auto v=interpolate<Dual>(g,n,u,p,nullptr,valid);
+    errors[k]=valid ? fabs(v.x.v-(x*(x+.2)+y*z))+
+                      fabs(v.x.d-(2*x+.2-.4*z+.6*y)) : 1.;
+}
+void nonDyadicSeam() {
+    Forest tree({10,3,2});
+    gpu::DeviceArray<Frame> frame(1);
+    gpu::DeviceArray<int> step(1);
+    step.fillBytes(0);
+    Body body;
+    body.origin.x=.973;
+    setFrame(body,step.data(),0.,frame.data());
+    tree.update(frame.data());
+    Topology grid;
+    grid.assign(tree.mesh());
+    auto g=grid.view();
+    gpu::DeviceArray<Tangent> values(g.count*nodes);
+    gpu::DeviceArray<double> errors(64);
+    seamField<<<blocks(g.count*nodes),threads>>>(g,values.data());
+    seamQueries<<<1,64>>>(g,40,values.data(),errors.data());
+    auto e=errors.download();
+    for(double v:e) closeTo(v,0,2e-11,"non-dyadic periodic interpolation");
+    std::cout<<"seam_probe_error="<<*std::max_element(e.begin(),e.end())<<'\n';
+}
 __global__ void slab(Grid g,double half,double h,Boundary<Dual>* band) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=g.count*nodes) return;
@@ -65,6 +114,7 @@ __global__ void checkDepth(Grid g,double eps,const Boundary<Dual>* band,double* 
 }
 }
 int main() {
+    nonDyadicSeam();
     Forest forest({8,3,2});
     Body body;
     body.radius={radius,1};
@@ -141,6 +191,11 @@ int main() {
     shared.assign(forest.mesh(),true);
     auto compressed=shared.view();
     require(compressed.locations>0 && compressed.locations<count/2,"geometry sharing ratio");
+    std::vector<int> ids(compressed.locations);
+    gpu::check(cudaMemcpy(ids.data(),compressed.representatives,ids.size()*sizeof(int),
+                          cudaMemcpyDeviceToHost),"read point order");
+    require(std::is_sorted(ids.begin(),ids.end()) &&
+            std::adjacent_find(ids.begin(),ids.end())==ids.end(),"Morton-ordered representatives");
     gpu::DeviceArray<Tangent> separate(count),cached(count);
     for(int k=0;k<count;k++) {
         field[k].x={sin(2.*k),cos(3.*k)};

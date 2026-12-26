@@ -472,3 +472,15 @@ build/test_3d_nearwall annulus 8 4 2560 .0006135923151542565
 [英伟达对几何多重网格的分析](https://developer.nvidia.com/blog/high-performance-geometric-multi-grid-gpu-acceleration/)指出，GPU 在最粗层常受延迟限制。BPX 仍在同一常驻 GPU 网格内完成。当根层可继续向上合并，且最粗层恰为 2³ 或 3³ 时，其全部周期邻接都完整。此时一个线程块可以完成最粗层限制、八邻居权重求和和到八角点的分配。两处网格级同步改为块内同步，其他块同时处理其余层的顶点。不能从根层向上继续合并或粗层更大时沿用原算法。
 
 [八组压力求解](data/pressure-coarse.txt)中，1,532 叶减少 6.6%，6,840 叶减少 6.3%，95,376 叶基本持平。[完整步](data/flow-coarse.txt)及[反向运行顺序](data/flow-coarse-reverse.txt)在 6 根小型动体上分别由 3.17 降至 3.07、由 3.17 降至 3.09 ms/步，带导数的 8 根动体也有一致收益。24,382 叶的结果在两次顺序下方向不同，不将这项局部优化外推到大网格。各配置的叶数、迭代数和输出精度下的能量一致。检查过非二幂根、奇数根和不继续向上合并的情形。
+
+## 按八叉树顺序查询壁面
+
+[英伟达关于 BVH 遍历顺序的文章](https://developer.nvidia.com/blog/thinking-parallel-part-ii-tree-traversal-gpu/)指出，空间上相邻的查询在同一组线程运行可以减少访存和分支发散。以前每个唯一几何点原子追加到列表，线程块的完成顺序打乱了生成器原有的 Morton 空间顺序。现在对重复点写入 −1，保留代表点的 DG 下标。用 [CUB DeviceSelect::If](https://github.com/NVIDIA/cccl/blob/main/cub/cub/device/device_select.cuh) 在原数组中按原顺序压紧，复用每个拓扑的临时显存。拓扑未变时无需重建。列表只决定查询顺序，重合的 DG 未知量仍各自保存。实际的三角距离仍由生成器的精确双精度 LBVH 查询给出。
+
+插值时直接使用探针的物理坐标与叶起点之差。仅跨周期接缝的候选中心需要整数盒长平移。已验证单位立方体网格每个叶的宽度倒数为根数乘 2 的相应幂，可用一次整数移位后乘法恢复参考坐标。另参照 [deal.II 对重合节点的计算特化](https://dealii.org/9.8.0/doxygen/deal.II/structinternal_1_1FEEvaluationImplCollocation.html)，若 z 精确为局部 0、1/2 或 1 且 z 方向切线为零，则该方向的 Q2 插值退化为对应平面上的值。对正在穿越这个平面的探针仍需三层场值，因为其他基函数虽然为零，导数却可能非零。球面回归另测三个平面上固定和变化两种方向。
+
+[共卡筛选](data/geometry-kernel-screen.txt)仅用于选择试验。试过 [NVIDIA 的开放寻址哈希](https://developer.nvidia.com/blog/maximizing-performance-with-massively-parallel-hash-maps-on-gpus/)、[cuBQL 的半径收缩遍历](https://github.com/NVIDIA/cuBQL/blob/02890f880bf2dadbcd91c4950ff4da1998a79c52/cuBQL/traversal/shrinkingRadiusQuery_device.h)、前一帧最近片作上界，以及把固体竞争法向另排到紧凑工作队列。这些版本的额外内存和分支没有带来一致的整步收益，未采用。保留原 Morton 精确定位与特征分类。筛选中所有版本的 8 步总迭代数、叶数、重映射次数和输出精度下的能量相符。
+
+[空闲显卡复测](data/geometry-choices.txt)中的 prior 是前一压力优化版本，physical 只改局部参考坐标，orderfull-physical 再加全局稳定压紧，order512-collocated 用块内 512 线程扫描和 z 层特化，ordered 使用全局稳定压紧与 z 层特化。31,564 叶翼例的五批中位数为 41.32、40.16、37.67、37.15 和 36.78 ms/步。24,382 叶动体中使用 z 特化对比仅压紧略慢，仍优于原先的 37.01 ms/步。完整比较见[验证摘要](validation.md)。
+
+[位置与切线核对](data/ordered-seam.txt)含每轴 10 根的局部加密树和跨 x 周期缝的 64 个解析点。法向和切向导数都非零，最大绝对误差和为 1.63e−14。再次执行[2200 步的正负扰动重放](data/ordered-motion.txt)，相同拓扑下两个扰动的末帧速度导数相对差均小于 1.2e−8，合力历史相对差小于 2.8e−8。[几何扫描](data/geometry-step-sweep.txt)中单独显示了较大扰动在第 941 步的拓扑变化。

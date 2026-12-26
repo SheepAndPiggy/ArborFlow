@@ -1,4 +1,5 @@
 #include "forest.cuh"
+#include <cub/device/device_select.cuh>
 #include <LocalPartition.cuh>
 #include <Refit.cuh>
 #include <algorithm>
@@ -172,13 +173,16 @@ __device__ int owner(Tree tree,int k) {
     }
     return id;
 }
-__global__ void indexPoints(Tree tree,int* reps,int* next,unsigned* count) {
+__global__ void indexPoints(Tree tree,int* reps,int* next) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=tree.count*nodes) return;
     int first=owner(tree,k);
-    if(first==k) reps[atomicAdd(count,1u)]=k;
-    else next[k]=atomicExch(next+first,k);
+    reps[k]=first==k ? k : -1;
+    if(first!=k) next[k]=atomicExch(next+first,k);
 }
+struct Representative {
+    __device__ bool operator()(int k) const { return k>=0; }
+};
 __global__ void changed(Tree tree, Grid previous, unsigned* result) {
     unsigned c=blockIdx.x*blockDim.x+threadIdx.x;
     if(c<tree.count && (tree.codes[c]!=previous.codes[c] || tree.levels[c]!=previous.levels[c]))
@@ -228,10 +232,18 @@ void Topology::assign(mesh3d::DeviceMesh3D mesh,bool indexGeometry,int maxLevel)
     gpu::check(cudaGetLastError(),"ArborMesh face import");
     if(indexGeometry) {
         int n=tree.count*nodes;
+        // Stable selection preserves the generator's Morton leaf order.
+        // Nearby threads then traverse nearby BVH boxes and DG stencils.
         representatives_.resizeDiscard(n);
+        size_t bytes=0;
+        gpu::check(cub::DeviceSelect::If(nullptr,bytes,representatives_.data(),invalid_.data()+2,
+                                         n,Representative{}),"size representative compaction");
+        selection_.resizeDiscard(bytes);
         nextTrace_.resizeDiscard(n);
         nextTrace_.fillBytes(0xff);
-        indexPoints<<<blocks(n),threads>>>(tree,representatives_.data(),nextTrace_.data(),invalid_.data()+2);
+        indexPoints<<<blocks(n),threads>>>(tree,representatives_.data(),nextTrace_.data());
+        gpu::check(cub::DeviceSelect::If(selection_.data(),bytes,representatives_.data(),
+                                         invalid_.data()+2,n,Representative{}),"compact representative IDs");
         gpu::check(cudaGetLastError(),"index coincident geometry");
     }
     auto status=invalid_.download();

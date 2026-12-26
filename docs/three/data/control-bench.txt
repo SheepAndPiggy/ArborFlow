@@ -1,0 +1,25 @@
+NVIDIA GeForce RTX 5070 Ti torch 2.8.0+cu128 CUDA 12.8
+interval=1 jvp=0 rep=0 gpu_ms=185.83267 wall_ms=185.84966
+interval=1 jvp=0 rep=1 gpu_ms=185.11328 wall_ms=185.13919
+interval=1 jvp=0 rep=2 gpu_ms=187.57715 wall_ms=187.59840
+interval=1 jvp=0 rep=3 gpu_ms=184.57825 wall_ms=184.59959
+interval=1 jvp=0 rep=4 gpu_ms=184.70169 wall_ms=184.72361
+median interval=1 jvp=0 leaves=1322 changes=3 steps=50 return=-6.40102534597 rms=0.01595087683 gpu_ms=185.11328 wall_ms=185.13919 actions_per_s=54.013
+interval=1 jvp=1 rep=0 gpu_ms=360.37354 wall_ms=360.39199
+interval=1 jvp=1 rep=1 gpu_ms=363.70609 wall_ms=363.73167
+interval=1 jvp=1 rep=2 gpu_ms=359.76614 wall_ms=359.79442
+interval=1 jvp=1 rep=3 gpu_ms=362.31345 wall_ms=362.33096
+interval=1 jvp=1 rep=4 gpu_ms=362.81744 wall_ms=362.84302
+median interval=1 jvp=1 leaves=1322 changes=3 steps=50 return=-6.40102534597 d_return=0.16292201956 gpu_ms=362.31345 wall_ms=362.33096 actions_per_s=27.599
+interval=5 jvp=0 rep=0 gpu_ms=169.62372 wall_ms=169.63897
+interval=5 jvp=0 rep=1 gpu_ms=166.32809 wall_ms=166.34160
+interval=5 jvp=0 rep=2 gpu_ms=168.51990 wall_ms=168.53435
+interval=5 jvp=0 rep=3 gpu_ms=170.01782 wall_ms=170.03029
+interval=5 jvp=0 rep=4 gpu_ms=166.20644 wall_ms=166.22172
+median interval=5 jvp=0 leaves=1322 changes=3 steps=50 return=-6.40099273825 rms=0.01595083612 gpu_ms=168.51990 wall_ms=168.53435 actions_per_s=59.335
+interval=5 jvp=1 rep=0 gpu_ms=343.80359 wall_ms=343.82085
+interval=5 jvp=1 rep=1 gpu_ms=343.53412 wall_ms=343.56060
+interval=5 jvp=1 rep=2 gpu_ms=343.43753 wall_ms=343.46261
+interval=5 jvp=1 rep=3 gpu_ms=343.92319 wall_ms=343.94822
+interval=5 jvp=1 rep=4 gpu_ms=343.35690 wall_ms=343.39506
+median interval=5 jvp=1 leaves=1322 changes=3 steps=50 return=-6.40099273825 d_return=0.16292066883 gpu_ms=343.53412 wall_ms=343.56060 actions_per_s=29.107

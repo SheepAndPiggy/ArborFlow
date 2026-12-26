@@ -1,0 +1,34 @@
+name, driver_version, memory.total [MiB]
+NVIDIA GeForce RTX 5070 Ti, 595.99.02, 16303 MiB
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
+flow-near-default tgv 96 2 0 6
+rep=0 leaves=924328..924328 changes=0 pcg=242 energy=0.1249892392 dE=0 flux_div=3.942668579e-13 device_ms=352.3143717 wall_ms=352.3228652
+rep=1 leaves=924328..924328 changes=0 pcg=242 energy=0.1249892392 dE=0 flux_div=3.942668579e-13 device_ms=352.0860596 wall_ms=352.0942865
+rep=2 leaves=924328..924328 changes=0 pcg=242 energy=0.1249892392 dE=0 flux_div=3.942668579e-13 device_ms=352.1199544 wall_ms=352.1279425
+rep=3 leaves=924328..924328 changes=0 pcg=242 energy=0.1249892392 dE=0 flux_div=3.942668579e-13 device_ms=351.4862061 wall_ms=351.4944197
+rep=4 leaves=924328..924328 changes=0 pcg=242 energy=0.1249892392 dE=0 flux_div=3.942668579e-13 device_ms=352.5391846 wall_ms=352.5472927
+median tgv roots=96 level=2 tangent=0 steps=6 leaves=924328 gpu_ms=352.1199544 wall_ms=352.1279425 min=351.4944197 max=352.5472927
+flow-ordered tgv 96 2 0 6
+rep=0 leaves=924328..924328 changes=0 pcg=242 energy=0.1249892392 dE=0 flux_div=3.942556129e-13 device_ms=308.9668986 wall_ms=308.9747387
+rep=1 leaves=924328..924328 changes=0 pcg=242 energy=0.1249892392 dE=0 flux_div=3.942556129e-13 device_ms=308.7536011 wall_ms=308.7612842
+rep=2 leaves=924328..924328 changes=0 pcg=242 energy=0.1249892392 dE=0 flux_div=3.942556129e-13 device_ms=308.1918538 wall_ms=308.2003695
+rep=3 leaves=924328..924328 changes=0 pcg=242 energy=0.1249892392 dE=0 flux_div=3.942556129e-13 device_ms=308.0969035 wall_ms=308.1047843
+rep=4 leaves=924328..924328 changes=0 pcg=242 energy=0.1249892392 dE=0 flux_div=3.942556129e-13 device_ms=308.965271 wall_ms=308.9728917
+median tgv roots=96 level=2 tangent=0 steps=6 leaves=924328 gpu_ms=308.7536011 wall_ms=308.7612842 min=308.1047843 max=308.9747387
+flow-ordered wing 8 6 0 6 build-vertex/wing/wing.vtu
+rep=0 leaves=128248..128668 changes=3 pcg=656 energy=0.03126188563 dE=0 flux_div=1.237150432e-12 device_ms=153.4442546 wall_ms=153.4491023
+rep=1 leaves=128248..128668 changes=3 pcg=656 energy=0.03126188563 dE=0 flux_div=1.237150432e-12 device_ms=153.4530843 wall_ms=153.4575303
+rep=2 leaves=128248..128668 changes=3 pcg=656 energy=0.03126188563 dE=0 flux_div=1.237154337e-12 device_ms=153.7590027 wall_ms=153.7631805
+rep=3 leaves=128248..128668 changes=3 pcg=656 energy=0.03126188563 dE=0 flux_div=1.237150432e-12 device_ms=153.1310832 wall_ms=153.1354168
+rep=4 leaves=128248..128668 changes=3 pcg=656 energy=0.03126188563 dE=0 flux_div=1.237150432e-12 device_ms=153.2885132 wall_ms=153.2927298
+median wing roots=8 level=6 tangent=0 steps=6 leaves=128668 gpu_ms=153.4442546 wall_ms=153.4491023 min=153.1354168 max=153.7631805
+flow-near-default wing 8 6 0 6 build-vertex/wing/wing.vtu
+rep=0 leaves=128248..128668 changes=3 pcg=656 energy=0.03126188563 dE=0 flux_div=1.237144313e-12 device_ms=188.6842041 wall_ms=188.6898315
+rep=1 leaves=128248..128668 changes=3 pcg=656 energy=0.03126188563 dE=0 flux_div=1.237144313e-12 device_ms=188.3464762 wall_ms=188.3516675
+rep=2 leaves=128248..128668 changes=3 pcg=656 energy=0.03126188563 dE=0 flux_div=1.237144313e-12 device_ms=188.9435832 wall_ms=188.9487957
+rep=3 leaves=128248..128668 changes=3 pcg=656 energy=0.03126188563 dE=0 flux_div=1.237144313e-12 device_ms=188.6512248 wall_ms=188.6566172
+rep=4 leaves=128248..128668 changes=3 pcg=656 energy=0.03126188563 dE=0 flux_div=1.237144313e-12 device_ms=188.4487101 wall_ms=188.4538783
+median wing roots=8 level=6 tangent=0 steps=6 leaves=128668 gpu_ms=188.6512248 wall_ms=188.6566172 min=188.3516675 max=188.9487957
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
