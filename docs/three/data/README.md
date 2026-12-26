@@ -4,6 +4,8 @@
 
 本目录保存原始输出、独立读回和配对计时。表中优先列出仍可通过现有程序复测的算例。文件来自不同开发阶段，同一物理方案的等价 CUDA 改写也会改变浮点运算顺序。精确重现时先固定生成器、编译架构、积分步长、物理参数与统计窗。
 
+[编译器、版本和全套回归](release-check.txt)记录了三维默认构建与开启二维参考的构建所运行的测试名称。两套构建包含重复的三维测试。
+
 ## 解析与近壁
 
 | 需要验证的量 | 数据和解释 | 程序 |
@@ -13,7 +15,7 @@
 | 体压力和单侧壁压 | [体压力](pressure-accuracy.txt) · [壁压与冲量](wall-pressure.txt) · [方向差分](wall-trace-gradient.txt) | [压力说明和复测](../pressure.md) |
 | 膜片穿透、有效厚度 | [变正则化活塞](piston-scaled.txt) · [625 步薄板](membrane-scaled.csv) · [适用条件](../membrane.md) | [piston.cu](../../../tests/three/piston.cu) · [membrane.cu](../../../tests/three/membrane.cu) |
 | 运动三角面上的力和力矩 | [球阵列启动](facet-sphere.txt) · [载荷切线](facet-gradient.txt) · [输出切线](surface-vtu-gradient.txt) · [同窗受力](force-windows.csv) | [压力、剪切和动量三项比较](../pressure.md#运动翼同窗合力比较) |
-| 黏性球面取样 | [无限域解析场](stokes-field.txt) · [曲率恢复](../stokes.md) | [stokes.cu](../../../tests/three/stokes.cu) · [周期球阵列](../../../tests/three/bench_drag.cu) |
+| 黏性球面取样 | [无限域解析场](stokes-field.txt) · [曲率恢复](../stokes.md) · [周期稳态阻力](drag32-both.csv) | [stokes.cu](../../../tests/three/stokes.cu) · [周期球阵列](../../../tests/three/bench_drag.cu) |
 
 ## 动态八叉树与控制
 

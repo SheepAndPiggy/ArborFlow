@@ -1,0 +1,73 @@
+DiffIBM 21f764e0310b4d95d381ba22ba8e69d56ed342ba
+NVIDIA GeForce RTX 5070 Ti, 16303 MiB, 595.99.02
+Cuda compilation tools, release 13.4, V13.4.59
+cmake version 3.28.3
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+
+MeshRefineCUDA 1196ddd25d65083fdfee00d68a7b5272bdd4eba1 tests 28 legacy 2D 0
+1/28 Test  #1: octree_channel ................... Passed
+2/28 Test  #2: octree_channel_alignment ......... Passed
+3/28 Test  #3: octree_wall_model ................ Passed
+4/28 Test  #4: octree_wall_profile .............. Passed
+5/28 Test  #5: octree_wall_gradient ............. Passed
+6/28 Test  #6: octree_forest .................... Passed
+7/28 Test  #7: octree_mixed ..................... Passed
+8/28 Test  #8: octree_projection ................ Passed
+9/28 Test  #9: octree_momentum .................. Passed
+10/28 Test #10: octree_wall ...................... Passed
+11/28 Test #11: octree_advance ................... Passed
+12/28 Test #12: octree_accuracy .................. Passed
+13/28 Test #13: octree_nearwall .................. Passed
+14/28 Test #14: octree_surface ................... Passed
+15/28 Test #15: octree_control ................... Passed
+16/28 Test #16: octree_traction .................. Passed
+17/28 Test #17: octree_bending ................... Passed
+18/28 Test #18: octree_pressure .................. Passed
+19/28 Test #19: octree_wake ...................... Passed
+20/28 Test #20: octree_impulse ................... Passed
+21/28 Test #21: octree_oscillating ............... Passed
+22/28 Test #22: octree_piston .................... Passed
+23/28 Test #23: octree_membrane .................. Passed
+24/28 Test #24: octree_pressure_trace ............ Passed
+25/28 Test #25: octree_surface_load .............. Passed
+26/28 Test #26: octree_stokes .................... Passed
+27/28 Test #27: octree_periodic_surface .......... Passed
+28/28 Test #28: octree_bending_wake .............. Passed
+
+MeshRefineCUDA ea9b8469bdf1afb975d4b2fe021c467822c63ddd tests 36 legacy 2D 1
+1/36 Test  #1: geometry ......................... Passed
+2/36 Test  #2: operators ........................ Passed
+3/36 Test  #3: convergence ...................... Passed
+4/36 Test  #4: motion ........................... Passed
+5/36 Test  #5: channel .......................... Passed
+6/36 Test  #6: couette .......................... Passed
+7/36 Test  #7: default_run ...................... Passed
+8/36 Test  #8: refined_run ...................... Passed
+9/36 Test  #9: octree_channel ................... Passed
+10/36 Test #10: octree_channel_alignment ......... Passed
+11/36 Test #11: octree_wall_model ................ Passed
+12/36 Test #12: octree_wall_profile .............. Passed
+13/36 Test #13: octree_wall_gradient ............. Passed
+14/36 Test #14: octree_forest .................... Passed
+15/36 Test #15: octree_mixed ..................... Passed
+16/36 Test #16: octree_projection ................ Passed
+17/36 Test #17: octree_momentum .................. Passed
+18/36 Test #18: octree_wall ...................... Passed
+19/36 Test #19: octree_advance ................... Passed
+20/36 Test #20: octree_accuracy .................. Passed
+21/36 Test #21: octree_nearwall .................. Passed
+22/36 Test #22: octree_surface ................... Passed
+23/36 Test #23: octree_control ................... Passed
+24/36 Test #24: octree_traction .................. Passed
+25/36 Test #25: octree_bending ................... Passed
+26/36 Test #26: octree_pressure .................. Passed
+27/36 Test #27: octree_wake ...................... Passed
+28/36 Test #28: octree_impulse ................... Passed
+29/36 Test #29: octree_oscillating ............... Passed
+30/36 Test #30: octree_piston .................... Passed
+31/36 Test #31: octree_membrane .................. Passed
+32/36 Test #32: octree_pressure_trace ............ Passed
+33/36 Test #33: octree_surface_load .............. Passed
+34/36 Test #34: octree_stokes .................... Passed
+35/36 Test #35: octree_periodic_surface .......... Passed
+36/36 Test #36: octree_bending_wake .............. Passed
