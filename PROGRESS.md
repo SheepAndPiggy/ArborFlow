@@ -54,3 +54,5 @@
 ## 三维主线
 
 1. 链接相邻生成器并实现 GPU 动态八叉树、周期平衡、设备邻接和守恒重映射。构建使用 `cmake -S . -B build-3d -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120` 和 `cmake --build build-3d -j 7`。9/9 CTest 通过。运行 `compute-sanitizer --tool memcheck --error-exitcode 99 build-3d/test_3d_forest` 未报告错误。跨周期变形体前后 3961→4108 叶，668→702 个粗细交界粗面，双向转移最多跨三级，Q2 及方向导数最大绝对误差 2.77e-14。直接消费上游 AdaptiveMotion3D 的四面体位姿更新 897→1002 叶，含 492 个来自细化的目标叶和 20 个合并目标叶。全部随机速度分量和切线体积分误差低于 1e-11。见 [三维数值设计](docs/three/design.md)。
+
+2. 三维混合压力基线。为避免正在并行开发的生成器影响对照，使用 git archive 3eca28f 导出的 CMakeLists.txt、apps、include、src 作为本地只读构建输入，目标目录 build-dev。三项 octree 测试、压力 memcheck、initcheck、synccheck 均通过。1126 个非均匀叶上，随机节点系数跨四个数量级，G 与 B 的伴随差 1.45e-17，独立 Schur 乘积最大差 8.88e-16，逆对角块最大差 2.00e-15，粗细面四个质量矩差 1.11e-16。变系数投影主值及切线 RMS 弱散度 1.47e-11、1.88e-11。测试系数初选到中心的距离导致有限差分误差只按一阶降低，因球心就是 GLL 节点。改用光滑平方距离后，1e-4 与 1e-5 扰动下的切线相对差为 9.67e-7、9.68e-9。测试保留一次迭代限制的失败信号。原始[压力基线](docs/three/data/pressure-block-base.txt)为 RTX 5070 Ti、双精度、tol=1e-11、热身一次和五次独立求解，54984 叶用 416 轮，求解中位数 169.52 ms，准备 9.33 ms。

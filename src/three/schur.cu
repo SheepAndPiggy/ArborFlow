@@ -1,0 +1,115 @@
+#include "schur.cuh"
+
+namespace diffibm::three {
+namespace {
+// Product of two tangential test functions integrated on a GLL plane.
+// q>=0 evaluates the corresponding *coarse* basis on that child.
+__device__ double test(int m,int axis,int i,int j,int q) {
+    double x=i-1, y=j-1;
+    if(q>=0) {
+        x=0.5*(x+(q&1 ? 1 : -1));
+        y=0.5*(y+(q&2 ? 1 : -1));
+    }
+    double a=m&(1<<tangential(axis,0)) ? rt3*x : 1;
+    double b=m&(1<<tangential(axis,1)) ? rt3*y : 1;
+    return a*b;
+}
+__device__ double gram(const double* w,int c,int axis,int l,int m,int n,
+                       int qm=-1,int qn=-1) {
+    double a=0;
+    for(int j=0;j<3;j++) for(int i=0;i<3;i++) {
+        double g=test(m,axis,i,j,qm)*test(n,axis,i,j,qn);
+        a+=weight(i)*weight(j)*g*w[nodes*c+node(axis,l,i,j)];
+    }
+    return a;
+}
+// Each row of hG for one velocity component has two coefficients on the
+// local pressure modes and two on the neighbor's. Accumulate their weighted
+// outer products, including exterior lifts. This is exactly B w G.
+__global__ void assemble(Matrix a,const double* w,Block* diagonal,Block* coupling) {
+    int id=blockIdx.x*blockDim.x+threadIdx.x;
+    int c=id/64, i=id%8, j=id/8%8;
+    if(c>=a.grid.count) return;
+    double h=a.grid.cells[c].h;
+    double d=0;
+    for(int axis=0;axis<3;axis++) {
+        bool u=i&(1<<axis), v=j&(1<<axis);
+        if(u && v) d+=8*h*gram(w,c,axis,1,i,j);
+        for(int side=0;side<2;side++) {
+            int f=2*axis+side, s=2*side-1;
+            auto face=a.grid.face(c,f);
+            double own=gram(w,c,axis,side*2,i,j);
+            double off=0;
+            if(face.piece==-1) {
+                double other=gram(w,face.neighbor[0],axis,2-2*side,i,j);
+                double l=u ? -rt3 : -3*s, r=u ? -3*rt3 : -3*s;
+                d+=h/6*(own*l*(v ? -rt3 : -3*s)+other*r*(v ? -3*rt3 : -3*s));
+                off=h/6*(own*l*(v ? -3*rt3 : 3*s)+other*r*(v ? -rt3 : 3*s));
+            } else if(face.piece<4) {
+                double l=u ? -4*rt3 : -6*s;
+                d+=h/6*own*l*(v ? -4*rt3 : -6*s);
+                double cross=gram(w,c,axis,2*side,i,j,-1,face.piece);
+                off=h/6*cross*l*(v ? -6*rt3 : 6*s);
+            } else {
+                if(u && v) d+=2*h*own;
+                for(int q=0;q<4;q++) {
+                    double small=gram(w,face.neighbor[q],axis,2-2*side,i,j,q,q);
+                    d+=h/12*small*(u ? -6*rt3 : -6*s)*(v ? -6*rt3 : -6*s);
+                }
+            }
+            coupling[6*c+f].col[j][i]=off;
+        }
+    }
+    diagonal[c].col[j][i]=d;
+}
+
+// Invert an SPD 8-by-8 block with one group of 8 threads. Each lane owns
+// one row. The positive leading minors make pivoting unnecessary.
+__global__ void invert(int n,const Block* a,Block* inverse) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x, c=k/8, i=k%8;
+    if(c>=n) return;
+    unsigned mask=0xffu<<(threadIdx.x%32/8*8);
+    double row[8], inv[8];
+    for(int j=0;j<8;j++) {
+        row[j]=a[c].col[j][i];
+        inv[j]=i==j ? 1 : 0;
+    }
+    for(int l=0;l<8;l++) {
+        double pivot=__shfl_sync(mask,row[l],l,8);
+        double factor=i==l ? 0 : row[l]/pivot;
+        for(int j=0;j<8;j++) {
+            double p=__shfl_sync(mask,row[j],l,8);
+            double q=__shfl_sync(mask,inv[j],l,8);
+            row[j]=i==l ? row[j]/pivot : row[j]-factor*p;
+            inv[j]=i==l ? inv[j]/pivot : inv[j]-factor*q;
+        }
+    }
+    for(int j=0;j<8;j++) inverse[c].col[j][i]=inv[j];
+}
+
+__global__ void product(Matrix a, const Pressure* x, Pressure* y,bool precondition) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x, c=k/8, i=k%8;
+    if(c<a.grid.count)
+        y[c].v[i]=precondition ? row(a.inverse[c],i,x[c]) : applyRow(a,x,c,i);
+}
+}
+
+void Schur::prepare(Grid grid,const double* mobility) {
+    grid_=grid;
+    int n=grid.count;
+    diagonal_.resizeDiscard(n);
+    coupling_.resizeDiscard(6*n);
+    inverse_.resizeDiscard(n);
+    assemble<<<blocks(64*n),threads>>>(view(),mobility,diagonal_.data(),coupling_.data());
+    invert<<<blocks(8*n),threads>>>(n,diagonal_.data(),inverse_.data());
+    gpu::check(cudaGetLastError(),"assemble pressure blocks");
+}
+void Schur::multiply(const Pressure* x,Pressure* y) const {
+    product<<<blocks(8*grid_.count),threads>>>(view(),x,y,false);
+    gpu::check(cudaGetLastError(),"pressure matrix product");
+}
+void Schur::precondition(const Pressure* x,Pressure* y) const {
+    product<<<blocks(8*grid_.count),threads>>>(view(),x,y,true);
+    gpu::check(cudaGetLastError(),"pressure block inverse");
+}
+} // namespace diffibm::three

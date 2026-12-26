@@ -25,3 +25,17 @@
 - Friedrich 等，[An entropy stable h/p non-conforming discontinuous Galerkin method with the summation-by-parts property](https://arxiv.org/abs/1712.10234)，RAG PDF 第 19 页，式 (2.53)–(2.57)。面质量相容关系是守恒耦合依据，仅采用相容投影不意味着任意非线性通量都自动满足熵稳定性。
 - [Trixi.jl 的投影算子](https://github.com/trixi-framework/Trixi.jl/blob/b69b8e16bc536ba49abeabcaef848e2fed96bf38/src/solvers/dgsem/l2projection.jl)和[三维自适应转移](https://github.com/trixi-framework/Trixi.jl/blob/b69b8e16bc536ba49abeabcaef848e2fed96bf38/src/callbacks_step/amr_dg3d.jl)，用于对照面映射和八子树体投影。
 - [ExaDG 湍流模型](https://github.com/exadg/exadg/blob/c72fc5e292b06781d8277b6eddef71ffe45cbeeb/include/exadg/incompressible_navier_stokes/spatial_discretization/turbulence_model.cpp)的滤宽和 WALE 分支，[WaterLily 的动量更新](https://github.com/WaterLily-jl/WaterLily.jl/blob/eef2e64b31d4172deb95ef09b4b988b3d8606935/src/Flow.jl)及 [libCEED 的 CUDA 算子生成](https://github.com/CEED/libCEED/blob/e7b706ffe6cc3bf9bc18eb88397780e90754333b/backends/cuda-gen/ceed-cuda-gen-operator-build.cpp)用作算法和执行路径参照。仓库在本机临时目录只读研究，不作为运行依赖。
+
+## 3D 混合压力和质量通量
+
+采用 Q2 GLL 速度与每单元 8 个 Q1 正交模态压力，基为 1 和 √3 ξ 的三维张量积。每个面的法向穿越量由同一通量决定。等层取中央迹。2:1 交界在细子面上取粗压力迹、细速度迹。可以理解为一对交替方向的 LDG 数值迹，面配对原理参考 [Higher-order temporal integration for the incompressible Navier–Stokes equations in bounded domains](https://www.sciencedirect.com/science/article/pii/S0021999118305874)。仅在粗细交界这样选向是本实现的设计。细侧压力梯度包含全部跳跃，粗侧弱散度包含四个细面经质量转置回送的法向速度矩。单位盒下全局积分为各单元平均值乘 h³ 的和。
+
+令 G 是离散梯度，M 为 GLL 质量，B=GᵀM 为负弱散度，w 为节点压力流动性。压力冲量 q=Δt p̃ 满足
+
+    A q = B u*,   A = B w G,   U = u* − w G q.
+
+使用按 h³ 加权的零均值规范。体积雅可比、导数尺度和粗细面面积比不可抵消成统一常数。A 的实对称性和非负性来自配对定义。每个单元中心的压力梯度为各方向线性模态的导数，常数以外的模态受其约束。相邻常数之差由端点提升约束。连通、正权重时零模仅含全局常数。切线问题使用相同的系数矩阵，右端为 B(δu*−δw Gq)，在同一拓扑上核对。重建的 RT1 法向通量在等层面点值相等，在粗面约束四个双线性矩，不能把不同分辨率的多项式称为逐点相同。真正跨界输运采用细分面共享通量。
+
+压力初始基线使用显式的每叶 8×8 模态对角和面块，在 2:1 交界存储于细侧，粗侧乘其转置。分块 Jacobi 的小矩阵求逆和 PCG 都在 GPU 计算，利用协作组常驻网格完成收敛判定。独立参考路径先执行 G，再乘权重，再执行 B。迭代优化以这条参考路径和原始加权残差作为正确性约束。
+
+参考 [Fehn 等混合多重网格](https://doi.org/10.1016/j.jcp.2020.109538) 本地 RAG PDF 第 10 页，区分多项式、网格和连续性三种粗化，并以延拓的转置限制残差。论文该部分未处理悬挂节点。另查 [Fortunato 等 LDG 算子粗化](https://arxiv.org/abs/1808.05320)，避免将细层一般椭圆算子直接当作各层最优粗化。上述结果不直接构成本项目变系数系统的收敛保证。

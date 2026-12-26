@@ -1,0 +1,171 @@
+#include "projection.cuh"
+#include <cooperative_groups.h>
+#include <algorithm>
+#include <type_traits>
+
+namespace diffibm::three {
+namespace {
+constexpr int lanes=32;
+__device__ double warpSum(double x) {
+    for(int i=16;i;i/=2) x+=__shfl_down_sync(0xffffffff,x,i);
+    return __shfl_sync(0xffffffff,x,0);
+}
+__device__ double blockSum(double x) {
+    __shared__ double parts[threads/lanes];
+    int lane=threadIdx.x%lanes;
+    x=warpSum(x);
+    if(!lane) parts[threadIdx.x/lanes]=x;
+    __syncthreads();
+    x=warpSum(lane<threads/lanes ? parts[lane] : 0.);
+    __syncthreads();
+    return x;
+}
+__device__ double gridSum(double x,double* partial,cooperative_groups::grid_group grid) {
+    double total=blockSum(x);
+    if(threadIdx.x==0) partial[blockIdx.x]=total;
+    grid.sync();
+    x=0;
+    for(int i=threadIdx.x;i<gridDim.x;i+=threads) x+=partial[i];
+    return blockSum(x);
+}
+__device__ double precondition(const Block& inverse,double x,int i) {
+    double y=0;
+    for(int j=0;j<8;j++) y+=inverse.col[j][i]*__shfl_sync(0xffu<<(threadIdx.x%32/8*8),x,j,8);
+    return y;
+}
+
+struct Workspace {
+    Pressure *r,*p,*ap,*solution;
+    double* sums;
+    SolveStats* stats;
+};
+
+// Each group of eight lanes owns a leaf. Inactive final groups still
+// participate in both global reductions and every grid synchronization.
+__global__ void pcg(Matrix a,Workspace b,PressureOptions options) {
+    auto grid=cooperative_groups::this_grid();
+    int i=threadIdx.x%8;
+    int first=blockIdx.x*(threads/8)+threadIdx.x/8, stride=gridDim.x*(threads/8);
+    int n=a.grid.count;
+    double rz=0;
+    for(int c=first;c<n;c+=stride) {
+        double r=b.r[c].v[i];
+        double z=precondition(a.inverse[c],r,i);
+        b.p[c].v[i]=z;
+        b.solution[c].v[i]=0;
+        rz+=r*z;
+    }
+    double rho=gridSum(rz,b.sums,grid);
+    double target=fmax(options.tolerance*options.tolerance*rho,1e-29);
+    int it=0;
+    while(it<options.maxIterations && rho>target && isfinite(rho)) {
+        double pap=0;
+        for(int c=first;c<n;c+=stride) {
+            double t=applyRow(a,b.p,c,i);
+            b.ap[c].v[i]=t;
+            pap+=t*b.p[c].v[i];
+        }
+        double denom=gridSum(pap,b.sums+gridDim.x,grid);
+        if(!(denom>0 && isfinite(denom))) break;
+        double alpha=rho/denom;
+        rz=0;
+        for(int c=first;c<n;c+=stride) {
+            b.solution[c].v[i]+=alpha*b.p[c].v[i];
+            double r=b.r[c].v[i]-alpha*b.ap[c].v[i];
+            b.r[c].v[i]=r;
+            double z=precondition(a.inverse[c],r,i);
+            b.ap[c].v[i]=z;
+            rz+=r*z;
+        }
+        double next=gridSum(rz,b.sums,grid);
+        double beta=next/rho;
+        rho=next;
+        ++it;
+        if(!(rho>target && isfinite(rho))) break;
+        for(int c=first;c<n;c+=stride) b.p[c].v[i]=b.ap[c].v[i]+beta*b.p[c].v[i];
+        grid.sync();
+    }
+    if(!blockIdx.x && !threadIdx.x) {
+        ++b.stats->calls;
+        b.stats->iterations+=it;
+        b.stats->maximum=max(b.stats->maximum,it);
+        if(!isfinite(rho) || rho<0 || rho>target) ++b.stats->failures;
+    }
+}
+__global__ void gauge(Grid g,Pressure* p) {
+    double v=0;
+    for(int c=threadIdx.x;c<g.count;c+=threads) {
+        double h=g.cells[c].h;
+        v+=p[c].v[0]*h*h*h;
+    }
+    double mean=blockSum(v);
+    for(int c=threadIdx.x;c<g.count;c+=threads) p[c].v[0]-=mean;
+}
+
+template<class T>
+__global__ void rhs(Grid grid,const Vec<T>* u,bool derivative,Pressure* r) {
+    int c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c<grid.count) r[c]=divergence(grid,u,c,derivative);
+}
+template<class T>
+__global__ void correct(Grid grid,Vec<T>* u,const Pressure* p,const double* w,const double* dw,bool derivative) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=nodes*grid.count) return;
+    Point g=gradient(grid,p,k/nodes,k%nodes);
+    if constexpr(std::is_same_v<T,double>) u[k]=u[k]-g*w[k];
+    else {
+        for(int a=0;a<3;a++) {
+            if(!derivative) {
+                u[k][a].v-=w[k]*g[a];
+                // Implicit differentiation of (B w G) p = B u*.
+                // The tangent solve will use B(du* - dw Gp).
+                if(dw) u[k][a].d-=dw[k]*g[a];
+            } else u[k][a].d-=w[k]*g[a];
+        }
+    }
+}
+}
+
+Projection::Projection(PressureOptions options) : options_(options) {
+    if(!(options.tolerance>0 && options.tolerance<1 && options.maxIterations>0))
+        throw std::invalid_argument("invalid PCG options");
+    int device,sms,active,supported;
+    gpu::check(cudaGetDevice(&device),"get device");
+    gpu::check(cudaDeviceGetAttribute(&supported,cudaDevAttrCooperativeLaunch,device),"cooperative kernel support");
+    if(!supported) throw std::runtime_error("3D pressure requires CUDA cooperative launch");
+    gpu::check(cudaDeviceGetAttribute(&sms,cudaDevAttrMultiProcessorCount,device),"SM count");
+    gpu::check(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&active,pcg,threads,0),"CG occupancy");
+    capacity_=sms*active;
+    sums_.resizeDiscard(2*capacity_);
+    clearStats();
+}
+void Projection::prepare(Grid grid,const double* w,const double* dw) {
+    weight_=w;
+    direction_=dw;
+    matrix_.prepare(grid,w);
+    q_.resizeDiscard(grid.count);
+    r_.resizeDiscard(grid.count);
+    p_.resizeDiscard(grid.count);
+    ap_.resizeDiscard(grid.count);
+}
+template<class T>
+void Projection::project(Vec<T>* u) {
+    auto a=matrix_.view();
+    auto g=a.grid;
+    int resident=std::min(capacity_,blocks(8*g.count));
+    constexpr bool dual=std::is_same_v<T,Dual>;
+    if constexpr(dual) dq_.resizeDiscard(g.count);
+    for(int pass=0;pass<(dual ? 2 : 1);pass++) {
+        auto q=pass ? dq_.data() : q_.data();
+        rhs<<<blocks(g.count),threads>>>(g,u,pass!=0,r_.data());
+        Workspace b{r_.data(),p_.data(),ap_.data(),q,sums_.data(),stats_.data()};
+        void* args[]={&a,&b,&options_};
+        gpu::check(cudaLaunchCooperativeKernel(pcg,resident,threads,args),"octree pressure CG");
+        gauge<<<1,threads>>>(g,q);
+        correct<<<blocks(nodes*g.count),threads>>>(g,u,q,weight_,direction_,pass!=0);
+    }
+    gpu::check(cudaGetLastError(),"project octree velocity");
+}
+template void Projection::project(Point*);
+template void Projection::project(Tangent*);
+} // namespace diffibm::three
