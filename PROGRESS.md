@@ -118,3 +118,5 @@
 30. 默认仅构建 3D，二维参考用 DIFFIBM_BUILD_2D_REFERENCE=ON 可选。增加无滑移条件下的法向二次重构、静止平板专用平衡速度剖面及其导数检查。直接在相邻 MeshRefineCUDA f51a1df 工作区构建，16 项三维测试全部通过。562176 叶的压力切线试验与另两项大任务并发时显存不足，独占复测成功，恢复相对误差 0.0737%。[2200 步](docs/three/data/motion-normal.csv)跨 401 次布局变化，[五档柔性翼](docs/three/data/bend-normal.txt)和[两种 GPU 张量](docs/three/data/control-normal.txt)的导数复验通过。对照见[壁面层](docs/three/channel.md)。
 
 31. [共享前后压力](docs/three/data/pressure-shared.txt)与[整步性能](docs/three/data/flow-shared.txt)同场配对。55712 叶装配由 8.09 降至 5.69 ms，求解由 33.51 降至 32.06 ms。24382 叶动体 42.83→39.06 ms/步，31564 叶翼 46.86→44.14。叶定位额外索引在同卡独占复测中仍无稳定收益。前十个完整配置之后命令收到终止信号，第 11 个配置起整组重跑。原始记录只保留每种配置的 5 个完整重复。法向恢复引入后用[独立最新复测](docs/three/data/flow-normal.txt)标明额外代价。
+
+32. 接入可选的涡量加密。采用相邻生成器的 AdaptiveLayout3D、OcTreeData、LocalPartition，保留几何要求和周期缝平衡。三档初始网格的[跨接缝涡](docs/three/data/wake-vortex.txt)中，动态与冻结的速度扰动相对误差分别为 2.11%/16.49%、0.736%/10.26%、0.475%/5.46%。动态重建增加时间成本。[运动导数](docs/three/data/wake-derivatives.txt)在实际发生网格变化时通过。实时生成器 c939dd6 工作区通过 18 项 3D 测试。非默认流 PyTorch/CuPy 通过。诊断预算标志后存在 4 字节填充，initcheck 在报告传输时报出两次错误，改为 64 位标志保持整体对齐。相同案例的输出物理量一致，6 步切线及动态加密的 initcheck、memcheck、synccheck 均通过。

@@ -28,12 +28,16 @@ __global__ void errors(int n,const Tangent* u,const Point* minus,const Point* pl
     auto d=tangent(u[i]),err=(plus[i]-minus[i])*(.5/h)-d;
     out[i]={dot(err,err),dot(d,d)};
 }
-void derivative(bool stretch) {
+void derivative(bool stretch,bool wake=false) {
     Options cfg;
     cfg.grid={6,3,2};
     cfg.body.origin={.987,.483,.516};
     cfg.body.speed=.7;
     cfg.body.radius=.123;
+    if(wake) {
+        cfg.wakeTolerance=.08;
+        cfg.adaptEvery=4;
+    }
     cfg.dt=.001;
     double h=1e-6;
     auto& p=stretch ? cfg.body.stretch : cfg.wale;
@@ -77,7 +81,7 @@ void derivative(bool stretch) {
     errors<<<(n+127)/128,128>>>(n,ref.velocity(),minus.velocity(),plus.velocity(),h,norms.data());
     double sum=0,den=0;
     for(auto e:norms.download()) {sum+=e.x;den+=e.y;}
-    std::cout<<(stretch ? "stretch" : "wale")<<" steps="<<a.step<<" changes="<<a.changes
+    std::cout<<(wake ? "wake " : "")<<(stretch ? "stretch" : "wale")<<" steps="<<a.step<<" changes="<<a.changes
              <<" leaves="<<a.leaves<<" subgrid="<<a.subgridLoss<<" E="<<a.energy.v<<" dE="<<a.energy.d
              <<" FD="<<fd<<" E_rel="<<rel<<" field_rel="<<sqrt(sum/den)<<" weak="<<a.weakDivergence<<'\n';
     require(std::abs(a.energy.d)>1e-10 && rel<1e-4 && sqrt(sum/den)<1e-4,"3D derivative");
@@ -128,4 +132,5 @@ int main() {
     closeTo(std::abs(free.force.y.v)+std::abs(free.force.y.d),0,1e-10,"spurious unbounded force");
     derivative(true);
     derivative(false);
+    derivative(true,true);
 }

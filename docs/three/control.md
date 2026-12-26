@@ -75,3 +75,7 @@ with FlowEnv(xyz, surface="build/flexible/wing.vtu", bend_mode="build/flexible/b
 `python tests/control_python.py torch build/flexible` 和 CuPy 同一用例对四个时变动作做整段中心差分。[非默认流结果](data/control-flexible.txt)中方向模式与相同输入复位结果一致。16 个子步的速度和合力导数相对差分别约 6.23e-6 和 1.31e-5。一阶前向导数对拓扑跳变、接触和执行器饱和不作光滑保证。动作必须自行限制在几何包络内。
 
 [三点重构版本的 REINFORCE 复测](data/feedback-cubic.txt)仍用 10 次 Adam 更新和固定种子 41。留出工况的横向速度 RMS 为 0.01251505 和 0.01213820，下降 3.01%。上下镜像并不增加独立样本数。该实验使用单一转速控制，双动作接口另外用导数和复位检验。
+
+## 流动加密
+
+外部策略可在创建 `FlowEnv` 时给出 `wake_tol` 和 `adapt_every`。底层新入口 diffibm_create_adaptive 按独立参数传入阈值，保留之前两个创建函数和配置结构体的布局。[测试记录](data/control-wake.txt)中 `wake_tol=.02`，每 4 步更新一次。有限翼 4 个动作后由 8492 叶变为 9738 叶。注意这条回归只核验加密和设备接口。动作切线的整段有限差分另以几何加密验证，额外的流场加密切线验算见[跨接缝与弯曲试验](data/wake-derivatives.txt)。

@@ -251,12 +251,15 @@ bool Topology::same(Tree tree) {
 Forest::Forest(GridOptions options) : options_(options), divisions_(8) {
     if(options.roots<2 || options.roots>256 || options.level<1 || options.level>12)
         throw std::invalid_argument("invalid octree resolution");
-    double h=std::nextafter(1./options.roots,0.);
-    tree_.buildBaseGrid({{0,0,0},{1,1,1}},{h,h,h});
+    roots();
     if(tree_.grid().rootCount[0]!=unsigned(options.roots) || options.level>int(tree_.grid().unitLevel))
         throw std::invalid_argument("unrepresentable octree");
     int resolution=options.roots<<(options.level-1);
     while(divisions_<64 && divisions_*divisions_<resolution) divisions_*=2;
+}
+void Forest::roots() {
+    double h=std::nextafter(1./options_.roots,0.);
+    tree_.buildBaseGrid({{0,0,0},{1,1,1}},{h,h,h});
 }
 void Forest::update(const Frame* frame) {
     int n=8*6*2*divisions_*divisions_;
@@ -277,6 +280,9 @@ void Forest::update(const Frame* frame) {
 }
 void Forest::update(surface::LbvhView surface) {
     adaptive_.update(tree_,surface,options_.level,options_.layers);
+    balanceSeams();
+}
+void Forest::balanceSeams() {
     for(;;) {
         auto tree=tree_.deviceView();
         marks_.resizeDiscard((tree.count+3)/4);

@@ -27,6 +27,9 @@ struct Options {
     Point background{};
     Tangent drive{}; // uniform acceleration applied to the fluid
     double epsilonCells=1;
+    // Additional fluid-only refinement above h max|curl u|, in velocity
+    // units. Zero disables the indicator. Decisions are not differentiated.
+    double wakeTolerance=0;
     // 0 freezes the initial octree. For externally supplied frames call
     // regrid() explicitly. The physical wall is still measured every step.
     int adaptEvery=1;
@@ -53,7 +56,7 @@ struct Report {
     double molecularLoss, subgridLoss, momentumPower;
     // Closed semidiscrete budget only in an unmasked periodic box.
     double upwindLoss, jumpLoss, gradDivLoss, normalLoss, budgetError;
-    int budgetValid;
+    std::uint64_t budgetValid; // no uninitialized padding in device reports
     double maxEddy, maxSpeed, courant, diffusive;
     double solidSlip, bandSlip, finite;
 };
@@ -64,7 +67,8 @@ struct Load {
     Tangent force,fluidMomentum;
     Dual fluidVolume;
     double interval;
-    int step,initialized,valid;
+    int step,initialized;
+    std::uint64_t valid;
 };
 
 template<class T> using InitialLauncher=void (*)(Grid,const Options&,Vec<T>*);

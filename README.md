@@ -61,6 +61,7 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 |---|---|
 | --roots N、--level L | 每轴根数和最大层级，最细边长 1/(N·2^(L−1))。根层为 1 |
 | --layers K、--adapt-every J | CUT 邻域层数，每 J 步请求更新。J=0 保留初始布局，动体默认 J=1 |
+| --wake-tol U | [涡量驱动的尾迹加密](docs/three/design.md#随流场移动的加密区)，默认关闭。正值时叠加在物面要求上，阈值有速度量纲 |
 | --steps、--dt | 子步数和固定步长。显式离散须同时控制运动、对流、黏性和稳定项的步长约束 |
 | --nu、--wale | 分子运动黏度和 WALE 系数。默认 Cw=0.5，设 0 可做光滑解析对照 |
 | --pivot X Y Z、--speed、--spin、--heave | 初始中心或枢轴、x 平移速度、角速度、升沉振幅 |

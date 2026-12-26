@@ -117,7 +117,7 @@ int main(int argc,char** argv) try {
     for(int i=1;i<argc;i++) {
         std::string_view k=argv[i];
         if(k=="--help") {
-            std::cout<<"diffibm_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K]\n"
+            std::cout<<"diffibm_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K] [--wake-tol U]\n"
                        "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE] [--vtu FINAL.vtu]\n"
                        "  [--radius R] [--speed U] [--spin W] [--heave H] [--stretch A] [--background U]\n"
                        "  [--surface WALL.stl|WALL.vtu] [--pivot X Y Z] [--drive GX]\n"
@@ -142,6 +142,7 @@ int main(int argc,char** argv) try {
         else if(k=="--dt") o.dt=number<double>(text);
         else if(k=="--roots") o.grid.roots=number<int>(text);
         else if(k=="--level") o.grid.level=number<int>(text);
+        else if(k=="--wake-tol") o.wakeTolerance=number<double>(text);
         else if(k=="--layers") o.grid.layers=number<unsigned>(text);
         else if(k=="--adapt-every") { o.adaptEvery=number<int>(text); meshSet=true; }
         else if(k=="--nu") { o.viscosity=number<double>(text); viscositySet=true; }
@@ -166,7 +167,7 @@ int main(int argc,char** argv) try {
     if(r.problem=="abc" || r.problem=="tgv") {
         if(r.surface) throw std::invalid_argument("surface requires the body case");
         o.immersed=false;
-        if(!meshSet) o.adaptEvery=0;
+        if(!meshSet && o.wakeTolerance==0) o.adaptEvery=0;
         if(r.problem=="tgv" && !viscositySet) o.viscosity=1/(wave*1600);
     } else if(r.problem!="body") throw std::invalid_argument("unknown case");
     if(r.seed=="nu") o.viscosity.d=1;

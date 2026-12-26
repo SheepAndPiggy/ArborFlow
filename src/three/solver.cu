@@ -17,6 +17,7 @@ namespace {
 bool finite(Dual x) { return std::isfinite(x.v) && std::isfinite(x.d); }
 void validate(const Options& o,bool custom,bool external) {
     if(o.grid.roots<2 || o.grid.roots>256 || o.grid.level<1 || o.grid.level>12 ||
+       !std::isfinite(o.wakeTolerance) || o.wakeTolerance<0 ||
        o.adaptEvery<0 || !std::isfinite(o.dt) || o.dt<=0 ||
        !finite(o.viscosity) || o.viscosity.v<0 || !finite(o.wale) || o.wale.v<0 ||
        !std::isfinite(o.epsilonCells) || o.epsilonCells<=0)
@@ -104,6 +105,8 @@ template<class T> struct Solver<T>::Impl {
         validate(cfg,custom || triangles,external || triangles);
         if((cfg.body.bend.v!=0 || cfg.body.bend.d!=0) && spanMode.empty())
             throw std::invalid_argument("bending requires a surface and spanwise mode");
+        if(cfg.wakeTolerance>0 && (external || custom))
+            throw std::invalid_argument("flow refinement needs an internally managed mesh and wall");
         if(cfg.stationaryBoundary && (!custom || !external))
             throw std::invalid_argument("stationaryBoundary requires an external mesh and wall callback");
         resolution=o.grid.roots<<(o.grid.level-1);
@@ -115,6 +118,7 @@ template<class T> struct Solver<T>::Impl {
             if(!(cfg.body.radius.v>0) || cfg.body.radius.d!=0)
                 throw std::invalid_argument("a reference surface uses its own size, use a stretch or motion seed");
             surface=std::make_unique<MovingSurface>(cfg,*triangles,spanMode);
+            if(cfg.wakeTolerance>0) forest=std::make_unique<Forest>(cfg.grid);
         } else forest=std::make_unique<Forest>(cfg.grid);
         reset();
     }
@@ -175,6 +179,18 @@ template<class T> struct Solver<T>::Impl {
             profile(cfg,g,band.data(),projected,physical.data());
         } else if(corrected()) recover(g,epsilon,resolution,band.data(),support.data(),projected,physical.data());
     }
+    void updateGeometry(bool adapt) {
+        // For a coupled surface/flow layout, feed the posed LBVH to
+        // AdaptiveLayout3D directly: splitLeaves needs mutable storage.
+        if(surface) surface->pose(frame.data(),adapt && !forest);
+        if(!adapt || !forest) return;
+        if(surface) forest->update(surface->bvh());
+        else if(!cfg.immersed && cfg.wakeTolerance>0) forest->roots();
+        else forest->update(frame.data());
+    }
+    mesh3d::DeviceMesh3D layout() {
+        return forest ? forest->mesh() : surface->mesh();
+    }
     void reset() {
         step.fillBytes(0);
         control.fillBytes(0);
@@ -182,17 +198,19 @@ template<class T> struct Solver<T>::Impl {
         projection.clearStats();
         monitor.reset();
         setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
-        if(surface) {
-            surface->pose(frame.data(),true);
-            current.assign(surface->mesh(),true);
-        } else if(forest) {
-            forest->update(frame.data());
-            current.assign(forest->mesh(),cfg.immersed && !custom);
+        updateGeometry(true);
+        if(surface || forest) current.assign(layout(),cfg.immersed && !custom);
+        // Re-evaluate the prescribed initial field on the actual leaves.
+        // Resampling avoids carrying unresolved root interpolation error.
+        for(int pass=1;;pass++) {
+            resize();
+            if(initial) initial(current.view(),cfg,trial.data());
+            else uniform<<<blocks(size()),threads>>>(size(),cfg.background,trial.data());
+            gpu::check(cudaGetLastError(),"initial velocity");
+            if(!initial || cfg.wakeTolerance<=0 || pass>=cfg.grid.level ||
+               !forest->refineWake<T>(current.view(),trial.data(),nullptr,cfg.wakeTolerance)) break;
+            current.assign(layout(),cfg.immersed);
         }
-        resize();
-        if(initial) initial(current.view(),cfg,trial.data());
-        else uniform<<<blocks(size()),threads>>>(size(),cfg.background,trial.data());
-        gpu::check(cudaGetLastError(),"initial velocity");
         prepare(true);
         constrain(u);
         reconstruct(u.data());
@@ -243,12 +261,13 @@ template<class T> struct Solver<T>::Impl {
         if(!cfg.stationaryBoundary) setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
         bool changed=false;
         bool adapt=cfg.adaptEvery && scheduled%cfg.adaptEvery==0;
-        if(surface) surface->pose(frame.data(),adapt);
-        if(forest && adapt) forest->update(frame.data());
+        updateGeometry(adapt);
         if(adapt && (forest || surface)) {
-            auto leaves=surface ? surface->leaves() : forest->leaves();
+            if(cfg.wakeTolerance>0)
+                forest->refineWake(current.view(),u.data(),band.data(),cfg.wakeTolerance);
+            auto leaves=forest ? forest->leaves() : surface->leaves();
             if(!current.same(leaves)) {
-                transferTo(surface ? surface->mesh() : forest->mesh(),true);
+                transferTo(layout(),true);
                 changed=true;
             }
         }

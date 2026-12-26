@@ -101,11 +101,15 @@ Metrics run(Options o,const mesh::Geometry& wall,const std::vector<double>& mode
     return m;
 }
 }
-int main() {
+int main(int argc,char** argv) {
     std::cout<<std::setprecision(12)<<std::unitbuf;
     Options o;
     o.body.origin=origin;
     o.body.bend={.89,1};
+    if(argc==2 && std::string(argv[1])=="--wake") {
+        o.wakeTolerance=.15;
+        o.adaptEvery=4;
+    }
     o.dt=.001;
     o.body.speed=.8;
     std::vector<double> mode;

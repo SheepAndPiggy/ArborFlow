@@ -23,6 +23,7 @@ private:
     unsigned unitLevel_=0, roots_=0;
 };
 
+template<class T> struct Boundary;
 class Forest {
 public:
     explicit Forest(GridOptions options);
@@ -30,14 +31,19 @@ public:
     // surface only. The solver uses the analytic distance, not facet normals.
     void update(const Frame* frame);
     void update(surface::LbvhView surface);
+    void roots();
+    template<class T>
+    bool refineWake(Grid old,const Vec<T>* u,const Boundary<T>* band,double tolerance);
     octree::OcTreeDeviceView leaves() const { return tree_.deviceView(); }
     mesh3d::DeviceMesh3D mesh();
 private:
+    void balanceSeams();
     GridOptions options_;
     octree::OcTreeData tree_;
     octree::AdaptiveLayout3D adaptive_;
     gpu::DeviceArray<unsigned> neighbors_;
     gpu::DeviceArray<unsigned> marks_;
+    gpu::DeviceArray<std::uint8_t> targets_;
     gpu::DeviceArray<surface::TriangleD> triangles_;
     gpu::DeviceArray<surface::BoxF> boxes_;
     gpu::DeviceArray<int> left_,right_,parents_,arrivals_;

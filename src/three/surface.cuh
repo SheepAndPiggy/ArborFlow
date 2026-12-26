@@ -18,8 +18,8 @@ public:
     bool hasMode() const { return !sectionZ_.empty(); }
     size_t vertexCount() const { return posed_.size(); }
     const double* referenceMoments() const { return moments_.data(); }
-private:
     surface::LbvhView bvh() const;
+private:
     SpanMode mode() const { return {sectionZ_.data(),shape_.data(),int(sectionZ_.size())}; }
     gpu::DeviceArray<double> sectionZ_,shape_;
     Point pivot_;

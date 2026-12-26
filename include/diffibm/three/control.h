@@ -26,6 +26,8 @@ typedef struct {
 
 void* diffibm_create(const DiffibmConfig* config);
 void* diffibm_create_case(const DiffibmConfig* config,const DiffibmCase* scenario);
+void* diffibm_create_adaptive(const DiffibmConfig* config,const DiffibmCase* scenario,
+                             double wake_tolerance);
 void diffibm_destroy(void* handle);
 const char* diffibm_error(void);
 // xyz: [count,3]. omega: [1] or [2] (value, tangent). With a supplied

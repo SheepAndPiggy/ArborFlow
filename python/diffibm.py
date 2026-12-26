@@ -35,8 +35,8 @@ def _library(path):
         path = os.environ.get("DIFFIBM_LIBRARY", default)
     lib = ct.CDLL(os.fspath(path))
     ptr, integer = ct.c_void_p, ct.c_int
-    lib.diffibm_create_case.argtypes = [ct.POINTER(_Config), ct.POINTER(_Case)]
-    lib.diffibm_create_case.restype = ptr
+    lib.diffibm_create_adaptive.argtypes = [ct.POINTER(_Config), ct.POINTER(_Case), ct.c_double]
+    lib.diffibm_create_adaptive.restype = ptr
     lib.diffibm_step.argtypes = [ptr, integer, integer, ptr, ptr, integer, ptr, ptr]
     lib.diffibm_step.restype = integer
     lib.diffibm_load.argtypes = [ptr, ptr, ptr]
@@ -69,7 +69,7 @@ class FlowEnv:
                  adapt_every=1, directional=False, dt=0.0005, nu=0.001, wale=0.5,
                  radius=0.125, speed=0.45, heave=0.035, spin=1., stretch=0.1,
                  pivot=(0.375, 0.5, 0.5), surface=None, library=None,
-                 background=0., drive=0., bend_mode=None, bend=0.):
+                 background=0., drive=0., bend_mode=None, bend=0., wake_tol=0.):
         self._handle = None
         self._lock = Lock()
         if not isinstance(steps_per_action, int) or not 0 < steps_per_action < 2**31:
@@ -110,7 +110,7 @@ class FlowEnv:
         scenario = _Case(background, drive, bend,
                          None if bend_mode is None else os.fsencode(bend_mode))
         with self._guard():
-            self._handle = self._lib.diffibm_create_case(ct.byref(cfg), ct.byref(scenario))
+            self._handle = self._lib.diffibm_create_adaptive(ct.byref(cfg), ct.byref(scenario), wake_tol)
             if not self._handle:
                 raise RuntimeError(self._error())
 
