@@ -1,0 +1,54 @@
+#pragma once
+#include "types.cuh"
+#include <type_traits>
+
+namespace diffibm::three {
+template<class T> struct Boundary {
+    // Unit normal into the fluid. wall is a solenoidal extension at the
+    // node, gradient is d_n wall, strain is (grad V + grad V^T) n.
+    Vec<T> normal, wall, gradient, strain;
+    T distance, mu0, mu1, extension;
+};
+template<class T> struct WallSample {
+    Vec<T> foot, shear;
+    double valid;
+};
+template<class T> __host__ __device__ T scalar(Dual x) {
+    if constexpr(std::is_same_v<T,double>) return x.v;
+    else return x;
+}
+template<class T> __host__ __device__ Vec<T> convert(Tangent v) {
+    return {scalar<T>(v.x),scalar<T>(v.y),scalar<T>(v.z)};
+}
+template<class T> __device__ inline Vec<T> tangentialPart(Vec<T> v,Vec<T> n) {
+    return v-n*dot(v,n);
+}
+
+// Maertens & Weymouth (2015), (16a,b). Only the auxiliary ghost layer
+// extends beyond the kernel support. d>0 is fluid.
+template<class T>
+__device__ Boundary<T> moments(Boundary<T> b,T d,double eps,typename Vec<T>::Scalar depth=0) {
+    constexpr double pi=3.14159265358979323846;
+    if(value(depth)==0) depth=2*eps;
+    b.mu0=0;
+    b.mu1=0;
+    b.extension=0;
+    if(value(d)>=eps) { b.mu0=1; b.distance=d; return b; }
+    if(value(d)<=-value(depth)) { b.distance=-depth; return b; }
+    b.distance=d;
+    if(value(d)<0) {
+        T z=(d+depth)/eps;
+        b.extension=value(z)>=1 ? T(1) : z*z*(3-2*z);
+    }
+    if(value(d)<=-eps) return b;
+    T x=d/eps;
+    T s,c;
+    if constexpr(std::is_same_v<T,double>) sincos(pi*x,&s,&c);
+    else { s=diffibm::sine(pi*x); c=diffibm::cosine(pi*x); }
+    b.mu0=0.5*(1+x+s/pi);
+    b.mu1=eps*(0.25*(1-x*x)-(x*s+(1+c)/pi)/(2*pi));
+    return b;
+}
+template<class T>
+using BoundaryLauncher=void (*)(Grid,const Frame*,double epsilon,const int* step,double dt,Boundary<T>*);
+} // namespace diffibm::three

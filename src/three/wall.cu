@@ -1,0 +1,108 @@
+#include "ibm.cuh"
+#include "sample.cuh"
+
+namespace diffibm::three {
+namespace {
+// Require uncontaminated leaf polynomials. Fade their influence continuously
+// from zero at the fluid edge of the kernel to one a kernel width farther out.
+template<class T>
+__global__ void supportWeights(Grid g,double eps,const Boundary<T>* b,T* out) {
+    int c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c>=g.count) return;
+    T a=1;
+    for(int j=0;j<nodes;j++) {
+        auto q=b[nodes*c+j].distance/eps-1;
+        if(value(q)<=0) { a=0; break; }
+        if(value(q)<1) a=a*q*q*(3-2*q);
+    }
+    out[c]=a;
+}
+
+template<class T>
+__device__ Vec<T> probe(Grid g,const Boundary<T>* band,const T* support,int k,const Vec<T>* u,Point point,
+                        int resolution,double distance,bool& valid) {
+    const auto& b=band[k];
+    auto offset=distance-b.distance;
+    Vec<T> x=b.normal*offset;
+    for(int a=0;a<3;a++) x[a]=x[a]+point[a];
+    auto v=interpolate(g,resolution,u,x,support,valid);
+    return tangentialPart(v-b.wall-b.gradient*offset,b.normal)*(1./distance);
+}
+template<class T>
+__global__ void correction(Grid g,double eps,int resolution,const Boundary<T>* band,
+                           const T* support,const Vec<T>* projected,Vec<T>* out) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=nodes*g.count) return;
+    out[k]=projected[k];
+    const auto& b=band[k];
+    T d=b.distance;
+    if(value(d)>=eps || (value(d)<0 && value(b.extension)==0)) return;
+    auto x=g.cells[k/27].node(k%27);
+    double h=1./resolution,r=eps+2*h;
+    bool valid=true;
+    auto l=probe(g,band,support,k,projected,x,resolution,r,valid);
+    auto m=probe(g,band,support,k,projected,x,resolution,r+h,valid);
+    if(!valid) return;
+    auto curvature=(m-l)*(1/h);
+    auto slope=l-curvature*r;
+    auto profile=(slope+curvature*d)*d;
+    auto current=tangentialPart(projected[k]-b.wall,b.normal);
+    Vec<T> delta;
+    if(value(d)>=0) {
+        T q=d/eps;
+        auto remainder=current-profile*b.mu0-(slope+curvature*(2*d))*b.mu1;
+        delta=profile+remainder*(q*q*(3-2*q))-current;
+    } else {
+        delta=(profile-current)*b.extension;
+    }
+    out[k]=projected[k]+delta;
+}
+
+template<class T>
+__global__ void traction(Grid g,double eps,int resolution,const Boundary<T>* band,
+                         const T* support,const Vec<T>* projected,T nu,WallSample<T>* out) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=nodes*g.count) return;
+    out[k]={};
+    const auto& b=band[k];
+    if(fabs(value(b.distance))>=eps) return;
+    double h=1./resolution, r=eps+2*h;
+    auto x=g.cells[k/27].node(k%27);
+    bool valid=true;
+    auto a=probe(g,band,support,k,projected,x,resolution,r,valid);
+    auto m=probe(g,band,support,k,projected,x,resolution,r+h,valid);
+    auto z=probe(g,band,support,k,projected,x,resolution,r+2*h,valid);
+    if(!valid) return;
+    double t=r/h;
+    auto wallSlope=a-(m-a)*t+(z-m*2.+a)*(0.5*t*(t+1));
+    auto tau=(wallSlope+tangentialPart(b.strain,b.normal))*nu;
+    Vec<T> point=b.normal*(-b.distance);
+    for(int i=0;i<3;i++) point[i]=point[i]+x[i];
+    out[k]={point,tau,1.};
+}
+}
+template<class T>
+void fluidSupport(Grid g,double epsilon,const Boundary<T>* band,T* support) {
+    supportWeights<<<blocks(g.count),threads>>>(g,epsilon,band,support);
+    gpu::check(cudaGetLastError(),"fluid-only polynomial support");
+}
+template<class T>
+void recover(Grid g,double epsilon,int resolution,const Boundary<T>* band,
+             const T* support,const Vec<T>* projected,Vec<T>* physical) {
+    correction<<<blocks(g.count*nodes),threads>>>(g,epsilon,resolution,band,support,projected,physical);
+    gpu::check(cudaGetLastError(),"3D tangential velocity reconstruction");
+}
+template<class T>
+void shear(Grid g,double epsilon,int resolution,const Boundary<T>* band,
+           const T* support,const Vec<T>* projected,T viscosity,WallSample<T>* out) {
+    traction<<<blocks(g.count*nodes),threads>>>(g,epsilon,resolution,band,support,projected,viscosity,out);
+    gpu::check(cudaGetLastError(),"3D fluid-side wall shear");
+}
+#define INSTANTIATE(T) \
+template void fluidSupport(Grid,double,const Boundary<T>*,T*); \
+template void recover(Grid,double,int,const Boundary<T>*,const T*,const Vec<T>*,Vec<T>*); \
+template void shear(Grid,double,int,const Boundary<T>*,const T*,const Vec<T>*,T,WallSample<T>*);
+INSTANTIATE(double)
+INSTANTIATE(Dual)
+#undef INSTANTIATE
+} // namespace diffibm::three

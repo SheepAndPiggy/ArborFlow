@@ -1,0 +1,105 @@
+#include "three/forest.cuh"
+#include "three/ibm.cuh"
+#include "three/sample.cuh"
+#include "check.hpp"
+#include <algorithm>
+#include <iomanip>
+
+using namespace diffibm::three;
+using diffibm::Dual;
+namespace {
+constexpr double radius=0.125;
+__global__ void polynomial(Grid g,Tangent* u) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=g.count*nodes) return;
+    auto x=g.cells[k/27].node(k%27)-Point{.375,.5,.5};
+    Dual r{radius,1};
+    u[k]={0,0,dot(x,x)-r*r};
+}
+__global__ void checkProfile(Grid g,int n,const Tangent* u,double* error) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=g.count) return;
+    auto cell=g.cells[k];
+    Point x=cell.lo+Point{.77,.33,.56}*cell.h;
+    if(x.x<.2 || x.x>.8 || x.y<.2 || x.y>.8 || x.z<.2 || x.z>.8) {
+        error[k]=0;
+        return;
+    }
+    bool valid=true;
+    Tangent target{{x.x,1},x.y,x.z};
+    auto j=interpolate<Dual>(g,n,u,target,nullptr,valid);
+    auto p=x-Point{.375,.5,.5};
+    error[k]=fabs(j.z.v-(dot(p,p)-radius*radius))+fabs(j.z.d-(2*p.x-2*radius));
+}
+}
+int main() {
+    Forest forest({8,3,2});
+    Body body;
+    body.radius={radius,1};
+    body.stretch=body.heave=body.speed=body.spin=0;
+    gpu::DeviceArray<Frame> frame(1);
+    gpu::DeviceArray<int> step(1);
+    step.fillBytes(0);
+    setFrame(body,step.data(),1,frame.data());
+    forest.update(frame.data());
+    Topology mesh;
+    mesh.assign(forest.mesh());
+    auto g=mesh.view();
+    int count=g.count*nodes;
+    constexpr double h=1./32;
+    gpu::DeviceArray<Boundary<Dual>> band(count);
+    gpu::DeviceArray<Tangent> u(count),dst(count);
+    gpu::DeviceArray<WallSample<Dual>> stress(count);
+    gpu::DeviceArray<double> errors(g.count);
+    gpu::DeviceArray<Dual> support(g.count);
+    measure(g,frame.data(),h,band.data());
+    fluidSupport(g,h,band.data(),support.data());
+    polynomial<<<blocks(count),threads>>>(g,u.data());
+    checkProfile<<<blocks(g.count),threads>>>(g,32,u.data(),errors.data());
+    shear(g,h,32,band.data(),support.data(),u.data(),Dual(1),stress.data());
+    immerse(g,band.data(),u.data(),dst.data());
+    recover(g,h,32,band.data(),support.data(),dst.data(),u.data());
+    auto wall=band.download();
+    auto field=u.download();
+    auto samples=stress.download();
+    int near=0,valid=0,exact=0;
+    double worst=0, worstTangent=0;
+    for(auto e:errors.download()) closeTo(e,0,1e-11,"octree interpolation Q2 tangent");
+    for(int k=0;k<count;k++) {
+        const auto& b=wall[k];
+        if(std::abs(b.distance.v)>=h) continue;
+        near++;
+        closeTo(b.distance.d,-1,1e-12,"sphere distance derivative");
+        if(std::abs(b.distance.v)<1e-14) {
+            closeTo(b.mu0.v,0.5,1e-13,"BDIM at surface");
+            closeTo(b.mu1.v,h*(0.25-1/(pi*pi)),1e-13,"BDIM first moment");
+            closeTo(b.mu0.d,-1/h,1e-11,"BDIM mask derivative");
+        }
+        auto s=samples[k];
+        if(!s.valid) continue;
+        valid++;
+        double dot=0;
+        for(int i=0;i<3;i++) dot+=field[k][i].v*b.normal[i].v;
+        for(int i=0;i<3;i++) {
+            double e=double(i==2)-b.normal[i].v*b.normal.z.v;
+            double err=std::abs(s.shear[i].v-2*radius*e);
+            double errT=std::abs(s.shear[i].d-2*e);
+            require(err<1e-10 && errT<1e-9,"sphere shear reconstruction");
+            worst=std::max(worst,err);
+            worstTangent=std::max(worstTangent,errT);
+            double center=i==0 ? .375 : .5;
+            closeTo(s.foot[i].v,center+radius*b.normal[i].v,1e-12,"sphere foot");
+            if(std::abs(b.distance.v)<1e-14) {
+                closeTo(field[k][i].v-dot*b.normal[i].v,0,1e-11,"tangential no-slip");
+                exact++;
+            }
+        }
+    }
+    std::cout<<std::setprecision(10)<<"sphere leaves="<<g.count<<" band="<<near
+             <<" probes="<<valid<<" wall_nodes="<<exact/3<<" shear_max="<<worst
+             <<" tangent_max="<<worstTangent<<'\n';
+    require(valid==near && valid>0 && exact>0,"insufficient sphere probe coverage");
+    support.fillBytes(0);
+    shear(g,h,32,band.data(),support.data(),dst.data(),Dual(1),stress.data());
+    for(auto s:stress.download()) require(!s.valid,"blocked probe must not return stress");
+}
