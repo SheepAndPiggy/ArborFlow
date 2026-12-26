@@ -30,6 +30,13 @@ struct Options {
     bool immersed=true, wallReconstruction=true;
 };
 
+// Each fixed world probe has five scalar channels. Invalid locations or
+// an unconverged pressure solve have valid=0 and zero data channels.
+template<class T> struct Probe {
+    Vec<T> velocity;
+    T pressure,valid;
+};
+
 struct Report {
     int step, leaves, mortars, changes;
     SolveStats pressure;
@@ -56,7 +63,10 @@ public:
     // relative to options.body.origin. The mesh must stay inside the box.
     Solver(Options options,const mesh::Geometry& wall,InitialLauncher<T> initial=nullptr);
     ~Solver();
-    void advance(int steps);
+    // Optional angular velocity increment is one device scalar held for
+    // this interval. Reset clears both its integrated angle and the flow.
+    void advance(int steps,const T* spinOffset=nullptr);
+    void sample(const Point* deviceCoordinates,int count,Probe<T>* deviceOutput) const;
     void reset();
     void regrid(const mesh3d::DeviceMesh3D& mesh);
     Grid grid() const;

@@ -1,0 +1,2 @@
+torch closed_loop {'step': 20, 'leaves': 1371, 'changes': 2, 'failures': 0, 'energy': 0.0009149020949712576, 'energy_tangent': 0.0, 'flux_divergence': 8.832130036236114e-13, 'finite': 1.0} probe_y_derivative -0.0004604644046957872 relative 3.811950755050475e-11
+cupy closed_loop {'step': 20, 'leaves': 1371, 'changes': 2, 'failures': 0, 'energy': 0.0009149020949712576, 'energy_tangent': 0.0, 'flux_divergence': 8.832130036236114e-13, 'finite': 1.0} probe_y_derivative -0.0004604644046957872 relative 3.811950755050475e-11

@@ -1,0 +1,180 @@
+"""GPU-resident probe and control interface for the 3D DiffIBM solver.
+
+Uses the CUDA stream of the current CuPy or PyTorch context. Positions and
+actions must be contiguous float64 GPU buffers on the same device. Returned
+arrays belong to the caller and survive subsequent time steps.
+"""
+import ctypes as ct
+import os
+from pathlib import Path
+from threading import Lock
+
+
+class _Config(ct.Structure):
+    _fields_ = [(k, ct.c_int) for k in
+                ("roots", "level", "layers", "adapt_every", "directional")]
+    _fields_ += [(k, ct.c_double) for k in
+                 ("dt", "nu", "wale", "radius", "speed", "heave", "spin", "stretch")]
+    _fields_ += [("pivot", ct.c_double * 3), ("surface", ct.c_char_p)]
+
+
+class _Health(ct.Structure):
+    _fields_ = [(k, ct.c_int) for k in ("step", "leaves", "changes", "failures")]
+    _fields_ += [(k, ct.c_double) for k in
+                 ("energy", "energy_tangent", "flux_divergence", "finite")]
+
+
+def _library(path):
+    if path is None:
+        default = Path(__file__).resolve().parents[1]/"build"/"libdiffibm_control.so"
+        path = os.environ.get("DIFFIBM_LIBRARY", default)
+    lib = ct.CDLL(os.fspath(path))
+    ptr, integer = ct.c_void_p, ct.c_int
+    lib.diffibm_create.argtypes = [ct.POINTER(_Config)]
+    lib.diffibm_create.restype = ptr
+    lib.diffibm_step.argtypes = [ptr, integer, integer, ptr, ptr, integer, ptr, ptr]
+    lib.diffibm_step.restype = integer
+    lib.diffibm_health.argtypes = [ptr, ct.POINTER(_Health)]
+    lib.diffibm_health.restype = integer
+    lib.diffibm_destroy.argtypes = [ptr]
+    lib.diffibm_destroy.restype = None
+    lib.diffibm_error.argtypes = []
+    lib.diffibm_error.restype = ct.c_char_p
+    return lib
+
+
+class FlowEnv:
+    """One independent trajectory. A step holds a spin increment in rad/time.
+
+    For directional=False, step accepts shape (1,) and returns (N,5) with
+    columns [u,v,w,modified_pressure,valid]. Invalid locations are zeroed.
+    For directional=True the input has shape (2,) and the output (N,5,2).
+    The last dimension always means [value, directional derivative]. This
+    propagates a forward sensitivity along the whole action history. It
+    does not register a PyTorch backward function.
+    """
+
+    def __init__(self, probes, *, steps_per_action=4, roots=8, level=3, layers=2,
+                 adapt_every=1, directional=False, dt=0.0005, nu=0.001, wale=0.5,
+                 radius=0.125, speed=0.45, heave=0.035, spin=1., stretch=0.1,
+                 pivot=(0.375, 0.5, 0.5), surface=None, library=None):
+        self._handle = None
+        self._lock = Lock()
+        if not isinstance(steps_per_action, int) or not 0 < steps_per_action < 2**31:
+            raise ValueError("steps_per_action must be a positive 32-bit integer")
+        if len(pivot) != 3:
+            raise ValueError("pivot must have three coordinates")
+        for arg in (roots, level, layers, adapt_every):
+            if not isinstance(arg, int) or not 0 <= arg < 2**31:
+                raise ValueError("invalid grid or update parameter")
+        self._steps = steps_per_action
+        self._directional = bool(directional)
+        self._torch = type(probes).__module__.split(".")[0] == "torch"
+        if self._torch:
+            import torch as xp
+            if not probes.is_cuda:
+                raise ValueError("probes must be on a CUDA device")
+            self._device = probes.device.index
+        else:
+            import cupy as xp
+            if not isinstance(probes, xp.ndarray):
+                raise TypeError("probes must be a CUDA tensor or CuPy array")
+            self._device = probes.device.id
+        self._xp = xp
+        self._coords = probes
+        self._shape = tuple(probes.shape)
+        if probes.ndim != 2 or probes.shape[1] != 3 or not 0 < probes.shape[0] < 2**30:
+            raise ValueError("expected nonempty [N,3] coordinates")
+        self._check(probes)
+        self._lib = _library(library)
+        cfg = _Config(roots, level, layers, adapt_every, self._directional, dt, nu,
+                      wale, radius, speed, heave, spin, stretch, (ct.c_double*3)(*pivot),
+                      None if surface is None else os.fsencode(surface))
+        with self._guard():
+            self._handle = self._lib.diffibm_create(ct.byref(cfg))
+            if not self._handle:
+                raise RuntimeError(self._error())
+
+    def _guard(self):
+        if self._torch:
+            return self._xp.cuda.device(self._device)
+        return self._xp.cuda.Device(self._device)
+
+    def _check(self, tensor):
+        if self._torch:
+            valid = (isinstance(tensor, self._xp.Tensor) and tensor.is_cuda
+                     and tensor.device.index == self._device and tensor.is_contiguous()
+                     and not tensor.requires_grad)
+        else:
+            valid = (isinstance(tensor, self._xp.ndarray) and tensor.device.id == self._device
+                     and tensor.flags.c_contiguous)
+        if not valid or tensor.dtype != self._xp.float64:
+            raise ValueError("expected contiguous float64 data on the solver GPU without autograd")
+
+    def _pointer(self, tensor):
+        if not self._torch:
+            return tensor.data.ptr
+        tensor.record_stream(self._xp.cuda.current_stream())
+        return tensor.data_ptr()
+
+    def _error(self):
+        return self._lib.diffibm_error().decode()
+
+    def _sample(self, reset, action=None):
+        with self._lock, self._guard():
+            if not self._handle:
+                raise RuntimeError("closed environment")
+            self._check(self._coords)
+            if tuple(self._coords.shape) != self._shape:
+                raise ValueError("cannot resize a borrowed probe buffer")
+            n = self._shape[0]
+            shape = (n, 5, 2) if self._directional else (n, 5)
+            out = self._coords.new_empty(shape) if self._torch else self._xp.empty(shape, dtype=self._xp.float64)
+            if self._torch:
+                stream = self._xp.cuda.current_stream().cuda_stream
+            else:
+                stream = self._xp.cuda.get_current_stream().ptr
+            code = self._lib.diffibm_step(
+                self._handle, reset, self._steps if action is not None else 0,
+                self._pointer(action) if action is not None else None,
+                self._pointer(self._coords), n, self._pointer(out), stream)
+            if code:
+                raise RuntimeError(self._error())
+            return out
+
+    def step(self, action):
+        self._check(action)
+        if action.shape != ((2,) if self._directional else (1,)):
+            raise ValueError("expected one spin increment and, in directional mode, its tangent")
+        return self._sample(False, action)
+
+    def reset(self):
+        return self._sample(True)
+
+    def observe(self):
+        return self._sample(False)
+
+    def report(self):
+        """Synchronize to retrieve health scalars. Not required inside the rollout."""
+        with self._lock, self._guard():
+            if not self._handle:
+                raise RuntimeError("closed environment")
+            data = _Health()
+            if self._lib.diffibm_health(self._handle, ct.byref(data)):
+                raise RuntimeError(self._error())
+            return {k: getattr(data, k) for k, _ in data._fields_}
+
+    def close(self):
+        if self._handle:
+            with self._lock, self._guard():
+                self._lib.diffibm_destroy(self._handle)
+                self._handle = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+    def __del__(self):
+        self.close()

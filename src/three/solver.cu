@@ -3,6 +3,7 @@
 #include "ibm.cuh"
 #include "projection.cuh"
 #include "report.cuh"
+#include "probe.cuh"
 #include "transfer.cuh"
 #include "surface.cuh"
 #include <climits>
@@ -35,7 +36,12 @@ void validate(const Options& o,bool custom,bool external) {
             throw std::invalid_argument("BDIM thickness exceeds reach or overlaps a periodic image");
     }
 }
-__global__ void tick(int* step) { ++*step; }
+template<class T>
+__global__ void tick(int* step, AngularState* state,const T* spinOffset,double dt) {
+    ++*step;
+    state->speed=spinOffset ? Dual(*spinOffset) : Dual(0);
+    state->angle=state->angle+state->speed*dt;
+}
 template<class T>
 __global__ void uniform(int n,Point background,Vec<T>* u) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
@@ -66,6 +72,7 @@ template<class T> struct Solver<T>::Impl {
     gpu::DeviceArray<Sources> sources;
     gpu::DeviceArray<int> step{1};
     gpu::DeviceArray<Frame> frame{1};
+    gpu::DeviceArray<AngularState> control{1};
     gpu::DeviceArray<Vec<T>> u,trial,first,flux,physical;
     gpu::DeviceArray<Boundary<T>> band;
     gpu::DeviceArray<double> weight,dweight;
@@ -139,9 +146,10 @@ template<class T> struct Solver<T>::Impl {
     }
     void reset() {
         step.fillBytes(0);
+        control.fillBytes(0);
         scheduled=changes=0;
         projection.clearStats();
-        setFrame(cfg.body,step.data(),cfg.dt,frame.data());
+        setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
         if(surface) {
             surface->pose(frame.data(),true);
             current.assign(surface->mesh());
@@ -189,14 +197,14 @@ template<class T> struct Solver<T>::Impl {
         momentum.evaluate(current.view(),stencil,flux.data(),fluid.data(),
                           select<T>(cfg.viscosity),select<T>(cfg.wale),trial.data());
     }
-    void advance() {
+    void advance(const T* spinOffset) {
         // Evaluate R(U^n) on its own old grid. If the layout changes, move
         // both U^n and U^n + dt R(U^n) before the first new-geometry BC.
         evaluate(velocity());
         predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,trial.data());
-        tick<<<1,1>>>(step.data());
+        tick<<<1,1>>>(step.data(),control.data(),spinOffset,cfg.dt);
         ++scheduled;
-        setFrame(cfg.body,step.data(),cfg.dt,frame.data());
+        setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
         bool changed=false;
         bool adapt=cfg.adaptEvery && scheduled%cfg.adaptEvery==0;
         if(surface) surface->pose(frame.data(),adapt);
@@ -228,9 +236,9 @@ template<class T> Solver<T>::Solver(Options o,const mesh3d::DeviceMesh3D& mesh,
 template<class T> Solver<T>::Solver(Options o,const mesh::Geometry& wall,InitialLauncher<T> init)
     : impl_(std::make_unique<Impl>(o,init,nullptr,nullptr,&wall)) {}
 template<class T> Solver<T>::~Solver()=default;
-template<class T> void Solver<T>::advance(int steps) {
+template<class T> void Solver<T>::advance(int steps,const T* spinOffset) {
     if(steps<0 || steps>INT_MAX-impl_->scheduled) throw std::invalid_argument("invalid step count");
-    for(int i=0;i<steps;i++) impl_->advance();
+    for(int i=0;i<steps;i++) impl_->advance(spinOffset);
 }
 template<class T> void Solver<T>::reset() { impl_->reset(); }
 template<class T> void Solver<T>::regrid(const mesh3d::DeviceMesh3D& mesh) { impl_->regrid(mesh); }
@@ -250,6 +258,14 @@ template<class T> void Solver<T>::wallShear(WallSample<T>* out) const {
     if(!boundary()) throw std::logic_error("shear requires an immersed wall");
     shear(grid(),impl_->epsilon,impl_->resolution,boundary(),impl_->support.data(),
           projected(),select<T>(impl_->cfg.viscosity),out);
+}
+template<class T>
+void Solver<T>::sample(const Point* coordinates,int count,Probe<T>* output) const {
+    if(count<0 || (count>0 && (!coordinates || !output))) throw std::invalid_argument("invalid probes");
+    if(!count) return;
+    const auto& s=*impl_;
+    sampleField(grid(),s.resolution,velocity(),s.support.data(),s.projection,s.cfg.dt,
+                coordinates,count,output);
 }
 template<class T> const Report* Solver<T>::observe() {
     auto& s=*impl_;

@@ -1,0 +1,38 @@
+# 设备端控制和探针
+
+## 使用方式
+
+编译目标 diffibm_control 生成 libdiffibm_control.so。仅 C++ 求解器不需要 Python。Python 示例需要当前设备可用的 GPU 版 PyTorch 或 CuPy，不要求两者同时安装。默认从仓库的 build 目录加载，可用 DIFFIBM_LIBRARY 指定绝对路径。
+
+```bash
+cmake --build build --target diffibm_control
+export PYTHONPATH="$PWD/python"
+export DIFFIBM_LIBRARY="$PWD/build/libdiffibm_control.so"
+python tests/control_python.py torch
+python examples/train_spin.py
+```
+
+```python
+import torch
+from diffibm import FlowEnv
+
+xyz = torch.tensor([[.65, .52, .505]], dtype=torch.float64, device="cuda")
+with FlowEnv(xyz, steps_per_action=4) as env:
+    obs = env.reset()
+    for _ in range(20):
+        command = (-.3 * obs[0, 1:2]).detach()
+        obs = env.step(command)
+    print(env.report())
+```
+
+- 一个实例维护一条轨迹。每个动作是相对基准角速度的增量，单位为弧度/无量纲时间。角度按动作历史积分，作用持续指定子步。下一次调用若改变速度，不会改变此前已积累的角度。reset 恢复物面、八叉树、流场、压力统计及动作历史。参考 [HydroGym 的动作区间说明](https://dynamicslab.github.io/hydrogym/docs/concepts/actions/)，此处选择区间内常值。
+- 坐标是单位盒中固定的世界坐标。输出为 N×5 的 [u,v,w,修正压力,有效标志]。速度采用连续加权的局部 Q2 插值，压力取所在叶 Q1 的值，落在间断面时采用正侧迹。压力没有物理压力恢复。探针位置无效、所在单元受核带污染、无可用流体支撑或压力失败时输出全零，必须读取最后一列。特别注意初始投影的压力不能作稳态压力。
+- directional=True 时输入是 [动作,方向种子]，输出为 N×5×2，最后一维为 [主值,切线]。每一步都会从前一步的状态切线继续传播。非光滑的拓扑、探针有效性和最近特征切换不包含在导数内。输入必须为连续、同一 GPU 上的 float64 张量且不要求 PyTorch 自动求导。此接口直接给出前向方向导数，未实现 PyTorch 反向伴随。
+- 底层通过 [C ABI](../../include/diffibm/three/control.h) 接受设备指针。采用 [PyTorch CUDA 流的生命周期规则](https://docs.pytorch.org/docs/main/notes/cuda.html) 和 [CuPy 的设备互操作规则](https://docs.cupy.dev/en/stable/user_guide/interoperability.html)。在调用方流和求解器默认流间记录、等待 CUDA 事件。探针由调用方持有且不能在运行中调整大小。返回的观测由调用方独立分配，后续推进不覆盖。单独调用 report 会同步并下载健康标量。生成器及压力布局仍有少量尺寸和状态同步，不在每步回传场变量。多实例不代表融合的向量化环境。
+- 同一实例支持 surface 参数加载 STL/VTU，相同的角速度增量会进入 GPU 顶点运动。传入物面时请按几何位置设置 pivot，并控制运动包络。
+
+## 短训练实验
+
+[train_spin.py](../../examples/train_spin.py) 参考 [Vanilla Policy Gradient](https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html)，用 REINFORCE 的余下回报和相同情景的无控制基线。策略参数只有一个增益，均值由探针 y 速度乘增益给出，使用一对正负高斯扰动，经 tanh 限制为 ±2。策略梯度只通过策略分布计算。每段回报为 −(v/0.02)²−0.01(ΔΩ/2)²，训练目标是抑制局部横向运动同时约束控制幅度。时间步长 0.0015，每 5 个子步改变一次动作，共 10 个动作。训练平移速度为 0.15，升沉幅度 ±0.022。留出速度 0.19，升沉幅度 ±0.015，两种正负工况互为镜像，不代表两个独立统计样本。
+
+[训练记录](data/feedback.txt)来自固定随机种子 41、10 次 Adam 更新，比较确定性策略与无控制。仅是短时闭环和训练接口检验。该体内探针在仿真中可用，真实系统需要单独建立传感器可观测性。没有验证减阻、成本最优、长时控制或更广泛的泛化。

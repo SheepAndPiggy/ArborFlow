@@ -42,5 +42,7 @@ private:
     int divisions_;
 };
 
-void setFrame(Body body, const int* step, double dt, Frame* frame);
+struct AngularState { Dual angle, speed; };
+void setFrame(Body body, const int* step, double dt, Frame* frame,
+              const AngularState* control=nullptr);
 } // namespace diffibm::three

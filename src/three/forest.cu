@@ -9,15 +9,20 @@ namespace diffibm::three {
 namespace {
 using Tree=octree::OcTreeDeviceView;
 
-__global__ void pose(Body body, const int* step, double dt, Frame* frame) {
+__global__ void pose(Body body, const int* step, double dt, Frame* frame, const AngularState* control) {
     double time=dt*(*step), omega=2*pi*body.frequency;
     double oscillation=sin(omega*time), speed=omega*cos(omega*time);
     Dual scale=exponential(body.stretch*oscillation);
     Dual x=body.origin.x+body.speed*time, y=body.origin.y+body.heave*oscillation;
+    Dual angle=body.spin*time, spin=body.spin;
+    if(control) {
+        angle=angle+control->angle;
+        spin=spin+control->speed;
+    }
     *frame={{x-floor(x.v),y-floor(y.v),body.origin.z-floor(body.origin.z)},
             {body.radius*scale,body.radius/scale,body.radius},
             {body.speed,body.heave*speed,0},
-            cosine(body.spin*time),sine(body.spin*time),body.spin,body.stretch*speed};
+            cosine(angle),sine(angle),spin,body.stretch*speed};
 }
 
 // Dyadic cube patches give a spatially ordered, fixed connectivity hierarchy.
@@ -139,8 +144,8 @@ __global__ void changed(Tree tree, Grid previous, unsigned* result) {
 }
 }
 
-void setFrame(Body body, const int* step, double dt, Frame* frame) {
-    pose<<<1,1>>>(body,step,dt,frame);
+void setFrame(Body body, const int* step, double dt, Frame* frame, const AngularState* control) {
+    pose<<<1,1>>>(body,step,dt,frame,control);
     gpu::check(cudaGetLastError(),"octree pose");
 }
 
