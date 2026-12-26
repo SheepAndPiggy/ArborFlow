@@ -1,0 +1,18 @@
+long stretch h=3e-07 steps=2200 dt=0.00075
+step=400 changes=86 window_force_rel=2.19411188115e-09 history_E_rel=2.6658886353e-10
+step=800 changes=162 window_force_rel=4.83995249871e-09 history_E_rel=7.54714782684e-10
+step=1200 changes=234 window_force_rel=6.46952199026e-09 history_E_rel=1.18116736563e-09
+step=1600 changes=303 window_force_rel=6.96309768278e-09 history_E_rel=1.09103609103e-09
+step=2000 changes=367 window_force_rel=1.53692063664e-08 history_E_rel=2.91720258607e-09
+step=2200 changes=401 window_force_rel=1.70690170014e-08 history_E_rel=3.69471029379e-09
+force FD_relative=1.59855615068e-08 Fx=-0.00370955016378 dFx=0.0124335119554
+stretch steps=2200 changes=401 leaves=2234 subgrid=1.45673984445e-05 E=0.00193928494866 dE=-0.000145488403803 FD=-0.00014548840937 E_rel=3.82604892213e-08 field_rel=1.13917158815e-08 weak=6.09762448551e-13
+long stretch h=1e-07 steps=2200 dt=0.00075
+step=400 changes=86 window_force_rel=8.31787840452e-09 history_E_rel=1.00445244413e-09
+step=800 changes=162 window_force_rel=8.71677510162e-09 history_E_rel=1.25314932173e-09
+step=1200 changes=234 window_force_rel=1.5047101165e-08 history_E_rel=1.5647977934e-09
+step=1600 changes=303 window_force_rel=1.60607259828e-08 history_E_rel=1.59012769732e-09
+step=2000 changes=367 window_force_rel=2.02462402196e-08 history_E_rel=3.56234704136e-09
+step=2200 changes=401 window_force_rel=2.08094722986e-08 history_E_rel=4.47979632683e-09
+force FD_relative=1.37301277033e-08 Fx=-0.00370955016378 dFx=0.0124335119554
+stretch steps=2200 changes=401 leaves=2234 subgrid=1.45673984445e-05 E=0.00193928494866 dE=-0.000145488403803 FD=-0.000145488407563 E_rel=2.58402303999e-08 field_rel=1.00698101923e-08 weak=6.09762448551e-13

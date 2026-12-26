@@ -377,7 +377,8 @@ template<class T> void Solver<T>::writeVtu(const char* path) {
     gpu::DeviceArray<T> pressure(s.size());
     pressureField(pressure.data());
     writeSnapshot<T>(path,{grid(),velocity(),projected(),transportFlux(),s.projection.impulse(),
-        s.projection.derivative(),pressure.data(),s.momentum.stress(),boundary(),samples.data(),s.cfg.dt});
+        s.projection.derivative(),pressure.data(),s.momentum.stress(),boundary(),samples.data(),
+        s.cfg.dt,s.scheduled*s.cfg.dt,s.cfg.viscosity.v,s.epsilon});
 }
 template<class T> void Solver<T>::writeSurfaceVtu(const char* path) const {
     if(!path || !*path || !impl_->surface)

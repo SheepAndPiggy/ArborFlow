@@ -1,0 +1,6 @@
+fluid samples 6828 of 6828 spacing_plus median, p95, max [2.02033238 2.60288105 2.75149049]
+snapshot-wall.vtu cells 2164 points 58428 levels 1 3 energy 0.0009085310239519113 valid_wall_samples 10896
+snapshot-inviscid.vtu cells 2164 points 58428 levels 1 3 energy 0.000858739154619351 valid_wall_samples 10788
+snapshot-free.vtu cells 2360 points 63720 levels 1 3 energy 0.1249778676207011 valid_wall_samples 0
+fluid samples 36502 of 36502 spacing_plus median, p95, max [4.31590491 5.12806035 5.90497772]
+snapshot-flexible.vtu cells 8408 points 227016 levels 1 4 energy 0.031191002677924382 valid_wall_samples 60466

@@ -1,6 +1,7 @@
 #include "vtu.cuh"
 #include <bit>
 #include <fstream>
+#include <iomanip>
 #include <vector>
 
 namespace diffibm::three {
@@ -8,7 +9,7 @@ namespace {
 enum Field {
     Position,Velocity,Projected,MassFlux,ModifiedPressure,Eddy,Vorticity,QCriterion,
     Fluid,Distance,Shear,Foot,Valid,VelocityTangent,PressureTangent,MaskTangent,ShearTangent,
-    Recovered,RecoveredTangent,Level,Cut,Connectivity,Offsets,Types
+    Recovered,RecoveredTangent,WallYPlus,SpacingPlus,Level,Cut,Connectivity,Offsets,Types
 };
 struct Array {
     Field id;
@@ -70,6 +71,17 @@ __global__ void pack(Snapshot<T> s,Field field,int begin,int n,double* data) {
     case ShearTangent: v=tangent(s.samples[k].shear); break;
     case Foot: v=value(s.samples[k].foot); break;
     case Valid: data[i]=s.samples[k].valid; return;
+    case WallYPlus:
+    case SpacingPlus: {
+        // Unit density. Report only real fluid-side samples, never an
+        // inferred stress for a blocked probe or a ghost-side distance.
+        double d=value(s.wall[k].distance);
+        if(!s.samples[k].valid || d<0) { data[i]=-1; return; }
+        auto tau=value(s.samples[k].shear);
+        double ut=sqrt(norm3d(tau.x,tau.y,tau.z));
+        data[i]=(field==WallYPlus ? d : .5*s.grid.cells[c].h)*ut/s.nu;
+        return;
+    }
     case Vorticity:
     case QCriterion: {
         // Cell-polynomial derivatives. Deliberately no jump lifting.
@@ -105,7 +117,15 @@ void writeSnapshot(const char* path,Snapshot<T> s) {
     int n=s.grid.count;
     file<<"<?xml version=\"1.0\"?>\n<VTKFile type=\"UnstructuredGrid\" version=\"1.0\" "
         <<"byte_order=\"LittleEndian\" header_type=\"UInt64\">\n"
-        <<"<UnstructuredGrid><Piece NumberOfPoints=\""<<27*n<<"\" NumberOfCells=\""<<n<<"\">\n";
+        <<"<UnstructuredGrid>\n<FieldData>\n"<<std::setprecision(17);
+    auto metadata=[&](const char* key,double value) {
+        file<<"<DataArray type=\"Float64\" Name=\""<<key
+            <<"\" NumberOfTuples=\"1\" format=\"ascii\">"<<value<<"</DataArray>\n";
+    };
+    metadata("TimeValue",s.time);
+    metadata("kinematic_viscosity",s.nu);
+    if(s.wall) metadata("bdim_epsilon",s.epsilon);
+    file<<"</FieldData>\n<Piece NumberOfPoints=\""<<27*n<<"\" NumberOfCells=\""<<n<<"\">\n";
     std::vector<Array> arrays;
     std::uint64_t offset=0;
     auto add=[&](Array a) {
@@ -129,6 +149,10 @@ void writeSnapshot(const char* path,Snapshot<T> s) {
         add({Shear,"wall_shear","Float64",3});
         add({Foot,"wall_foot","Float64",3});
         add({Valid,"shear_valid"});
+        if(s.nu>0) {
+            add({WallYPlus,"wall_y_plus"});
+            add({SpacingPlus,"nodal_spacing_plus"});
+        }
     }
     if(s.derivative) {
         add({VelocityTangent,"d_velocity","Float64",3});

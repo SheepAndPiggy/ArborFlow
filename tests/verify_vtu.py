@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from vtkmodules.util.numpy_support import vtk_to_numpy
 from vtkmodules.vtkCommonDataModel import vtkTriQuadraticHexahedron
+from vtkmodules.vtkCommonExecutionModel import vtkStreamingDemandDrivenPipeline
 from vtkmodules.vtkIOXML import vtkXMLUnstructuredGridReader
 
 
@@ -18,6 +19,12 @@ def audit(path, history):
     with history.open() as f:
         last = list(csv.DictReader(f))[-1]
     n = int(last['leaves'])
+    metadata = g.GetFieldData()
+    if metadata.HasArray('TimeValue'):
+        time = metadata.GetArray('TimeValue').GetTuple1(0)
+        assert math.isclose(time, float(last['t']), rel_tol=1e-13, abs_tol=1e-15)
+        key = vtkStreamingDemandDrivenPipeline.TIME_STEPS()
+        assert reader.GetOutputInformation(0).Get(key, 0) == time
     assert reader.GetErrorCode() == 0
     assert g.GetNumberOfCells() == n and g.GetNumberOfPoints() == 27*n
     assert np.all(vtk_to_numpy(g.GetCellTypesArray()) == 29)
@@ -79,6 +86,29 @@ def audit(path, history):
         assert np.all(field('wall_shear')[~ok] == 0)
         delta = points[ok]-field('wall_foot')[ok]
         assert np.allclose(np.linalg.norm(delta, axis=1), abs(field('band_distance')[ok]), atol=1e-12)
+        if metadata.HasArray('kinematic_viscosity'):
+            nu = metadata.GetArray('kinematic_viscosity').GetTuple1(0)
+            eps = metadata.GetArray('bdim_epsilon').GetTuple1(0)
+            assert eps > 0 and nu >= 0
+            for key in ('wall_y_plus', 'nodal_spacing_plus'):
+                assert bool(g.GetPointData().HasArray(key)) == (nu > 0)
+            if nu > 0:
+                d = field('band_distance')
+                accepted = ok & (d >= 0)
+                candidate = (d >= 0) & (d < eps)
+                assert not (accepted & ~candidate).any()
+                spacing = np.empty(len(points))
+                spacing[conn] = h[:, None]/2
+                tau = field('wall_shear')[accepted]
+                scale = np.sqrt(np.linalg.norm(tau, axis=1))/nu
+                for key, length in [('wall_y_plus', d), ('nodal_spacing_plus', spacing)]:
+                    a = field(key)
+                    assert np.all(a[~accepted] == -1.)
+                    np.testing.assert_allclose(a[accepted], length[accepted]*scale, rtol=1e-11, atol=1e-13)
+                if accepted.any():
+                    q = field('nodal_spacing_plus')[accepted]
+                    print("fluid samples", accepted.sum(), "of", candidate.sum(),
+                          "spacing_plus median, p95, max", np.percentile(q,[50,95,100]))
     print(path.name, "cells", n, "points", 27*n, "levels", level.min(), level.max(),
           "energy", energy, "valid_wall_samples", valid)
 

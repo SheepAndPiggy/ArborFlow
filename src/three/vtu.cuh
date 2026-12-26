@@ -13,7 +13,7 @@ struct Snapshot {
     const Stress<T>* stress;
     const Boundary<T>* wall;
     const WallSample<T>* samples;
-    double dt;
+    double dt,time,nu,epsilon;
 };
 template<class T> void writeSnapshot(const char* path,Snapshot<T> data);
 } // namespace diffibm::three
