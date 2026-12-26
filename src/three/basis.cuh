@@ -22,8 +22,8 @@ __host__ __device__ constexpr double basis(int i, double s) {
     return i==0 ? (1-s)*(1-2*s) : i==1 ? 4*s*(1-s) : s*(2*s-1);
 }
 __host__ __device__ constexpr double deriv(int i, int j) {
-    constexpr double d[3][3]={{-3,4,-1},{-1,0,1},{1,-4,3}};
-    return d[i][j];
+    // Q2 basis derivatives on [0,1], avoid a dynamically indexed local table.
+    return j==1 ? 4*(1-i) : 2*i+j-3;
 }
 // Prolong the large trace to a child GLL node. The return map is the
 // quadrature-mass adjoint including the one-dimensional Jacobian ratio.

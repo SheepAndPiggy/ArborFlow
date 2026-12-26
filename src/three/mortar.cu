@@ -1,7 +1,38 @@
 #include "mortar.cuh"
+#include <type_traits>
 
 namespace diffibm::three {
 namespace {
+// Apply the 3 x 6 mass-adjoint matrix to one concatenated line of
+// lower/upper child values. The middle two traces remain independent.
+template<int step,int gap,class V>
+__device__ inline V back(const V* line,int k) {
+    if(k==0) return line[0]*.5+line[step]*.75-line[gap+step]*.25;
+    if(k==2) return line[gap+2*step]*.5+line[gap+step]*.75-line[step]*.25;
+    return (line[step]+line[gap+step])*.375+(line[2*step]+line[gap])*.125;
+}
+template<class V>
+__device__ inline V reduceX(const V* fine,int k) {
+    int y=k/3;
+    return back<1,9>(fine+(y/3)*18+3*(y%3),k%3);
+}
+template<class V>
+__device__ inline V reduceY(const V* partial,int k) {
+    return back<3,9>(partial+k%3,k/3);
+}
+
+template<class T>
+__device__ inline T shuffle(T x,int i) {
+    if constexpr(std::is_same_v<T,double>) return __shfl_down_sync(0xffffffff,x,i);
+    else return {__shfl_down_sync(0xffffffff,x.v,i),__shfl_down_sync(0xffffffff,x.d,i)};
+}
+template<class T>
+__device__ Vec<T> sumWarp(Vec<T> x) {
+    for(int i=16;i;i/=2)
+        for(int a=0;a<3;a++) x[a]=x[a]+shuffle(x[a],i);
+    return x;
+}
+
 template<class T>
 __global__ void jumps(Grid grid,const Vec<T>* velocity,Vec<T>* lifts) {
     extern __shared__ double storage[];
@@ -10,27 +41,29 @@ __global__ void jumps(Grid grid,const Vec<T>* velocity,Vec<T>* lifts) {
     int key=grid.mortars[id], c=key/6, f=key%6;
     auto face=grid.faces[key];
     auto out=lifts+mortarSize*id;
+    auto tmp=jump+36;
+    if(k<9) tmp[k]=velocity[faceNode(c,f,k)];
+    __syncthreads();
     if(k<36) {
         int q=k/9,t=k%9;
         Vec<T> coarse{};
-        for(int i=0;i<9;i++) coarse=coarse+velocity[faceNode(c,f,i)]*fromLarge(q,t,i);
+        for(int i=0;i<9;i++) coarse=coarse+tmp[i]*fromLarge(q,t,i);
         int fine=faceNode(face.neighbor[q],f^1,t);
         jump[k]=coarse-velocity[fine];
         out[9+k]=jump[k];
     }
     __syncthreads();
-    if(k<9) {
-        Vec<T> back{};
-        for(int i=0;i<36;i++) back=back-jump[i]*toLarge(i/9,k,i%9);
-        out[k]=back;
-    }
+    if(k<18) tmp[k]=reduceX(jump,k);
+    __syncthreads();
+    if(k<9) out[k]=-reduceY(tmp,k);
 }
 
 template<class T> struct Interface {
     Vec<T> u[9], stress[9];
     T viscosity[9];
     Vec<T> fine[36], exchange[36], defect[9];
-    T normal[36];
+    T normal[36],partial[18];
+    Vec<T> partialFlux[18];
     Vec<T> mean, moment;
     T delta[9];
 };
@@ -61,22 +94,26 @@ __global__ void rates(Grid grid,const Vec<T>* velocity,const Vec<T>* flow,
     // The fine normal polynomial generally has more moments than the one
     // coarse RT1 trace. The rank-one term below gives the coupling matrix
     // precisely the required row and column sums on both quadratures.
+    if(k<18) s.partial[k]=reduceX(s.normal,k);
+    if(k<32) {
+        Vec<T> mean{};
+        if(k<9) {
+            auto u=s.fine[k]+s.fine[9+k]+s.fine[18+k]+s.fine[27+k];
+            mean=u*(.25*weight(k%3)*weight(k/3));
+        }
+        mean=sumWarp(mean);
+        if(!k) s.mean=mean;
+    }
+    __syncthreads();
     if(k<9) {
-        T delta=flow[faceNode(c,f,k)][axis];
-        for(int i=0;i<36;i++) delta=delta-s.normal[i]*toLarge(i/9,k,i%9);
+        T delta=flow[faceNode(c,f,k)][axis]-reduceY(s.partial,k);
         s.delta[k]=delta;
         s.defect[k]=s.u[k]*(delta*(weight(k%3)*weight(k/3)));
     }
-    if(k==9) {
-        Vec<T> mean{};
-        for(int i=0;i<36;i++) mean=mean+s.fine[i]*(0.25*weight(i%3)*weight(i/3%3));
-        s.mean=mean;
-    }
     __syncthreads();
-    if(k==0) {
-        Vec<T> moment{};
-        for(int i=0;i<9;i++) moment=moment+s.defect[i];
-        s.moment=moment;
+    if(k<32) {
+        auto moment=sumWarp(k<9 ? s.defect[k] : Vec<T>{});
+        if(!k) s.moment=moment;
     }
     if(k<36) {
         Vec<T> traction{};
@@ -94,13 +131,14 @@ __global__ void rates(Grid grid,const Vec<T>* velocity,const Vec<T>* flow,
         s.exchange[k]=common-s.fine[k]*(0.5*sign*m);
     }
     __syncthreads();
+    if(k<18) s.partialFlux[k]=reduceX(s.exchange,k);
+    __syncthreads();
     if(k<36) {
         auto sat=stress[fine].tau.column(axis)+(out[9+k]-s.fine[k])*(0.5*s.normal[k])+s.moment*0.5;
         out[9+k]=sat*sign-s.exchange[k];
     }
     if(k<9) {
-        Vec<T> back{};
-        for(int i=0;i<36;i++) back=back+s.exchange[i]*toLarge(i/9,k,i%9);
+        Vec<T> back=reduceY(s.partialFlux,k);
         T m=flow[faceNode(c,f,k)][axis];
         out[k]=back+((s.u[k]*m-s.mean*s.delta[k])*0.5-s.stress[k])*sign;
     }
@@ -109,7 +147,7 @@ __global__ void rates(Grid grid,const Vec<T>* velocity,const Vec<T>* flow,
 template<class T>
 void mortarJumps(Grid g,const Vec<T>* u,Vec<T>* lifts) {
     if(!g.mortarCount) return;
-    jumps<<<g.mortarCount,64,36*sizeof(Vec<T>)>>>(g,u,lifts);
+    jumps<<<g.mortarCount,64,54*sizeof(Vec<T>)>>>(g,u,lifts);
     gpu::check(cudaGetLastError(),"mortar gradient lift");
 }
 template<class T>

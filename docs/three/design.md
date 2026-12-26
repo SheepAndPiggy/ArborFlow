@@ -166,3 +166,7 @@ python3 tools/profile_sqlite.py build/body-profile.sqlite
 ## 共享物面采样
 
 沿用生成器的整数坐标，用两倍 Morton 晶格表示最细单元的中点。相同坐标的 DG 节点选定正侧叶的对应 GLL 节点作为物面采样代表。若该处在较粗的正侧叶内不能表示为 GLL 节点，保留本侧独立查询。最外层盒边不合并物理坐标为 0 和 1 的点。映射在拓扑改变时由 GPU 重建，只回读代表数等控制状态。三角片最近点、解析距离、壁面法线和采样多项式可复用，但每个 DG 迹的投影速度和核带余项独立。自定义回调默认逐迹求值，因为各迹的定义可能不同。相同坐标的独立不连续测试对照见 tests/three/wall.cu。
+
+## 低阶张量核
+
+共享几何只合并物理采样点，面通量仍需要全部独立的 DG 迹。参考 [Trixi 的 GPU 三维 mortar 实现](https://github.com/trixi-framework/Trixi.jl/blob/b69b8e16bc536ba49abeabcaef848e2fed96bf38/src/solvers/dgsem_p4est/dg_3d_gpu.jl) 和 [libCEED 的共享内存张量核](https://github.com/CEED/libCEED/blob/e7b706ffe6cc3bf9bc18eb88397780e90754333b/include/ceed/jit-source/cuda/cuda-shared-basis-tensor.h)，将 36→9 的逆映射分解成 36→18→9 两个相同的一维运算。六列的一维矩阵来自质量相容关系，两个中点迹分别入算。Q2 导数矩阵可按列写为 2i−3、4(1−i)、2i−1，避免动态索引局部数组。对照测试直接对物理子面逐点积分耗散，不共享该实现。
