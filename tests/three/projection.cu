@@ -110,9 +110,28 @@ int main() {
         if(h<1e-4) require(sqrt(numerator/denominator)<1e-6,"implicit differentiation");
     }
     require(!status(solver).failures,"perturbed pressure solve");
+    // A constant sequence should use its first solution for later solves,
+    // including after wraparound of the four-entry history ring.
+    Projection repeated({1e-11,1200});
+    auto repeat=[&](Stage stage) {
+        setup<<<blocks(size),threads>>>(g,v.data(),w.data(),nullptr,0.);
+        repeated.project(v.data(),stage);
+    };
+    setup<<<blocks(size),threads>>>(g,v.data(),w.data(),nullptr,0.);
+    repeated.prepare(g,w.data());
+    repeat(Stage::Predictor);
+    int cold=status(repeated).iterations;
+    repeat(Stage::Corrector);
+    for(int k=0;k<6;k++) { repeat(Stage::Predictor); repeat(Stage::Corrector); }
+    auto history=status(repeated);
+    std::cout<<"initial="<<cold<<" repeated="<<history.iterations-cold<<'\n';
+    require(cold>10 && history.iterations-cold<cold && history.failures==0,"pressure history");
+    repeated.prepare(g,w.data()); // a layout reset must discard even a same-size history
+    repeat(Stage::Predictor);
+    require(status(repeated).iterations-history.iterations==cold,"obsolete pressure history");
     Projection limited({1e-12,1});
-    limited.prepare(g,w.data());
     setup<<<blocks(size),threads>>>(g,v.data(),w.data(),nullptr,1e-5);
+    limited.prepare(g,w.data());
     limited.project(v.data());
     require(status(limited).failures==1,"CG iteration failure signal");
 }

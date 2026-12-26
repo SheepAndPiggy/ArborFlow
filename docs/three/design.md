@@ -158,3 +158,7 @@ python3 tools/profile_sqlite.py build/body-profile.sqlite
 ```
 
 [首轮跟踪](data/nsys-initial.txt)的三组参数分别为 body 8 4 0 16、wing 8 5 0 5、tgv 48 2 0 4。API 墙钟中的阻塞复制会等待前面的 GPU 工作，不能再与 kernel 时间相加。mesh_other 包括设备端前缀和和其他未归类 kernel。
+
+## 压力加速第三轮
+
+参考 [Initial Guesses for Sequences of Linear Systems in a GPU-Accelerated Incompressible Flow Solver](https://doi.org/10.1137/20M1368677) 的最小二乘外推和 [ExaDG 的压力外推](https://github.com/exadg/exadg/blob/c72fc5e292b06781d8277b6eddef71ffe45cbeeb/include/exadg/incompressible_navier_stokes/time_integration/time_int_bdf_dual_splitting.cpp)。针对当前两次 Heun 投影，分别保存第一阶段压力冲量、第二与第一阶段之差的历史。满四个等距时间样本时用二次最小二乘，从新到旧的权重为 (9,−3,−5,3)/4。布局改变、重置时清空历史，第二阶段仍可直接用同一步的第一压力。切线压力有独立的历史。用当前矩阵检验候选初值的弱散度残差，若不比零初值小则弃用。停止阈值按原右端算，不能用候选初值的较小残差重新归一化。

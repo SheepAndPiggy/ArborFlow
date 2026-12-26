@@ -39,6 +39,7 @@ struct Workspace {
     Pressure *r,*p,*ap,*solution;
     double* sums;
     SolveStats* stats;
+    bool warm;
 };
 
 __device__ double extend(const Multilevel& m, int c, int corner) {
@@ -137,13 +138,33 @@ __global__ void pcg(Matrix a,Workspace b,PressureOptions options,Multilevel m) {
     int i=threadIdx.x%8;
     int first=blockIdx.x*(threads/8)+threadIdx.x/8, stride=gridDim.x*(threads/8);
     int n=a.grid.count;
+    bool reuse=false;
+    double rhsNorm=0;
+    if(b.warm) {
+        // Accept a guess only when it reduces the unpreconditioned
+        // divergence norm. Use the original RHS, not the smaller starting
+        // residual, for the stopping criterion.
+        Norms test{};
+        for(int c=first;c<n;c+=stride) {
+            double h=a.grid.cells[c].h;
+            double rhs=b.r[c].v[i], e=rhs-b.ap[c].v[i];
+            test.rho+=rhs*rhs/(h*h*h);
+            test.weak+=e*e/(h*h*h);
+        }
+        auto both=reduceNorms(test,b.sums,grid);
+        grid.sync();
+        rhsNorm=both.rho;
+        reuse=both.weak<rhsNorm;
+        if(reuse) for(int c=first;c<n;c+=stride) b.r[c].v[i]-=b.ap[c].v[i];
+    }
     auto local=preconditioned(a,b,m,options.multilevel,grid);
     for(int c=first;c<n;c+=stride) {
         b.p[c].v[i]=b.ap[c].v[i];
-        b.solution[c].v[i]=0;
+        if(!reuse) b.solution[c].v[i]=0;
     }
     auto norm=reduceNorms(local,b.sums,grid);
-    double target=fmax(options.tolerance*options.tolerance*norm.weak,1e-24);
+    if(!reuse) rhsNorm=norm.weak;
+    double target=fmax(options.tolerance*options.tolerance*rhsNorm,1e-24);
     int it=0;
     while(it<options.maxIterations && norm.weak>target && norm.rho>0 && isfinite(norm.rho)) {
         double pap=0;
@@ -185,6 +206,26 @@ __global__ void gauge(Grid g,Pressure* p) {
     for(int c=threadIdx.x;c<g.count;c+=threads) p[c].v[0]-=mean;
 }
 
+// Two independent sequences: first-stage impulses, and differences
+// between the two Heun stages. Four equispaced samples give the quadratic
+// least-squares predictor with coefficients (9,-3,-5,3)/4, newest first.
+__global__ void extrapolate(int n,const Pressure* past,Pressure* q,int count,int head,bool difference) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x,c=k/8,i=k%8;
+    if(c>=n) return;
+    constexpr double weights[4][4]={{1},{2,-1},{4./3,1./3,-2./3},{2.25,-.75,-1.25,.75}};
+    double p=difference ? q[c].v[i] : 0.;
+    for(int j=0;j<count;j++)
+        p+=weights[count-1][j]*past[(4*int(difference)+((head+3-j)%4))*n+c].v[i];
+    q[c].v[i]=p;
+}
+__global__ void remember(int n,Pressure* past,const Pressure* q,int head,bool difference) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x,c=k/8,i=k%8;
+    if(c>=n) return;
+    int j=head*n+c;
+    if(difference) past[4*n+j].v[i]=q[c].v[i]-past[j].v[i];
+    else past[j].v[i]=q[c].v[i];
+}
+
 template<class T>
 __global__ void rhs(Grid grid,const Vec<T>* u,bool derivative,Pressure* r) {
     int c=blockIdx.x*blockDim.x+threadIdx.x;
@@ -224,6 +265,7 @@ Projection::Projection(PressureOptions options) : options_(options) {
     clearStats();
 }
 void Projection::prepare(Grid grid,const double* w,const double* dw,bool newGrid) {
+    if(newGrid || q_.size()!=size_t(grid.count)) previous_=head_=0;
     if(options_.multilevel>0) {
         if(newGrid || q_.size()!=size_t(grid.count)) hierarchy_.build(grid);
         hierarchy_.weights(grid,w);
@@ -237,7 +279,7 @@ void Projection::prepare(Grid grid,const double* w,const double* dw,bool newGrid
     ap_.resizeDiscard(grid.count);
 }
 template<class T>
-void Projection::project(Vec<T>* u) {
+void Projection::project(Vec<T>* u,Stage stage) {
     auto a=matrix_.view();
     auto g=a.grid;
     int resident=std::min(capacity_,blocks(8*g.count));
@@ -246,15 +288,29 @@ void Projection::project(Vec<T>* u) {
     for(int pass=0;pass<(dual ? 2 : 1);pass++) {
         auto q=pass ? dq_.data() : q_.data();
         rhs<<<blocks(g.count),threads>>>(g,u,pass!=0,r_.data());
-        Workspace b{r_.data(),p_.data(),ap_.data(),q,sums_.data(),stats_.data()};
+        bool sequential=stage!=Stage::Independent;
+        bool corrector=stage==Stage::Corrector;
+        bool warm=sequential && (previous_ || corrector);
+        if(sequential) history_[pass].resizeDiscard(8*g.count);
+        if(warm) {
+            if(previous_) extrapolate<<<blocks(8*g.count),threads>>>(g.count,history_[pass].data(),
+                                                                       q,previous_,head_,corrector);
+            matrix_.multiply(q,ap_.data());
+        }
+        Workspace b{r_.data(),p_.data(),ap_.data(),q,sums_.data(),stats_.data(),warm};
         auto m=hierarchy_.view();
         void* args[]={&a,&b,&options_,&m};
         gpu::check(cudaLaunchCooperativeKernel(pcg,resident,threads,args),"octree pressure CG");
         gauge<<<1,threads>>>(g,q);
         correct<<<blocks(nodes*g.count),threads>>>(g,u,q,weight_,direction_,pass!=0);
+        if(sequential) remember<<<blocks(8*g.count),threads>>>(g.count,history_[pass].data(),q,head_,corrector);
+    }
+    if(stage==Stage::Corrector) {
+        previous_=std::min(previous_+1,4);
+        head_=(head_+1)%4;
     }
     gpu::check(cudaGetLastError(),"project octree velocity");
 }
-template void Projection::project(Point*);
-template void Projection::project(Tangent*);
+template void Projection::project(Point*,Stage);
+template void Projection::project(Tangent*,Stage);
 } // namespace diffibm::three

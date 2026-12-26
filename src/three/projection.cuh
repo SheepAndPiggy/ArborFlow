@@ -4,12 +4,13 @@
 #include <diffibm/three/solver.cuh>
 
 namespace diffibm::three {
+enum class Stage { Independent, Predictor, Corrector };
 class Projection {
 public:
     explicit Projection(PressureOptions options={});
     // Coefficients live at all 27 nodes and stay valid through project().
     void prepare(Grid grid,const double* w,const double* dw=nullptr,bool newGrid=true);
-    template<class T> void project(Vec<T>* u);
+    template<class T> void project(Vec<T>* u,Stage stage=Stage::Independent);
     const Pressure* impulse() const { return q_.data(); }
     const Pressure* derivative() const { return dq_.data(); }
     const SolveStats* stats() const { return stats_.data(); }
@@ -23,6 +24,8 @@ private:
     const double *weight_=nullptr,*direction_=nullptr;
     gpu::DeviceArray<Pressure> q_,dq_,r_,p_,ap_;
     gpu::DeviceArray<double> sums_;
+    gpu::DeviceArray<Pressure> history_[2];
+    int previous_=0, head_=0;
     gpu::DeviceArray<SolveStats> stats_{1};
 };
 } // namespace diffibm::three
