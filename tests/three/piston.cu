@@ -1,0 +1,131 @@
+#include <diffibm/three/solver.cuh>
+#include "three/forest.cuh"
+#include "check.hpp"
+#include <iomanip>
+#include <iostream>
+#include <algorithm>
+
+using namespace diffibm::three;
+namespace {
+template<int X,int Z,bool membrane>
+__global__ void piston(Grid g,double eps,const Frame* body,Boundary<double>* b) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=nodes*g.count) return;
+    double scale=1/sqrt(double(1+X*X+Z*Z));
+    auto x=g.cells[k/nodes].node(k%nodes);
+    Point normal{X*scale,scale,Z*scale};
+    double y=X*x.x+x.y+Z*x.z-body->center.y.v;
+    y-=nearbyint(y);
+    Boundary<double> a{};
+    a.normal=normal;
+    a.wall=normal;
+    if constexpr(membrane) b[k]=membraneMoments(a,y*scale,eps);
+    else {
+        if(y<0) a.normal=-normal;
+        b[k]=moments(a,fabs(y)*scale-body->axes.y.v,eps);
+    }
+}
+template<int X,int Z,bool membrane>
+void boundary(Grid g,const Frame* body,double eps,const int*,double,Boundary<double>* b) {
+    piston<X,Z,membrane><<<blocks(nodes*g.count),threads>>>(g,eps,body,b);
+}
+struct Errors {
+    double mean,fluid,flux,outer,volume,core,minMu,normal;
+};
+__global__ void check(Grid g,Point exact,const Point* u,const Point* m,const Boundary<double>* b,Errors* out) {
+    int c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c>=g.count) return;
+    Errors a{};
+    a.minMu=1;
+    double h=g.cells[c].h;
+    for(int j=0;j<nodes;j++) {
+        int k=nodes*c+j;
+        double w=mass(j)*h*h*h;
+        auto e=m[k]-exact;
+        a.mean+=w*dot(m[k],exact);
+        a.normal=fmax(a.normal,fabs(dot(e,exact)));
+        a.flux=fmax(a.flux,sqrt(dot(e,e)));
+        a.minMu=fmin(a.minMu,b[k].mu0);
+        if(b[k].mu0==0) a.core+=w;
+        if(b[k].mu0==1) {
+            auto d=u[k]-exact;
+            a.outer=fmax(a.outer,sqrt(dot(d,d)));
+            a.fluid+=w*dot(u[k],exact);
+            a.volume+=w;
+        }
+    }
+    out[c]=a;
+}
+template<int X,int Z,bool membrane>
+// The exact velocity everywhere after the impulsive start is the unit
+// normal. Use the same geometric refinement for the two pressure tests.
+Errors trial(int roots,double phase) {
+    constexpr double width=.5;
+    Options cfg;
+    cfg.grid={roots,3,2};
+    double h=1./(roots*4);
+    cfg.membrane=membrane;
+    cfg.viscosity=cfg.wale=0;
+    cfg.body.stretch=cfg.body.heave=cfg.body.spin=0;
+    cfg.body.origin.y=.5+phase*h;
+    cfg.body.radius=.5*width*h;
+    // Periodic copies of X*x+y+Z*z=intercept. The mesh generator
+    // clips the input patches to the unit box on its device tree.
+    mesh::Geometry plates;
+    double length=sqrt(1.+X*X+Z*Z);
+    for(int i=0;i<=X+Z;i++) for(double dir:{1.,-1.}) {
+        double intercept=cfg.body.origin.y+i+dir*.5*width*h*length;
+        unsigned v=plates.positions.size();
+        for(int j=0;j<4;j++) {
+            double x=j%2,z=j/2;
+            plates.positions.push_back({x,intercept-X*x-Z*z,z});
+        }
+        plates.triangles.push_back({v,v+1,v+2});
+        plates.triangles.push_back({v+1,v+3,v+2});
+    }
+    surface::SurfaceData surface;
+    surface.build(plates,{},false);
+    Forest tree(cfg.grid);
+    tree.update(surface.view());
+    Flow solver(cfg,tree.mesh(),nullptr,boundary<X,Z,membrane>);
+    auto r=solver.report();
+    if(!r.finite || r.pressure.failures || r.fluxDivergence>=1e-7 || !r.mortars)
+        throw std::runtime_error("invalid piston projection");
+    auto g=solver.grid();
+    gpu::DeviceArray<Errors> partial(g.count);
+    check<<<blocks(g.count),threads>>>(g,Point{X/length,1/length,Z/length},solver.projected(),
+                                      solver.transportFlux(),solver.boundary(),partial.data());
+    Errors a{};
+    a.minMu=1;
+    for(auto b:partial.download()) {
+        a.mean+=b.mean; a.fluid+=b.fluid; a.volume+=b.volume;
+        a.normal=std::max(a.normal,b.normal);
+        a.flux=std::max(a.flux,b.flux); a.outer=std::max(a.outer,b.outer);
+        a.core+=b.core; a.minMu=std::min(a.minMu,b.minMu);
+    }
+    require(a.volume>0,"no exterior fluid in piston test");
+    std::cout<<"sigma="<<membrane<<" plane="<<X<<1<<Z<<" n="<<4*roots<<" width="<<width<<" phase="<<phase<<" eps="<<cfg.kernelCells()
+             <<" half="<<(membrane ? membraneOffset(.5) : width/2)<<" leaves="<<g.count<<" minMu="<<a.minMu
+             <<" normal="<<a.normal<<" core="<<a.core/h/length<<" mean="<<a.mean<<" flux_error="<<a.flux
+             <<" exterior="<<a.fluid/a.volume<<" exterior_max="<<a.outer
+             <<" weak="<<r.weakDivergence<<" it="<<r.pressure.iterations<<'\n';
+    if(membrane) require(a.core>0 && a.flux<5e-5 && a.outer<5e-5,"membrane velocity mismatch");
+    return a;
+}
+}
+int main(int argc,char** argv) try {
+    std::cout<<std::unitbuf<<std::setprecision(11);
+    int roots=argc>1 ? std::stoi(argv[1]) : 8;
+    require(argc<=2 && roots>=8 && roots<=32,"usage: test_3d_piston [roots 8..32]");
+    auto thin=trial<0,0,false>(roots,.25);
+    require(thin.flux>.1,"insensitive thin-wall control");
+    for(double phase:{0.,.125,.25,.375,.5}) {
+        trial<0,0,true>(roots,phase);
+        trial<1,0,true>(roots,phase);
+        trial<1,1,true>(roots,phase);
+        trial<2,0,true>(roots,phase);
+    }
+} catch(const std::exception& e) {
+    std::cerr<<e.what()<<'\n';
+    return 1;
+}

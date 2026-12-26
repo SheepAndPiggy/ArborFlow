@@ -1,0 +1,3 @@
+uniform changes=2 max_force=1.7601030928e-17 slip=2.22528706197e-17
+plate changes=6 energy_relative=5.55767987187e-09 force_relative=1.73458399528e-07 flux_div=5.21449472707e-13
+solid_nodes=7876 band=13472 distance_tangent_max=2.7719874356e-11

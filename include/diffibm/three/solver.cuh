@@ -44,6 +44,10 @@ struct Options {
     // still runs each step. Its distances, fractions and support (and
     // their tangents) must remain constant until a regrid or reset.
     bool fixedMask=false;
+    // A rigid zero-thickness mid-surface. BDIM-sigma sets the kernel
+    // width and the solid pressure floor. Set body.stretch=0 as well.
+    bool membrane=false;
+    double kernelCells() const { return membrane ? .5 : epsilonCells; }
 };
 
 // Each fixed world probe has five scalar channels. Invalid locations or
@@ -111,7 +115,8 @@ public:
     Solver(Options options,const mesh3d::DeviceMesh3D& mesh,
            InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr,
            WallLauncher<T> traction={},WallProfile<T> profile={});
-    // Closed, oriented reference in world coordinates. The motion is
+    // Closed oriented solid, or an oriented mid-surface (membrane).
+    // Inputs are in world coordinates. The motion is
     // relative to options.body.origin. The mesh must stay inside the box.
     // Optional y-only spanwise displacement, in reference vertex order.
     // Copied during construction, scaled by body.bend*sin(2*pi*f*t).

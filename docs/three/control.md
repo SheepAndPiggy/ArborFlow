@@ -112,3 +112,24 @@ python examples/train_spin.py --method jvp --updates 10 --seed 41
 | [闭环 JVP](data/controller-jvp-close.txt) | 1.40820 | −3.19220 | 0.01122987 | 3.36% |
 
 初始和最终增益的整段回报导数相对中心差分误差分别为 3.08e-9 和 1.51e-9。不同取样间隔影响数值基线，不能跨两张表比较控制收益。柔性翼双动作复验见[设备数组结果](data/control-close.txt)。PyTorch、CuPy 非默认流均通过，探针和合力方向误差约为 1.11e-5 和 1.30e-5。另一个开启流动加密的轨迹从 8492 增至 9710 叶。
+
+## 零厚度膜片控制
+
+使用 [BDIM-σ 中面接口](membrane.md)时保留单一转速动作和同一套观测形状。未指定 stretch 时膜片取零，实体保持 0.1。不能给膜片附加非零伸缩或弯曲模态。新入口 diffibm_create_wall 在原场景参数外接收 wake_tolerance、probe_gap 和 membrane，旧 C 入口保留原有签名。使用同一版编译的 Python 模块与动态库。
+
+```python
+import torch
+from diffibm import FlowEnv
+
+x = torch.tensor([[.535,.67,.52], [.72,.64,.57]], device="cuda", dtype=torch.float64)
+with FlowEnv(x, membrane=True, surface="examples/plate.vtu", probe_gap=2.5,
+             layers=3, pivot=(.475,.49375,.5), speed=.4, spin=.83, heave=.015,
+             background=.25, dt=.0006, nu=.0000625,
+             steps_per_action=10, directional=True) as env:
+    env.reset()
+    env.load()
+    obs = env.step(x.new_tensor([.1, .4]))
+    force = env.load()
+```
+
+[实际交互记录](data/control-membrane.txt)覆盖 4 个动作、40 个子步和 2 次重映射。膜片总力按物理排水体积为零处理。请留意两侧的流体和有限数值厚度对近壁取样的影响。

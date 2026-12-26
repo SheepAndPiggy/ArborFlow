@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<VTKFile type="UnstructuredGrid" version="0.1" byte_order="LittleEndian">
+  <UnstructuredGrid>
+    <Piece NumberOfPoints="4" NumberOfCells="2">
+      <Points>
+        <DataArray type="Float64" NumberOfComponents="3" format="ascii">
+          0.275 0.49375 0.33
+          0.675 0.49375 0.33
+          0.275 0.49375 0.67
+          0.675 0.49375 0.67
+        </DataArray>
+      </Points>
+      <Cells>
+        <DataArray type="Int32" Name="connectivity" format="ascii">0 2 1 1 2 3</DataArray>
+        <DataArray type="Int32" Name="offsets" format="ascii">3 6</DataArray>
+        <DataArray type="UInt8" Name="types" format="ascii">5 5</DataArray>
+      </Cells>
+    </Piece>
+  </UnstructuredGrid>
+</VTKFile>

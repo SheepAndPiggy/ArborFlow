@@ -31,7 +31,7 @@ __device__ double inwardWeight(Grid g,const Boundary<T>* band,double epsilon,int
 template<class T>
 void measure(Grid g,const Frame* frame,double epsilon,Boundary<T>* b);
 template<class T>
-void mobility(Grid g,const Boundary<T>* b,T* fluid,double* w,double* dw);
+void mobility(Grid g,const Boundary<T>* b,T* fluid,double* w,double* dw,double floor=minimumMobility);
 template<class T>
 void immerse(Grid g,const Boundary<T>* b,const Vec<T>* freeFlow,Vec<T>* immersed);
 template<class T>

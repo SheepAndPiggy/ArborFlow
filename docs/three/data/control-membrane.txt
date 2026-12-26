@@ -1,0 +1,8 @@
+torch membrane {'step': 40, 'leaves': 3312, 'changes': 2, 'failures': 0, 'energy': 0.031789235627956616, 'energy_tangent': 0.000350941767956438, 'flux_divergence': 4.656348575105272e-13, 'finite': 1.0} probe_relative 5.523864958120015e-10 load_relative 5.937175995434394e-08
+torch flexible {'step': 16, 'leaves': 8170, 'changes': 1, 'failures': 0, 'energy': 0.03126049181208097, 'energy_tangent': 4.029278250370846e-05, 'flux_divergence': 6.138021527177159e-13, 'finite': 1.0} probe_relative 1.1106824099191533e-05 load_relative 1.2977387260407642e-05
+torch adaptive wing 8492 9710
+torch closed_loop {'step': 20, 'leaves': 1371, 'changes': 2, 'failures': 0, 'energy': 0.0011314409090959758, 'energy_tangent': 0.0, 'flux_divergence': 5.175528640364991e-13, 'finite': 1.0} probe_y_derivative -0.0004253516454093457 relative 1.787512360351684e-10 load_relative 7.103859488225545e-09
+cupy membrane {'step': 40, 'leaves': 3312, 'changes': 2, 'failures': 0, 'energy': 0.031789235627956616, 'energy_tangent': 0.000350941767956438, 'flux_divergence': 4.656348575105272e-13, 'finite': 1.0} probe_relative 5.523866632643642e-10 load_relative 5.937175995434394e-08
+cupy flexible {'step': 16, 'leaves': 8170, 'changes': 1, 'failures': 0, 'energy': 0.03126049181208097, 'energy_tangent': 4.029278250370846e-05, 'flux_divergence': 6.138021527177159e-13, 'finite': 1.0} probe_relative 1.1106824099018296e-05 load_relative 1.2977387261402436e-05
+cupy adaptive wing 8492 9710
+cupy closed_loop {'step': 20, 'leaves': 1371, 'changes': 2, 'failures': 0, 'energy': 0.0011314409090959758, 'energy_tangent': 0.0, 'flux_divergence': 5.175528640364991e-13, 'finite': 1.0} probe_y_derivative -0.0004253516454093457 relative 1.787512360351684e-10 load_relative 7.103859488225545e-09

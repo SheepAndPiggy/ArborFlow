@@ -82,6 +82,10 @@ template<class T> void run(const Run& r) {
     check(a);
     std::cout<<std::setprecision(10)<<"case="<<r.problem<<" seed="<<r.seed<<" E0="<<a.energy.v
              <<" leaves0="<<a.leaves<<" setup_ms="<<setup<<'\n';
+    if(r.cfg.membrane) {
+        double eps=r.cfg.kernelCells()/(r.cfg.grid.roots<<(r.cfg.grid.level-1));
+        std::cout<<"membrane epsilon="<<eps<<" numerical_halfwidth="<<membraneOffset(eps)<<'\n';
+    }
     double advance=0;
     while(a.step<r.steps) {
         int batch=std::min(r.interval>0 ? r.interval : r.steps,r.steps-a.step);
@@ -118,18 +122,19 @@ template<class T> void run(const Run& r) {
 int main(int argc,char** argv) try {
     Run r;
     auto& o=r.cfg;
-    bool viscositySet=false,meshSet=false,bendSet=false;
+    bool viscositySet=false,meshSet=false,bendSet=false,stretchSet=false;
     for(int i=1;i<argc;i++) {
         std::string_view k=argv[i];
         if(k=="--help") {
             std::cout<<"diffibm_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K] [--wake-tol U] [--probe-gap H]\n"
                        "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE] [--vtu FINAL.vtu] [--wall-vtu BODY.vtu]\n"
                        "  [--radius R] [--speed U] [--spin W] [--heave H] [--stretch A] [--background U]\n"
-                       "  [--surface WALL.stl|WALL.vtu] [--pivot X Y Z] [--drive GX]\n"
+                       "  [--surface WALL.stl|WALL.vtu] [--membrane] [--pivot X Y Z] [--drive GX]\n"
                        "  [--bend-mode FILE.disp --bend AMPLITUDE]\n"
                        "  [--seed none|radius|speed|spin|heave|stretch|bend|nu|wale|drive] [--no-wall-reconstruction]\n";
             return 0;
         }
+        if(k=="--membrane") { o.membrane=true; continue; }
         if(k=="--no-wall-reconstruction") { o.wallReconstruction=false; continue; }
         if(++i==argc) throw std::invalid_argument("missing argument");
         auto text=argv[i];
@@ -157,7 +162,7 @@ int main(int argc,char** argv) try {
         else if(k=="--speed") o.body.speed=number<double>(text);
         else if(k=="--spin") o.body.spin=number<double>(text);
         else if(k=="--heave") o.body.heave=number<double>(text);
-        else if(k=="--stretch") o.body.stretch=number<double>(text);
+        else if(k=="--stretch") { o.body.stretch=number<double>(text); stretchSet=true; }
         else if(k=="--background") o.background.x=number<double>(text);
         else if(k=="--drive") o.drive.x=number<double>(text);
         else if(k=="--vtu") r.vtu=text;
@@ -167,6 +172,8 @@ int main(int argc,char** argv) try {
         else if(k=="--seed") r.seed=text;
         else throw std::invalid_argument("unknown argument, see --help");
     }
+    if(o.membrane && !r.surface) throw std::invalid_argument("--membrane requires --surface");
+    if(o.membrane && !stretchSet) o.body.stretch=0;
     if(r.wallVtu && !r.surface) throw std::invalid_argument("--wall-vtu requires --surface");
     const char* paths[]={r.vtu,r.wallVtu,r.file,r.surface,r.mode};
     for(int i=0;i<3;i++) for(int j=i+1;j<5;j++) {

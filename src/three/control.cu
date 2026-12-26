@@ -25,13 +25,15 @@ struct Env {
     Event ready,done;
     std::unique_ptr<Flow> flow;
     std::unique_ptr<DifferentiableFlow> dual;
-    Env(const DiffibmConfig& cfg,const DiffibmCase* scenario,double wake) {
+    Env(const DiffibmConfig& cfg,const DiffibmCase* scenario,double wake,double gap,bool membrane) {
         gpu::check(cudaGetDevice(&device),"get CUDA device");
         if(cfg.layers<0) throw std::invalid_argument("invalid layers");
         Options o;
         o.grid={cfg.roots,cfg.level,unsigned(cfg.layers)};
         o.adaptEvery=cfg.adapt_every;
         o.wakeTolerance=wake;
+        o.probeGap=gap;
+        o.membrane=membrane;
         o.dt=cfg.dt;
         o.viscosity=cfg.nu;
         o.wale=cfg.wale;
@@ -94,9 +96,13 @@ extern "C" void* diffibm_create_case(const DiffibmConfig* cfg,const DiffibmCase*
     return diffibm_create_adaptive(cfg,scenario,0.);
 }
 extern "C" void* diffibm_create_adaptive(const DiffibmConfig* cfg,const DiffibmCase* scenario,
-                                          double wake) try {
+                                          double wake) {
+    return diffibm_create_wall(cfg,scenario,wake,1.,0);
+}
+extern "C" void* diffibm_create_wall(const DiffibmConfig* cfg,const DiffibmCase* scenario,
+                                      double wake,double gap,int membrane) try {
     if(!cfg) throw std::invalid_argument("missing configuration");
-    return new Env(*cfg,scenario,wake);
+    return new Env(*cfg,scenario,wake,gap,membrane!=0);
 } catch(const std::exception& e) {
     lastError=e.what();
     return nullptr;

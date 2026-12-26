@@ -1,6 +1,7 @@
 #include <diffibm/three/solver.cuh>
 #include <DeviceArray.hpp>
 #include "check.hpp"
+#include "trajectory.cuh"
 #include <iomanip>
 #include <algorithm>
 #include <string_view>
@@ -17,10 +18,6 @@ void valid(const Report& a) {
     require(a.weakDivergence<1e-7 && a.fluxDivergence<1e-7,"3D continuity residual");
     require(a.mortars>0 && a.minH<a.maxH,"3D mesh must be nonuniform");
     closeTo(a.fluxDivergence,a.weakDivergence,1e-10,"3D RT1 commuting divergence");
-}
-__global__ void compare(Grid a,Grid b,int step,int* failed) {
-    int c=blockIdx.x*blockDim.x+threadIdx.x;
-    if(c<a.count && (a.codes[c]!=b.codes[c] || a.levels[c]!=b.levels[c])) atomicCAS(failed,0,step+1);
 }
 __global__ void errors(int n,const Tangent* u,const Point* minus,const Point* plus,
                        double h,double2* out) {
@@ -64,8 +61,7 @@ void derivative(bool stretch,bool wake=false,bool longMotion=false,double h=1e-6
         if(step) { ref.advance(1); minus.advance(1); plus.advance(1); }
         Grid g=ref.grid();
         for(auto m:{minus.grid(),plus.grid()}) {
-            if(m.count!=g.count) throw std::runtime_error("different leaf count at step "+std::to_string(step));
-            compare<<<(g.count+127)/128,128>>>(g,m,step,failed.data());
+            compareTopology<<<(g.count+127)/128,128>>>(g,m,step,failed.data());
         }
         if(longMotion && step && step%40==0) {
             auto l=load(ref),lower=load(minus),upper=load(plus);

@@ -51,6 +51,38 @@ def wing(backend, array, folder):
         print(backend, "adaptive wing", fixed["leaves"], adapted["leaves"])
 
 
+def membrane(backend, array):
+    settings = dict(surface=Path(__file__).resolve().parents[1]/"examples"/"plate.vtu",
+                    membrane=True, probe_gap=2.5, layers=3, pivot=(.475,.49375,.5),
+                    speed=.4, heave=.015, spin=.83, dt=.0006, nu=.0000625,
+                    background=.25, steps_per_action=10)
+    xyz = array([[.535,.67,.52],[.72,.64,.57]])
+    def sample(env, delta=None):
+        env.reset()
+        env.load()
+        for a, da in ((.1,.4),(-.14,.7),(.2,-.5),(.12,.6)):
+            signal = [a,da] if delta is None else [a+delta*da]
+            out = env.step(array(signal))
+        load = env.load()
+        info = env.report()
+        assert info["finite"] and not info["failures"] and info["changes"]>0
+        return out, load, info
+    with FlowEnv(xyz, directional=True, **settings) as env:
+        state, load, info = sample(env)
+        assert float(state[:,4,0].min()) == float(load[4,0]) == 1.
+    with FlowEnv(xyz, **settings) as env:
+        h = 1e-5
+        lo, low, a = sample(env, -h)
+        hi, high, b = sample(env, h)
+        assert all(info[k]==a[k]==b[k] for k in ("leaves","changes"))
+        fd = (hi[:,:3]-lo[:,:3])/(2*h)
+        ld = (high[:3]-low[:3])/(2*h)
+        dv = float(abs(fd-state[:,:3,1]).max()/abs(fd).max())
+        df = float(abs(ld-load[:3,1]).max()/abs(ld).max())
+        print(backend, "membrane", info, "probe_relative", dv, "load_relative", df, flush=True)
+        assert dv < 1e-4 and df < 1e-4
+
+
 def run(backend):
     if backend == "torch":
         import torch
@@ -67,6 +99,7 @@ def run(backend):
             return cupy.asarray(data, dtype=cupy.float64)
 
     with context:
+        membrane(backend, array)
         if len(sys.argv)>2:
             wing(backend, array, Path(sys.argv[2]))
         xyz = array([[.65, .52, .505], [.38, .5, .5], [2, .25, .25]])

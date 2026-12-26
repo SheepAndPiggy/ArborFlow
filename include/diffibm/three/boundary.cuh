@@ -65,6 +65,21 @@ __device__ Boundary<T> moments(Boundary<T> b,T d,double eps,typename Vec<T>::Sca
     b.mu1=eps*(0.25*(1-x*x)-(x*s+(1+c)/pi)/(2*pi));
     return b;
 }
+// Lauber et al. (2022), eq. 24. One finest leaf width is 2*eps.
+// The input normal, gradient and strain refer to the signed mid-surface.
+__host__ __device__ inline double membraneOffset(double eps) {
+    return (1.+sqrt(3.))*eps;
+}
+template<class T>
+__device__ Boundary<T> membraneMoments(Boundary<T> b,T signedDistance,double eps) {
+    if(value(signedDistance)<0) {
+        signedDistance=-signedDistance;
+        b.normal=-b.normal;
+        b.gradient=-b.gradient;
+        b.strain=-b.strain;
+    }
+    return moments(b,signedDistance-membraneOffset(eps),eps);
+}
 template<class T>
 using BoundaryLauncher=void (*)(Grid,const Frame*,double epsilon,const int* step,double dt,Boundary<T>*);
 } // namespace diffibm::three

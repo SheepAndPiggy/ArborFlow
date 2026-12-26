@@ -35,8 +35,9 @@ def _library(path):
         path = os.environ.get("DIFFIBM_LIBRARY", default)
     lib = ct.CDLL(os.fspath(path))
     ptr, integer = ct.c_void_p, ct.c_int
-    lib.diffibm_create_adaptive.argtypes = [ct.POINTER(_Config), ct.POINTER(_Case), ct.c_double]
-    lib.diffibm_create_adaptive.restype = ptr
+    lib.diffibm_create_wall.argtypes = [ct.POINTER(_Config), ct.POINTER(_Case),
+                                         ct.c_double, ct.c_double, integer]
+    lib.diffibm_create_wall.restype = ptr
     lib.diffibm_step.argtypes = [ptr, integer, integer, ptr, ptr, integer, ptr, ptr]
     lib.diffibm_step.restype = integer
     lib.diffibm_load.argtypes = [ptr, ptr, ptr]
@@ -63,13 +64,18 @@ class FlowEnv:
     With bend_mode, use two actions (spin offset and mode rate), shape
     (2,) or (2,2) with tangents. The actuator rate is integrated on the
     device in addition to the sinusoidal bend amplitude.
+
+    For a zero-thickness rigid mid-surface set membrane=True, provide
+    surface, and omit stretch. probe_gap is measured from the outer edge
+    of the kernel in finest-cell widths.
     """
 
     def __init__(self, probes, *, steps_per_action=4, roots=8, level=3, layers=2,
                  adapt_every=1, directional=False, dt=0.0005, nu=0.001, wale=0.5,
-                 radius=0.125, speed=0.45, heave=0.035, spin=1., stretch=0.1,
+                 radius=0.125, speed=0.45, heave=0.035, spin=1., stretch=None,
                  pivot=(0.375, 0.5, 0.5), surface=None, library=None,
-                 background=0., drive=0., bend_mode=None, bend=0., wake_tol=0.):
+                 background=0., drive=0., bend_mode=None, bend=0., wake_tol=0.,
+                 probe_gap=1., membrane=False):
         self._handle = None
         self._lock = Lock()
         if not isinstance(steps_per_action, int) or not 0 < steps_per_action < 2**31:
@@ -79,6 +85,10 @@ class FlowEnv:
         for arg in (roots, level, layers, adapt_every):
             if not isinstance(arg, int) or not 0 <= arg < 2**31:
                 raise ValueError("invalid grid or update parameter")
+        if stretch is None:
+            stretch = 0. if membrane else .1
+        if membrane and (surface is None or stretch != 0 or bend_mode is not None):
+            raise ValueError("membrane requires a rigid mid-surface without stretch or bending")
         self._steps = steps_per_action
         self._directional = bool(directional)
         self._flexible = bend_mode is not None
@@ -110,7 +120,8 @@ class FlowEnv:
         scenario = _Case(background, drive, bend,
                          None if bend_mode is None else os.fsencode(bend_mode))
         with self._guard():
-            self._handle = self._lib.diffibm_create_adaptive(ct.byref(cfg), ct.byref(scenario), wake_tol)
+            self._handle = self._lib.diffibm_create_wall(ct.byref(cfg), ct.byref(scenario),
+                                                          wake_tol, probe_gap, int(membrane))
             if not self._handle:
                 raise RuntimeError(self._error())
 

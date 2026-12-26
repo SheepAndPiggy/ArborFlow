@@ -78,13 +78,13 @@ __global__ void geometry(Grid g,const Frame* frame,double eps,Boundary<T>* band)
     for(int j=k;j>=0;j=g.next(j)) band[j]=b;
 }
 template<class T>
-__global__ void coefficients(int count,const Boundary<T>* b,T* fluid,double* w,double* dw) {
+__global__ void coefficients(int count,const Boundary<T>* b,T* fluid,double* w,double* dw,double floor) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=count) return;
     T fraction=b ? b[k].mu0 : T(1);
     if(fluid) fluid[k]=fraction;
-    w[k]=minimumMobility+(1-minimumMobility)*value(fraction);
-    if(dw) dw[k]=(1-minimumMobility)*tangent(fraction);
+    w[k]=floor+(1-floor)*value(fraction);
+    if(dw) dw[k]=(1-floor)*tangent(fraction);
 }
 
 // Only used at the edge of the refined strip. Evaluate the neighbor's
@@ -133,8 +133,8 @@ template<class T> void measure(Grid g,const Frame* frame,double epsilon,Boundary
     geometry<<<blocks(g.locations),threads>>>(g,frame,epsilon,b);
     gpu::check(cudaGetLastError(),"3D wall distance and normals");
 }
-template<class T> void mobility(Grid g,const Boundary<T>* b,T* fluid,double* w,double* dw) {
-    coefficients<<<blocks(g.count*nodes),threads>>>(g.count*nodes,b,fluid,w,dw);
+template<class T> void mobility(Grid g,const Boundary<T>* b,T* fluid,double* w,double* dw,double floor) {
+    coefficients<<<blocks(g.count*nodes),threads>>>(g.count*nodes,b,fluid,w,dw,floor);
     gpu::check(cudaGetLastError(),"3D pressure mobility");
 }
 template<class T> void immerse(Grid g,const Boundary<T>* b,const Vec<T>* freeFlow,Vec<T>* immersed) {
@@ -143,7 +143,7 @@ template<class T> void immerse(Grid g,const Boundary<T>* b,const Vec<T>* freeFlo
 }
 #define INSTANTIATE(T) \
 template void measure(Grid,const Frame*,double,Boundary<T>*); \
-template void mobility(Grid,const Boundary<T>*,T*,double*,double*); \
+template void mobility(Grid,const Boundary<T>*,T*,double*,double*,double); \
 template void immerse(Grid,const Boundary<T>*,const Vec<T>*,Vec<T>*);
 INSTANTIATE(double)
 INSTANTIATE(Dual)

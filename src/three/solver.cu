@@ -23,7 +23,7 @@ void validate(const Options& o,bool custom,bool external) {
        !std::isfinite(o.epsilonCells) || o.epsilonCells<=0 ||
        !std::isfinite(o.probeGap) || o.probeGap<1 ||
        (o.immersed && o.wallReconstruction &&
-        (o.epsilonCells+o.probeGap+2)/(o.grid.roots<<(o.grid.level-1))>=1))
+        (o.kernelCells()+o.probeGap+2)/(o.grid.roots<<(o.grid.level-1))>=1))
         throw std::invalid_argument("invalid octree, wall probe, viscosity, LES or temporal parameters");
     for(int a=0;a<3;a++)
         if(!std::isfinite(o.background[a]) || !std::isfinite(o.body.origin[a]) || !finite(o.drive[a]))
@@ -106,6 +106,9 @@ template<class T> struct Solver<T>::Impl {
          std::span<const double> spanMode={})
         : cfg(o),initial(init),custom(boundary),projection(o.pressure) {
         validate(cfg,custom || triangles,external || triangles);
+        if(cfg.membrane && ((!triangles && !custom) || !spanMode.empty() ||
+                            cfg.body.stretch.v!=0 || cfg.body.stretch.d!=0))
+            throw std::invalid_argument("a membrane needs a rigid mid-surface or a custom boundary");
         if((cfg.body.bend.v!=0 || cfg.body.bend.d!=0) && spanMode.empty())
             throw std::invalid_argument("bending requires a surface and spanwise mode");
         if(cfg.wakeTolerance>0 && (external || custom))
@@ -113,7 +116,7 @@ template<class T> struct Solver<T>::Impl {
         if((cfg.stationaryBoundary || cfg.fixedMask) && (!custom || !external))
             throw std::invalid_argument("a cached mask requires an external mesh and wall callback");
         resolution=o.grid.roots<<(o.grid.level-1);
-        epsilon=o.epsilonCells/resolution;
+        epsilon=o.kernelCells()/resolution;
         if(external) {
             checkMesh(*external);
             current.assign(*external,cfg.immersed && (!custom || cfg.stationaryBoundary || cfg.fixedMask),cfg.grid.level);
@@ -161,7 +164,10 @@ template<class T> struct Solver<T>::Impl {
             if(!topology && cfg.fixedMask) return;
             fluidSupport(g,epsilon,band.data(),support.data());
         }
-        mobility(g,band.data(),fluid.data(),weight.data(),dweight.data());
+        // A pressure jump across a thin sheet is particularly sensitive
+        // to residual solid-side mobility. Keep a strictly positive floor.
+        mobility(g,band.data(),fluid.data(),weight.data(),dweight.data(),
+                 cfg.membrane ? 1.e-8 : minimumMobility);
         projection.prepare(g,weight.data(),dweight.data(),topology,map);
     }
     void constrain(gpu::DeviceArray<Vec<T>>& dst,Stage stage=Stage::Independent) {
@@ -354,7 +360,7 @@ template<class T> const Stress<T>* Solver<T>::stressField() const {
 }
 template<class T> const Load* Solver<T>::sampleLoad() {
     auto& s=*impl_;
-    return s.monitor.sampleLoad(grid(),projected(),s.custom ? boundary() : nullptr,
+    return s.monitor.sampleLoad(grid(),projected(),s.custom && !s.cfg.membrane ? boundary() : nullptr,
         s.frame.data(),s.surface ? s.surface->referenceMoments() : nullptr,
         s.cfg,s.step.data(),s.projection.stats());
 }
@@ -383,7 +389,8 @@ template<class T> void Solver<T>::writeVtu(const char* path) {
     pressureField(pressure.data());
     writeSnapshot<T>(path,{grid(),velocity(),projected(),transportFlux(),s.projection.impulse(),
         s.projection.derivative(),pressure.data(),stress,boundary(),samples.data(),
-        s.cfg.dt,s.scheduled*s.cfg.dt,s.cfg.viscosity.v,s.epsilon});
+        s.cfg.dt,s.scheduled*s.cfg.dt,s.cfg.viscosity.v,s.epsilon,
+        s.cfg.membrane ? membraneOffset(s.epsilon) : 0.});
 }
 template<class T> void Solver<T>::writeSurfaceVtu(const char* path) const {
     if(!path || !*path || !impl_->surface)

@@ -25,6 +25,7 @@ private:
     gpu::DeviceArray<double> sectionZ_,shape_;
     Point pivot_;
     double margin_;
+    bool membrane_;
     gpu::DeviceArray<unsigned> invalid_{1};
     gpu::DeviceArray<double> moments_{5}; // volume, first moments and integrated mode
     octree::AdaptiveMotion3D generator_;

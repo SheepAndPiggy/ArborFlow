@@ -99,8 +99,11 @@ const Load* Monitor<T>::sampleLoad(Grid g,const Vec<T>* projected,const Boundary
     partialMomentum_.resizeDiscard(n);
     partialVolume_.resizeDiscard(n);
     integrate<<<n,threads>>>(g,projected,custom,cfg.background,partialMomentum_.data(),partialVolume_.data());
+    // A mid-surface has zero displaced volume. Subtracting the numerical
+    // mask would turn its grid-dependent quadrature error into a force.
+    const auto* solid=cfg.immersed && !cfg.membrane && !custom ? frame : nullptr;
     balance<T><<<1,threads>>>(n,partialMomentum_.data(),partialVolume_.data(),
-                               cfg.immersed && !custom ? frame : nullptr,moments,cfg.drive,
+                               solid,moments,cfg.drive,
                                step,cfg.dt,status,cfg.background,centered_.data(),load_.data());
     gpu::check(cudaGetLastError(),"periodic momentum balance");
     return load_.data();

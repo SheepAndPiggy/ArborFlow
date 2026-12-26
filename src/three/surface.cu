@@ -13,7 +13,8 @@ namespace {
 using Code=std::uint64_t;
 octree::MotionGrid3D settings(const Options& o) {
     double h=std::nextafter(1./o.grid.roots,0.);
-    double e=o.epsilonCells/(o.grid.roots<<(o.grid.level-1));
+    double e=o.kernelCells()/(o.grid.roots<<(o.grid.level-1));
+    if(o.membrane) e+=membraneOffset(e);
     return {{{0,0,0},{1,1,1}},{h,h,h},{0,0,0},octree::Level(o.grid.level),
             {{e,e,e},{1-e,1-e,1-e}},o.grid.layers};
 }
@@ -57,6 +58,9 @@ __global__ void edges(surface::LbvhView view,const mesh::Triangle* topology,
     }
     auto& v=view.triangles[i];
     auto a=load(v.v[0])-pivot,b=load(v.v[1])-pivot,c=load(v.v[2])-pivot;
+    auto face=cross(b-a,c-a);
+    double area2=dot(face,face);
+    if(!(area2>0 && isfinite(area2))) atomicExch(invalid,1);
     double volume=dot(a,cross(b,c))/6;
     auto first=(a+b+c)*(0.25*volume);
     atomicAdd(moments,volume);
@@ -72,18 +76,26 @@ __global__ void edges(surface::LbvhView view,const mesh::Triangle* topology,
     }
 }
 __global__ void pairs(int n,const Code* keys,const int* order,const mesh::Triangle* topology,
-                      const unsigned* ids,int* neighbor,int* invalid) {
-    int i=(blockIdx.x*blockDim.x+threadIdx.x)*2;
+                      const unsigned* ids,int* neighbor,bool membrane,int* invalid) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=n) return;
-    if(i+1>=n || keys[i]!=keys[i+1] || (i && keys[i]==keys[i-1])) {
-        atomicExch(invalid,1);
+    bool left=i>0 && keys[i-1]==keys[i];
+    bool right=i+1<n && keys[i+1]==keys[i];
+    int a=order[i];
+    if(left==right) {
+        // An open edge uses its own face normal. Three or more faces
+        // incident on an edge are ambiguous for either representation.
+        if(left || !membrane) atomicExch(invalid,1);
+        neighbor[a]=a/3;
         return;
     }
-    int a=order[i], b=order[i+1];
-    if(index(topology[ids[a/3]],start(a%3))==index(topology[ids[b/3]],start(b%3)))
+    int b=order[left ? i-1 : i+1];
+    auto ta=topology[ids[a/3]],tb=topology[ids[b/3]];
+    int ia=start(a%3),ib=start(b%3);
+    // Reversed duplicates would cancel the pseudonormal at every corner.
+    if(index(ta,ia)==index(tb,ib) || index(ta,(ia+2)%3)==index(tb,(ib+2)%3))
         atomicExch(invalid,1);
     neighbor[a]=b/3;
-    neighbor[b]=a/3;
 }
 __global__ void moveVertices(int n,const mesh::Vec3d* initial,Point pivot,const Frame* state,
                              SpanMode mode,mesh::Vec3d* positions,Tangent* dual,double margin,unsigned* invalid) {
@@ -244,14 +256,15 @@ __device__ Tangent solidNormal(surface::LbvhView view,const mesh::Triangle* topo
 template<class T>
 __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topology,
                       const unsigned* ids,const Tangent* vertices,const Frame* state,double eps,
-                      SpanMode mode,const int* adjacent,const int* parents,Boundary<T>* out) {
+                      SpanMode mode,const int* adjacent,const int* parents,bool membrane,Boundary<T>* out) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=g.locations) return;
     int k=g.representative(i);
     auto x=g.cells[k/27].node(k%27);
     double p[3]={x.x,x.y,x.z};
     Boundary<T> b{};
-    if(surface::boxDistanceSq(view.boxes[0],p)>4*eps*eps) {
+    double active=2*eps+(membrane ? membraneOffset(eps) : 0.);
+    if(surface::boxDistanceSq(view.boxes[0],p)>active*active) {
         b.distance=2*eps;
         b.mu0=1;
         for(int j=k;j>=0;j=g.next(j)) out[j]=b;
@@ -266,14 +279,14 @@ __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topolo
         speed=speed+bendRate(*state,bend.x);
     }
     b.wall=convert<T>(speed);
-    if(near.distance>=2*eps) {
-        b=moments(b,T(near.sign*near.distance),eps);
+    if(near.distance>=active) {
+        b=moments(b,T(membrane ? 2*eps : near.sign*near.distance),eps);
         for(int j=k;j>=0;j=g.next(j)) out[j]=b;
         return;
     }
     Tangent n;
     auto d=distanceNormal(view,topology,ids,vertices,p,near,n);
-    if(d.v< -1e-10) n=solidNormal(view,topology,ids,vertices,p,near,parents,d,n);
+    if(!membrane && d.v< -1e-10) n=solidNormal(view,topology,ids,vertices,p,near,parents,d,n);
     else if(mode.count && near.distance>1e-12)
         crease(view,topology,ids,vertices,p,near,adjacent,d,n);
     b.normal=convert<T>(n);
@@ -288,15 +301,16 @@ __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topolo
     }
     b.gradient=convert<T>(gradient);
     b.strain=convert<T>(strain);
-    b=moments(b,scalar<T>(d),eps);
+    b=membrane ? membraneMoments(b,scalar<T>(d),eps) : moments(b,scalar<T>(d),eps);
     for(int j=k;j>=0;j=g.next(j)) out[j]=b;
 }
 }
 
 MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall,
                              std::span<const double> spanMode)
-    : pivot_(o.body.origin),margin_(settings(o).envelope.min.x),generator_(settings(o),wall) {
-    if(wall.triangles.size()<4 || wall.triangles.size()>size_t(INT_MAX)/3)
+    : pivot_(o.body.origin),margin_(settings(o).envelope.min.x),membrane_(o.membrane),
+      generator_(settings(o),wall) {
+    if((!membrane_ && wall.triangles.size()<4) || wall.triangles.size()>size_t(INT_MAX)/3)
         throw std::invalid_argument("invalid triangle count");
     reference_.build(wall,{},false);
     topology_.upload(wall.triangles);
@@ -337,11 +351,12 @@ MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall,
     if(!spanMode.empty() && invalid.download()[0])
         throw std::invalid_argument("bending needs one finite y displacement per z and adjacent sections");
     thrust::sort_by_key(thrust::device,keys.data(),keys.data()+3*n,order.data());
-    pairs<<<blocks((3*n+1)/2),threads>>>(3*n,keys.data(),order.data(),topology_.data(),
-                                         ids,neighbor_.data(),invalid.data());
+    pairs<<<blocks(3*n),threads>>>(3*n,keys.data(),order.data(),topology_.data(),
+                                         ids,neighbor_.data(),membrane_,invalid.data());
     gpu::check(cudaGetLastError(),"pair surface edges");
-    if(invalid.download()[0] || !(moments_.download()[0]>0))
-        throw std::invalid_argument("expected a closed, consistently outward-oriented surface");
+    if(invalid.download()[0] || (!membrane_ && !(moments_.download()[0]>0)))
+        throw std::invalid_argument(membrane_ ? "expected a consistently oriented manifold sheet"
+                                               : "expected a closed, consistently outward-oriented surface");
 }
 void MovingSurface::writeVtu(const char* path) const {
     // This is the actual device frame used for measuring the wall.
@@ -389,7 +404,7 @@ void MovingSurface::pose(const Frame* frame,bool adapt) {
 template<class T>
 void MovingSurface::measure(Grid g,const Frame* frame,double eps,Boundary<T>* band) const {
     query<<<blocks(g.locations),threads>>>(g,bvh(),topology_.data(),reference_.sortedTriangleIds().data(),
-                                             differentiated_.data(),frame,eps,mode(),neighbor_.data(),parents_.data(),band);
+                                             differentiated_.data(),frame,eps,mode(),neighbor_.data(),parents_.data(),membrane_,band);
     gpu::check(cudaGetLastError(),"query moving surface");
 }
 template void MovingSurface::measure(Grid,const Frame*,double,Boundary<double>*) const;
