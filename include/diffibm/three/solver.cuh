@@ -137,6 +137,9 @@ public:
     // 27 nodal samples per cell. Does not advance or project the flow.
     void pressureField(T* deviceOutput) const;
     void wallShear(WallSample<T>* deviceOutput) const;
+    // Re-evaluate viscous and WALE stresses at the current W, not the
+    // most recent predictor. Borrowed until the next momentum evaluation.
+    const Stress<T>* stressField() const;
     // Device result valid until the next load sample or reset. Diagnostics,
     // probes and file output do not consume a load sampling interval.
     const Load* sampleLoad();

@@ -1,4 +1,6 @@
 #include "channel_stress.cuh"
+#include "channel_planes.cuh"
+#include "three/momentum.cuh"
 #include "three/forest.cuh"
 #include "three/channel.cuh"
 #include "check.hpp"
@@ -65,6 +67,52 @@ void constitutive() {
     require(worst<2e-8,"stress derivative");
 }
 
+__global__ void manufactured(Grid g,Point* u,Stress<double>* synthetic) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=g.count*nodes) return;
+    auto cell=g.cells[k/nodes];
+    double y=cell.node(k%nodes).y-.5;
+    u[k]={1.-16*y*y,0.,0.};
+    if(synthetic) {
+        // A nonzero model stress with an exactly known 1:2 split.
+        // Corrupt both ghost traces to catch accidental wall averaging.
+        bool solid=fabs(cell.node(13).y-.5)>.25;
+        if(solid) u[k].x=99;
+        synthetic[k]={};
+        synthetic[k].eddy=2*nu;
+        synthetic[k].tau.xy=solid ? 123. : -32*y*3*nu;
+    }
+}
+void stressProfile(const mesh3d::DeviceMesh3D& mesh) {
+    Topology grid;
+    grid.assign(mesh);
+    auto g=grid.view();
+    constexpr int n=32,bins=n/2+1;
+    double ut=sqrt(8*nu);
+    gpu::DeviceArray<Point> u(g.count*nodes);
+    gpu::DeviceArray<Stress<double>> synthetic(g.count*nodes);
+    gpu::DeviceArray<channel_model::Moments> sums(bins);
+    Momentum<double> op;
+    double error=0;
+    for(bool split:{false,true}) {
+        manufactured<<<blocks(g.count*nodes),threads>>>(g,u.data(),split ? synthetic.data() : nullptr);
+        auto s=split ? synthetic.data() : op.evaluateStress(g,u.data(),nullptr,nu,.5);
+        sums.fillBytes(0);
+        channel_model::planes<<<blocks(g.count),threads>>>(g,u.data(),s,n,ut,nu,sums.data());
+        channel_model::normalize<<<blocks(bins),threads>>>(bins,sums.data());
+        auto rows=sums.download();
+        for(int i=0;i<bins;i++) {
+            double ref=1.-double(i)/(bins-1);
+            closeTo(rows[i].area,i==bins-1 ? 1. : 2.,1.e-10,"folded plane area");
+            closeTo(rows[i].u*ut,1.-ref*ref,1.e-11,"one-sided analytic velocity");
+            closeTo(rows[i].viscous,ref,1.e-11,"one-sided viscous shear");
+            closeTo(rows[i].sgs,split ? 2*ref : 0.,1.e-11,"one-sided SGS shear");
+            error=std::max(error,std::abs(rows[i].viscous+rows[i].sgs-(split ? 3 : 1)*ref));
+        }
+    }
+    std::cout<<"plane_shear_max="<<error<<'\n';
+}
+
 template<class T>
 Load run(const mesh3d::DeviceMesh3D& mesh,Dual viscosity,int steps,bool profile) {
     Options o;
@@ -92,6 +140,7 @@ void integrated(bool profile) {
     Forest forest({8,3,2});
     forest.update(shape.view());
     auto mesh=forest.mesh();
+    if(!profile) stressProfile(mesh);
     auto initial=run<double>(mesh,nu,1,profile);
     double expected=2*shear(.75,nu);
     std::cout<<"one step Fx="<<initial.force.x.v<<" Fz="<<initial.force.z.v

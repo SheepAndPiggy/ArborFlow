@@ -347,6 +347,11 @@ void Solver<T>::sample(const Point* coordinates,int count,Probe<T>* output) cons
     sampleField(grid(),s.resolution,velocity(),s.support.data(),s.projection,s.cfg.dt,
                 coordinates,count,output);
 }
+template<class T> const Stress<T>* Solver<T>::stressField() const {
+    auto& s=*impl_;
+    return s.momentum.evaluateStress(grid(),velocity(),s.fluid.data(),
+                                     select<T>(s.cfg.viscosity),select<T>(s.cfg.wale));
+}
 template<class T> const Load* Solver<T>::sampleLoad() {
     auto& s=*impl_;
     return s.monitor.sampleLoad(grid(),projected(),s.custom ? boundary() : nullptr,
@@ -368,7 +373,7 @@ template<class T> Report Solver<T>::report() {
 template<class T> void Solver<T>::writeVtu(const char* path) {
     if(!path || !*path) throw std::invalid_argument("missing VTU path");
     auto& s=*impl_;
-    s.evaluate(velocity());
+    auto stress=stressField();
     gpu::DeviceArray<WallSample<T>> samples;
     if(boundary()) {
         samples.resizeDiscard(s.size());
@@ -377,7 +382,7 @@ template<class T> void Solver<T>::writeVtu(const char* path) {
     gpu::DeviceArray<T> pressure(s.size());
     pressureField(pressure.data());
     writeSnapshot<T>(path,{grid(),velocity(),projected(),transportFlux(),s.projection.impulse(),
-        s.projection.derivative(),pressure.data(),s.momentum.stress(),boundary(),samples.data(),
+        s.projection.derivative(),pressure.data(),stress,boundary(),samples.data(),
         s.cfg.dt,s.scheduled*s.cfg.dt,s.cfg.viscosity.v,s.epsilon});
 }
 template<class T> void Solver<T>::writeSurfaceVtu(const char* path) const {

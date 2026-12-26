@@ -3,6 +3,7 @@
 #include "three/channel.cuh"
 #include "number.hpp"
 #include "channel_stress.cuh"
+#include "channel_planes.cuh"
 #include <algorithm>
 #include <chrono>
 #include <fstream>
@@ -42,52 +43,6 @@ void initial(Grid g,const Options&,Point* u) {
     inflow<<<blocks(g.count*nodes),threads>>>(g,u);
 }
 
-struct Moments {
-    double area,u,v,w,uu,vv,ww,uv;
-};
-// Integrate a plane through each leaf at fixed y. Each end trace has
-// half the weight so both sides of a nonmatching face participate.
-// Reflect the top half with the correct parity of v and uv.
-__global__ void planes(Grid g,const Point* field,int n,Moments* sums) {
-    int c=blockIdx.x*blockDim.x+threadIdx.x;
-    if(c>=g.count) return;
-    auto cell=g.cells[c];
-    int start=__double2int_rn(2*n*cell.lo.y);
-    int span=__double2int_rn(2*n*cell.h);
-    for(int s=0;s<=span;s++) {
-        int t=start+s,idx=n/2-abs(t-n);
-        if(idx<0) continue;
-        double y=double(s)/span;
-        double weightY=(s==0 || s==span) ? .5 : 1.;
-        double odd=t<n ? 1. : t>n ? -1. : 0.;
-        Moments m{};
-        for(int i=0;i<9;i++) {
-            Point v{};
-            for(int j=0;j<3;j++)
-                v=v+field[nodes*c+node(1,j,i%3,i/3)]*basis(j,y);
-            v=v*(1./ut);
-            double w=cell.h*cell.h*weight(i%3)*weight(i/3)*weightY;
-            m.area+=w;
-            m.u+=w*v.x; m.v+=w*odd*v.y; m.w+=w*v.z;
-            m.uu+=w*v.x*v.x; m.vv+=w*v.y*v.y; m.ww+=w*v.z*v.z;
-            m.uv+=w*odd*v.x*v.y;
-        }
-        auto& a=sums[idx];
-        atomicAdd(&a.area,m.area);
-        atomicAdd(&a.u,m.u); atomicAdd(&a.v,m.v); atomicAdd(&a.w,m.w);
-        atomicAdd(&a.uu,m.uu); atomicAdd(&a.vv,m.vv); atomicAdd(&a.ww,m.ww);
-        atomicAdd(&a.uv,m.uv);
-    }
-}
-__global__ void normalize(int n,Moments* sums) {
-    int i=blockIdx.x*blockDim.x+threadIdx.x;
-    if(i>=n) return;
-    auto& a=sums[i];
-    double w=1/a.area;
-    a.u*=w; a.v*=w; a.w*=w;
-    a.uu*=w; a.vv*=w; a.ww*=w; a.uv*=w;
-}
-
 struct Run {
     int roots=8,level=3,layers=2,steps=40,sample=5,report=20;
     double dt=.001,probeGap=2;
@@ -124,13 +79,13 @@ void run(const Run& r) {
     auto g=flow.grid();
     if(!g.mortarCount) throw std::runtime_error("expected a locally refined mesh");
     int bins=n/2+1;
-    gpu::DeviceArray<Moments> sums(bins);
+    gpu::DeviceArray<channel_model::Moments> sums(bins);
     std::ofstream file;
     if(r.history) {
         file.exceptions(std::ios::badbit | std::ios::failbit);
         file.open(r.history);
         file<<"step,t,t_outer,leaves,n,samples,y_delta,y_plus,u,v,w,uu,vv,ww,uv,load_ratio,bulk_plus,sgs,flux_div,"
-              "whole_fluid_volume,div_l1,speed_l1,normal_jump_l1,normal_mean_l1\n";
+              "whole_fluid_volume,div_l1,speed_l1,normal_jump_l1,normal_mean_l1,viscous_xy,sgs_xy\n";
         file<<std::setprecision(15);
     }
     flow.sampleLoad();
@@ -143,9 +98,10 @@ void run(const Run& r) {
         sums.fillBytes(0);
         for(int j=0;j<r.report/r.sample;j++) {
             flow.advance(r.sample);
-            planes<<<blocks(g.count),threads>>>(g,flow.velocity(),n,sums.data());
+            auto stress=flow.stressField();
+            channel_model::planes<<<blocks(g.count),threads>>>(g,flow.velocity(),stress,n,ut,nu,sums.data());
         }
-        normalize<<<blocks(bins),threads>>>(bins,sums.data());
+        channel_model::normalize<<<blocks(bins),threads>>>(bins,sums.data());
         gpu::check(cudaGetLastError(),"LES statistics");
         Load load;
         gpu::check(cudaMemcpy(&load,flow.sampleLoad(),sizeof(load),cudaMemcpyDeviceToHost),"channel load");
@@ -166,7 +122,7 @@ void run(const Run& r) {
             auto m=profile[i];
             int samples=r.report/r.sample;
             int sides=(i==bins-1 ? 1 : 2);
-            if(!std::isfinite(m.u+m.v+m.w+m.uu+m.vv+m.ww+m.uv) ||
+            if(!std::isfinite(m.u+m.v+m.w+m.uu+m.vv+m.ww+m.uv+m.viscous+m.sgs) ||
                std::abs(m.area/(sides*samples)-1)>1e-8)
                 throw std::runtime_error("invalid plane quadrature");
             double y=double(i)/(bins-1);
@@ -174,7 +130,8 @@ void run(const Run& r) {
                 <<','<<y<<','<<ret*y<<','<<m.u<<','<<m.v<<','<<m.w
                 <<','<<m.uu<<','<<m.vv<<','<<m.ww<<','<<m.uv<<','<<drag<<','<<bulk
                 <<','<<a.subgridLoss<<','<<a.fluxDivergence<<','<<a.wholeFluidVolume
-                <<','<<a.divergenceL1<<','<<a.speedL1<<','<<a.normalJumpL1<<','<<a.normalMeanL1<<'\n';
+                <<','<<a.divergenceL1<<','<<a.speedL1<<','<<a.normalJumpL1<<','<<a.normalMeanL1
+                <<','<<m.viscous<<','<<m.sgs<<'\n';
         }
         if(r.history) file.flush();
     }

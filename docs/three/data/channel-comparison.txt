@@ -15,3 +15,18 @@ channel64-profile.csv n=64 t_outer=4..8 windows=40 bulk_plus=15.3543 drag_ratio=
 channel64-normal.csv n=64 t_outer=4..6 windows=20 bulk_plus=15.4285 drag_ratio=1.04109 urms_peak=2.73231 u_rel=0.026445 urms_rel=0.0432508 vrms_rel=0.117902 wrms_rel=0.23147 -uv_rel=0.0761464
 channel64-normal.csv n=64 t_outer=6..8 windows=20 bulk_plus=15.3699 drag_ratio=1.01931 urms_peak=2.57274 u_rel=0.0343859 urms_rel=0.0605673 vrms_rel=0.111326 wrms_rel=0.165338 -uv_rel=0.112815
 channel64-normal.csv n=64 t_outer=4..8 windows=40 bulk_plus=15.3992 drag_ratio=1.0302 urms_peak=2.6627 u_rel=0.0302429 urms_rel=0.0456498 vrms_rel=0.10918 wrms_rel=0.197792 -uv_rel=0.0645753
+channel32-point-gradient.csv n=32 t_outer=4..6 windows=20 bulk_plus=15.5683 drag_ratio=1.00421 urms_peak=1.84427 u_rel=0.0465447 urms_rel=0.23238 vrms_rel=0.221904 wrms_rel=0.115863 -uv_rel=0.389874
+channel32-point-gradient.csv n=32 t_outer=6..8 windows=20 bulk_plus=15.5707 drag_ratio=1.00292 urms_peak=2.02449 u_rel=0.0459925 urms_rel=0.209403 vrms_rel=0.200321 wrms_rel=0.12139 -uv_rel=0.349894
+channel32-point-gradient.csv n=32 t_outer=4..8 windows=40 bulk_plus=15.5695 drag_ratio=1.00356 urms_peak=1.93699 u_rel=0.0460364 urms_rel=0.215949 vrms_rel=0.20867 wrms_rel=0.109668 -uv_rel=0.36679
+channel32-mean-gradient.csv n=32 t_outer=4..6 windows=20 bulk_plus=15.3974 drag_ratio=1.05551 urms_peak=1.99949 u_rel=0.0194654 urms_rel=0.242286 vrms_rel=0.161906 wrms_rel=0.121356 -uv_rel=0.331215
+channel32-mean-gradient.csv endpoint_mean_eps_D=0.0725571 endpoint_mean_eps_C=0.00548418
+channel32-mean-gradient.csv n=32 t_outer=6..8 windows=20 bulk_plus=15.3061 drag_ratio=1.04464 urms_peak=2.03226 u_rel=0.0241792 urms_rel=0.236595 vrms_rel=0.154516 wrms_rel=0.097338 -uv_rel=0.330974
+channel32-mean-gradient.csv endpoint_mean_eps_D=0.0736468 endpoint_mean_eps_C=0.00563392
+channel32-mean-gradient.csv n=32 t_outer=4..8 windows=40 bulk_plus=15.3517 drag_ratio=1.05008 urms_peak=2.01653 u_rel=0.0217409 urms_rel=0.239189 vrms_rel=0.157306 wrms_rel=0.107226 -uv_rel=0.328669
+channel32-mean-gradient.csv endpoint_mean_eps_D=0.073102 endpoint_mean_eps_C=0.00555905
+channel32-close.csv n=32 t_outer=4..6 windows=20 bulk_plus=15.4862 drag_ratio=1.04566 urms_peak=2.97645 u_rel=0.0532132 urms_rel=0.189977 vrms_rel=0.138682 wrms_rel=0.258691 -uv_rel=0.241191
+channel32-close.csv endpoint_mean_eps_D=0.0890598 endpoint_mean_eps_C=0.00699701
+channel32-close.csv n=32 t_outer=6..8 windows=20 bulk_plus=15.42 drag_ratio=1.02739 urms_peak=3.03534 u_rel=0.0538441 urms_rel=0.178822 vrms_rel=0.148695 wrms_rel=0.282734 -uv_rel=0.273141
+channel32-close.csv endpoint_mean_eps_D=0.0944264 endpoint_mean_eps_C=0.00739009
+channel32-close.csv n=32 t_outer=4..8 windows=40 bulk_plus=15.4531 drag_ratio=1.03652 urms_peak=3.009 u_rel=0.0534076 urms_rel=0.184173 vrms_rel=0.142794 wrms_rel=0.270449 -uv_rel=0.255459
+channel32-close.csv endpoint_mean_eps_D=0.0917431 endpoint_mean_eps_C=0.00719355

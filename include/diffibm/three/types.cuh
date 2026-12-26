@@ -43,6 +43,30 @@ template<class T> __device__ inline Point tangent(Vec<T> a) {
     return {tangent(a.x),tangent(a.y),tangent(a.z)};
 }
 
+template<class T> struct Symmetric {
+    T xx, yy, zz, xy, xz, yz;
+    __device__ Vec<T> column(int i) const {
+        if(i==0) return {xx,xy,xz};
+        if(i==1) return {xy,yy,yz};
+        return {xz,yz,zz};
+    }
+    __device__ T square() const {
+        return xx*xx+yy*yy+zz*zz+2*(xy*xy+xz*xz+yz*yz);
+    }
+    __device__ Symmetric scaled(T alpha) const {
+        return {xx*alpha,yy*alpha,zz*alpha,xy*alpha,xz*alpha,yz*alpha};
+    }
+};
+// Cauchy stress without pressure at one Q2 node. The effective eddy
+// viscosity already includes the fluid mask. gradDiv is a separate
+// numerical stabilization coefficient, not part of tau.
+template<class T> struct Stress {
+    Symmetric<T> tau;
+    T eddy;
+    T strain2;
+    T gradDiv;
+};
+
 // Unit periodic domain. One root has level 1, each split produces 8 leaves.
 struct GridOptions {
     int roots=8, level=3;

@@ -80,13 +80,19 @@ __global__ void residual(Grid g,const Vec<T>* u,const Vec<T>* flow,const Stress<
 }
 
 template<class T>
-void Momentum<T>::evaluate(Grid g,const Vec<T>* u,const Vec<T>* flow,const T* fluid,
-                           T viscosity,T cw,Vec<T>* rate) {
+const Stress<T>* Momentum<T>::evaluateStress(Grid g,const Vec<T>* u,const T* fluid,T viscosity,T cw) {
     stress_.resizeDiscard(nodes*g.count);
     lifts_.resizeDiscard(size_t(mortarSize)*g.mortarCount);
     mortarJumps(g,u,lifts_.data());
     stresses<<<blocks(nodes*g.count),threads>>>(g,u,lifts_.data(),fluid,viscosity,cw,stress_.data());
     gpu::check(cudaGetLastError(),"WALE strain and stress");
+    return stress_.data();
+}
+
+template<class T>
+void Momentum<T>::evaluate(Grid g,const Vec<T>* u,const Vec<T>* flow,const T* fluid,
+                           T viscosity,T cw,Vec<T>* rate) {
+    evaluateStress(g,u,fluid,viscosity,cw);
     mortarRates(g,u,flow,stress_.data(),viscosity,lifts_.data());
     residual<<<blocks(nodes*g.count),threads>>>(g,u,flow,stress_.data(),viscosity,lifts_.data(),rate);
     gpu::check(cudaGetLastError(),"octree momentum");

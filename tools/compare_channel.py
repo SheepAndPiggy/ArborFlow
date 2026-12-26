@@ -112,11 +112,29 @@ def compare(path, dns, start, end, output=None):
         div = sum(dt*.25*r["div_l1"]/r["speed_l1"] for dt,r in endpoints)/duration
         jump = sum(dt*r["normal_jump_l1"]/r["normal_mean_l1"] for dt,r in endpoints)/duration
         print(f"{path.name} endpoint_mean_eps_D={div:.6g} endpoint_mean_eps_C={jump:.6g}")
+    extra = [()] * len(sol)
+    names = []
+    if "viscous_xy" in data[0][2][0]:
+        duration = data[-1][1]-data[0][0]
+        names = ["viscous_xy", "sgs_xy", "total_xy", "developed_xy"]
+        extra = []
+        for i, row in enumerate(sol):
+            viscous, model = (sum((hi-lo)*rows[i][k] for lo,hi,rows in data)/duration
+                              for k in ("viscous_xy", "sgs_xy"))
+            extra.append((viscous, model, row[5]+viscous+model, 1.-row[0]))
+        # The spatial BDIM traction correction has support up to 2h.
+        # The residual also contains transient and DG numerical flux terms.
+        def relative(points):
+            numerator = integral([(x-y)**2 for _,_,x,y in points])
+            return math.sqrt(numerator/integral([y*y for _,_,_,y in points]))
+        print(f"{path.name} total_xy_rel={relative(extra):.6g} "
+              f"beyond_2h_rel={relative(extra[4:]):.6g} "
+              f"wall_viscous_xy={extra[0][0]:.6g} wall_sgs_xy={extra[0][1]:.6g}")
     if output:
         with output.open("w") as f:
             writer = csv.writer(f, lineterminator="\n")
-            writer.writerow(["y_delta", "y_plus", *FIELDS, *("dns_"+k for k in FIELDS)])
-            writer.writerows((s[0], s[0]*182.088, *s[1:], *r) for s, r in zip(sol, ref))
+            writer.writerow(["y_delta", "y_plus", *FIELDS, *("dns_"+k for k in FIELDS), *names])
+            writer.writerows((s[0], s[0]*182.088, *s[1:], *r, *q) for s, r, q in zip(sol, ref, extra))
 
 
 if __name__ == "__main__":

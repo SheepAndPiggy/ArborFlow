@@ -6,20 +6,6 @@ template<class T> struct Gradient {
     // column j = d u / d x_j
     Vec<T> col[3];
 };
-template<class T> struct Symmetric {
-    T xx, yy, zz, xy, xz, yz;
-    __device__ Vec<T> column(int i) const {
-        if(i==0) return {xx,xy,xz};
-        if(i==1) return {xy,yy,yz};
-        return {xz,yz,zz};
-    }
-    __device__ T square() const {
-        return xx*xx+yy*yy+zz*zz+2*(xy*xy+xz*xz+yz*yz);
-    }
-    __device__ Symmetric scaled(T alpha) const {
-        return {xx*alpha,yy*alpha,zz*alpha,xy*alpha,xz*alpha,yz*alpha};
-    }
-};
 template<class T> __device__ Symmetric<T> strain(const Gradient<T>& g) {
     auto a=g.col[0], b=g.col[1], c=g.col[2];
     return {a.x,b.y,c.z,(a.y+b.x)*0.5,(a.z+c.x)*0.5,(b.z+c.y)*0.5};
@@ -57,10 +43,4 @@ __device__ T normalPenalty(Vec<T> a,Vec<T> b) {
     return stabilization*safeSqrt(0.5*(dot(a,a)+dot(b,b))+1e-24);
 }
 
-template<class T> struct Stress {
-    Symmetric<T> tau;
-    T eddy;
-    T strain2;
-    T gradDiv;
-};
 } // namespace diffibm::three
