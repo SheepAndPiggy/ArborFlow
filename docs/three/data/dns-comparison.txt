@@ -7,3 +7,4 @@ tgv-stab-r24.csv n=16568 samples=101 E_rel=0.102728 E20_rel=-0.0773033 diss_rel=
 tgv-div-half-r24.csv n=16568 samples=101 E_rel=0.102722 E20_rel=-0.0772776 diss_rel=0.329602 peak_rel=-0.0533542 peak_t=8.4 DNS_peak_t=8.98 max_div=1.88004 max_flux_div=1.6082e-12
 tgv-div-half-r32.csv n=37248 samples=101 E_rel=0.0736056 E20_rel=-0.0913728 diss_rel=0.246982 peak_rel=-0.0574253 peak_t=8.6 DNS_peak_t=8.98 max_div=2.13725 max_flux_div=1.99215e-12
 tgv-div-half-r48.csv n=120840 samples=101 E_rel=0.0358376 E20_rel=0.0763873 diss_rel=0.158936 peak_rel=-0.0369453 peak_t=8.2 DNS_peak_t=8.98 max_div=2.13962 max_flux_div=3.28453e-12
+tgv-compact-r64.csv n=279840 samples=201 E_rel=0.0234141 E20_rel=0.087236 diss_rel=0.107229 peak_rel=-0.0492668 peak_t=8.4 DNS_peak_t=8.98 max_div=2.05206 max_flux_div=2.32366e-12

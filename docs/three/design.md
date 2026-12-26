@@ -139,3 +139,9 @@ GPU 根据参考顶点、枢轴和时间产生变形后的绝对顶点。位姿�
 最近点由 SurfaceData.hpp 中的 nearestSurfacePoint 查询，按 [Bærentzen 和 Aanæs 的角度加权伪法向](https://backend.orbit.dtu.dk/ws/files/3977815/B%C3%A6rentzen.pdf) 判别特征内外。当前面、边、顶点法向由 GPU 按变形几何计算。切线区分面、线段和顶点三类最近特征，特征切换和中轴处不作可微性承诺。三角物面须始终位于单位盒内并预留核半宽，与内置连续椭球支持穿越周期缝的条件不同。运动包络越界时抛出异常，不继续消费失效的帧。
 
 [有限展长翼测试输出](data/wing-vertex.csv)使用相邻仓库 examples/pitch3d.py 的 NACA0012 三角片，经 examples/wing.py 缩放为弦长 0.4、展长 0.32。初始均匀 x 速度 0.25，ν=6.25e-5，名义 Re=1600。周期盒中作转动、升沉和形变，非开放远场。此短算例只用于耦合检查。输入翼尾缘局部厚度小于平滑核宽，不据此评估翼型气动力。
+
+## 输出
+
+`--history FILE.csv` 输出报告时刻的数值，`--vtu FINAL.vtu` 单独输出最终帧。VTU 使用 [VTK XML UnstructuredGrid 的 appended raw 格式](https://docs.vtk.org/en/latest/vtk_file_formats/vtkxml_file_format.html)，小端、UInt64 块长度、无压缩。每个叶独立对应一个 VTK_TRIQUADRATIC_HEXAHEDRON（29），27 个独立点。邻居即使位置相同也不能焊接节点，否则 DG 跳跃会丢失。GPU 分块完成重排、Q1 压力求值、速度导数和 Q=−tr((∇W)²)/2 计算，主机分块接收并顺序写文件。涡量与 Q 用单元内部多项式导数，不含跳跃提升。在 mu0<0.5 的固体侧包含虚拟值，物理解读需遮罩。refinement_cut 表示加密三角片而非物面解析相交标志。只有 shear_valid=1 时 wall_foot 和 wall_shear 有意义。band_distance 是核带距离数据，带外可截断。p_modified 是末次压力冲量除以 Δt，未执行真实物理压力恢复。
+
+`pvpython tests/verify_vtu.py output/wing.vtu output/wing.csv` 用 VTK 自己的参数坐标校验全部单元节点与容积，按独立读取的质量积分复核报告。当前机器的系统 Python 模块 vtk 9.2.20220823 读取其官方写出的未压缩 appended raw VTU 也报 XML token 错误。ParaView 自带的 pvpython 可正确回读，结果见 [VTK 核对记录](data/vtu-audit.txt)。

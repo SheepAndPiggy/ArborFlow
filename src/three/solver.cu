@@ -6,6 +6,7 @@
 #include "probe.cuh"
 #include "transfer.cuh"
 #include "surface.cuh"
+#include "vtu.cuh"
 #include <climits>
 #include <cmath>
 #include <type_traits>
@@ -278,6 +279,18 @@ template<class T> Report Solver<T>::report() {
     Report out;
     gpu::check(cudaMemcpy(&out,observe(),sizeof(out),cudaMemcpyDeviceToHost),"3D report");
     return out;
+}
+template<class T> void Solver<T>::writeVtu(const char* path) {
+    if(!path || !*path) throw std::invalid_argument("missing VTU path");
+    auto& s=*impl_;
+    s.evaluate(velocity());
+    gpu::DeviceArray<WallSample<T>> samples;
+    if(boundary()) {
+        samples.resizeDiscard(s.size());
+        wallShear(samples.data());
+    }
+    writeSnapshot<T>(path,{grid(),velocity(),projected(),transportFlux(),s.projection.impulse(),
+        s.projection.derivative(),s.momentum.stress(),boundary(),samples.data(),s.cfg.dt});
 }
 template class Solver<double>;
 template class Solver<Dual>;

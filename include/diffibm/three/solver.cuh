@@ -80,6 +80,7 @@ public:
     void wallShear(WallSample<T>* deviceOutput) const;
     const Report* observe();
     Report report();
+    void writeVtu(const char* path);
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

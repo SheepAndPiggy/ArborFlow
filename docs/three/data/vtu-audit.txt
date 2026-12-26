@@ -1,0 +1,3 @@
+wing.vtu cells 30822 points 832194 levels 1 5 energy 0.031271754363019544 valid_wall_samples 248568
+vortex.vtu cells 16568 points 447336 levels 1 2 energy 0.07004455623494409 valid_wall_samples 0
+ellipsoid.vtu cells 2234 points 60318 levels 1 3 energy 0.0022855401359262867 valid_wall_samples 11022

@@ -46,6 +46,7 @@ struct Run {
     int steps=10,interval=0;
     const char* file=nullptr;
     const char* surface=nullptr;
+    const char* vtu=nullptr;
 };
 void write(std::ostream& os,Report a) {
     os<<std::setprecision(15)<<a.step<<','<<a.time<<','<<a.time*wave<<','<<a.leaves<<','<<a.mortars
@@ -108,6 +109,12 @@ template<class T> void run(const Run& r) {
                  <<" avg_step_ms="<<advance/a.step<<std::endl;
         check(a);
     }
+    if(r.vtu) {
+        auto t=Clock::now();
+        solver.writeVtu(r.vtu);
+        std::cout<<"vtu_ms="<<std::chrono::duration<double,std::milli>(Clock::now()-t).count()
+                 <<" bytes="<<std::filesystem::file_size(r.vtu)<<'\n';
+    }
 }
 }
 int main(int argc,char** argv) try {
@@ -118,7 +125,7 @@ int main(int argc,char** argv) try {
         std::string_view k=argv[i];
         if(k=="--help") {
             std::cout<<"diffibm_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K]\n"
-                       "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE]\n"
+                       "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE] [--vtu FINAL.vtu]\n"
                        "  [--radius R] [--speed U] [--spin W] [--heave H] [--stretch A] [--background U]\n"
                        "  [--surface WALL.stl|WALL.vtu] [--pivot X Y Z]\n"
                        "  [--seed none|radius|speed|spin|heave|stretch|nu|wale] [--no-wall-reconstruction]\n";
@@ -149,6 +156,7 @@ int main(int argc,char** argv) try {
         else if(k=="--heave") o.body.heave=number<double>(text);
         else if(k=="--stretch") o.body.stretch=number<double>(text);
         else if(k=="--background") o.background.x=number<double>(text);
+        else if(k=="--vtu") r.vtu=text;
         else if(k=="--history") r.file=text;
         else if(k=="--report-every") r.interval=number<int>(text);
         else if(k=="--seed") r.seed=text;
