@@ -1,5 +1,6 @@
 #pragma once
 #include "boundary.cuh"
+#include <functional>
 #include <memory>
 
 namespace mesh { struct Geometry; }
@@ -64,6 +65,17 @@ struct Load {
 
 template<class T> using InitialLauncher=void (*)(Grid,const Options&,Vec<T>*);
 
+// Optional stationary-wall traction correction, after BDIM and before
+// each pressure projection. oldProjected is available on the predictor
+// only. All pointers are on the device, and expire with this stage.
+template<class T> struct WallStage {
+    Grid grid;
+    const Boundary<T>* boundary;
+    const Vec<T> *oldProjected,*velocity,*trial;
+    Vec<T>* candidate;
+};
+template<class T> using WallLauncher=std::function<void(const Options&,WallStage<T>)>;
+
 // CUDA field views are borrowed until advance, reset, regrid or destruction.
 // The internal grid uses ArborMesh dynamic refinement. An external IBM
 // DeviceMesh3D is imported entirely on device. All launches use stream 0.
@@ -71,7 +83,8 @@ template<class T> class Solver {
 public:
     Solver(Options options,InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr);
     Solver(Options options,const mesh3d::DeviceMesh3D& mesh,
-           InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr);
+           InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr,
+           WallLauncher<T> traction={});
     // Closed, oriented reference in world coordinates. The motion is
     // relative to options.body.origin. The mesh must stay inside the box.
     Solver(Options options,const mesh::Geometry& wall,InitialLauncher<T> initial=nullptr);

@@ -1,0 +1,17 @@
+# Unfiltered local compensation
+Re_tau=182.088 nu=6.864812618e-05 drive=0.01 first_y_plus=11.3805 leaves=18432 mortars=1024 cache=1 wall_model=1 dt=0.0025
+step=200 t_outer=0.1 bulk_plus=15.7948384 centre=18.35367741 load_ratio=1.090740065 sgs=0.0001781114377 max=1.075431991 CFL=0.09991741234 flux_div=5.170886591e-13 failures=0 it=26.65336658 ms=48.6434295
+step=400 t_outer=0.2 bulk_plus=15.78549299 centre=18.45761714 load_ratio=1.093454106 sgs=0.0006371054637 max=1.603624935 CFL=0.1813817285 flux_div=5.082649481e-13 failures=0 it=29.31835206 ms=50.24250154
+step=600 t_outer=0.3 bulk_plus=15.78049931 centre=18.56124527 load_ratio=1.049936853 sgs=0.002825411423 max=2.775149872 CFL=0.2408310189 flux_div=1.252185604e-12 failures=0 it=31.10241465 ms=51.19426656
+step=800 t_outer=0.4 bulk_plus=-nan centre=-nan load_ratio=0 sgs=-nan max=0 CFL=0 flux_div=-nan failures=264 it=26.41723923 ms=48.07262336
+DiffIBM channel: invalid channel trajectory
+# Binomial 3x3 wall-parallel filter
+Re_tau=182.088 nu=6.864812618e-05 drive=0.01 first_y_plus=11.3805 leaves=18432 mortars=1024 cache=1 wall_model=1 dt=0.0025
+step=200 t_outer=0.1 bulk_plus=15.79486866 centre=18.35365822 load_ratio=1.090437468 sgs=0.000143020554 max=1.075386452 CFL=0.09987555492 flux_div=4.313155975e-13 failures=0 it=26.13216958 ms=32.31404448
+step=400 t_outer=0.2 bulk_plus=15.78456066 centre=18.45741976 load_ratio=1.103080048 sgs=0.0002842430965 max=1.510981162 CFL=0.1666238922 flux_div=5.467193998e-13 failures=0 it=28.44194757 ms=33.23050416
+step=600 t_outer=0.3 bulk_plus=15.77443192 centre=18.56120042 load_ratio=1.101287372 sgs=0.0008367977178 max=1.982090664 CFL=0.2235582294 flux_div=8.567450548e-13 failures=0 it=30.39633639 ms=34.0419182
+step=800 t_outer=0.4 bulk_plus=15.76690676 centre=18.65839895 load_ratio=1.075251652 sgs=0.001585343012 max=2.147493622 CFL=0.2364135268 flux_div=1.190295695e-12 failures=0 it=31.75890069 ms=34.69957619
+step=1000 t_outer=0.5 bulk_plus=15.76156877 centre=18.74312035 load_ratio=1.053379852 sgs=0.002300775595 max=3.176439349 CFL=0.3087619767 flux_div=9.475906102e-13 failures=0 it=32.61469265 ms=35.08971413
+step=1200 t_outer=0.6 bulk_plus=15.7570706 centre=18.81943473 load_ratio=1.044981687 sgs=0.002971830999 max=3.166669008 CFL=0.3251989495 flux_div=1.181032608e-12 failures=0 it=33.22948771 ms=35.34417244
+step=1400 t_outer=0.7 bulk_plus=-nan centre=-nan load_ratio=0 sgs=-nan max=7.628141594e+52 CFL=9.405068313e+51 flux_div=-nan failures=1 it=33.66154945 ms=35.90866599
+DiffIBM channel: invalid channel trajectory

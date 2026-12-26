@@ -1,6 +1,7 @@
 #include <diffibm/three/solver.cuh>
 #include "three/forest.cuh"
 #include "number.hpp"
+#include "channel_stress.cuh"
 #include <algorithm>
 #include <chrono>
 #include <fstream>
@@ -112,12 +113,14 @@ struct Run {
     int roots=8,level=3,layers=2,steps=40,sample=5,report=20;
     double dt=.001;
     const char* history=nullptr;
-    bool cache=true;
+    bool cache=true,wallModel=false;
 };
 void run(const Run& r) {
     if(r.roots<2 || r.roots>128 || r.level<2 || r.level>7 || r.layers<1 ||
        r.steps<=0 || r.sample<=0 || r.report<=0 || r.steps%r.report || r.report%r.sample)
         throw std::invalid_argument("require complete sampling and report windows, positive size and layers");
+    if(r.wallModel && !r.cache)
+        throw std::invalid_argument("the channel stress model requires stationary wall metadata");
     int n=r.roots<<(r.level-1);
     if(n<24 || n%4) throw std::invalid_argument("require finest resolution >=24 and divisible by 4");
     Options o;
@@ -131,7 +134,11 @@ void run(const Run& r) {
     surface::SurfaceData shape;
     shape.build(plates(),{},false);
     forest.update(shape.view());
-    Flow flow(o,forest.mesh(),initial,wall);
+    channel_model::PlaneStress<double> model;
+    WallLauncher<double> closure;
+    if(r.wallModel) closure=std::ref(model);
+    Flow flow(o,forest.mesh(),initial,wall,closure);
+    if(r.wallModel) model.setup(flow.grid(),n);
     auto g=flow.grid();
     if(!g.mortarCount) throw std::runtime_error("expected a locally refined mesh");
     int bins=n/2+1;
@@ -146,7 +153,7 @@ void run(const Run& r) {
     flow.sampleLoad();
     std::cout<<std::unitbuf<<std::setprecision(10)<<"Re_tau="<<ret<<" nu="<<nu<<" drive="<<drive
              <<" first_y_plus="<<ret/(2*n*half)<<" leaves="<<g.count<<" mortars="<<g.mortarCount
-             <<" cache="<<r.cache<<" dt="<<r.dt<<'\n';
+             <<" cache="<<r.cache<<" wall_model="<<r.wallModel<<" dt="<<r.dt<<'\n';
     using Clock=std::chrono::steady_clock;
     auto start=Clock::now();
     for(int window=0;window<r.steps/r.report;window++) {
@@ -194,9 +201,10 @@ int main(int argc,char** argv) try {
         std::string_view k=argv[i];
         if(k=="--help") {
             std::cout<<"diffibm_channel [--roots N --level L --layers K --dt DT --steps K]\n"
-                       "  [--sample-every S --report-every R --history FILE --no-cache]\n";
+                       "  [--sample-every S --report-every R --history FILE --no-cache] [--wall-model]\n";
             return 0;
         }
+        if(k=="--wall-model") { r.wallModel=true; continue; }
         if(k=="--no-cache") { r.cache=false; continue; }
         if(++i==argc) throw std::invalid_argument("missing argument");
         if(k=="--history") r.history=argv[i];

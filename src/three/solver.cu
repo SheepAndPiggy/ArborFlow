@@ -10,6 +10,7 @@
 #include <climits>
 #include <cmath>
 #include <type_traits>
+#include <utility>
 
 namespace diffibm::three {
 namespace {
@@ -65,6 +66,7 @@ template<class T> struct Solver<T>::Impl {
     Options cfg;
     InitialLauncher<T> initial;
     BoundaryLauncher<T> custom;
+    WallLauncher<T> traction;
     int resolution,scheduled=0,changes=0;
     double epsilon;
     std::unique_ptr<Forest> forest;
@@ -139,6 +141,13 @@ template<class T> struct Solver<T>::Impl {
     void constrain(gpu::DeviceArray<Vec<T>>& dst,Stage stage=Stage::Independent) {
         if(cfg.immersed) immerse(current.view(),band.data(),trial.data(),dst.data());
         else dst.swap(trial);
+        if(traction && stage!=Stage::Independent) {
+            bool predictor=stage==Stage::Predictor;
+            // At the predictor, u holds W^n and the previous U^n is in
+            // physical. At the corrector physical contains W_1.
+            traction(cfg,{current.view(),band.data(),predictor ? physical.data() : nullptr,
+                          predictor ? u.data() : physical.data(),trial.data(),dst.data()});
+        }
         projection.project(dst.data(),stage);
     }
     void reconstruct(const Vec<T>* projected) {
@@ -237,8 +246,12 @@ template<class T> struct Solver<T>::Impl {
 template<class T> Solver<T>::Solver(Options o,InitialLauncher<T> init,BoundaryLauncher<T> body)
     : impl_(std::make_unique<Impl>(o,init,body,nullptr)) {}
 template<class T> Solver<T>::Solver(Options o,const mesh3d::DeviceMesh3D& mesh,
-                                    InitialLauncher<T> init,BoundaryLauncher<T> body)
-    : impl_(std::make_unique<Impl>(o,init,body,&mesh)) {}
+                                    InitialLauncher<T> init,BoundaryLauncher<T> body,WallLauncher<T> traction)
+    : impl_(std::make_unique<Impl>(o,init,body,&mesh)) {
+    if(traction && !(o.stationaryBoundary && o.wallReconstruction))
+        throw std::invalid_argument("traction correction needs a stationary reconstructed wall");
+    impl_->traction=std::move(traction);
+}
 template<class T> Solver<T>::Solver(Options o,const mesh::Geometry& wall,InitialLauncher<T> init)
     : impl_(std::make_unique<Impl>(o,init,nullptr,nullptr,&wall)) {}
 template<class T> Solver<T>::~Solver()=default;
