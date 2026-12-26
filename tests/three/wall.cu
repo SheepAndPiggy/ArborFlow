@@ -67,7 +67,10 @@ int main() {
     for(auto e:errors.download()) closeTo(e,0,1e-11,"octree interpolation Q2 tangent");
     for(int k=0;k<count;k++) {
         const auto& b=wall[k];
+        require(b.mu0.v>=0 && b.mu0.v<=1 && b.mu1.v>=0,"nonnegative BDIM moments");
         if(std::abs(b.distance.v)>=h) continue;
+        closeTo(b.mu0.d,-0.5*(1+cos(pi*b.distance.v/h))/h,1e-11,"mask derivative");
+        closeTo(b.mu1.d,-b.distance.v*b.mu0.d,1e-11,"first moment derivative");
         near++;
         closeTo(b.distance.d,-1,1e-12,"sphere distance derivative");
         if(std::abs(b.distance.v)<1e-14) {

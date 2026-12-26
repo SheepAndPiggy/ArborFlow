@@ -185,7 +185,10 @@ bool Topology::same(Tree tree) {
     invalid_.fillBytes(0);
     changed<<<blocks(tree.count),threads>>>(tree,view(),invalid_.data());
     gpu::check(cudaGetLastError(),"compare octrees");
-    return !invalid_.download()[0];
+    if(invalid_.download()[0]) return false;
+    if(tree.flags) gpu::check(cudaMemcpyAsync(flags_.data(),tree.flags,tree.count,cudaMemcpyDeviceToDevice),
+                               "refresh CUT flags");
+    return true;
 }
 
 Forest::Forest(GridOptions options) : options_(options), divisions_(8) {

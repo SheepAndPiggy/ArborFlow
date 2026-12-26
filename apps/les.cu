@@ -1,0 +1,158 @@
+#include <diffibm/three/solver.cuh>
+#include <DeviceArray.hpp>
+#include <algorithm>
+#include <charconv>
+#include <chrono>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <numbers>
+#include <string_view>
+
+namespace {
+using namespace diffibm::three;
+using Clock=std::chrono::steady_clock;
+constexpr double wave=2*std::numbers::pi;
+
+template<class T> T number(std::string_view text) {
+    T v;
+    auto end=text.data()+text.size();
+    auto r=std::from_chars(text.data(),end,v);
+    if(r.ec!=std::errc{} || r.ptr!=end) throw std::invalid_argument("invalid number");
+    return v;
+}
+
+template<class T,bool tgv>
+__global__ void periodicField(Grid g,Vec<T>* u) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=27*g.count) return;
+    auto p=g.cells[k/27].node(k%27)*wave;
+    if constexpr(tgv) {
+        u[k]={sin(p.x)*cos(p.y)*cos(p.z),-cos(p.x)*sin(p.y)*cos(p.z),0.};
+    } else {
+        u[k]={.5*(sin(p.z)+cos(p.y)),.5*(sin(p.x)+cos(p.z)),.5*(sin(p.y)+cos(p.x))};
+    }
+}
+template<class T,bool tgv>
+void periodic(Grid g,const Options&,Vec<T>* u) {
+    periodicField<T,tgv><<<(27*g.count+127)/128,128>>>(g,u);
+}
+struct Run {
+    Options cfg;
+    std::string_view problem="body",seed="none";
+    int steps=10,interval=0;
+    const char* file=nullptr;
+};
+void write(std::ostream& os,Report a) {
+    os<<std::setprecision(15)<<a.step<<','<<a.time<<','<<a.time*wave<<','<<a.leaves<<','<<a.mortars
+      <<','<<a.changes<<','<<a.minH<<','<<a.maxH<<','<<a.volume<<','<<a.energy.v<<','<<a.energy.d
+      <<','<<a.weakDivergence<<','<<a.fluxDivergence<<','<<a.fluidDivergence
+      <<','<<a.molecularLoss<<','<<a.subgridLoss<<','<<a.momentumPower
+      <<','<<a.maxEddy<<','<<a.maxSpeed<<','<<a.courant<<','<<a.diffusive
+      <<','<<a.solidSlip<<','<<a.bandSlip<<','<<a.pressure.calls<<','<<a.pressure.iterations
+      <<','<<a.pressure.maximum<<','<<a.pressure.failures<<','<<a.finite<<'\n';
+}
+void check(Report a) {
+    if(!a.finite || a.pressure.failures || a.weakDivergence>1e-6 || a.fluxDivergence>1e-6)
+        throw std::runtime_error("invalid trajectory, check time step, pressure and wall resolution");
+}
+template<class T> void run(const Run& r) {
+    auto start=Clock::now();
+    InitialLauncher<T> initial=nullptr;
+    if(r.problem=="tgv") initial=periodic<T,true>;
+    if(r.problem=="abc") initial=periodic<T,false>;
+    Solver<T> solver(r.cfg,initial);
+    Report a=solver.report();
+    double setup=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+    std::ofstream f;
+    if(r.file) {
+        f.exceptions(std::ios::badbit|std::ios::failbit);
+        f.open(r.file);
+        f<<"step,t,t_star,leaves,mortars,changes,h_min,h_max,volume,energy,d_energy,weak_div,flux_div,fluid_div,"
+           "molecular,sgs,rhs_power,max_eddy,max_speed,cfl,diffusive,solid_slip,band_slip,"
+           "pcg_calls,pcg_iterations,pcg_max,pcg_failures,finite\n";
+        write(f,a);
+    }
+    check(a);
+    std::cout<<std::setprecision(10)<<"case="<<r.problem<<" seed="<<r.seed<<" E0="<<a.energy.v
+             <<" leaves0="<<a.leaves<<" setup_ms="<<setup<<'\n';
+    double advance=0;
+    while(a.step<r.steps) {
+        int batch=std::min(r.interval>0 ? r.interval : r.steps,r.steps-a.step);
+        auto time=Clock::now();
+        solver.advance(batch);
+        gpu::check(cudaDeviceSynchronize(),"LES advance");
+        advance+=std::chrono::duration<double,std::milli>(Clock::now()-time).count();
+        a=solver.report();
+        if(r.file) { write(f,a); f.flush(); }
+        std::cout<<"step="<<a.step<<" time="<<a.time<<" leaves="<<a.leaves<<" mortars="<<a.mortars
+                 <<" changes="<<a.changes<<" h="<<a.minH<<".."<<a.maxH
+                 <<" E="<<a.energy.v<<" dE="<<a.energy.d<<" volume="<<a.volume
+                 <<" weak="<<a.weakDivergence<<" flux_div="<<a.fluxDivergence
+                 <<" fluid_div="<<a.fluidDivergence<<" max_speed="<<a.maxSpeed
+                 <<" CFL="<<a.courant<<" diffusive="<<a.diffusive
+                 <<" sgs="<<a.subgridLoss<<" molecular="<<a.molecularLoss
+                 <<" max_eddy="<<a.maxEddy<<" solid_slip="<<a.solidSlip<<" band_slip="<<a.bandSlip
+                 <<" pcg_max="<<a.pressure.maximum<<" fails="<<a.pressure.failures
+                 <<" avg_step_ms="<<advance/a.step<<std::endl;
+        check(a);
+    }
+}
+}
+int main(int argc,char** argv) try {
+    Run r;
+    auto& o=r.cfg;
+    bool viscositySet=false,meshSet=false;
+    for(int i=1;i<argc;i++) {
+        std::string_view k=argv[i];
+        if(k=="--help") {
+            std::cout<<"diffibm_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K]\n"
+                       "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE]\n"
+                       "  [--radius R] [--speed U] [--spin W] [--heave H] [--stretch A] [--background U]\n"
+                       "  [--seed none|radius|speed|spin|heave|stretch|nu|wale] [--no-wall-reconstruction]\n";
+            return 0;
+        }
+        if(k=="--no-wall-reconstruction") { o.wallReconstruction=false; continue; }
+        if(++i==argc) throw std::invalid_argument("missing argument");
+        auto text=argv[i];
+        if(k=="--case") r.problem=text;
+        else if(k=="--steps") r.steps=number<int>(text);
+        else if(k=="--dt") o.dt=number<double>(text);
+        else if(k=="--roots") o.grid.roots=number<int>(text);
+        else if(k=="--level") o.grid.level=number<int>(text);
+        else if(k=="--layers") o.grid.layers=number<unsigned>(text);
+        else if(k=="--adapt-every") { o.adaptEvery=number<int>(text); meshSet=true; }
+        else if(k=="--nu") { o.viscosity=number<double>(text); viscositySet=true; }
+        else if(k=="--wale") o.wale=number<double>(text);
+        else if(k=="--radius") o.body.radius=number<double>(text);
+        else if(k=="--speed") o.body.speed=number<double>(text);
+        else if(k=="--spin") o.body.spin=number<double>(text);
+        else if(k=="--heave") o.body.heave=number<double>(text);
+        else if(k=="--stretch") o.body.stretch=number<double>(text);
+        else if(k=="--background") o.background.x=number<double>(text);
+        else if(k=="--history") r.file=text;
+        else if(k=="--report-every") r.interval=number<int>(text);
+        else if(k=="--seed") r.seed=text;
+        else throw std::invalid_argument("unknown argument, see --help");
+    }
+    if(r.interval<0 || r.steps<0) throw std::invalid_argument("invalid step count");
+    if(r.problem=="abc" || r.problem=="tgv") {
+        o.immersed=false;
+        if(!meshSet) o.adaptEvery=0;
+        if(r.problem=="tgv" && !viscositySet) o.viscosity=1/(wave*1600);
+    } else if(r.problem!="body") throw std::invalid_argument("unknown case");
+    if(r.seed=="nu") o.viscosity.d=1;
+    else if(r.seed=="wale") o.wale.d=1;
+    else if(r.seed=="speed") o.body.speed.d=1;
+    else if(r.seed=="radius") o.body.radius.d=1;
+    else if(r.seed=="spin") o.body.spin.d=1;
+    else if(r.seed=="heave") o.body.heave.d=1;
+    else if(r.seed=="stretch") o.body.stretch.d=1;
+    else if(r.seed!="none") throw std::invalid_argument("invalid seed");
+    if(r.seed=="none") run<double>(r);
+    else run<diffibm::Dual>(r);
+    return 0;
+} catch(const std::exception& e) {
+    std::cerr<<"DiffIBM LES: "<<e.what()<<'\n';
+    return 1;
+}

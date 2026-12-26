@@ -1,16 +1,9 @@
 #pragma once
 #include "schur.cuh"
 #include "bpx.cuh"
+#include <diffibm/three/solver.cuh>
 
 namespace diffibm::three {
-struct SolveStats {
-    int calls, iterations, maximum, failures;
-};
-struct PressureOptions {
-    double tolerance=1e-11;
-    int maxIterations=1500;
-    double multilevel=0.5;
-};
 class Projection {
 public:
     explicit Projection(PressureOptions options={});

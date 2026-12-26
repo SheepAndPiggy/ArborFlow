@@ -42,6 +42,22 @@ __device__ Boundary<T> moments(Boundary<T> b,T d,double eps,typename Vec<T>::Sca
     }
     if(value(d)<=-eps) return b;
     T x=d/eps;
+    // Near |x|=1 the two closed forms subtract O(y) terms to get
+    // O(y^3). Integrate the series of (1-cos(pi*s))/2 on [0,y]
+    // with weights 1 and 1-s so the moments stay nonnegative without clipping their tangents.
+    if(fabs(value(x))>0.95) {
+        T y=value(x)<0 ? 1+x : 1-x;
+        T z=pi*pi*y*y;
+        T term=0.25*z*y, m=0, m1=0;
+        for(int k=1;k<=5;k++) {
+            m=m+term/(2*k+1);
+            m1=m1+term*(1./(2*k+1)-y/(2*k+2));
+            term=term*(-z/((2*k+1)*(2*k+2)));
+        }
+        b.mu0=value(x)<0 ? m : 1-m;
+        b.mu1=eps*m1;
+        return b;
+    }
     T s,c;
     if constexpr(std::is_same_v<T,double>) sincos(pi*x,&s,&c);
     else { s=diffibm::sine(pi*x); c=diffibm::cosine(pi*x); }

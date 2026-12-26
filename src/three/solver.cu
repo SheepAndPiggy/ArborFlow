@@ -1,0 +1,253 @@
+#include <diffibm/three/solver.cuh>
+#include "forest.cuh"
+#include "ibm.cuh"
+#include "projection.cuh"
+#include "report.cuh"
+#include "transfer.cuh"
+#include <climits>
+#include <cmath>
+#include <type_traits>
+
+namespace diffibm::three {
+namespace {
+bool finite(Dual x) { return std::isfinite(x.v) && std::isfinite(x.d); }
+void validate(const Options& o,bool custom,bool external) {
+    if(o.grid.roots<2 || o.grid.roots>256 || o.grid.level<1 || o.grid.level>12 ||
+       o.adaptEvery<0 || !std::isfinite(o.dt) || o.dt<=0 ||
+       !finite(o.viscosity) || o.viscosity.v<0 || !finite(o.wale) || o.wale.v<0 ||
+       !std::isfinite(o.epsilonCells) || o.epsilonCells<=0)
+        throw std::invalid_argument("invalid octree, viscosity, LES or temporal parameters");
+    for(int a=0;a<3;a++)
+        if(!std::isfinite(o.background[a]) || !std::isfinite(o.body.origin[a]))
+            throw std::invalid_argument("non-finite initial velocity or origin");
+    auto b=o.body;
+    if(!finite(b.speed) || !finite(b.spin) || !finite(b.heave) || !finite(b.stretch) ||
+       !finite(b.radius) || !std::isfinite(b.frequency))
+        throw std::invalid_argument("non-finite body parameter");
+    if(custom && !o.immersed) throw std::invalid_argument("custom boundary requires immersed=true");
+    if(!external && (!(b.radius.v>0) || b.radius.v*std::exp(std::abs(b.stretch.v))>=0.5))
+        throw std::invalid_argument("refinement ellipsoid must fit in the periodic box");
+    if(o.immersed && !custom) {
+        double eps=o.epsilonCells/(o.grid.roots<<(o.grid.level-1));
+        double ratio=std::exp(std::abs(b.stretch.v));
+        if(!(eps<b.radius.v/(ratio*ratio*ratio) && b.radius.v*ratio+eps<0.5))
+            throw std::invalid_argument("BDIM thickness exceeds reach or overlaps a periodic image");
+    }
+}
+__global__ void tick(int* step) { ++*step; }
+template<class T>
+__global__ void uniform(int n,Point background,Vec<T>* u) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i<n) u[i]={background.x,background.y,background.z};
+}
+template<class T>
+__global__ void predict(int n,const Vec<T>* u,double dt,Vec<T>* trial) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i<n) trial[i]=u[i]+trial[i]*dt;
+}
+template<class T>
+__global__ void combine(int n,const Vec<T>* predictor,Vec<T>* u) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i<n) u[i]=(predictor[i]+u[i])*0.5;
+}
+template<class T> T select(Dual x) { return scalar<T>(x); }
+}
+
+template<class T> struct Solver<T>::Impl {
+    Options cfg;
+    InitialLauncher<T> initial;
+    BoundaryLauncher<T> custom;
+    int resolution,scheduled=0,changes=0;
+    double epsilon;
+    std::unique_ptr<Forest> forest;
+    Topology current,next;
+    gpu::DeviceArray<Sources> sources;
+    gpu::DeviceArray<int> step{1};
+    gpu::DeviceArray<Frame> frame{1};
+    gpu::DeviceArray<Vec<T>> u,trial,first,flux,physical;
+    gpu::DeviceArray<Boundary<T>> band;
+    gpu::DeviceArray<double> weight,dweight;
+    gpu::DeviceArray<T> fluid,support;
+    Projection projection;
+    Momentum<T> momentum;
+    Monitor<T> monitor;
+
+    Impl(Options o,InitialLauncher<T> init,BoundaryLauncher<T> boundary,
+         const mesh3d::DeviceMesh3D* external)
+        : cfg(o),initial(init),custom(boundary),projection(o.pressure) {
+        validate(cfg,custom,external);
+        resolution=o.grid.roots<<(o.grid.level-1);
+        epsilon=o.epsilonCells/resolution;
+        if(external) {
+            checkMesh(*external);
+            current.assign(*external);
+        } else forest=std::make_unique<Forest>(cfg.grid);
+        reset();
+    }
+    void checkMesh(const mesh3d::DeviceMesh3D& mesh) const {
+        if(mesh.view.tree.grid.rootCount[0]!=unsigned(cfg.grid.roots))
+            throw std::invalid_argument("external root count must match solver grid");
+    }
+    int size() const { return nodes*current.view().count; }
+    bool corrected() const { return cfg.immersed && cfg.wallReconstruction; }
+    const Vec<T>* velocity() const { return corrected() ? physical.data() : u.data(); }
+
+    void resize() {
+        int n=size();
+        u.resizeDiscard(n);
+        trial.resizeDiscard(n);
+        first.resizeDiscard(n);
+        flux.resizeDiscard(n);
+        if(corrected()) physical.resizeDiscard(n);
+        weight.resizeDiscard(n);
+        if constexpr(std::is_same_v<T,Dual>) dweight.resizeDiscard(n);
+        if(cfg.immersed) {
+            band.resizeDiscard(n);
+            support.resizeDiscard(n/nodes);
+            fluid.resizeDiscard(n);
+        }
+    }
+
+    void prepare(bool topology) {
+        if(!topology && !cfg.immersed) return;
+        auto g=current.view();
+        if(cfg.immersed) {
+            if(custom) custom(g,frame.data(),epsilon,step.data(),cfg.dt,band.data());
+            else measure(g,frame.data(),epsilon,band.data());
+            fluidSupport(g,epsilon,band.data(),support.data());
+        }
+        mobility(g,band.data(),fluid.data(),weight.data(),dweight.data());
+        projection.prepare(g,weight.data(),dweight.data(),topology);
+    }
+    void constrain(Vec<T>* dst) {
+        if(cfg.immersed) immerse(current.view(),band.data(),trial.data(),dst);
+        else gpu::check(cudaMemcpyAsync(dst,trial.data(),size()*sizeof(Vec<T>),cudaMemcpyDeviceToDevice),
+                        "unmasked stage");
+        projection.project(dst);
+    }
+    void reconstruct(const Vec<T>* projected) {
+        auto g=current.view();
+        reconstructFlux(g,projected,flux.data());
+        if(corrected()) recover(g,epsilon,resolution,band.data(),support.data(),projected,physical.data());
+    }
+    void reset() {
+        step.fillBytes(0);
+        scheduled=changes=0;
+        projection.clearStats();
+        setFrame(cfg.body,step.data(),cfg.dt,frame.data());
+        if(forest) {
+            forest->update(frame.data());
+            current.assign(forest->mesh());
+        }
+        resize();
+        if(initial) initial(current.view(),cfg,trial.data());
+        else uniform<<<blocks(size()),threads>>>(size(),cfg.background,trial.data());
+        gpu::check(cudaGetLastError(),"initial velocity");
+        prepare(true);
+        constrain(u.data());
+        reconstruct(u.data());
+    }
+    void transferTo(const mesh3d::DeviceMesh3D& mesh,bool includeTrial) {
+        next.assign(mesh);
+        auto from=current.view(), to=next.view();
+        sources.resizeDiscard(to.count);
+        mapSources(from,to,sources.data());
+        // The flux and stage buffers are dead at this point. Reuse their
+        // storage so old and new meshes never need two full workspaces.
+        flux.resizeDiscard(nodes*to.count);
+        transfer(from,to,sources.data(),u.data(),flux.data());
+        u.swap(flux);
+        if(includeTrial) {
+            first.resizeDiscard(nodes*to.count);
+            transfer(from,to,sources.data(),trial.data(),first.data());
+            trial.swap(first);
+        }
+        std::swap(current,next);
+        resize();
+        ++changes;
+    }
+    void regrid(const mesh3d::DeviceMesh3D& mesh) {
+        if(forest) throw std::logic_error("use an external mesh solver for manual regridding");
+        checkMesh(mesh);
+        if(current.same(mesh.view.tree)) return;
+        transferTo(mesh,false);
+        prepare(true);
+        projection.project(u.data());
+        reconstruct(u.data());
+    }
+    void evaluate(const Vec<T>* stencil) {
+        momentum.evaluate(current.view(),stencil,flux.data(),fluid.data(),
+                          select<T>(cfg.viscosity),select<T>(cfg.wale),trial.data());
+    }
+    void advance() {
+        // Evaluate R(U^n) on its own old grid. If the layout changes, move
+        // both U^n and U^n + dt R(U^n) before the first new-geometry BC.
+        evaluate(velocity());
+        predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,trial.data());
+        tick<<<1,1>>>(step.data());
+        ++scheduled;
+        setFrame(cfg.body,step.data(),cfg.dt,frame.data());
+        bool changed=false;
+        if(forest && cfg.adaptEvery && scheduled%cfg.adaptEvery==0) {
+            forest->update(frame.data());
+            if(!current.same(forest->leaves())) {
+                transferTo(forest->mesh(),true);
+                changed=true;
+            }
+        }
+        prepare(changed);
+        constrain(first.data());
+        reconstruct(first.data());
+        evaluate(corrected() ? physical.data() : first.data());
+        predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,trial.data());
+        constrain(u.data());
+        combine<<<blocks(size()),threads>>>(size(),first.data(),u.data());
+        reconstruct(u.data());
+        gpu::check(cudaGetLastError(),"3D projected Heun");
+    }
+};
+
+template<class T> Solver<T>::Solver(Options o,InitialLauncher<T> init,BoundaryLauncher<T> body)
+    : impl_(std::make_unique<Impl>(o,init,body,nullptr)) {}
+template<class T> Solver<T>::Solver(Options o,const mesh3d::DeviceMesh3D& mesh,
+                                    InitialLauncher<T> init,BoundaryLauncher<T> body)
+    : impl_(std::make_unique<Impl>(o,init,body,&mesh)) {}
+template<class T> Solver<T>::~Solver()=default;
+template<class T> void Solver<T>::advance(int steps) {
+    if(steps<0 || steps>INT_MAX-impl_->scheduled) throw std::invalid_argument("invalid step count");
+    for(int i=0;i<steps;i++) impl_->advance();
+}
+template<class T> void Solver<T>::reset() { impl_->reset(); }
+template<class T> void Solver<T>::regrid(const mesh3d::DeviceMesh3D& mesh) { impl_->regrid(mesh); }
+template<class T> Grid Solver<T>::grid() const { return impl_->current.view(); }
+template<class T> const Vec<T>* Solver<T>::projected() const { return impl_->u.data(); }
+template<class T> const Vec<T>* Solver<T>::velocity() const { return impl_->velocity(); }
+template<class T> const Vec<T>* Solver<T>::transportFlux() const { return impl_->flux.data(); }
+template<class T> const Boundary<T>* Solver<T>::boundary() const { return impl_->band.data(); }
+template<class T> const double* Solver<T>::pressureImpulse() const {
+    return reinterpret_cast<const double*>(impl_->projection.impulse());
+}
+template<class T> const double* Solver<T>::pressureTangent() const {
+    if constexpr(std::is_same_v<T,Dual>) return reinterpret_cast<const double*>(impl_->projection.derivative());
+    return nullptr;
+}
+template<class T> void Solver<T>::wallShear(WallSample<T>* out) const {
+    if(!boundary()) throw std::logic_error("shear requires an immersed wall");
+    shear(grid(),impl_->epsilon,impl_->resolution,boundary(),impl_->support.data(),
+          projected(),select<T>(impl_->cfg.viscosity),out);
+}
+template<class T> const Report* Solver<T>::observe() {
+    auto& s=*impl_;
+    s.evaluate(velocity());
+    return s.monitor.collect(grid(),projected(),velocity(),transportFlux(),s.trial.data(),
+        s.momentum.stress(),boundary(),s.cfg.dt,s.cfg.viscosity.v,s.step.data(),
+        s.changes,s.projection.stats());
+}
+template<class T> Report Solver<T>::report() {
+    Report out;
+    gpu::check(cudaMemcpy(&out,observe(),sizeof(out),cudaMemcpyDeviceToHost),"3D report");
+    return out;
+}
+template class Solver<double>;
+template class Solver<Dual>;
+} // namespace diffibm::three

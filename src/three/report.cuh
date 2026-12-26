@@ -1,0 +1,21 @@
+#pragma once
+#include "momentum.cuh"
+#include <diffibm/three/solver.cuh>
+
+namespace diffibm::three {
+struct Sums {
+    double volume,energy,derivative,momentum[6];
+    double weak,flux,div,area,molecular,subgrid,power;
+    double minH,maxH,maxEddy,maxSpeed,courant,diffusive;
+    double solid,solidArea,slip,band,invalid;
+};
+template<class T> class Monitor {
+public:
+    const Report* collect(Grid g,const Vec<T>* u,const Vec<T>* w,const Vec<T>* massFlux,
+                          const Vec<T>* rate,const Stress<T>* stress,const Boundary<T>* band,
+                          double dt,double viscosity,const int* step,int changes,const SolveStats* status);
+private:
+    gpu::DeviceArray<Sums> intermediate_;
+    gpu::DeviceArray<Report> result_{1};
+};
+} // namespace diffibm::three

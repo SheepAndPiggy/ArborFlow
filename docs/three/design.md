@@ -75,3 +75,24 @@ GPU 计算按三个轴伸缩的周期椭球最近点。双数传播旋转、伸�
 三维近壁支撑采用相邻八个最细级虚拟中心定位 Morton 叶，在查询点上求值相应 Q2 多项式，不建立致密背景数组。每轴的两个系数为 1−S 和 S，S(r)=r²(3−2r)。每个叶根据 27 个节点离开核带的程度计算光滑支撑因子，任一节点落到核带内时该叶不参与流体采样。将有效插值系数重新归一化，避免因缺少某一个支撑就放弃整个截点。支撑和小于 1e-8 时回退至原速度，剪切标为无效。过薄间隙、跨越有效性门槛和变化的拓扑不保证导数连续。使用归一化局部多项式的思路参照 [Shepard 插值的逼近阶](https://www.inf.usi.ch/hormann/papers/DellAccio.2016.OTA.pdf)，这里实际采用三维紧支撑和 DG 多项式。
 
 取 h 为最细层叶边长，三个流体侧探针位于 ε+2h、ε+3h、ε+4h。相对切向速度除以相应距离，前两点用于动量修正，三点恢复投影后剪切。剪切为向量 ν(I−nnᵀ)[∂ₙ(U−V)+(∇V+∇Vᵀ)n]。固体一侧的辅助速度场在可达范围内延拓，绝不直接写入压力投影。测试中的球面二次场和半径导数有独立解析值。
+
+## 推进与基准
+
+以 U 表示平滑投影场，W 表示近壁修正速度，M 为 RT1 输运通量。每步先在当前布局上算 F=Uⁿ+Δt R(Wⁿ,Mⁿ)。更新目标姿态及局部八叉树。布局改变时将 Uⁿ 和 F 分别投影到新布局。然后按新姿态对 F 作 BDIM 和压力投影，得到 U₁。从 U₁ 恢复 W₁ 和 M₁，按新姿态对 Uⁿ+Δt R(W₁,M₁) 作同样处理得到 U₂，最后 Uⁿ⁺¹=(U₁+U₂)/2。自定义外部网格模式在步间由调用方提供帧，重映射后另投影一次。场指针会被后续推进、复位或拓扑变化覆盖。
+
+核带边缘发生过一次真实故障。192 个节点在 d/ε≈−1 处的封闭式消去误差使零阶矩为 −3.47e-17。端点 |d/ε|>0.95 时，取 y=1−|d/ε|，将 (1−cos(πs))/2 乘以 1 或 1−s 之后在 [0,y] 上逐项积分，保留 5 个非零项。按核对称性得到 μ₀、μ₁，未截断导数。展开式见 [NIST DLMF 4.19](https://dlmf.nist.gov/4.19)。测试对所有节点检查非负性，并与解析 dμ₀、dμ₁/d d 比对。
+
+### Taylor–Green 涡
+
+对照 [Xcompact3d/Incompact3d 的 Re1600 文件](https://github.com/xcompact3d/Incompact3d/blob/abb010e615cff520f949a210278945346995966c/examples/TGV-Taylor-Green-vortex/TGV_Re1600.dat) 中的 512³ DNS 时间统计，原始数据论文为 Dairay、Lamballais、Laizet、Vassilicos，[Numerical dissipation vs. subgrid-scale modelling for large eddy simulation](https://doi.org/10.1016/j.jcp.2017.02.035)。该文件 SHA-256 为 b7dcbb5c963db0cc809eea6f101c8a324e1ecf095675c2eee99f4c9dd620f881。参考计算利用对称性，当前解使用完整三维周期单位立方体和非均匀八叉树，不假设对称面。
+
+取 X=2πx，U₀=1，L=1/(2π)，ν=1/(2π·1600)，t*=2πt。初值为 (sin X cos Y cos Z, −cos X sin Y cos Z, 0)。三维仅初值精确。初始体积平均动能 1/8。历史记录的 rhs_power 为 ∫W·R dV，在无物体、W=U 时压力对弱无散场不做功，所以 −rhs_power/(2π) 给出半离散能量耗散率。molecular 和 sgs 为各自体积耗散，还需加上面通量和稳定化损失。与真实时间差分的耗散分开检查。
+
+复现 0≤t*≤20 的固定局部加密序列时，把 N 换成根数。无物体时保留初始球面细化区域，仅作为非共形布局，不施加实体力。
+
+```bash
+build-dev/diffibm_les --case tgv --roots N --level 2 --dt 0.0015915494309189533 --steps 2000 --report-every 20 --history run.csv
+python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat run.csv
+```
+
+比较脚本按等时间间隔样点的欧几里得范数计算相对误差，参考曲线线性插值。数值峰值取报表采样时刻，参考峰值取原数据时刻。最初的三档解见 data/tgv-first-r*.csv。

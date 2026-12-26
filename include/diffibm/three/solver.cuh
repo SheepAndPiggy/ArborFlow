@@ -1,0 +1,75 @@
+#pragma once
+#include "boundary.cuh"
+#include <memory>
+
+namespace mesh3d { struct DeviceMesh3D; }
+
+namespace diffibm::three {
+struct PressureOptions {
+    double tolerance=1e-11;
+    int maxIterations=1500;
+    double multilevel=0.5;
+};
+struct SolveStats {
+    int calls, iterations, maximum, failures;
+};
+
+struct Options {
+    GridOptions grid;
+    Body body;
+    PressureOptions pressure;
+    double dt=0.0005;
+    Dual viscosity=0.001;
+    Dual wale=0.5;
+    Point background{};
+    double epsilonCells=1;
+    // 0 freezes the initial octree. For externally supplied frames call
+    // regrid() explicitly. The physical wall is still measured every step.
+    int adaptEvery=1;
+    bool immersed=true, wallReconstruction=true;
+};
+
+struct Report {
+    int step, leaves, mortars, changes;
+    SolveStats pressure;
+    double time, volume, minH, maxH;
+    Dual energy;
+    Tangent momentum;
+    double weakDivergence, fluxDivergence, fluidDivergence;
+    double molecularLoss, subgridLoss, momentumPower;
+    double maxEddy, maxSpeed, courant, diffusive;
+    double solidSlip, bandSlip, finite;
+};
+
+template<class T> using InitialLauncher=void (*)(Grid,const Options&,Vec<T>*);
+
+// CUDA field views are borrowed until advance, reset, regrid or destruction.
+// The internal grid uses ArborMesh dynamic refinement. An external IBM
+// DeviceMesh3D is imported entirely on device. All launches use stream 0.
+template<class T> class Solver {
+public:
+    Solver(Options options,InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr);
+    Solver(Options options,const mesh3d::DeviceMesh3D& mesh,
+           InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr);
+    ~Solver();
+    void advance(int steps);
+    void reset();
+    void regrid(const mesh3d::DeviceMesh3D& mesh);
+    Grid grid() const;
+    const Vec<T>* projected() const;
+    const Vec<T>* velocity() const;
+    const Vec<T>* transportFlux() const;
+    const Boundary<T>* boundary() const;
+    // Last projection's impulse coefficients, cell-major normalized Q1.
+    const double* pressureImpulse() const;
+    const double* pressureTangent() const;
+    void wallShear(WallSample<T>* deviceOutput) const;
+    const Report* observe();
+    Report report();
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+using Flow=Solver<double>;
+using DifferentiableFlow=Solver<Dual>;
+} // namespace diffibm::three
