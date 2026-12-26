@@ -29,6 +29,9 @@ struct Options {
     // regrid() explicitly. The physical wall is still measured every step.
     int adaptEvery=1;
     bool immersed=true, wallReconstruction=true;
+    // Explicit promise for an external, time-independent wall callback.
+    // Coincident traces must give identical geometry and wall kinematics.
+    bool stationaryBoundary=false;
 };
 
 // Each fixed world probe has five scalar channels. Invalid locations or

@@ -4,7 +4,7 @@
 #include <VtuReader.hpp>
 #include <filesystem>
 #include <algorithm>
-#include <charconv>
+#include "number.hpp"
 #include <chrono>
 #include <fstream>
 #include <iomanip>
@@ -17,13 +17,7 @@ using Clock=std::chrono::steady_clock;
 using benchmark_case::wave;
 using benchmark_case::periodic;
 
-template<class T> T number(std::string_view text) {
-    T v;
-    auto end=text.data()+text.size();
-    auto r=std::from_chars(text.data(),end,v);
-    if(r.ec!=std::errc{} || r.ptr!=end) throw std::invalid_argument("invalid number");
-    return v;
-}
+using cli::number;
 
 struct Run {
     Options cfg;

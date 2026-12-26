@@ -1,0 +1,117 @@
+"""Compare DiffIBM channel windows with Lee-Moser 2015 at Re_tau=182.088.
+
+Download both files from the UT Austin turbulence database.
+https://turbulence.oden.utexas.edu/channel2015/content/Data_2015_0180.html
+"""
+import argparse
+import csv
+import hashlib
+import math
+from bisect import bisect_left
+from itertools import groupby
+from pathlib import Path
+
+HASHES = {
+    "mean": "a020248f04de754fa85ec6e22a94e0e57cfcb920fede39147dcb8aee420f2a65",
+    "vel_fluc": "b27326b6e8638f741287f32f366b6f583c4ecb887578a36f3e27be36e9efacdf",
+}
+FIELDS = ("u", "urms", "vrms", "wrms", "-uv")
+
+
+def reference(directory):
+    def read(name):
+        path = directory / f"LM_Channel_0180_{name}_prof.dat"
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != HASHES[name]:
+            raise ValueError(f"Unexpected Lee-Moser reference file {path}")
+        return [list(map(float, line.split())) for line in raw.decode().splitlines()
+                if line.strip() and not line.startswith("%")]
+
+    data = []
+    for m, v in zip(read("mean"), read("vel_fluc"), strict=True):
+        if m[0] != v[0]:
+            raise ValueError("DNS planes disagree")
+        data.append((m[0], m[2], *(math.sqrt(x) for x in v[2:5]), -v[5]))
+    # Authors omit the centreline. Use symmetry for the shear stress
+    # and the nearest available sample for the even variables.
+    data.append((1., *data[-1][1:5], 0.))
+    return data
+
+
+def interpolate(dns, y):
+    k = max(1, min(len(dns)-1, bisect_left([a[0] for a in dns], y)))
+    a, b = dns[k-1], dns[k]
+    w = min(1., max(0., (y-a[0])/(b[0]-a[0])))
+    return [(1-w)*lo + w*hi for lo, hi in zip(a[1:], b[1:])]
+
+
+def windows(path, start, end):
+    result = []
+    last = 0.
+    with path.open() as f:
+        for _, group in groupby(csv.DictReader(f), key=lambda r: r["step"]):
+            rows = [{k: float(v) for k, v in row.items()} for row in group]
+            first = rows[0]
+            n = int(first["n"])
+            t = first["t_outer"]
+            if (t <= last or not all(math.isfinite(x) for row in rows for x in row.values())
+                    or first["flux_div"] > 1e-6 or first["sgs"] <= 0
+                    or len(rows) != n//2+1 or first["samples"] < 1
+                    or any(abs(r["y_delta"]-2*i/n) > 1e-10 or r["t_outer"] != t
+                           for i, r in enumerate(rows))):
+                raise ValueError(f"Invalid channel data at step {first['step']}")
+            if last >= start-1e-10 and t <= end+1e-10:
+                result.append((last, t, rows))
+            last = t
+    if not result:
+        raise ValueError("Need at least one complete window in the requested interval")
+    return result
+
+
+def profile(data):
+    total = sum(hi-lo for lo, hi, _ in data)
+    out = []
+    for i, base in enumerate(data[0][2]):
+        def avg(key):
+            return sum((hi-lo)*rows[i][key] for lo, hi, rows in data)/total
+        values = [avg(k) for k in "uvw"]
+        rms = [math.sqrt(max(0, avg(k+k)-v*v)) for k, v in zip("uvw", values)]
+        out.append((base["y_delta"], values[0], *rms, values[0]*values[1]-avg("uv")))
+    return out
+
+
+def integral(values):
+    return (sum(values)-.5*(values[0]+values[-1]))/(len(values)-1)
+
+
+def compare(path, dns, start, end, output=None):
+    data = windows(path, start, end)
+    sol = profile(data)
+    ref = [interpolate(dns, p[0]) for p in sol]
+    err = []
+    for j, label in enumerate(FIELDS):
+        diff = [(s[j+1]-r[j])**2 for s, r in zip(sol, ref)]
+        norm = integral([r[j]**2 for r in ref])
+        err.append(f"{label}_rel={math.sqrt(integral(diff)/norm):.6g}")
+    drag = sum((hi-lo)*rows[0]["load_ratio"] for lo, hi, rows in data)/(data[-1][1]-data[0][0])
+    bulk = integral([p[1] for p in sol])
+    fluct = max(s[2] for s in sol)
+    print(f"{path.name} n={data[0][2][0]['n']:.0f} t_outer={data[0][0]:g}..{data[-1][1]:g} "
+          f"windows={len(data)} bulk_plus={bulk:.6g} drag_ratio={drag:.6g} urms_peak={fluct:.6g} "
+          + " ".join(err))
+    if output:
+        with output.open("w") as f:
+            writer = csv.writer(f, lineterminator="\n")
+            writer.writerow(["y_delta", "y_plus", *FIELDS, *("dns_"+k for k in FIELDS)])
+            writer.writerows((s[0], s[0]*182.088, *s[1:], *r) for s, r in zip(sol, ref))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dns", type=Path, help="directory with the two official profile files")
+    parser.add_argument("history", type=Path)
+    parser.add_argument("--start", type=float, default=0, help="discard before this t*u_tau/delta")
+    parser.add_argument("--end", type=float, default=math.inf)
+    parser.add_argument("--profile", type=Path)
+    args = parser.parse_args()
+    compare(args.history, reference(args.dns), args.start, args.end, args.profile)

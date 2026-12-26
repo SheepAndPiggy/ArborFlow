@@ -94,6 +94,7 @@ void forceStudy(int roots,int level,int steps,double offset=0) {
     o.body.heave=0;
     double shift=offset/(roots<<(level-1));
     o.body.origin.y=.5+shift;
+    o.stationaryBoundary=true;
     o.dt=.00025;
     o.viscosity=.002;
     o.drive.x=32*o.viscosity.v;

@@ -86,11 +86,13 @@ template<class T> struct Solver<T>::Impl {
          const mesh3d::DeviceMesh3D* external,const mesh::Geometry* triangles=nullptr)
         : cfg(o),initial(init),custom(boundary),projection(o.pressure) {
         validate(cfg,custom || triangles,external || triangles);
+        if(cfg.stationaryBoundary && (!custom || !external))
+            throw std::invalid_argument("stationaryBoundary requires an external mesh and wall callback");
         resolution=o.grid.roots<<(o.grid.level-1);
         epsilon=o.epsilonCells/resolution;
         if(external) {
             checkMesh(*external);
-            current.assign(*external,cfg.immersed && !custom);
+            current.assign(*external,cfg.immersed && (!custom || cfg.stationaryBoundary));
         } else if(triangles) {
             if(!(cfg.body.radius.v>0) || cfg.body.radius.d!=0)
                 throw std::invalid_argument("a reference surface uses its own size, use a stretch or motion seed");
@@ -123,7 +125,7 @@ template<class T> struct Solver<T>::Impl {
     }
 
     void prepare(bool topology) {
-        if(!topology && !cfg.immersed) return;
+        if(!topology && (!cfg.immersed || cfg.stationaryBoundary)) return;
         auto g=current.view();
         if(cfg.immersed) {
             if(surface) surface->measure(g,frame.data(),epsilon,band.data());
@@ -167,7 +169,7 @@ template<class T> struct Solver<T>::Impl {
         reconstruct(u.data());
     }
     void transferTo(const mesh3d::DeviceMesh3D& mesh,bool includeTrial) {
-        next.assign(mesh,cfg.immersed && !custom);
+        next.assign(mesh,cfg.immersed && (!custom || cfg.stationaryBoundary));
         auto from=current.view(), to=next.view();
         sources.resizeDiscard(to.count);
         mapSources(from,to,sources.data());
@@ -208,7 +210,7 @@ template<class T> struct Solver<T>::Impl {
         predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,cfg.drive,trial.data());
         tick<<<1,1>>>(step.data(),control.data(),spinOffset,cfg.dt);
         ++scheduled;
-        setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
+        if(!cfg.stationaryBoundary) setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
         bool changed=false;
         bool adapt=cfg.adaptEvery && scheduled%cfg.adaptEvery==0;
         if(surface) surface->pose(frame.data(),adapt);
@@ -242,6 +244,8 @@ template<class T> Solver<T>::Solver(Options o,const mesh::Geometry& wall,Initial
 template<class T> Solver<T>::~Solver()=default;
 template<class T> void Solver<T>::advance(int steps,const T* spinOffset) {
     if(steps<0 || steps>INT_MAX-impl_->scheduled) throw std::invalid_argument("invalid step count");
+    if(spinOffset && impl_->cfg.stationaryBoundary)
+        throw std::invalid_argument("cannot actuate a stationary wall");
     for(int i=0;i<steps;i++) impl_->advance(spinOffset);
 }
 template<class T> void Solver<T>::reset() { impl_->reset(); }
