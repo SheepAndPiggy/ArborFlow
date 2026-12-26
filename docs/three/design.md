@@ -118,3 +118,12 @@ build-dev/test_3d_nearwall channel 8 4 125
 build-dev/test_3d_nearwall annulus 6 4 40
 build-dev/test_3d_nearwall annulus 8 4 40
 ```
+
+## 压力加速第二轮
+
+参考 [Algebraic Multigrid Using a Stencil–CSR Hybrid Format on GPUs](https://doi.org/10.1137/22M1480938) 的混合存储思想以及 [NVIDIA 全局内存访问说明](https://developer.nvidia.com/blog/unlock-gpu-performance-global-memory-access-in-cuda/)，按一个 warp 一个叶识别完全相等的系数。没有近似截断、舍入系数或降低精度。等层两侧节点系数都相同的面，切向归一化模态正交。其对面耦合每行只有两个非零值，法向模式的 2×2 块为 h w 乘以
+
+    [ −3      2√3 s ]
+    [ −2√3 s    3   ]
+
+其中 s=±1 为本侧法向符号。若全部面都满足条件且本单元内 27 个系数也完全相同，局部对角块第 i 项等于 hw(18+12 popcount(i))。不满足的项仍采用完整矩阵，悬挂界面的密集块只存一次。GPU 生成紧凑索引，读回一个 32 位块数分配空间。报告 matrix_bytes 为本次实际使用的块及描述表字节，不包含工作区、缓存容量和驱动。用独立 Gᵀ M w G 验证全变系数、全常数、部分常数三种路径。

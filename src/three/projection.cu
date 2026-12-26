@@ -107,7 +107,8 @@ __device__ Norms preconditioned(Matrix a, Workspace b, Multilevel m,double stren
     Norms t{};
     for(int c=first;c<a.grid.count;c+=stride) {
         double r=b.r[c].v[i], h=a.grid.cells[c].h;
-        b.ap[c].v[i]=precondition(a.inverse[c],r,i);
+        const auto& st=a.layout[c];
+        b.ap[c].v[i]=st.first<0 ? r/simpleDiagonal(st,i) : precondition(a.data[st.first+1],r,i);
         t.weak+=r*r/(h*h*h);
     }
     if(strength>0) bpx(a,b,m,strength,grid);

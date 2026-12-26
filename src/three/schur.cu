@@ -2,6 +2,32 @@
 
 namespace diffibm::three {
 namespace {
+// One warp classifies a cell. Equality here is exact, including all
+// neighbor samples on the face. Never threshold away a small physical jump.
+__global__ void classify(Grid grid,const double* w,Stencil* stencil,int* total) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x, c=k/32, i=k%32;
+    if(c>=grid.count) return;
+    bool constant=__all_sync(0xffffffff,i>=27 || w[27*c+i]==w[27*c]);
+    unsigned bits=0;
+    for(int f=0;f<6;f++) {
+        int axis=f/2,l=2*(f%2);
+        auto& face=grid.face(c,f);
+        double a=w[27*c+node(axis,l,0,0)];
+        bool same=face.piece<0;
+        if(i<9 && same) {
+            int j=face.neighbor[0];
+            same=a==w[27*c+node(axis,l,i%3,i/3)] && a==w[27*j+node(axis,2-l,i%3,i/3)];
+        }
+        same=__all_sync(0xffffffff,same);
+        constant=constant && same;
+        if(!same && face.piece!=4) bits|=1u<<f;
+        if(i==0) stencil[c].scale[f]=same ? a*grid.cells[c].h : 0.;
+    }
+    if(!i) {
+        stencil[c].dense=bits;
+        stencil[c].first=constant ? -1 : atomicAdd(total,2+__popc(bits));
+    }
+}
 // Product of two tangential test functions integrated on a GLL plane.
 // q>=0 evaluates the corresponding *coarse* basis on that child.
 __device__ double test(int m,int axis,int i,int j,int q) {
@@ -26,10 +52,12 @@ __device__ double gram(const double* w,int c,int axis,int l,int m,int n,
 // Each row of hG for one velocity component has two coefficients on the
 // local pressure modes and two on the neighbor's. Accumulate their weighted
 // outer products, including exterior lifts. This is exactly B w G.
-__global__ void assemble(Matrix a,const double* w,Block* diagonal,Block* coupling) {
+__global__ void assemble(Matrix a,const double* w,Block* data) {
     int id=blockIdx.x*blockDim.x+threadIdx.x;
     int c=id/64, i=id%8, j=id/8%8;
     if(c>=a.grid.count) return;
+    auto& stencil=a.layout[c];
+    if(stencil.first<0) return;
     double h=a.grid.cells[c].h;
     double d=0;
     for(int axis=0;axis<3;axis++) {
@@ -57,21 +85,22 @@ __global__ void assemble(Matrix a,const double* w,Block* diagonal,Block* couplin
                     d+=h/12*small*(u ? -6*rt3 : -6*s)*(v ? -6*rt3 : -6*s);
                 }
             }
-            coupling[6*c+f].col[j][i]=off;
+            if(stencil.dense&(1u<<f)) data[stencil.offset(f)].col[j][i]=off;
         }
     }
-    diagonal[c].col[j][i]=d;
+    data[stencil.first].col[j][i]=d;
 }
 
 // Invert an SPD 8-by-8 block with one group of 8 threads. Each lane owns
 // one row. The positive leading minors make pivoting unnecessary.
-__global__ void invert(int n,const Block* a,Block* inverse) {
+__global__ void invert(int n,const Stencil* st,Block* data) {
     int k=blockIdx.x*blockDim.x+threadIdx.x, c=k/8, i=k%8;
-    if(c>=n) return;
+    if(c>=n || st[c].first<0) return;
+    int pos=st[c].first;
     unsigned mask=0xffu<<(threadIdx.x%32/8*8);
     double row[8], inv[8];
     for(int j=0;j<8;j++) {
-        row[j]=a[c].col[j][i];
+        row[j]=data[pos].col[j][i];
         inv[j]=i==j ? 1 : 0;
     }
     for(int l=0;l<8;l++) {
@@ -84,24 +113,31 @@ __global__ void invert(int n,const Block* a,Block* inverse) {
             inv[j]=i==l ? inv[j]/pivot : inv[j]-factor*q;
         }
     }
-    for(int j=0;j<8;j++) inverse[c].col[j][i]=inv[j];
+    for(int j=0;j<8;j++) data[pos+1].col[j][i]=inv[j];
 }
 
 __global__ void product(Matrix a, const Pressure* x, Pressure* y,bool precondition) {
     int k=blockIdx.x*blockDim.x+threadIdx.x, c=k/8, i=k%8;
-    if(c<a.grid.count)
-        y[c].v[i]=precondition ? row(a.inverse[c],i,x[c]) : applyRow(a,x,c,i);
+    if(c>=a.grid.count) return;
+    const auto& st=a.layout[c];
+    if(precondition)
+        y[c].v[i]=st.first<0 ? x[c].v[i]/simpleDiagonal(st,i) : row(a.data[st.first+1],i,x[c]);
+    else y[c].v[i]=applyRow(a,x,c,i);
 }
 }
 
 void Schur::prepare(Grid grid,const double* mobility) {
     grid_=grid;
     int n=grid.count;
-    diagonal_.resizeDiscard(n);
-    coupling_.resizeDiscard(6*n);
-    inverse_.resizeDiscard(n);
-    assemble<<<blocks(64*n),threads>>>(view(),mobility,diagonal_.data(),coupling_.data());
-    invert<<<blocks(8*n),threads>>>(n,diagonal_.data(),inverse_.data());
+    layout_.resizeDiscard(n);
+    size_.fillBytes(0);
+    classify<<<blocks(32*n),threads>>>(grid,mobility,layout_.data(),size_.data());
+    gpu::check(cudaGetLastError(),"classify pressure blocks");
+    int stored=size_.download()[0];
+    data_.resizeDiscard(stored);
+    if(!stored) return;
+    assemble<<<blocks(64*n),threads>>>(view(),mobility,data_.data());
+    invert<<<blocks(8*n),threads>>>(n,layout_.data(),data_.data());
     gpu::check(cudaGetLastError(),"assemble pressure blocks");
 }
 void Schur::multiply(const Pressure* x,Pressure* y) const {

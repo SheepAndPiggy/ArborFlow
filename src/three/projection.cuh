@@ -13,6 +13,7 @@ public:
     const Pressure* impulse() const { return q_.data(); }
     const Pressure* derivative() const { return dq_.data(); }
     const SolveStats* stats() const { return stats_.data(); }
+    size_t matrixBytes() const { return matrix_.matrixBytes(); }
     void clearStats() { stats_.fillBytes(0); }
 private:
     PressureOptions options_;

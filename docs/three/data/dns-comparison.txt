@@ -1,0 +1,9 @@
+tgv-first-r8.csv n=1072 samples=101 E_rel=0.303457 E20_rel=-0.369705 diss_rel=0.762983 peak_rel=-0.0131291 peak_t=4.6 DNS_peak_t=8.98 max_div=3.20454 max_flux_div=9.80633e-13
+tgv-first-r16.csv n=5384 samples=101 E_rel=0.196898 E20_rel=-0.103308 diss_rel=0.588516 peak_rel=0.0029191 peak_t=5.8 DNS_peak_t=8.98 max_div=4.55103 max_flux_div=1.73446e-12
+tgv-first-r24.csv n=16568 samples=101 E_rel=0.137352 E20_rel=-0.0844845 diss_rel=0.426352 peak_rel=-0.085782 peak_t=5.4 DNS_peak_t=8.98 max_div=4.94743 max_flux_div=2.64491e-12
+tgv-stab-r8.csv n=1072 samples=101 E_rel=0.25424 E20_rel=-0.196225 diss_rel=0.671462 peak_rel=-0.0618247 peak_t=5.2 DNS_peak_t=8.98 max_div=1.37146 max_flux_div=9.90069e-13
+tgv-stab-r16.csv n=5384 samples=101 E_rel=0.151345 E20_rel=0.0213086 diss_rel=0.481896 peak_rel=-0.0794954 peak_t=6.2 DNS_peak_t=8.98 max_div=1.80339 max_flux_div=2.36064e-12
+tgv-stab-r24.csv n=16568 samples=101 E_rel=0.102728 E20_rel=-0.0773033 diss_rel=0.329616 peak_rel=-0.0534697 peak_t=8.4 DNS_peak_t=8.98 max_div=1.87985 max_flux_div=3.21857e-12
+tgv-div-half-r24.csv n=16568 samples=101 E_rel=0.102722 E20_rel=-0.0772776 diss_rel=0.329602 peak_rel=-0.0533542 peak_t=8.4 DNS_peak_t=8.98 max_div=1.88004 max_flux_div=1.6082e-12
+tgv-div-half-r32.csv n=37248 samples=101 E_rel=0.0736056 E20_rel=-0.0913728 diss_rel=0.246982 peak_rel=-0.0574253 peak_t=8.6 DNS_peak_t=8.98 max_div=2.13725 max_flux_div=1.99215e-12
+tgv-div-half-r48.csv n=120840 samples=101 E_rel=0.0358376 E20_rel=0.0763873 diss_rel=0.158936 peak_rel=-0.0369453 peak_t=8.2 DNS_peak_t=8.98 max_div=2.13962 max_flux_div=3.28453e-12

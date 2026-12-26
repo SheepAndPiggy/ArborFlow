@@ -109,20 +109,37 @@ int main() {
     matrix.prepare(g,dw.data());
     matrix.multiply(dp.data(),b.data());
     auto assembled=b.download();
-    auto diag=std::vector<Block>(n);
-    gpu::check(cudaMemcpy(diag.data(),matrix.view().diagonal,n*sizeof(Block),cudaMemcpyDeviceToHost),"audit blocks");
+    auto layout=std::vector<Stencil>(n);
+    gpu::check(cudaMemcpy(layout.data(),matrix.view().layout,n*sizeof(Stencil),cudaMemcpyDeviceToHost),"audit blocks");
+    auto diag=std::vector<Block>(8*n);
+    gpu::check(cudaMemcpy(diag.data(),matrix.view().data,matrix.matrixBytes()-n*sizeof(Stencil),cudaMemcpyDeviceToHost),"audit blocks");
     matrix.precondition(dp.data(),b.data());
     auto z=b.download();
     double worst=0, invError=0;
     for(int c=0;c<n;c++) for(int i=0;i<8;i++) {
         double d=0;
-        for(int j=0;j<8;j++) d+=diag[c].col[j][i]*z[c].v[j];
+        for(int j=0;j<8;j++) d+=diag.at(layout[c].first).col[j][i]*z[c].v[j];
         closeTo(d,p[c].v[i],1e-10,"pressure block inverse");
         invError=std::max(invError,std::abs(d-p[c].v[i]));
         closeTo(ap[c].v[i],assembled[c].v[i],1e-11,"assembled Schur action");
         worst=std::max(worst,std::abs(ap[c].v[i]-assembled[c].v[i]));
     }
     std::cout<<"Schur_max="<<worst<<" inverse_max="<<invError<<'\n';
+    for(int pass=0;pass<2;pass++) {
+        for(int k=0;k<27*n;k++) w[k]=pass && k/27<100 ? w[k]*0.5 : 1.;
+        dw.upload(w);
+        matrix.prepare(g,dw.data());
+        matrix.multiply(dp.data(),b.data());
+        auto compact=b.download();
+        applyMixed(g,dp.data(),dw.data(),grad.data(),b.data());
+        auto reference=b.download();
+        double maxErr=0;
+        for(int c=0;c<n;c++) for(int j=0;j<8;j++) {
+            closeTo(compact[c].v[j],reference[c].v[j],1e-11,"compact pressure");
+            maxErr=std::max(maxErr,std::abs(compact[c].v[j]-reference[c].v[j]));
+        }
+        std::cout<<"compact="<<pass<<" max="<<maxErr<<" bytes="<<matrix.matrixBytes()<<'\n';
+    }
     for(auto& m:p) m={{1}};
     dp.upload(p);
     applyMixed(g,dp.data(),dw.data(),grad.data(),b.data());
