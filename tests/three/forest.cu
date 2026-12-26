@@ -1,5 +1,6 @@
 #include "three/forest.cuh"
 #include "three/transfer.cuh"
+#include "three/mixed.cuh"
 #include "check.hpp"
 #include <algorithm>
 #include <array>
@@ -72,10 +73,38 @@ std::array<double,6> integral(const Layout& m, const std::vector<Tangent>& field
     }
     return sum;
 }
+double modal(const three::Cell& c,int i,int slot) {
+    // Product of three affine functions, exact under arbitrary level jumps.
+    double v=(slot-3.5)/4;
+    for(int a=0;a<3;a++)
+        v*=(i&(1<<a)) ? (a+1)*c.h/(2*rt3) : 1+(a+1)*(c.lo[a]+.5*c.h);
+    return v;
+}
+void checkPressure(Grid old,Grid next,const Layout& a,const Layout& b,const Sources* map) {
+    gpu::DeviceArray<Pressure> src,dst(8*next.count);
+    std::vector<Pressure> original(8*old.count);
+    for(int j=0;j<8;j++) for(int c=0;c<old.count;c++)
+        for(int i=0;i<8;i++) original[j*old.count+c].v[i]=modal(a.cells[c],i,j);
+    src.upload(original);
+    double worst=0;
+    for(int latest=0;latest<4;latest++) {
+        dst.fillBytes(0);
+        transferHistory(old,next,map,src.data()+latest*old.count,dst.data());
+        auto projected=dst.download();
+        for(int j=0;j<8;j++) for(int c=0;c<next.count;c++) for(int i=0;i<8;i++) {
+            double target=j%4==0 ? modal(b.cells[c],i,j+latest) : 0.;
+            double v=projected[j*next.count+c].v[i];
+            closeTo(v,target,1e-11,"modal Q1 transfer");
+            worst=std::max(worst,std::abs(v-target));
+        }
+    }
+    std::cout<<"pressure remap max="<<worst<<'\n';
+}
 void checkTransfer(Grid old, Grid next) {
     Layout a(old), b(next);
     gpu::DeviceArray<Sources> map(next.count);
     mapSources(old,next,map.data());
+    checkPressure(old,next,a,b,map.data());
     int split=0,merged=0,kept=0,depth=0;
     auto ranges=map.download();
     for(int i=0;i<next.count;i++) {

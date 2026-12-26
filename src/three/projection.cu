@@ -1,4 +1,5 @@
 #include "projection.cuh"
+#include "transfer.cuh"
 #include <cooperative_groups.h>
 #include <cmath>
 #include <algorithm>
@@ -246,8 +247,22 @@ Projection::Projection(PressureOptions options) : options_(options) {
     sums_.resizeDiscard(3*capacity_);
     clearStats();
 }
-void Projection::prepare(Grid grid,const double* w,const double* dw,bool newGrid) {
-    if(newGrid || q_.size()!=size_t(grid.count)) previous_=head_=0;
+void Projection::prepare(Grid grid,const double* w,const double* dw,bool newGrid,const Sources* map) {
+    if(previous_ && map) {
+        // Keep just the latest stage pair. Higher temporal differences
+        // straddling an AMR event can amplify spatial projection error.
+        auto old=matrix_.view().grid;
+        for(int pass=0;pass<(dw ? 2 : 1);pass++) {
+            auto& h=history_[pass];
+            resizedHistory_.resizeDiscard(8*grid.count);
+            const auto* latest=h.data()+((head_+3)%4)*old.count;
+            transferHistory(old,grid,map,latest,resizedHistory_.data());
+            h.swap(resizedHistory_);
+        }
+        previous_=head_=1;
+    } else if(newGrid || q_.size()!=size_t(grid.count)) {
+        previous_=head_=0;
+    }
     if(options_.multilevel>0) {
         if(newGrid || q_.size()!=size_t(grid.count)) hierarchy_.build(grid);
         hierarchy_.weights(grid,w);

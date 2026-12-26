@@ -1,4 +1,5 @@
 #include "transfer.cuh"
+#include "mixed.cuh"
 #include <OctreeNeighbors.cuh>
 #include <stdexcept>
 
@@ -66,6 +67,43 @@ __global__ void change(Grid old, Grid next, const Sources* map, const Vec<T>* sr
     }
     dst[k]=result;
 }
+
+// In each direction the Q1 child coefficients are [1 b; 0 r] times
+// the parent coefficients. Restriction is the transpose times |J|.
+__global__ void remap(Grid old,Grid next,const Sources* map,
+                      const Pressure* src,Pressure* dst) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x,c=k/8,i=k%8;
+    if(c>=next.count) return;
+    int slot=4*blockIdx.y;
+    src+=slot*old.count;
+    dst+=slot*next.count;
+    auto region=map[c];
+    if(old.levels[region.begin]==next.levels[c]) {
+        dst[c].v[i]=src[region.begin].v[i];
+        return;
+    }
+    double result=0;
+    unsigned mask=0xffu<<(threadIdx.x%32/8*8);
+    for(int j=region.begin;j<region.end;j++) {
+        bool split=next.levels[c]>old.levels[j];
+        Cell child=split ? next.cells[c] : old.cells[j];
+        Cell parent=split ? old.cells[j] : next.cells[c];
+        double r=child.h/parent.h,x=src[j].v[i];
+        for(int a=0;a<3;a++) {
+            double b=rt3*((2*(child.lo[a]-parent.lo[a])+child.h)/parent.h-1);
+            double y=__shfl_xor_sync(mask,x,1<<a,8);
+            if(split) x=(i&(1<<a)) ? r*x : x+b*y;
+            else if(i&(1<<a)) x=r*x+b*y;
+        }
+        result+=split ? x : r*r*r*x;
+    }
+    dst[c].v[i]=result;
+}
+}
+void transferHistory(Grid old,Grid next,const Sources* map,const Pressure* src,Pressure* dst) {
+    if(src==dst) throw std::invalid_argument("invalid projection history");
+    remap<<<dim3(blocks(8*next.count),2),threads>>>(old,next,map,src,dst);
+    gpu::check(cudaGetLastError(),"pressure history transfer");
 }
 void mapSources(Grid old, Grid next, Sources* map) {
     if(!old.count || !next.count || old.unitLevel!=next.unitLevel || old.roots!=next.roots)

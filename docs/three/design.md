@@ -199,3 +199,7 @@ python3 tools/profile_sqlite.py build/body-profile.sqlite
 ### 多层预条件器的张量积
 
 八个相邻线程表示同一叶的八个模态或顶点。顶点函数展开的矩阵可以写成 H D，H 是三次二点 Hadamard 变换的张量积，D 的对角元为 (−1/√3)ᵏ/8，k 是模态编号的置位数。于是限制使用 H D，转置使用 D H。父元延拓在每一方向取原顶点值或二点平均，转置保留外侧端点并加两个内侧迹之和的一半。实现参考 [NVIDIA 的 warp 交换原语](https://developer.nvidia.com/blog/using-cuda-warp-level-primitives/) 和 [DG 张量积分解](https://arxiv.org/abs/1907.08492)。每组八个活跃线程以独立掩码交换，未使用隐式锁步假设。投影测试保留直接基函数作独立核对。
+
+### 动网格间的压力初猜
+
+参考 [deal.II 的多场转移](https://dealii.org/developer/doxygen/deal.II/classSolutionTransfer.html) 和 ExaDG 的解转移实现，自动适配时利用已有的 Morton 覆盖区间将最近一对压力历史传到新布局。新叶位于父叶内时，局部坐标 ξ_p = r ξ_c + b/√3，r 为边长比，一维模态变换是上三角矩阵 [[1,b],[0,r]]。反向采用其转置乘子区间比例，沿三个方向相乘并累加全部旧子叶。只转上一帧预测压力及两级之差，后续在新网格上再积累时间历史。外部手动更换布局、重置时清空历史。每次仍须通过真实右端残差检查，切线模式独立处理。

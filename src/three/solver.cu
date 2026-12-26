@@ -126,7 +126,7 @@ template<class T> struct Solver<T>::Impl {
         }
     }
 
-    void prepare(bool topology) {
+    void prepare(bool topology,const Sources* map=nullptr) {
         if(!topology && (!cfg.immersed || cfg.stationaryBoundary)) return;
         auto g=current.view();
         if(cfg.immersed) {
@@ -136,7 +136,7 @@ template<class T> struct Solver<T>::Impl {
             fluidSupport(g,epsilon,band.data(),support.data());
         }
         mobility(g,band.data(),fluid.data(),weight.data(),dweight.data());
-        projection.prepare(g,weight.data(),dweight.data(),topology);
+        projection.prepare(g,weight.data(),dweight.data(),topology,map);
     }
     void constrain(gpu::DeviceArray<Vec<T>>& dst,Stage stage=Stage::Independent) {
         if(cfg.immersed) immerse(current.view(),band.data(),trial.data(),dst.data());
@@ -231,7 +231,7 @@ template<class T> struct Solver<T>::Impl {
                 changed=true;
             }
         }
-        prepare(changed);
+        prepare(changed,changed ? sources.data() : nullptr);
         constrain(first,Stage::Predictor);
         reconstruct(first.data());
         evaluate(corrected() ? physical.data() : first.data());
