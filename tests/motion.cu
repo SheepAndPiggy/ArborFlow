@@ -59,7 +59,7 @@ int main() {
     Config c;
     c.n=24; c.dt=0.0025; c.tolerance=1e-13;
     Config uniform=c;
-    uniform.background=0.5;
+    uniform.background.x=0.5;
     uniform.motion.speed=0.5;
     uniform.motion.heave=uniform.motion.spin=uniform.motion.stretch=0;
     uniform.motion.x0=0.995;
@@ -76,4 +76,11 @@ int main() {
     auto large=simulate(c,200);
     require(large.d.energy.v>0 && large.d.energy.v<1 && std::isfinite(large.d.energy.d)
             && large.d.solidSlip<1e-3,"large displacement instability");
+    c.motion.stretch={0.15-1e-5,0};
+    double em=simulate(c,200).d.energy.v;
+    c.motion.stretch={0.15+1e-5,0};
+    double ep=simulate(c,200).d.energy.v;
+    double rel=std::abs((ep-em)/(2e-5*large.d.energy.d)-1);
+    std::cout<<"large displacement stretch energy_rel="<<rel<<'\n';
+    require(rel<1e-4,"long trajectory derivative");
 }

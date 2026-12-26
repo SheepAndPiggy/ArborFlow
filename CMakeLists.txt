@@ -26,7 +26,7 @@ target_link_libraries(diffibm_run PRIVATE diffibm)
 
 include(CTest)
 if(BUILD_TESTING)
-    foreach(name geometry operators convergence motion)
+    foreach(name geometry operators convergence motion channel)
         add_executable(test_${name} tests/${name}.cu)
         target_include_directories(test_${name} PRIVATE src)
         target_link_libraries(test_${name} PRIVATE diffibm)

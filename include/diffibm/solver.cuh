@@ -1,5 +1,5 @@
 #pragma once
-#include "types.cuh"
+#include "boundary.cuh"
 #include <memory>
 
 namespace diffibm {
@@ -11,7 +11,7 @@ struct Config {
     Motion motion{};
     double epsilonCells=1;
     Initial initial=Initial::Uniform;
-    double background=0;
+    Vector background{};
     int maxIterations=0; // 0 selects max(320, 10*n)
     double tolerance=1e-12;
 };
@@ -31,7 +31,7 @@ struct Node {
 // download data. Check diagnostics() at an output boundary before using fields.
 class Solver {
 public:
-    explicit Solver(Config config);
+    explicit Solver(Config config, BoundaryLauncher custom=nullptr);
     ~Solver();
     void advance(int steps);
     Diagnostics diagnostics() const;

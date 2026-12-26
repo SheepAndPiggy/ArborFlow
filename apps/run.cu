@@ -47,7 +47,7 @@ int main(int argc, char** argv) try {
         else if(key=="--steps") steps=number<int>(argv[i]);
         else if(key=="--dt") c.dt=number<double>(argv[i]);
         else if(key=="--nu") c.viscosity=number<double>(argv[i]);
-        else if(key=="--background") c.background=number<double>(argv[i]);
+        else if(key=="--background") c.background.x=number<double>(argv[i]);
         else if(key=="--radius") c.motion.radius=number<double>(argv[i]);
         else if(key=="--speed") c.motion.speed=number<double>(argv[i]);
         else if(key=="--heave") c.motion.heave=number<double>(argv[i]);

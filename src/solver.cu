@@ -7,13 +7,14 @@
 namespace diffibm {
 namespace {
 bool valid(Dual a) { return std::isfinite(a.v) && std::isfinite(a.d); }
-void validate(const Config& cfg) {
+void validate(const Config& cfg, bool custom) {
     auto m=cfg.motion;
     if(cfg.n<3 || cfg.n>15000 || !valid(cfg.viscosity) || cfg.viscosity.v<0 ||
-       !std::isfinite(cfg.background) || !std::isfinite(cfg.dt) || cfg.dt<=0 ||
+       !std::isfinite(cfg.background.x) || !std::isfinite(cfg.background.y) || !std::isfinite(cfg.dt) || cfg.dt<=0 ||
        !(cfg.tolerance>0 && cfg.tolerance<1) || cfg.maxIterations<0 ||
        !std::isfinite(cfg.epsilonCells) || cfg.epsilonCells<=0)
         throw std::invalid_argument("invalid grid, flow, time or projection settings");
+    if(custom) return;
     if(!valid(m.radius) || !valid(m.heave) || !valid(m.speed) || !valid(m.spin) ||
        !valid(m.stretch) || !std::isfinite(m.x0) || !std::isfinite(m.y0) ||
        !std::isfinite(m.frequency) || m.radius.v<0 || (m.radius.v==0 && m.radius.d!=0))
@@ -32,8 +33,8 @@ __global__ void initialField(Config config, const Cell* cells, Velocity* u) {
     auto c=cells[k/9];
     double x=2*pi*(c.x+0.5*c.h*(k%3)), y=2*pi*(c.y+0.5*c.h*(k/3%3));
     if(config.initial==Initial::TaylorGreen) u[k]={sin(x)*cos(y),-cos(x)*sin(y)};
-    else if(config.initial==Initial::Shear) u[k]={sin(y),0};
-    else u[k]={config.background,0};
+    else if(config.initial==Initial::Shear) u[k]={config.background.x+sin(y),config.background.y};
+    else u[k]={config.background.x,config.background.y};
 }
 __global__ void tick(int* step) { ++*step; }
 __global__ void average(int count, const Velocity* a, const Velocity* b, Velocity* u) {
@@ -114,14 +115,16 @@ struct Solver::Impl {
     Config cfg;
     int count;
     bool tangent;
+    BoundaryLauncher geometry;
     gpu::DeviceArray<Cell> grid;
     gpu::DeviceArray<int> step;
     gpu::DeviceArray<Boundary> band;
     gpu::DeviceArray<Velocity> u, freeFlow, predictor, corrector;
     Projection projection;
     int scheduled=0;
-    explicit Impl(Config config)
-        : cfg(config), count(cfg.n*cfg.n), tangent(seeded(cfg)), grid(makeGrid(cfg.n)),
+    Impl(Config config, BoundaryLauncher custom)
+        : cfg(config), count(cfg.n*cfg.n), tangent(custom || seeded(cfg)),
+          geometry(custom ? custom : measure), grid(makeGrid(cfg.n)),
           step(1), band(count*9), u(count*9), freeFlow(count*9), predictor(count*9),
           corrector(count*9), projection(count) {
         step.fillBytes(0);
@@ -130,7 +133,7 @@ struct Solver::Impl {
         constrain(u.data());
     }
     void prepare() {
-        measure(grid.data(),count,cfg.motion,cfg.epsilonCells,step.data(),cfg.dt,band.data());
+        geometry(grid.data(),count,cfg.motion,cfg.epsilonCells,step.data(),cfg.dt,band.data());
         projection.prepare(grid.data(),band.data());
     }
     void constrain(Velocity* dst) {
@@ -139,7 +142,7 @@ struct Solver::Impl {
     }
     void advance() {
         tick<<<1,1>>>(step.data());
-        if(cfg.motion.radius.v>0) prepare();
+        if(geometry!=measure || cfg.motion.radius.v>0) prepare();
         predict(grid.data(),count,u.data(),u.data(),cfg.viscosity,cfg.dt,freeFlow.data());
         constrain(predictor.data());
         predict(grid.data(),count,u.data(),predictor.data(),cfg.viscosity,cfg.dt,freeFlow.data());
@@ -149,10 +152,10 @@ struct Solver::Impl {
     }
 };
 
-Solver::Solver(Config config) {
-    validate(config);
+Solver::Solver(Config config, BoundaryLauncher custom) {
+    validate(config,custom!=nullptr);
     if(!config.maxIterations) config.maxIterations=std::max(320,10*config.n);
-    impl_=std::make_unique<Impl>(config);
+    impl_=std::make_unique<Impl>(config,custom);
 }
 Solver::~Solver()=default;
 void Solver::advance(int steps) {

@@ -1,4 +1,5 @@
 #include "mesh.cuh"
+#include <diffibm/boundary.cuh>
 
 namespace diffibm {
 namespace {
@@ -59,13 +60,7 @@ __device__ Boundary sample(double x, double y, Motion m, double time, double eps
     b.wallNormalDerivative={rate*(c*n.x+s*n.y)-m.spin*b.normal.y,
                             rate*(s*n.x-c*n.y)+m.spin*b.normal.x};
     Dual d=(p.x-z.x)*n.x+(p.y-z.y)*n.y;
-    if(d.v<=-eps) { b.distance=-eps; return b; }
-    if(d.v>=eps) { b.distance=eps; b.mu0=1; return b; }
-    b.distance=d;
-    Dual q=d/eps, sn=sine(pi*q), cs=cosine(pi*q);
-    b.mu0=0.5*(1+q+sn/pi);
-    b.mu1=eps*(0.25*(1-q*q)-(q*sn+(1+cs)/pi)/(2*pi));
-    return b;
+    return moments(b,d,eps);
 }
 __global__ void geometry(const Cell* cells, int size, Motion motion, double epsilonCells,
                          const int* step, double dt, Boundary* boundary) {
