@@ -40,7 +40,7 @@ if(BUILD_TESTING)
     add_test(NAME refined_run COMMAND diffibm_run --n 48 --steps 12 --dt 0.0005)
 endif()
 
-add_library(diffibm3 STATIC src/three/forest.cu src/three/transfer.cu src/three/mixed.cu src/three/schur.cu src/three/projection.cu src/three/bpx.cu
+add_library(diffibm3 STATIC src/three/forest.cu src/three/transfer.cu src/three/mixed.cu src/three/pressure_field.cu src/three/schur.cu src/three/projection.cu src/three/bpx.cu
     src/three/mortar.cu src/three/momentum.cu src/three/ibm.cu src/three/wall.cu src/three/solver.cu src/three/report.cu src/three/load.cu src/three/surface.cu src/three/probe.cu src/three/vtu.cu)
 target_include_directories(diffibm3 PUBLIC include PRIVATE src "${ARBOR}/src/3D")
 target_link_libraries(diffibm3 PUBLIC arbormesh)
@@ -64,7 +64,7 @@ if(BUILD_TESTING)
     add_executable(bench_3d_pressure tests/three/bench_pressure.cu)
     target_include_directories(bench_3d_pressure PRIVATE src tests)
     target_link_libraries(bench_3d_pressure PRIVATE diffibm3)
-    foreach(name forest mixed projection momentum wall advance accuracy nearwall surface control traction bending)
+    foreach(name forest mixed projection momentum wall advance accuracy nearwall surface control traction bending pressure)
         add_executable(test_3d_${name} tests/three/${name}.cu)
         target_include_directories(test_3d_${name} PRIVATE src tests)
         target_link_libraries(test_3d_${name} PRIVATE diffibm3)

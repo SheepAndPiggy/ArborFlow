@@ -111,6 +111,9 @@ public:
     // Last projection's impulse coefficients, cell-major normalized Q1.
     const double* pressureImpulse() const;
     const double* pressureTangent() const;
+    // Local mean-preserving Q2 reconstruction of modified pressure,
+    // 27 nodal samples per cell. Does not advance or project the flow.
+    void pressureField(T* deviceOutput) const;
     void wallShear(WallSample<T>* deviceOutput) const;
     // Device result valid until the next load sample or reset. Diagnostics,
     // probes and file output do not consume a load sampling interval.

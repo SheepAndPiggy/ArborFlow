@@ -1,0 +1,35 @@
+# Gradient-only pressure projection. Test 0 is quadratic and test 1 is sinusoidal.
+# Correction 0 raw, 1 Eq. 32 with centred derivative, 2 local Q2 recovery, 3 both.
+# Independent prototype with level 3, two CUT layers. n = 4 times root count.
+n=24 type=0 correction=0 rel=0.0422512 near=0.000654394 bulk=0.000806969 peak=0.0011557
+n=24 type=0 correction=1 rel=0.0434053 near=0.000799633 bulk=0.000810569 peak=0.00140928
+n=24 type=0 correction=2 rel=0.0418273 near=0.000626681 bulk=0.000801588 peak=0.00108337
+n=24 type=0 correction=3 rel=0.0425737 near=0.000714112 bulk=0.000805639 peak=0.00110618
+n=32 type=0 correction=0 rel=0.0234267 near=0.000375687 bulk=0.000443111 peak=0.00065984
+n=32 type=0 correction=1 rel=0.0242241 near=0.000502716 bulk=0.000445087 peak=0.000878925
+n=32 type=0 correction=2 rel=0.0232288 near=0.000358312 bulk=0.000440739 peak=0.000599809
+n=32 type=0 correction=3 rel=0.0238189 near=0.000453003 bulk=0.00044281 peak=0.000614412
+n=48 type=0 correction=0 rel=0.0425425 near=0.000619843 bulk=0.000804396 peak=0.00110506
+n=48 type=0 correction=1 rel=0.0428739 near=0.000713961 bulk=0.000805142 peak=0.0011122
+n=48 type=0 correction=2 rel=0.0422567 near=0.000616795 bulk=0.000798929 peak=0.00110506
+n=48 type=0 correction=3 rel=0.0425788 near=0.00070506 bulk=0.000799864 peak=0.0011122
+n=64 type=0 correction=0 rel=0.023759 near=0.000353319 bulk=0.000447161 peak=0.000616409
+n=64 type=0 correction=1 rel=0.0239664 near=0.000428987 bulk=0.000447579 peak=0.000620677
+n=64 type=0 correction=2 rel=0.02363 near=0.000351103 bulk=0.000444745 peak=0.000616409
+n=64 type=0 correction=3 rel=0.0238362 near=0.000424519 bulk=0.000445261 peak=0.000620677
+n=24 type=1 correction=0 rel=0.0124054 near=0.00592062 bulk=0.00914847 peak=0.0199064
+n=24 type=1 correction=1 rel=0.0125504 near=0.00670382 bulk=0.00917606 peak=0.0199078
+n=24 type=1 correction=2 rel=0.0112654 near=0.00501938 bulk=0.00834368 peak=0.0187556
+n=24 type=1 correction=3 rel=0.0118204 near=0.0082035 bulk=0.00838245 peak=0.0187571
+n=32 type=1 correction=0 rel=0.00681093 near=0.00322346 bulk=0.00496812 peak=0.00966745
+n=32 type=1 correction=1 rel=0.00690742 near=0.00392292 bulk=0.00498394 peak=0.00966538
+n=32 type=1 correction=2 rel=0.0063119 near=0.00268502 bulk=0.00462571 peak=0.00914441
+n=32 type=1 correction=3 rel=0.00664914 near=0.00509912 bulk=0.00465312 peak=0.00914234
+n=48 type=1 correction=0 rel=0.0117138 near=0.00268445 bulk=0.00855451 peak=0.0195804
+n=48 type=1 correction=1 rel=0.0117259 near=0.0030074 bulk=0.00855545 peak=0.0195798
+n=48 type=1 correction=2 rel=0.0106369 near=0.00257806 bulk=0.00776472 peak=0.0184297
+n=48 type=1 correction=3 rel=0.0106776 near=0.00354421 bulk=0.00776625 peak=0.0184291
+n=64 type=1 correction=0 rel=0.00642379 near=0.000833599 bulk=0.00466123 peak=0.00966443
+n=64 type=1 correction=1 rel=0.00643255 near=0.00130666 bulk=0.00466164 peak=0.00966357
+n=64 type=1 correction=2 rel=0.00595946 near=0.000706659 bulk=0.00432493 peak=0.00914139
+n=64 type=1 correction=3 rel=0.00598576 near=0.00183144 bulk=0.00432596 peak=0.00914054

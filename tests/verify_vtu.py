@@ -50,6 +50,10 @@ def audit(path, history):
     energy = (w*mask*np.sum(u*u, axis=2)).sum()/2
     assert math.isclose(energy, float(last['energy']), rel_tol=2e-12)
     assert abs((w*field('p_modified')[conn]).sum()) < 1e-9
+    for name in ('p_modified', 'd_p_modified'):
+        if g.GetPointData().HasArray(name + '_q2'):
+            diff = field(name+'_q2')[conn]-field(name)[conn]
+            assert np.max(np.abs((weights*diff).sum(axis=1))) < 1e-9
     assert math.isclose(field('nu_sgs').max(), float(last['max_eddy']), abs_tol=1e-12)
     valid = 0
     if g.GetPointData().HasArray('wall_shear'):

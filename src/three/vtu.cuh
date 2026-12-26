@@ -9,6 +9,7 @@ struct Snapshot {
     Grid grid;
     const Vec<T> *velocity,*projected,*flux;
     const Pressure *pressure,*derivative;
+    const T* reconstructed;
     const Stress<T>* stress;
     const Boundary<T>* wall;
     const WallSample<T>* samples;

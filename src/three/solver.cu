@@ -283,6 +283,10 @@ template<class T> const double* Solver<T>::pressureTangent() const {
     if constexpr(std::is_same_v<T,Dual>) return reinterpret_cast<const double*>(impl_->projection.derivative());
     return nullptr;
 }
+template<class T> void Solver<T>::pressureField(T* out) const {
+    const auto& p=impl_->projection;
+    three::pressureField(grid(),p.impulse(),p.derivative(),impl_->cfg.dt,out);
+}
 template<class T> void Solver<T>::wallShear(WallSample<T>* out) const {
     if(!boundary()) throw std::logic_error("shear requires an immersed wall");
     shear(grid(),impl_->epsilon,impl_->resolution,boundary(),impl_->support.data(),
@@ -323,8 +327,10 @@ template<class T> void Solver<T>::writeVtu(const char* path) {
         samples.resizeDiscard(s.size());
         wallShear(samples.data());
     }
+    gpu::DeviceArray<T> pressure(s.size());
+    pressureField(pressure.data());
     writeSnapshot<T>(path,{grid(),velocity(),projected(),transportFlux(),s.projection.impulse(),
-        s.projection.derivative(),s.momentum.stress(),boundary(),samples.data(),s.cfg.dt});
+        s.projection.derivative(),pressure.data(),s.momentum.stress(),boundary(),samples.data(),s.cfg.dt});
 }
 template class Solver<double>;
 template class Solver<Dual>;

@@ -8,7 +8,7 @@ namespace {
 enum Field {
     Position,Velocity,Projected,MassFlux,ModifiedPressure,Eddy,Vorticity,QCriterion,
     Fluid,Distance,Shear,Foot,Valid,VelocityTangent,PressureTangent,MaskTangent,ShearTangent,
-    Level,Cut,Connectivity,Offsets,Types
+    Recovered,RecoveredTangent,Level,Cut,Connectivity,Offsets,Types
 };
 struct Array {
     Field id;
@@ -60,6 +60,8 @@ __global__ void pack(Snapshot<T> s,Field field,int begin,int n,double* data) {
     case VelocityTangent: v=tangent(s.velocity[k]); break;
     case ModifiedPressure: data[i]=pressure(s.pressure[c],j)/s.dt; return;
     case PressureTangent: data[i]=pressure(s.derivative[c],j)/s.dt; return;
+    case Recovered: data[i]=value(s.reconstructed[k]); return;
+    case RecoveredTangent: data[i]=tangent(s.reconstructed[k]); return;
     case Eddy: data[i]=value(s.stress[k].eddy); return;
     case Fluid: data[i]=value(s.wall[k].mu0); return;
     case Distance: data[i]=value(s.wall[k].distance); return;
@@ -117,6 +119,7 @@ void writeSnapshot(const char* path,Snapshot<T> s) {
     add({Projected,"projected","Float64",3});
     add({MassFlux,"transport","Float64",3});
     add({ModifiedPressure,"p_modified"});
+    add({Recovered,"p_modified_q2"});
     add({Eddy,"nu_sgs"});
     add({Vorticity,"vorticity","Float64",3});
     add({QCriterion,"Q"});
@@ -130,6 +133,7 @@ void writeSnapshot(const char* path,Snapshot<T> s) {
     if(s.derivative) {
         add({VelocityTangent,"d_velocity","Float64",3});
         add({PressureTangent,"d_p_modified"});
+        add({RecoveredTangent,"d_p_modified_q2"});
         if(s.wall) {
             add({MaskTangent,"d_mu0"});
             add({ShearTangent,"d_wall_shear","Float64",3});

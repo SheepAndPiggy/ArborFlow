@@ -127,5 +127,7 @@ __device__ inline Pressure divergence(Grid grid, const Vec<T>* u, int c, bool de
 
 template<class T>
 void reconstructFlux(Grid grid, const Vec<T>* velocity, Vec<T>* flux);
+template<class T>
+void pressureField(Grid g,const Pressure* p,const Pressure* dp,double dt,T* out);
 void applyMixed(Grid grid,const Pressure* p,const double* w,Point* u,Pressure* b);
 } // namespace diffibm::three
