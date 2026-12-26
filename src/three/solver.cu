@@ -90,7 +90,7 @@ template<class T> struct Solver<T>::Impl {
         epsilon=o.epsilonCells/resolution;
         if(external) {
             checkMesh(*external);
-            current.assign(*external);
+            current.assign(*external,cfg.immersed && !custom);
         } else if(triangles) {
             if(!(cfg.body.radius.v>0) || cfg.body.radius.d!=0)
                 throw std::invalid_argument("a reference surface uses its own size, use a stretch or motion seed");
@@ -153,10 +153,10 @@ template<class T> struct Solver<T>::Impl {
         setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
         if(surface) {
             surface->pose(frame.data(),true);
-            current.assign(surface->mesh());
+            current.assign(surface->mesh(),true);
         } else if(forest) {
             forest->update(frame.data());
-            current.assign(forest->mesh());
+            current.assign(forest->mesh(),cfg.immersed && !custom);
         }
         resize();
         if(initial) initial(current.view(),cfg,trial.data());
@@ -167,7 +167,7 @@ template<class T> struct Solver<T>::Impl {
         reconstruct(u.data());
     }
     void transferTo(const mesh3d::DeviceMesh3D& mesh,bool includeTrial) {
-        next.assign(mesh);
+        next.assign(mesh,cfg.immersed && !custom);
         auto from=current.view(), to=next.view();
         sources.resizeDiscard(to.count);
         mapSources(from,to,sources.data());

@@ -142,6 +142,38 @@ __global__ void fineMortars(int count,const int* mortars,Face* faces) {
     for(int q=0;q<4;q++)
         faces[6*faces[f].neighbor[q]+(f%6^1)].mortar=m;
 }
+// Index with twice the Morton lattice resolution so even the midpoint
+// of a finest cell is exact. Only share points representable by the
+// positive-side leaf. A hanging point can instead be its own owner.
+__device__ int owner(Tree tree,int k) {
+    int c=k/27,l=k%27;
+    if(l%3<2 && l/3%3<2 && l/9<2) return k;
+    unsigned u[3],x[3];
+    morton::decode(tree.codes[c],u[0],u[1],u[2]);
+    auto span=octree::cellUnits(tree.grid,tree.levels[c]);
+    for(int a=0;a<3;a++) {
+        u[a]=2*u[a]+span*coordinate(l,a);
+        x[a]=min(u[a]/2,tree.grid.unitCount[a]-1);
+    }
+    auto j=octree::findLeaf(tree.codes,tree.count,morton::encode(x[0],x[1],x[2]));
+    if(j==unsigned(c)) return k;
+    morton::decode(tree.codes[j],x[0],x[1],x[2]);
+    span=octree::cellUnits(tree.grid,tree.levels[j]);
+    int id=27*j;
+    for(int a=0;a<3;a++) {
+        auto d=u[a]-2*x[a];
+        if(d%span || d>2*span) return k;
+        id+=stride(a)*(d/span);
+    }
+    return id;
+}
+__global__ void indexPoints(Tree tree,int* reps,int* next,unsigned* count) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=tree.count*nodes) return;
+    int first=owner(tree,k);
+    if(first==k) reps[atomicAdd(count,1u)]=k;
+    else next[k]=atomicExch(next+first,k);
+}
 __global__ void changed(Tree tree, Grid previous, unsigned* result) {
     unsigned c=blockIdx.x*blockDim.x+threadIdx.x;
     if(c<tree.count && (tree.codes[c]!=previous.codes[c] || tree.levels[c]!=previous.levels[c]))
@@ -155,9 +187,11 @@ void setFrame(Body body, const int* step, double dt, Frame* frame, const Angular
 }
 
 Grid Topology::view() const {
-    return {int(cells_.size()),cells_.data(),faces_.data(),codes_.data(),levels_.data(),flags_.data(),unitLevel_,roots_,mortars_.data(),mortarCount_};
+    return {int(cells_.size()),cells_.data(),faces_.data(),codes_.data(),levels_.data(),flags_.data(),unitLevel_,roots_,
+            mortars_.data(),mortarCount_,locations_ ? representatives_.data() : nullptr,
+            locations_ ? nextTrace_.data() : nullptr,locations_ ? locations_ : int(cells_.size())*nodes};
 }
-void Topology::assign(mesh3d::DeviceMesh3D mesh) {
+void Topology::assign(mesh3d::DeviceMesh3D mesh,bool indexGeometry) {
     auto tree=mesh.view.tree;
     const auto& g=tree.grid;
     if(!tree.count || !mesh.neighbors || mesh.view.active || mesh.view.nearCount || g.overset ||
@@ -182,7 +216,16 @@ void Topology::assign(mesh3d::DeviceMesh3D mesh) {
     importGrid<<<blocks(tree.count),threads>>>(mesh,cells_.data(),faces_.data(),codes_.data(),
                                                 levels_.data(),flags_.data(),invalid_.data(),mortars_.data());
     gpu::check(cudaGetLastError(),"ArborMesh face import");
+    if(indexGeometry) {
+        int n=tree.count*nodes;
+        representatives_.resizeDiscard(n);
+        nextTrace_.resizeDiscard(n);
+        nextTrace_.fillBytes(0xff);
+        indexPoints<<<blocks(n),threads>>>(tree,representatives_.data(),nextTrace_.data(),invalid_.data()+2);
+        gpu::check(cudaGetLastError(),"index coincident geometry");
+    }
     auto status=invalid_.download();
+    locations_=status[2];
     if(status[0]) throw std::invalid_argument("unbalanced or incomplete octree face");
     mortarCount_=int(status[1]);
     if(mortarCount_) {

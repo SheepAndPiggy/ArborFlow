@@ -102,6 +102,34 @@ int main() {
              <<" probes="<<valid<<" wall_nodes="<<exact/3<<" shear_max="<<worst
              <<" tangent_max="<<worstTangent<<'\n';
     require(valid==near && valid>0 && exact>0,"insufficient sphere probe coverage");
+    // Re-evaluate the identical layout through the shared geometry path.
+    // Random DG traces at a coincident position must remain distinct.
+    Topology shared;
+    shared.assign(forest.mesh(),true);
+    auto compressed=shared.view();
+    require(compressed.locations>0 && compressed.locations<count/2,"geometry sharing ratio");
+    gpu::DeviceArray<Tangent> separate(count),cached(count);
+    for(int k=0;k<count;k++) {
+        field[k].x={sin(2.*k),cos(3.*k)};
+        field[k].y={sin(5.*k),cos(7.*k)};
+        field[k].z={sin(11.*k),cos(13.*k)};
+    }
+    u.upload(field);
+    recover(g,h,32,band.data(),support.data(),u.data(),separate.data());
+    measure(compressed,frame.data(),h,band.data());
+    fluidSupport(compressed,h,band.data(),support.data());
+    recover(compressed,h,32,band.data(),support.data(),u.data(),cached.data());
+    auto materialized=band.download();
+    auto x=separate.download(),y=cached.download();
+    for(int k=0;k<count;k++) {
+        closeTo(materialized[k].mu0.v,wall[k].mu0.v,1e-12,"shared fraction");
+        closeTo(materialized[k].mu0.d,wall[k].mu0.d,1e-10,"shared fraction derivative");
+        for(int a=0;a<3;a++) {
+            closeTo(x[k][a].v,y[k][a].v,1e-11,"shared reconstruction");
+            closeTo(x[k][a].d,y[k][a].d,1e-10,"shared tangent");
+        }
+    }
+    std::cout<<"trace_nodes="<<count<<" sample_locations="<<compressed.locations<<'\n';
     support.fillBytes(0);
     shear(g,h,32,band.data(),support.data(),dst.data(),Dual(1),stress.data());
     for(auto s:stress.download()) require(!s.valid,"blocked probe must not return stress");

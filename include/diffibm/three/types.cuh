@@ -81,6 +81,12 @@ struct Grid {
     unsigned unitLevel, roots;
     const int* mortars; // coarse oriented face IDs
     int mortarCount;
+    // Optional exact geometric coincidences. DG unknowns always keep
+    // separate entries, including the normal jump of every trace.
+    const int *representatives,*nextTrace;
+    int locations;
+    __device__ int representative(int i) const { return representatives ? representatives[i] : i; }
+    __device__ int next(int k) const { return nextTrace ? nextTrace[k] : -1; }
     __host__ __device__ const Face& face(int c, int f) const { return faces[6*c+f]; }
 };
 } // namespace diffibm::three

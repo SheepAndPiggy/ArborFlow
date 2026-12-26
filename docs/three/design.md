@@ -162,3 +162,7 @@ python3 tools/profile_sqlite.py build/body-profile.sqlite
 ## 压力加速第三轮
 
 参考 [Initial Guesses for Sequences of Linear Systems in a GPU-Accelerated Incompressible Flow Solver](https://doi.org/10.1137/20M1368677) 的最小二乘外推和 [ExaDG 的压力外推](https://github.com/exadg/exadg/blob/c72fc5e292b06781d8277b6eddef71ffe45cbeeb/include/exadg/incompressible_navier_stokes/time_integration/time_int_bdf_dual_splitting.cpp)。针对当前两次 Heun 投影，分别保存第一阶段压力冲量、第二与第一阶段之差的历史。满四个等距时间样本时用二次最小二乘，从新到旧的权重为 (9,−3,−5,3)/4。布局改变、重置时清空历史，第二阶段仍可直接用同一步的第一压力。切线压力有独立的历史。用当前矩阵检验候选初值的弱散度残差，若不比零初值小则弃用。停止阈值按原右端算，不能用候选初值的较小残差重新归一化。
+
+## 共享物面采样
+
+沿用生成器的整数坐标，用两倍 Morton 晶格表示最细单元的中点。相同坐标的 DG 节点选定正侧叶的对应 GLL 节点作为物面采样代表。若该处在较粗的正侧叶内不能表示为 GLL 节点，保留本侧独立查询。最外层盒边不合并物理坐标为 0 和 1 的点。映射在拓扑改变时由 GPU 重建，只回读代表数等控制状态。三角片最近点、解析距离、壁面法线和采样多项式可复用，但每个 DG 迹的投影速度和核带余项独立。自定义回调默认逐迹求值，因为各迹的定义可能不同。相同坐标的独立不连续测试对照见 tests/three/wall.cu。

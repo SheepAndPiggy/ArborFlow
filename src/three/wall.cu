@@ -31,9 +31,10 @@ __device__ Vec<T> probe(Grid g,const Boundary<T>* band,const T* support,int k,co
 template<class T>
 __global__ void correction(Grid g,double eps,int resolution,const Boundary<T>* band,
                            const T* support,const Vec<T>* projected,Vec<T>* out) {
-    int k=blockIdx.x*blockDim.x+threadIdx.x;
-    if(k>=nodes*g.count) return;
-    out[k]=projected[k];
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=g.locations) return;
+    int k=g.representative(i);
+    for(int j=k;j>=0;j=g.next(j)) out[j]=projected[j];
     const auto& b=band[k];
     T d=b.distance;
     if(value(d)>=eps || (value(d)<0 && value(b.extension)==0)) return;
@@ -46,24 +47,29 @@ __global__ void correction(Grid g,double eps,int resolution,const Boundary<T>* b
     auto curvature=(m-l)*(1/h);
     auto slope=l-curvature*r;
     auto profile=(slope+curvature*d)*d;
-    auto current=tangentialPart(projected[k]-b.wall,b.normal);
-    Vec<T> delta;
-    if(value(d)>=0) {
-        T q=d/eps;
-        auto remainder=current-profile*b.mu0-(slope+curvature*(2*d))*b.mu1;
-        delta=profile+remainder*(q*q*(3-2*q))-current;
-    } else {
-        delta=(profile-current)*b.extension;
+    // Geometry, fluid-only samples and polynomial coefficients are
+    // common to a point. The projected velocity is trace-specific.
+    for(int j=k;j>=0;j=g.next(j)) {
+        auto current=tangentialPart(projected[j]-b.wall,b.normal);
+        Vec<T> delta;
+        if(value(d)>=0) {
+            T q=d/eps;
+            auto remainder=current-profile*b.mu0-(slope+curvature*(2*d))*b.mu1;
+            delta=profile+remainder*(q*q*(3-2*q))-current;
+        } else {
+            delta=(profile-current)*b.extension;
+        }
+        out[j]=projected[j]+delta;
     }
-    out[k]=projected[k]+delta;
 }
 
 template<class T>
 __global__ void traction(Grid g,double eps,int resolution,const Boundary<T>* band,
                          const T* support,const Vec<T>* projected,T nu,WallSample<T>* out) {
-    int k=blockIdx.x*blockDim.x+threadIdx.x;
-    if(k>=nodes*g.count) return;
-    out[k]={};
+    int idx=blockIdx.x*blockDim.x+threadIdx.x;
+    if(idx>=g.locations) return;
+    int k=g.representative(idx);
+    for(int j=k;j>=0;j=g.next(j)) out[j]={};
     const auto& b=band[k];
     if(fabs(value(b.distance))>=eps) return;
     double h=1./resolution, r=eps+2*h;
@@ -78,7 +84,7 @@ __global__ void traction(Grid g,double eps,int resolution,const Boundary<T>* ban
     auto tau=(wallSlope+tangentialPart(b.strain,b.normal))*nu;
     Vec<T> point=b.normal*(-b.distance);
     for(int i=0;i<3;i++) point[i]=point[i]+x[i];
-    out[k]={point,tau,1.};
+    for(int j=k;j>=0;j=g.next(j)) out[j]={point,tau,1.};
 }
 }
 template<class T>
@@ -89,13 +95,13 @@ void fluidSupport(Grid g,double epsilon,const Boundary<T>* band,T* support) {
 template<class T>
 void recover(Grid g,double epsilon,int resolution,const Boundary<T>* band,
              const T* support,const Vec<T>* projected,Vec<T>* physical) {
-    correction<<<blocks(g.count*nodes),threads>>>(g,epsilon,resolution,band,support,projected,physical);
+    correction<<<blocks(g.locations),threads>>>(g,epsilon,resolution,band,support,projected,physical);
     gpu::check(cudaGetLastError(),"3D tangential velocity reconstruction");
 }
 template<class T>
 void shear(Grid g,double epsilon,int resolution,const Boundary<T>* band,
            const T* support,const Vec<T>* projected,T viscosity,WallSample<T>* out) {
-    traction<<<blocks(g.count*nodes),threads>>>(g,epsilon,resolution,band,support,projected,viscosity,out);
+    traction<<<blocks(g.locations),threads>>>(g,epsilon,resolution,band,support,projected,viscosity,out);
     gpu::check(cudaGetLastError(),"3D fluid-side wall shear");
 }
 #define INSTANTIATE(T) \

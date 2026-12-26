@@ -71,8 +71,11 @@ __device__ Boundary<T> ellipsoid(Point point,const Frame& frame,double eps) {
 
 template<class T>
 __global__ void geometry(Grid g,const Frame* frame,double eps,Boundary<T>* band) {
-    int k=blockIdx.x*blockDim.x+threadIdx.x;
-    if(k<g.count*nodes) band[k]=ellipsoid<T>(g.cells[k/27].node(k%27),*frame,eps);
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=g.locations) return;
+    int k=g.representative(i);
+    auto b=ellipsoid<T>(g.cells[k/27].node(k%27),*frame,eps);
+    for(int j=k;j>=0;j=g.next(j)) band[j]=b;
 }
 template<class T>
 __global__ void coefficients(int count,const Boundary<T>* b,T* fluid,double* w,double* dw) {
@@ -128,7 +131,7 @@ __global__ void blend(Grid g,const Boundary<T>* band,const Vec<T>* freeFlow,Vec<
 }
 }
 template<class T> void measure(Grid g,const Frame* frame,double epsilon,Boundary<T>* b) {
-    geometry<<<blocks(g.count*nodes),threads>>>(g,frame,epsilon,b);
+    geometry<<<blocks(g.locations),threads>>>(g,frame,epsilon,b);
     gpu::check(cudaGetLastError(),"3D wall distance and normals");
 }
 template<class T> void mobility(Grid g,const Boundary<T>* b,T* fluid,double* w,double* dw) {

@@ -140,22 +140,24 @@ template<class T>
 __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topology,
                       const unsigned* ids,const Tangent* vertices,const Frame* state,double eps,
                       Boundary<T>* out) {
-    int k=blockIdx.x*blockDim.x+threadIdx.x;
-    if(k>=g.count*nodes) return;
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=g.locations) return;
+    int k=g.representative(i);
     auto x=g.cells[k/27].node(k%27);
     double p[3]={x.x,x.y,x.z};
     Boundary<T> b{};
     if(surface::boxDistanceSq(view.boxes[0],p)>4*eps*eps) {
         b.distance=2*eps;
         b.mu0=1;
-        out[k]=b;
+        for(int j=k;j>=0;j=g.next(j)) out[j]=b;
         return;
     }
     auto near=surface::nearestSurfacePoint(view,p);
     Tangent r=Tangent{x.x,x.y,x.z}-state->center;
     b.wall=convert<T>(state->velocity+spin(r,*state)+stretch(r,*state));
     if(near.distance>=2*eps) {
-        out[k]=moments(b,T(near.sign*near.distance),eps);
+        b=moments(b,T(near.sign*near.distance),eps);
+        for(int j=k;j>=0;j=g.next(j)) out[j]=b;
         return;
     }
     Tangent n;
@@ -164,7 +166,8 @@ __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topolo
     auto strain=stretch(n,*state);
     b.gradient=convert<T>(strain+spin(n,*state));
     b.strain=convert<T>(strain*2.);
-    out[k]=moments(b,scalar<T>(d),eps);
+    b=moments(b,scalar<T>(d),eps);
+    for(int j=k;j>=0;j=g.next(j)) out[j]=b;
 }
 }
 
@@ -235,7 +238,7 @@ void MovingSurface::pose(const Frame* frame,bool adapt) {
 }
 template<class T>
 void MovingSurface::measure(Grid g,const Frame* frame,double eps,Boundary<T>* band) const {
-    query<<<blocks(nodes*g.count),threads>>>(g,bvh(),topology_.data(),reference_.sortedTriangleIds().data(),
+    query<<<blocks(g.locations),threads>>>(g,bvh(),topology_.data(),reference_.sortedTriangleIds().data(),
                                              differentiated_.data(),frame,eps,band);
     gpu::check(cudaGetLastError(),"query moving surface");
 }
