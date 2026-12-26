@@ -1,0 +1,70 @@
+name, driver_version, memory.total [MiB]
+NVIDIA GeForce RTX 5070 Ti, 595.99.02, 16303 MiB
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
+pressure-038c490 8 3
+roots=8 level=3 beta=0.5 leaves=2360 run=-1 setup_ms=6.07251215 solve_ms=2.18473601 iterations=39 weak=1.75392921e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=0 setup_ms=0.409215987 solve_ms=2.17292809 iterations=39 weak=1.75392921e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=1 setup_ms=0.402848005 solve_ms=2.32140803 iterations=39 weak=1.75392921e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=2 setup_ms=0.406495988 solve_ms=2.47296 iterations=39 weak=1.75392921e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=3 setup_ms=0.408960015 solve_ms=2.17702389 iterations=39 weak=1.75392921e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=4 setup_ms=0.407519996 solve_ms=2.17292809 iterations=39 weak=1.75392921e-11 fails=0
+median roots=8 level=3 beta=0.5 leaves=2360 setup_ms=0.407519996 matrix_bytes=4506688 solve_ms=2.17702389 range=2.17292809,2.47296
+pressure-tensor1 8 3
+roots=8 level=3 beta=0.5 leaves=2360 run=-1 setup_ms=5.76323223 solve_ms=1.80633605 iterations=39 weak=1.75400545e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=0 setup_ms=0.454463989 solve_ms=1.89952004 iterations=39 weak=1.75400545e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=1 setup_ms=0.460512012 solve_ms=1.95379198 iterations=39 weak=1.75400545e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=2 setup_ms=0.452320009 solve_ms=2.09407997 iterations=39 weak=1.75400545e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=3 setup_ms=0.460736006 solve_ms=1.89235198 iterations=39 weak=1.75400545e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=4 setup_ms=0.458463997 solve_ms=1.89849603 iterations=39 weak=1.75400545e-11 fails=0
+median roots=8 level=3 beta=0.5 leaves=2360 setup_ms=0.458463997 matrix_bytes=4506688 solve_ms=1.89952004 range=1.89235198,2.09407997
+pressure-038c490 8 4
+roots=8 level=4 beta=0.5 leaves=6840 run=-1 setup_ms=8.0948801 solve_ms=5.10112 iterations=55 weak=3.6237112e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=0 setup_ms=1.09116805 solve_ms=5.06265593 iterations=55 weak=3.6237112e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=1 setup_ms=1.09027195 solve_ms=5.30841589 iterations=55 weak=3.6237112e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=2 setup_ms=1.09632003 solve_ms=5.0677762 iterations=55 weak=3.6237112e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=3 setup_ms=1.08956802 solve_ms=5.07084799 iterations=55 weak=3.6237112e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=4 setup_ms=1.09049594 solve_ms=5.05241585 iterations=55 weak=3.6237112e-11 fails=0
+median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=1.09049594 matrix_bytes=15861824 solve_ms=5.0677762 range=5.05241585,5.30841589
+pressure-tensor1 8 4
+roots=8 level=4 beta=0.5 leaves=6840 run=-1 setup_ms=6.33059216 solve_ms=4.02383995 iterations=55 weak=3.62432004e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=0 setup_ms=1.04332805 solve_ms=4.0028162 iterations=55 weak=3.62432004e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=1 setup_ms=1.04304004 solve_ms=4.94387197 iterations=55 weak=3.62432004e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=2 setup_ms=1.05200005 solve_ms=4.00895977 iterations=55 weak=3.62432004e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=3 setup_ms=1.04028797 solve_ms=4.00691223 iterations=55 weak=3.62432004e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=4 setup_ms=1.32137597 solve_ms=5.64428806 iterations=55 weak=3.62432004e-11 fails=0
+median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=1.04332805 matrix_bytes=15861824 solve_ms=4.00895977 range=4.0028162,5.64428806
+pressure-038c490 12 5
+roots=12 level=5 beta=0.5 leaves=55712 run=-1 setup_ms=14.6157122 solve_ms=43.4446716 iterations=83 weak=3.84676446e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=0 setup_ms=8.44259167 solve_ms=39.8407669 iterations=83 weak=3.84676446e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=1 setup_ms=8.08214378 solve_ms=39.8622704 iterations=83 weak=3.84676446e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=2 setup_ms=8.09955215 solve_ms=39.9390717 iterations=83 weak=3.84676446e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=3 setup_ms=8.09136009 solve_ms=39.7916145 iterations=83 weak=3.84676446e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=4 setup_ms=8.08537579 solve_ms=39.9452171 iterations=83 weak=3.84676446e-11 fails=0
+median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=8.09136009 matrix_bytes=135136000 solve_ms=39.8622704 range=39.7916145,39.9452171
+pressure-tensor1 12 5
+roots=12 level=5 beta=0.5 leaves=55712 run=-1 setup_ms=12.8719358 solve_ms=37.6723824 iterations=83 weak=3.84562515e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=0 setup_ms=8.08623981 solve_ms=33.7428474 iterations=83 weak=3.84562515e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=1 setup_ms=8.08726406 solve_ms=33.5165443 iterations=83 weak=3.84562515e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=2 setup_ms=8.09033585 solve_ms=33.5155182 iterations=83 weak=3.84562515e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=3 setup_ms=8.08640003 solve_ms=33.5953903 iterations=83 weak=3.84562515e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=4 setup_ms=8.07804775 solve_ms=33.5912971 iterations=83 weak=3.84562515e-11 fails=0
+median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=8.08640003 matrix_bytes=135136000 solve_ms=33.5912971 range=33.5155182,33.7428474
+pressure-038c490 8 6
+roots=8 level=6 beta=0.5 leaves=95376 run=-1 setup_ms=22.2748165 solve_ms=76.7082596 iterations=92 weak=4.4128644e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=0 setup_ms=14.17904 solve_ms=73.7105942 iterations=92 weak=4.4128644e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=1 setup_ms=14.1760321 solve_ms=73.5027237 iterations=92 weak=4.4128644e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=2 setup_ms=14.2435522 solve_ms=73.7392654 iterations=92 weak=4.4128644e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=3 setup_ms=14.242528 solve_ms=73.665535 iterations=92 weak=4.4128644e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=4 setup_ms=15.7297916 solve_ms=74.5031662 iterations=92 weak=4.4128644e-11 fails=0
+median roots=8 level=6 beta=0.5 leaves=95376 setup_ms=14.242528 matrix_bytes=239529856 solve_ms=73.7105942 range=73.5027237,74.5031662
+pressure-tensor1 8 6
+roots=8 level=6 beta=0.5 leaves=95376 run=-1 setup_ms=20.3054714 solve_ms=63.5220146 iterations=92 weak=4.83731393e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=0 setup_ms=14.1821117 solve_ms=62.9841919 iterations=92 weak=4.83731393e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=1 setup_ms=14.1739197 solve_ms=63.0343666 iterations=92 weak=4.83731393e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=2 setup_ms=14.2210884 solve_ms=63.0773773 iterations=92 weak=4.83731393e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=3 setup_ms=14.2343359 solve_ms=63.1091194 iterations=92 weak=4.83731393e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=4 setup_ms=15.945056 solve_ms=66.1841888 iterations=92 weak=4.83731393e-11 fails=0
+median roots=8 level=6 beta=0.5 leaves=95376 setup_ms=14.2210884 matrix_bytes=239529856 solve_ms=63.0773773 range=62.9841919,66.1841888
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
