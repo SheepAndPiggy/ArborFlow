@@ -4,6 +4,12 @@
 #include <OctreeNeighbors.cuh>
 
 namespace diffibm::three {
+// Extrapolate the three velocity/distance samples to the wall.
+template<class T>
+__device__ Vec<T> wallSlope(Vec<T> a,Vec<T> m,Vec<T> z,double t) {
+    return a-(m-a)*t+(z-m*2.+a)*(0.5*t*(t+1));
+}
+
 // Extend Q2 to a query location inside or just outside the leaf.
 template<class T,class Field>
 __device__ Field evaluateQ2(const Field* u,Vec<T> s) {

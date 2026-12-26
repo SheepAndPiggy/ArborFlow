@@ -4,6 +4,13 @@
 #include <diffibm/three/solver.cuh>
 
 namespace diffibm::three {
+struct FacetMesh {
+    int count;
+    const mesh::Triangle* triangles;
+    const mesh::Vec3d* reference;
+    const Tangent* vertices;
+    bool membrane;
+};
 // The reference connectivity and sorted IDs do not change. The generator
 // and BDIM see the same coordinates, indexed in the original vertex order.
 class MovingSurface {
@@ -20,6 +27,9 @@ public:
     size_t vertexCount() const { return posed_.size(); }
     const double* referenceMoments() const { return moments_.data(); }
     surface::LbvhView bvh() const;
+    FacetMesh facets() const {
+        return {int(topology_.size()),topology_.data(),initial_.data(),differentiated_.data(),membrane_};
+    }
     SpanMode mode() const { return {sectionZ_.data(),shape_.data(),int(sectionZ_.size())}; }
 private:
     gpu::DeviceArray<double> sectionZ_,shape_;

@@ -1,0 +1,16 @@
+facets=3968 coverage=1 valid=1
+sphere n=32 rings=32 layers=2 leaves=2234 area=0.195955525626 volume=0.0081484292224 reference=0.493889074295 momentum=0.487240934002 traction=0.514810007703 relative=0.0423595792998 balance=0.0565820147238 speed_tangent_error=2.22044604925e-16 transverse=0.000243461118846
+facets=16128 coverage=1 valid=1
+sphere n=32 rings=64 layers=2 leaves=2248 area=0.196250990183 volume=0.00817302037435 reference=0.493889074295 momentum=0.488605950234 traction=0.516382963752 relative=0.0455444159987 balance=0.0568495195455 speed_tangent_error=2.22044604925e-16 transverse=0.000285215374971
+facets=3968 coverage=1 valid=1
+sphere n=64 rings=32 layers=4 leaves=14841 area=0.195955525626 volume=0.0081484292224 reference=0.493889074295 momentum=0.489563797013 traction=0.49347600297 relative=0.00083636457377 balance=0.00799120764555 speed_tangent_error=4.4408920985e-16 transverse=2.49315541974e-05
+facets=16128 coverage=1 valid=1
+sphere n=64 rings=64 layers=4 leaves=14862 area=0.196250990183 volume=0.00817302037435 reference=0.493889074295 momentum=0.490867470601 traction=0.494552577922 relative=0.0013434264116 balance=0.0075073365863 speed_tangent_error=2.22044604925e-16 transverse=4.40173593269e-05
+facets=3968 coverage=1 valid=1
+sphere n=128 rings=32 layers=8 leaves=115438 area=0.195955525626 volume=0.0081484292224 reference=0.493889074295 momentum=0.4914437932 traction=0.491723481175 relative=0.00438477632592 balance=0.000569114878528 speed_tangent_error=0 transverse=3.06370709217e-06
+facets=9024 coverage=1 valid=1
+sphere n=128 rings=48 layers=8 leaves=115613 area=0.196174361272 volume=0.00816663908376 reference=0.493889074295 momentum=0.492357385758 traction=0.49263493827 relative=0.00253930708428 balance=0.000563721639439 speed_tangent_error=4.4408920985e-16 transverse=7.69839988497e-07
+facets=16128 coverage=1 valid=1
+sphere n=128 rings=64 layers=8 leaves=115592 area=0.196250990183 volume=0.00817302037435 reference=0.493889074295 momentum=0.492693017065 traction=0.492912499042 relative=0.00197731698107 balance=0.000445474097074 speed_tangent_error=0 transverse=4.45781803083e-06
+facets=36480 coverage=1 valid=1
+sphere n=128 rings=96 layers=8 leaves=115746 area=0.196305736694 volume=0.00817758092961 reference=0.493889074295 momentum=0.492944590927 traction=0.493149900369 relative=0.00149663955905 balance=0.000416495982459 speed_tangent_error=0 transverse=8.97798440891e-07

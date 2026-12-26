@@ -102,8 +102,7 @@ __global__ void traction(Grid g,double eps,int resolution,const Boundary<T>* ban
     auto z=probe(g,band,support,k,projected,x,resolution,r+2*h,valid);
     if(!valid || threadIdx.x%8) return;
     double t=r/h;
-    auto wallSlope=a-(m-a)*t+(z-m*2.+a)*(0.5*t*(t+1));
-    auto tau=(wallSlope+tangentialPart(b.strain,b.normal))*nu;
+    auto tau=(wallSlope(a,m,z,t)+tangentialPart(b.strain,b.normal))*nu;
     Vec<T> point=b.normal*(-b.distance);
     for(int i=0;i<3;i++) point[i]=point[i]+x[i];
     for(int j=k;j>=0;j=g.next(j)) out[j]={point,tau,1.};

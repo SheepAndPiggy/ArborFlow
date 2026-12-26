@@ -1,0 +1,22 @@
+facets=20 coverage=1 valid=1
+changes=15 weak=1.01653437135e-12 load=1 finite=1 failures=0
+facets=20 coverage=1 valid=1
+changes=15 weak=1.01652536246e-12 load=1 finite=1 failures=0
+facets=20 coverage=1 valid=1
+changes=15 weak=1.0165428954e-12 load=1 finite=1 failures=0
+surface FD pressure=3.88464245307e-08 viscous=4.04272415208e-10 moment=7.70974454794e-08
+uniform changes=2 max_force=1.75414249058e-17 slip=2.20074328474e-17
+facets=2 coverage=1 valid=1
+facets=2 coverage=1 valid=1
+facets=2 coverage=1 valid=1
+facets=2 coverage=1 valid=1
+surface FD pressure=1.25117992838e-07 viscous=1.23490523018e-08 moment=2.61768443208e-07
+plate changes=6 energy_relative=1.12389741957e-09 force_relative=1.71505682073e-07 flux_div=5.19849831531e-13
+surface manufactured area=0.1 pressure_y=-0.281666666667 max=1.38777878078e-17 tangent_max=1.05193631583e-14
+facets=20 coverage=1 valid=1
+changes=10 weak=1.13957547207e-12 load=1 finite=1 failures=0
+facets=20 coverage=1 valid=1
+changes=10 weak=1.13959784689e-12 load=1 finite=1 failures=0
+facets=20 coverage=1 valid=1
+changes=10 weak=1.13958450124e-12 load=1 finite=1 failures=0
+surface FD pressure=2.56793962788e-08 viscous=1.59434866902e-10 moment=3.17433376517e-08

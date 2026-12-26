@@ -49,7 +49,7 @@ add_library(diffibm3 STATIC
     src/three/mortar.cu src/three/momentum.cu
     src/three/ibm.cu src/three/wall.cu src/three/surface.cu
     src/three/solver.cu src/three/pressure_field.cu src/three/pressure_trace.cu src/three/report.cu
-    src/three/load.cu src/three/probe.cu src/three/vtu.cu)
+    src/three/load.cu src/three/surface_load.cu src/three/probe.cu src/three/vtu.cu)
 target_include_directories(diffibm3 PUBLIC include PRIVATE src "${ARBOR}/src/3D")
 target_link_libraries(diffibm3 PUBLIC arbormesh)
 target_compile_options(diffibm3 PRIVATE -Xcompiler=-Wall,-Wextra -lineinfo)
@@ -75,7 +75,7 @@ if(BUILD_TESTING)
     add_executable(bench_3d_pressure tests/three/bench_pressure.cu)
     target_include_directories(bench_3d_pressure PRIVATE src tests)
     target_link_libraries(bench_3d_pressure PRIVATE diffibm3)
-    foreach(name forest mixed projection momentum wall advance accuracy nearwall surface control traction bending pressure wake impulse oscillating piston membrane pressure_trace)
+    foreach(name forest mixed projection momentum wall advance accuracy nearwall surface control traction bending pressure wake impulse oscillating piston membrane pressure_trace surface_load)
         add_executable(test_3d_${name} tests/three/${name}.cu)
         target_include_directories(test_3d_${name} PRIVATE src tests)
         target_link_libraries(test_3d_${name} PRIVATE diffibm3)

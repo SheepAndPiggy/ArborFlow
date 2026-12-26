@@ -87,6 +87,25 @@ struct Load {
     std::uint64_t valid;
 };
 
+// Per original triangle. Pressure and viscous traction are area
+// averages. Moment is the integral about the current body pivot.
+// On a membrane these are the pressure difference and sum of tractions.
+template<class T> struct FacetLoad {
+    Vec<T> normal,viscous,moment;
+    T area,pressure;
+    double coverage;
+};
+template<class T> struct SurfaceLoad {
+    Vec<T> pressureForce,viscousForce,moment;
+    T area;
+    double coverage,valid;
+};
+template<class T> struct SurfaceView {
+    int count;
+    const FacetLoad<T>* facets;
+    const SurfaceLoad<T>* total;
+};
+
 template<class T> using InitialLauncher=void (*)(Grid,const Options&,Vec<T>*);
 
 // Optional stationary-wall traction correction, after BDIM and before
@@ -148,6 +167,11 @@ public:
     void wallPressure(PressureTrace<T>* deviceOutput) const;
     // User-supplied sites with prescribed pressure Neumann data.
     void sampleWallPressure(const PressureSite<T>* sites,int count,PressureTrace<T>* output) const;
+    // Instantaneous fluid-on-body stress integral for a posed triangle
+    // mesh. Device results are borrowed until the next observation or
+    // state change. Check total->valid before use. At startup multiply
+    // by dt to obtain the pressure impulse. Independent of sampleLoad().
+    SurfaceView<T> surfaceLoad() const;
     // Re-evaluate viscous and WALE stresses at the current W, not the
     // most recent predictor. Borrowed until the next momentum evaluation.
     const Stress<T>* stressField() const;

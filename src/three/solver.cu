@@ -7,6 +7,7 @@
 #include "probe.cuh"
 #include "transfer.cuh"
 #include "surface.cuh"
+#include "surface_load.cuh"
 #include "vtu.cuh"
 #include <climits>
 #include <cmath>
@@ -103,6 +104,7 @@ template<class T> struct Solver<T>::Impl {
     gpu::DeviceArray<double> weight,dweight;
     gpu::DeviceArray<T> fluid,support,pressureScratch;
     gpu::DeviceArray<PressureMoment<T>> pressureMoments;
+    SurfaceQuadrature<T> integration;
     bool remapPressure=false;
     Projection projection;
     Momentum<T> momentum;
@@ -211,15 +213,17 @@ template<class T> struct Solver<T>::Impl {
         return {current.view(),resolution,epsilon,cfg.probeGap,pressureScratch.data(),
                 support.data(),projection.stats(),reference};
     }
+    TraceMotion traceMotion() const {
+        return {frame.data(),surface ? surface->mode() : SpanMode{},
+                cfg.background,cfg.drive,cfg.viscosity,cfg.dt,scheduled==0,!initial,
+                cfg.stationaryBoundary,bool(custom),!surface && !custom};
+    }
     void pressureOnWall(TraceData<T> data,PressureTrace<T>* out) const {
         if(remapPressure || traction || profile) {
             gpu::check(cudaMemsetAsync(out,0,size()*sizeof(*out)),"invalidate auxiliary pressure");
             return;
         }
-        TraceMotion motion{frame.data(),surface ? surface->mode() : SpanMode{},
-                           cfg.background,cfg.drive,cfg.viscosity,cfg.dt,scheduled==0,!initial,
-                           cfg.stationaryBoundary,bool(custom),!surface && !custom};
-        pressureAtFeet(data,band.data(),u.data(),motion,out);
+        pressureAtFeet(data,band.data(),u.data(),traceMotion(),out);
     }
     void updateGeometry(bool adapt) {
         // For a coupled surface/flow layout, feed the posed LBVH to
@@ -399,6 +403,11 @@ void Solver<T>::sampleWallPressure(const PressureSite<T>* sites,int count,Pressu
         return;
     }
     pressureAtSites(impl_->pressureData(),sites,count,out);
+}
+template<class T> SurfaceView<T> Solver<T>::surfaceLoad() const {
+    auto& s=*impl_;
+    if(!s.surface) throw std::logic_error("surface quadrature requires an imported triangle mesh");
+    return s.integration.sample(s.surface->facets(),s.pressureData(),s.u.data(),s.traceMotion());
 }
 template<class T> const Stress<T>* Solver<T>::stressField() const {
     auto& s=*impl_;

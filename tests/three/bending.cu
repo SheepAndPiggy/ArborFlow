@@ -1,5 +1,5 @@
 #include "three/surface.cuh"
-#include "check.hpp"
+#include "facet_check.cuh"
 #include <algorithm>
 #include <iomanip>
 
@@ -122,13 +122,14 @@ void checkGeometry(Options o,const mesh::Geometry& wall,const std::vector<double
     std::cout<<"bend probes="<<count<<" volume="<<m[0]<<" weighted mode="<<m[4]/m[0]<<'\n';
 }
 
-struct Metrics { Report r; Load l; };
+template<class T> struct Metrics { Report r; Load l; SurfaceLoad<T> integral; };
 template<class T>
-Metrics run(Options o,const mesh::Geometry& wall,const std::vector<double>& mode) {
+Metrics<T> run(Options o,const mesh::Geometry& wall,const std::vector<double>& mode) {
     Solver<T> flow(o,wall,nullptr,mode);
     flow.sampleLoad();
     flow.advance(60);
-    Metrics m;
+    Metrics<T> m;
+    m.integral=readIntegral(flow);
     m.r=flow.report();
     gpu::check(cudaMemcpy(&m.l,flow.sampleLoad(),sizeof(Load),cudaMemcpyDeviceToHost),"deformed force");
     std::cout<<"changes="<<m.r.changes<<" weak="<<m.r.fluxDivergence<<" load="<<m.l.valid
@@ -161,6 +162,7 @@ int main(int argc,char** argv) {
     auto hi=run<double>(o,wall,mode);
     require(ref.r.leaves==lo.r.leaves && ref.r.leaves==hi.r.leaves &&
             ref.r.changes==lo.r.changes && ref.r.changes==hi.r.changes,"bending layout changed");
+    checkIntegral(ref.integral,lo.integral,hi.integral,h);
     double e=(hi.r.energy.v-lo.r.energy.v)/(2*h);
     double f=(hi.l.force.y.v-lo.l.force.y.v)/(2*h);
     std::cout<<"leaves="<<ref.r.leaves<<" changes="<<ref.r.changes

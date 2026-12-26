@@ -1,7 +1,7 @@
 #include "three/surface.cuh"
 #include "three/ibm.cuh"
 #include <diffibm/three/solver.cuh>
-#include "check.hpp"
+#include "facet_check.cuh"
 #include "trajectory.cuh"
 #include <algorithm>
 #include <iomanip>
@@ -66,6 +66,14 @@ void comoving() {
     require(r.changes>0 && r.finite && !r.pressure.failures && r.fluxDivergence<1e-7,
             "moving uniform sheet");
     std::cout<<"uniform changes="<<r.changes<<" max_force="<<worst<<" slip="<<r.bandSlip<<'\n';
+    auto integral=readIntegral(flow);
+    require(integral.valid,"co-moving area");
+    closeTo(integral.area,.4*.34,1e-13,"moving sheet area");
+    for(int i=0;i<3;i++) {
+        closeTo(integral.pressureForce[i],0.,1e-10,"co-moving pressure");
+        closeTo(integral.viscousForce[i],0.,1e-10,"co-moving traction");
+        closeTo(integral.moment[i],0.,1e-10,"co-moving moment");
+    }
     require(worst<1e-10 && r.bandSlip<1e-11,"force from a translating mesh");
 }
 
@@ -106,6 +114,7 @@ void moving() {
     auto a=ad.report(),u=lo.report(),v=hi.report();
     for(auto r:{a,u,v})
         require(r.finite && r.mortars && r.changes && !r.pressure.failures && r.fluxDivergence<1e-7,"plate trajectory");
+    checkIntegral(readIntegral(ad),readIntegral(lo),readIntegral(hi),h);
     auto f=sample(ad),l=sample(lo),r=sample(hi);
     require(f.valid && l.valid && r.valid,"sheet load interval");
     double num=0,den=0;
