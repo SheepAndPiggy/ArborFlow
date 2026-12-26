@@ -127,12 +127,16 @@ int main() {
         worst=std::max(worst,std::abs(ap[c].v[i]-assembled[c].v[i]));
     }
     std::cout<<"Schur_max="<<worst<<" inverse_max="<<invError<<'\n';
-    for(int pass=0;pass<4;pass++) {
+    for(int pass=0;pass<6;pass++) {
         for(int k=0;k<27*n;k++) {
             w[k]=1.;
             if(pass==1 && k/27<100) w[k]=.5;
             if(pass==2 && k%137==0) w[k]=.01+(.96*std::abs(random()));
-            if(pass==3) w[k]=.0001;
+            if(pass==3) w[k]=minimumMobility;
+            // Every matching face is constant, yet the whole diagonal
+            // cannot use the pure-phase formula. Test both contrasts.
+            if(pass==4) w[k]=k%27==13 ? minimumMobility : 1.;
+            if(pass==5) w[k]=k%27==13 ? 1. : minimumMobility;
         }
         dw.upload(w);
         matrix.prepare(g,dw.data());
@@ -144,6 +148,7 @@ int main() {
             require(l.first>=-1,"unresolved row owner");
             if(l.first>=0) { dense++; active.insert(l.first); }
         }
+        if(pass>=4) require(dense==n && int(active.size())==n,"mixed centre mistaken for a pure phase");
         if(pass==0 || pass==3) require(dense>int(active.size()),"expected repeated pure-phase block layouts");
         gpu::check(cudaMemcpy(diag.data(),matrix.view().data,matrix.matrixBytes()-n*sizeof(Stencil),
                               cudaMemcpyDeviceToHost),"read cached blocks");

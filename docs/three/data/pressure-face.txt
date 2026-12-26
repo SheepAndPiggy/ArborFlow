@@ -1,0 +1,198 @@
+name, driver_version, memory.total [MiB]
+NVIDIA GeForce RTX 5070 Ti, 595.99.02, 16303 MiB
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
+press-near-default 8 3
+roots=8 level=3 beta=0.5 leaves=2360 run=-1 setup_ms=10.6119356 solve_ms=1.81814396 iterations=39 weak=1.75400545e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=0 setup_ms=0.316192001 solve_ms=1.80838394 iterations=39 weak=1.75400545e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=1 setup_ms=0.312256008 solve_ms=1.80224001 iterations=39 weak=1.75400545e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=2 setup_ms=0.311136007 solve_ms=1.80838394 iterations=39 weak=1.75400545e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=3 setup_ms=0.328480005 solve_ms=1.80838394 iterations=39 weak=1.75400545e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=4 setup_ms=0.309184015 solve_ms=1.81043196 iterations=39 weak=1.75400545e-11 fails=0
+median roots=8 level=3 beta=0.5 leaves=2360 setup_ms=0.312256008 matrix_bytes=2827328 owner_bytes=886464 solve_ms=1.80838394 range=1.80224001,1.81043196
+press-ortho 8 3
+roots=8 level=3 beta=0.5 leaves=2360 run=-1 setup_ms=3.88627195 solve_ms=1.81916797 iterations=39 weak=1.75393525e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=0 setup_ms=0.261631995 solve_ms=1.80633605 iterations=39 weak=1.75393525e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=1 setup_ms=0.290847987 solve_ms=1.81043196 iterations=39 weak=1.75393525e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=2 setup_ms=0.61056 solve_ms=1.81452799 iterations=39 weak=1.75393525e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=3 setup_ms=0.32841599 solve_ms=1.81043196 iterations=39 weak=1.75393525e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=4 setup_ms=0.324416012 solve_ms=1.80633605 iterations=39 weak=1.75393525e-11 fails=0
+median roots=8 level=3 beta=0.5 leaves=2360 setup_ms=0.324416012 matrix_bytes=2827328 owner_bytes=886464 solve_ms=1.81043196 range=1.80633605,1.81452799
+press-tensor-face 8 3
+roots=8 level=3 beta=0.5 leaves=2360 run=-1 setup_ms=3.03792 solve_ms=1.816576 iterations=39 weak=1.75398405e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=0 setup_ms=0.25673601 solve_ms=1.81043196 iterations=39 weak=1.75398405e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=1 setup_ms=0.255551994 solve_ms=1.81366396 iterations=39 weak=1.75398405e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=2 setup_ms=0.230655998 solve_ms=1.81043196 iterations=39 weak=1.75398405e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=3 setup_ms=0.218112007 solve_ms=1.81043196 iterations=39 weak=1.75398405e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=4 setup_ms=0.219551995 solve_ms=1.80633605 iterations=39 weak=1.75398405e-11 fails=0
+median roots=8 level=3 beta=0.5 leaves=2360 setup_ms=0.230655998 matrix_bytes=2827328 owner_bytes=886464 solve_ms=1.81043196 range=1.80633605,1.81366396
+press-tensor-inplace 8 3
+roots=8 level=3 beta=0.5 leaves=2360 run=-1 setup_ms=0.889567971 solve_ms=1.87391996 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=0 setup_ms=0.169696003 solve_ms=1.80633605 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=1 setup_ms=0.168960005 solve_ms=1.81043196 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=2 setup_ms=0.164992005 solve_ms=1.81043196 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=3 setup_ms=0.165087998 solve_ms=1.80838394 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=4 setup_ms=0.168735996 solve_ms=1.81043196 iterations=39 weak=1.75400004e-11 fails=0
+median roots=8 level=3 beta=0.5 leaves=2360 setup_ms=0.168735996 matrix_bytes=2827328 owner_bytes=886464 solve_ms=1.81043196 range=1.80633605,1.81043196
+press-new-fused6 8 3
+roots=8 level=3 beta=0.5 leaves=2360 run=-1 setup_ms=3.49257588 solve_ms=1.93433595 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=0 setup_ms=0.168735996 solve_ms=1.85958397 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=1 setup_ms=0.169791996 solve_ms=1.85958397 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=2 setup_ms=0.169855997 solve_ms=1.85548794 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=3 setup_ms=0.166976005 solve_ms=1.85753596 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=4 setup_ms=0.168127999 solve_ms=1.85753596 iterations=39 weak=1.75400004e-11 fails=0
+median roots=8 level=3 beta=0.5 leaves=2360 setup_ms=0.168735996 matrix_bytes=2827328 owner_bytes=886464 solve_ms=1.85753596 range=1.85548794,1.85958397
+press-new-row6 8 3
+roots=8 level=3 beta=0.5 leaves=2360 run=-1 setup_ms=4.44428778 solve_ms=1.85548794 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=0 setup_ms=0.118175998 solve_ms=1.84115195 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=1 setup_ms=0.122111998 solve_ms=1.84057605 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=2 setup_ms=0.116512001 solve_ms=1.84115195 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=3 setup_ms=0.118464001 solve_ms=1.84319997 iterations=39 weak=1.75400004e-11 fails=0
+roots=8 level=3 beta=0.5 leaves=2360 run=4 setup_ms=0.116095997 solve_ms=1.84319997 iterations=39 weak=1.75400004e-11 fails=0
+median roots=8 level=3 beta=0.5 leaves=2360 setup_ms=0.118175998 matrix_bytes=2827328 owner_bytes=886464 solve_ms=1.84115195 range=1.84057605,1.84319997
+press-near-default 8 4
+roots=8 level=4 beta=0.5 leaves=6840 run=-1 setup_ms=10.8771839 solve_ms=4.02588797 iterations=55 weak=3.62432004e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=0 setup_ms=0.796863973 solve_ms=4.30284786 iterations=55 weak=3.62432004e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=1 setup_ms=0.766848028 solve_ms=4.31820822 iterations=55 weak=3.62432004e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=2 setup_ms=0.761695981 solve_ms=4.24345589 iterations=55 weak=3.62432004e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=3 setup_ms=0.757471979 solve_ms=4.24345589 iterations=55 weak=3.62432004e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=4 setup_ms=0.750303984 solve_ms=4.23833609 iterations=55 weak=3.62432004e-11 fails=0
+median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.761695981 matrix_bytes=11575360 owner_bytes=886464 solve_ms=4.24345589 range=4.23833609,4.31820822
+press-ortho 8 4
+roots=8 level=4 beta=0.5 leaves=6840 run=-1 setup_ms=4.48422384 solve_ms=4.02793598 iterations=55 weak=3.62423089e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=0 setup_ms=0.690303981 solve_ms=5.21727991 iterations=55 weak=3.62423089e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=1 setup_ms=0.710272014 solve_ms=4.0130558 iterations=55 weak=3.62423089e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=2 setup_ms=0.688127995 solve_ms=4.01510382 iterations=55 weak=3.62423089e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=3 setup_ms=0.694495976 solve_ms=4.1912322 iterations=55 weak=3.62423089e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=4 setup_ms=0.694400012 solve_ms=4.36633587 iterations=55 weak=3.62423089e-11 fails=0
+median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.694400012 matrix_bytes=11575360 owner_bytes=886464 solve_ms=4.1912322 range=4.0130558,5.21727991
+press-tensor-face 8 4
+roots=8 level=4 beta=0.5 leaves=6840 run=-1 setup_ms=3.16233611 solve_ms=4.70172787 iterations=55 weak=3.62428177e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=0 setup_ms=0.458815992 solve_ms=4.18099213 iterations=55 weak=3.62428177e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=1 setup_ms=0.477279991 solve_ms=5.15276814 iterations=55 weak=3.62428177e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=2 setup_ms=0.527231991 solve_ms=4.24755192 iterations=55 weak=3.62428177e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=3 setup_ms=0.520928025 solve_ms=4.2455039 iterations=55 weak=3.62428177e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=4 setup_ms=0.517856002 solve_ms=4.44518423 iterations=55 weak=3.62428177e-11 fails=0
+median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.517856002 matrix_bytes=11575360 owner_bytes=886464 solve_ms=4.24755192 range=4.18099213,5.15276814
+press-tensor-inplace 8 4
+roots=8 level=4 beta=0.5 leaves=6840 run=-1 setup_ms=0.974016011 solve_ms=4.27779198 iterations=55 weak=3.62413208e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=0 setup_ms=0.303936005 solve_ms=4.33663988 iterations=55 weak=3.62413208e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=1 setup_ms=0.307072014 solve_ms=4.26803207 iterations=55 weak=3.62413208e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=2 setup_ms=0.304031998 solve_ms=4.26086378 iterations=55 weak=3.62413208e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=3 setup_ms=0.303968012 solve_ms=4.2393918 iterations=55 weak=3.62413208e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=4 setup_ms=0.303840011 solve_ms=4.25369596 iterations=55 weak=3.62413208e-11 fails=0
+median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.303968012 matrix_bytes=11575360 owner_bytes=886464 solve_ms=4.26086378 range=4.2393918,4.33663988
+press-new-fused6 8 4
+roots=8 level=4 beta=0.5 leaves=6840 run=-1 setup_ms=3.47548795 solve_ms=5.29977608 iterations=55 weak=3.62417045e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=0 setup_ms=0.256767988 solve_ms=4.27110386 iterations=55 weak=3.62417045e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=1 setup_ms=0.254848003 solve_ms=4.26905584 iterations=55 weak=3.62417045e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=2 setup_ms=0.253632009 solve_ms=5.009408 iterations=55 weak=3.62417045e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=3 setup_ms=0.37014401 solve_ms=4.43699217 iterations=55 weak=3.62417045e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=4 setup_ms=0.255712003 solve_ms=4.2629118 iterations=55 weak=3.62417045e-11 fails=0
+median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.255712003 matrix_bytes=11575360 owner_bytes=886464 solve_ms=4.27110386 range=4.2629118,5.009408
+press-new-row6 8 4
+roots=8 level=4 beta=0.5 leaves=6840 run=-1 setup_ms=4.88976002 solve_ms=4.2122879 iterations=55 weak=3.62417045e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=0 setup_ms=0.250559986 solve_ms=4.50867224 iterations=55 weak=3.62417045e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=1 setup_ms=0.300895989 solve_ms=4.43596792 iterations=55 weak=3.62417045e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=2 setup_ms=0.306944013 solve_ms=4.43289614 iterations=55 weak=3.62417045e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=3 setup_ms=0.304863989 solve_ms=4.43391991 iterations=55 weak=3.62417045e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=4 setup_ms=0.300767988 solve_ms=4.43391991 iterations=55 weak=3.62417045e-11 fails=0
+median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.300895989 matrix_bytes=11575360 owner_bytes=886464 solve_ms=4.43391991 range=4.43289614,4.50867224
+press-near-default 12 5
+roots=12 level=5 beta=0.5 leaves=55712 run=-1 setup_ms=15.7732162 solve_ms=33.2831039 iterations=83 weak=3.84562515e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=0 setup_ms=5.74025583 solve_ms=32.1341438 iterations=83 weak=3.84562515e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=1 setup_ms=5.69724798 solve_ms=32.0788498 iterations=83 weak=3.84562515e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=2 setup_ms=5.71055984 solve_ms=32.0583687 iterations=83 weak=3.84562515e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=3 setup_ms=5.71068811 solve_ms=32.0583687 iterations=83 weak=3.84562515e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=4 setup_ms=5.6941762 solve_ms=32.0430069 iterations=83 weak=3.84562515e-11 fails=0
+median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=5.71055984 matrix_bytes=109327104 owner_bytes=839808 solve_ms=32.0583687 range=32.0430069,32.1341438
+press-ortho 12 5
+roots=12 level=5 beta=0.5 leaves=55712 run=-1 setup_ms=8.74227238 solve_ms=32.1488304 iterations=83 weak=3.84553023e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=0 setup_ms=5.45353603 solve_ms=31.84128 iterations=83 weak=3.84553023e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=1 setup_ms=5.4545598 solve_ms=32.0563507 iterations=83 weak=3.84553023e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=2 setup_ms=5.45558405 solve_ms=32.0081902 iterations=83 weak=3.84553023e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=3 setup_ms=5.45968008 solve_ms=32.0839691 iterations=83 weak=3.84553023e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=4 setup_ms=5.46479988 solve_ms=32.1597443 iterations=83 weak=3.84553023e-11 fails=0
+median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=5.45558405 matrix_bytes=109327104 owner_bytes=839808 solve_ms=32.0563507 range=31.84128,32.1597443
+press-tensor-face 12 5
+roots=12 level=5 beta=0.5 leaves=55712 run=-1 setup_ms=5.14886379 solve_ms=32.3773766 iterations=83 weak=3.8443882e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=0 setup_ms=3.14236808 solve_ms=31.8924809 iterations=83 weak=3.8443882e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=1 setup_ms=3.14339209 solve_ms=31.8842888 iterations=83 weak=3.8443882e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=2 setup_ms=3.15260792 solve_ms=31.9344635 iterations=83 weak=3.8443882e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=3 setup_ms=3.14646411 solve_ms=31.9662075 iterations=83 weak=3.8443882e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=4 setup_ms=3.14441609 solve_ms=31.9252472 iterations=83 weak=3.8443882e-11 fails=0
+median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=3.14441609 matrix_bytes=109327104 owner_bytes=839808 solve_ms=31.9252472 range=31.8842888,31.9662075
+press-tensor-inplace 12 5
+roots=12 level=5 beta=0.5 leaves=55712 run=-1 setup_ms=2.13129592 solve_ms=33.1123505 iterations=83 weak=3.84575369e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=0 setup_ms=1.77225602 solve_ms=32.1024017 iterations=83 weak=3.84575369e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=1 setup_ms=1.77737606 solve_ms=31.9518719 iterations=83 weak=3.84575369e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=2 setup_ms=1.77916801 solve_ms=31.9344635 iterations=83 weak=3.84575369e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=3 setup_ms=1.77839994 solve_ms=31.936512 iterations=83 weak=3.84575369e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=4 setup_ms=1.77225602 solve_ms=32.0419846 iterations=83 weak=3.84575369e-11 fails=0
+median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77737606 matrix_bytes=109327104 owner_bytes=839808 solve_ms=31.9518719 range=31.9344635,32.1024017
+press-new-fused6 12 5
+roots=12 level=5 beta=0.5 leaves=55712 run=-1 setup_ms=4.48044777 solve_ms=30.7827835 iterations=83 weak=3.84553071e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=0 setup_ms=1.77174401 solve_ms=29.6110077 iterations=83 weak=3.84553071e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=1 setup_ms=1.77785599 solve_ms=29.6110077 iterations=83 weak=3.84553071e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=2 setup_ms=1.77635205 solve_ms=29.5915527 iterations=83 weak=3.84553071e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=3 setup_ms=1.77600002 solve_ms=29.6079369 iterations=83 weak=3.84553071e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=4 setup_ms=1.77839994 solve_ms=29.6140804 iterations=83 weak=3.84553071e-11 fails=0
+median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77635205 matrix_bytes=109327104 owner_bytes=839808 solve_ms=29.6110077 range=29.5915527,29.6140804
+press-new-row6 12 5
+roots=12 level=5 beta=0.5 leaves=55712 run=-1 setup_ms=5.89695978 solve_ms=28.8839684 iterations=83 weak=3.84553071e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=0 setup_ms=2.04566407 solve_ms=28.8204803 iterations=83 weak=3.84553071e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=1 setup_ms=1.77692795 solve_ms=28.6996479 iterations=83 weak=3.84553071e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=2 setup_ms=1.77769601 solve_ms=28.6474247 iterations=83 weak=3.84553071e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=3 setup_ms=1.78044796 solve_ms=28.6812153 iterations=83 weak=3.84553071e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=4 setup_ms=1.77532804 solve_ms=28.7774715 iterations=83 weak=3.84553071e-11 fails=0
+median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77769601 matrix_bytes=109327104 owner_bytes=839808 solve_ms=28.6996479 range=28.6474247,28.8204803
+press-near-default 8 6
+roots=8 level=6 beta=0.5 leaves=95376 run=-1 setup_ms=19.5290871 solve_ms=59.880703 iterations=92 weak=4.83731393e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=0 setup_ms=10.2642879 solve_ms=59.9388161 iterations=92 weak=4.83731393e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=1 setup_ms=10.2653122 solve_ms=59.8302727 iterations=92 weak=4.83731393e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=2 setup_ms=10.2796478 solve_ms=59.8917122 iterations=92 weak=4.83731393e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=3 setup_ms=10.27248 solve_ms=59.7872658 iterations=92 weak=4.83731393e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=4 setup_ms=10.2755518 solve_ms=64.1126404 iterations=92 weak=4.83731393e-11 fails=0
+median roots=8 level=6 beta=0.5 leaves=95376 setup_ms=10.27248 matrix_bytes=197334912 owner_bytes=886464 solve_ms=59.8917122 range=59.7872658,64.1126404
+press-ortho 8 6
+roots=8 level=6 beta=0.5 leaves=95376 run=-1 setup_ms=12.690752 solve_ms=61.27248 iterations=92 weak=4.42451429e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=0 setup_ms=9.84444809 solve_ms=59.9295998 iterations=92 weak=4.42451429e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=1 setup_ms=9.83705616 solve_ms=59.9756813 iterations=92 weak=4.42451429e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=2 setup_ms=9.84444809 solve_ms=59.9500809 iterations=92 weak=4.42451429e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=3 setup_ms=9.8413763 solve_ms=59.9203835 iterations=92 weak=4.42451429e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=4 setup_ms=9.85059166 solve_ms=60.0145912 iterations=92 weak=4.42451429e-11 fails=0
+median roots=8 level=6 beta=0.5 leaves=95376 setup_ms=9.84444809 matrix_bytes=197334912 owner_bytes=886464 solve_ms=59.9500809 range=59.9203835,60.0145912
+press-tensor-face 8 6
+roots=8 level=6 beta=0.5 leaves=95376 run=-1 setup_ms=7.5818882 solve_ms=62.6365433 iterations=92 weak=4.36213283e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=0 setup_ms=5.65935993 solve_ms=59.9214096 iterations=92 weak=4.36213283e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=1 setup_ms=5.62019205 solve_ms=59.8906898 iterations=92 weak=4.36213283e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=2 setup_ms=5.61011219 solve_ms=59.8999023 iterations=92 weak=4.36213283e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=3 setup_ms=5.60508823 solve_ms=59.9173126 iterations=92 weak=4.36213283e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=4 setup_ms=5.60201597 solve_ms=59.8056946 iterations=92 weak=4.36213283e-11 fails=0
+median roots=8 level=6 beta=0.5 leaves=95376 setup_ms=5.61011219 matrix_bytes=197334912 owner_bytes=886464 solve_ms=59.8999023 range=59.8056946,59.9214096
+press-tensor-inplace 8 6
+roots=8 level=6 beta=0.5 leaves=95376 run=-1 setup_ms=3.58729601 solve_ms=60.734623 iterations=92 weak=4.71688863e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=0 setup_ms=3.24067211 solve_ms=59.8763504 iterations=92 weak=4.71688863e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=1 setup_ms=3.24067211 solve_ms=59.9459839 iterations=92 weak=4.71688863e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=2 setup_ms=3.24169588 solve_ms=59.9326706 iterations=92 weak=4.71688863e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=3 setup_ms=3.24217606 solve_ms=59.9470062 iterations=92 weak=4.71688863e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=4 setup_ms=3.23760009 solve_ms=59.9193611 iterations=92 weak=4.71688863e-11 fails=0
+median roots=8 level=6 beta=0.5 leaves=95376 setup_ms=3.24067211 matrix_bytes=197334912 owner_bytes=886464 solve_ms=59.9326706 range=59.8763504,59.9470062
+press-new-fused6 8 6
+roots=8 level=6 beta=0.5 leaves=95376 run=-1 setup_ms=5.36918402 solve_ms=55.9822731 iterations=92 weak=4.42254047e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=0 setup_ms=3.24067211 solve_ms=54.8505592 iterations=92 weak=4.42254047e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=1 setup_ms=3.24067211 solve_ms=54.6795502 iterations=92 weak=4.42254047e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=2 setup_ms=3.24067211 solve_ms=54.8904953 iterations=92 weak=4.42254047e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=3 setup_ms=3.24783993 solve_ms=54.7276802 iterations=92 weak=4.42254047e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=4 setup_ms=3.24783993 solve_ms=54.9171219 iterations=92 weak=4.42254047e-11 fails=0
+median roots=8 level=6 beta=0.5 leaves=95376 setup_ms=3.24067211 matrix_bytes=197334912 owner_bytes=886464 solve_ms=54.8505592 range=54.6795502,54.9171219
+press-new-row6 8 6
+roots=8 level=6 beta=0.5 leaves=95376 run=-1 setup_ms=5.89843178 solve_ms=55.1188469 iterations=92 weak=4.42254047e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=0 setup_ms=3.24271989 solve_ms=53.763073 iterations=92 weak=4.42254047e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=1 setup_ms=3.24271989 solve_ms=53.6627197 iterations=92 weak=4.42254047e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=2 setup_ms=3.2447679 solve_ms=53.6197128 iterations=92 weak=4.42254047e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=3 setup_ms=3.2437439 solve_ms=53.5715828 iterations=92 weak=4.42254047e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=4 setup_ms=3.24019194 solve_ms=53.7651215 iterations=92 weak=4.42254047e-11 fails=0
+median roots=8 level=6 beta=0.5 leaves=95376 setup_ms=3.24271989 matrix_bytes=197334912 owner_bytes=886464 solve_ms=53.6627197 range=53.5715828,53.7651215
+process_name
+/usr/libexec/gnome-remote-desktop-daemon

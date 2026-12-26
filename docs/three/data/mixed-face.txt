@@ -1,0 +1,8 @@
+cells=1224 adjoint=-2.455717921e-16 energy=998.9069096 relative=2.677979366e-17 flux_jump=2.220446049e-16 commute=8.881784197e-15
+Schur_max=1.33226763e-15 inverse_max=1.998401444e-15
+compact=0 max=7.105427358e-15 dense=692 unique=195 bytes=405440
+compact=1 max=7.105427358e-15 dense=773 unique=360 bytes=718272
+compact=2 max=7.105427358e-15 dense=947 unique=733 bytes=1534400
+compact=3 max=6.505213035e-19 dense=692 unique=195 bytes=405440
+compact=4 max=7.105427358e-15 dense=1224 unique=1224 bytes=1797056
+compact=5 max=3.330669074e-16 dense=1224 unique=1224 bytes=1797056

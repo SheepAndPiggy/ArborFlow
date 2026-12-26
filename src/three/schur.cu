@@ -61,22 +61,24 @@ __global__ void classify(Grid grid,const double* w,Stencil* stencil,int* total,i
 }
 // Product of two tangential test functions integrated on a GLL plane.
 // q>=0 evaluates the corresponding *coarse* basis on that child.
-__device__ double test(int m,int axis,int i,int j,int q) {
-    double x=i-1, y=j-1;
-    if(q>=0) {
-        x=0.5*(x+(q&1 ? 1 : -1));
-        y=0.5*(y+(q&2 ? 1 : -1));
-    }
-    double a=m&(1<<tangential(axis,0)) ? rt3*x : 1;
-    double b=m&(1<<tangential(axis,1)) ? rt3*y : 1;
-    return a*b;
+__device__ Point trace(int m,int d,int q,int axis) {
+    if(!(m&(1<<tangential(axis,d)))) return {1.,1.,1.};
+    if(q<0) return {-rt3,0.,rt3};
+    return q&(1<<d) ? Point{0.,.5*rt3,rt3} : Point{-rt3,-.5*rt3,0.};
+}
+__device__ Point pairWeights(int m,int n,int axis,int d,int qm,int qn) {
+    auto a=trace(m,d,qm,axis), b=trace(n,d,qn,axis);
+    return {weight(0)*a.x*b.x, weight(1)*a.y*b.y, weight(2)*a.z*b.z};
 }
 __device__ double gram(const double* w,int c,int axis,int l,int m,int n,
                        int qm=-1,int qn=-1) {
+    auto x=pairWeights(m,n,axis,0,qm,qn);
+    auto y=pairWeights(m,n,axis,1,qm,qn);
     double a=0;
-    for(int j=0;j<3;j++) for(int i=0;i<3;i++) {
-        double g=test(m,axis,i,j,qm)*test(n,axis,i,j,qn);
-        a+=weight(i)*weight(j)*g*w[nodes*c+node(axis,l,i,j)];
+    for(int j=0;j<3;j++) {
+        double line=0;
+        for(int i=0;i<3;i++) line+=x[i]*w[nodes*c+node(axis,l,i,j)];
+        a+=line*y[j];
     }
     return a;
 }
@@ -96,6 +98,13 @@ __global__ void assemble(Matrix a,const double* w,Block* data) {
         if(u && v) d+=8*h*gram(w,c,axis,1,i,j);
         for(int side=0;side<2;side++) {
             int f=2*axis+side, s=2*side-1;
+            if(stencil.scale[f]>0) {
+                // Matching constant faces are diagonal in both tangential
+                // modes. The two lifts sum to [3,2s√3;2s√3,5] times hw.
+                if(((i^j)&~(1<<axis))==0)
+                    d+=stencil.scale[f]*(u!=v ? 2*s*rt3 : u ? 5. : 3.);
+                continue;
+            }
             auto face=a.grid.face(c,f);
             double own=gram(w,c,axis,side*2,i,j);
             double off=0;
@@ -129,22 +138,20 @@ __global__ void invert(int n,const Stencil* st,Block* data) {
     if(c>=n || st[c].first<0) return;
     int pos=st[c].first;
     unsigned mask=0xffu<<(threadIdx.x%32/8*8);
-    double row[8], inv[8];
-    for(int j=0;j<8;j++) {
-        row[j]=data[pos].col[j][i];
-        inv[j]=i==j ? 1 : 0;
-    }
+    double row[8];
+    for(int j=0;j<8;j++) row[j]=data[pos].col[j][i];
     for(int l=0;l<8;l++) {
-        double pivot=__shfl_sync(mask,row[l],l,8);
-        double factor=i==l ? 0 : row[l]/pivot;
+        double inverse=1./__shfl_sync(mask,row[l],l,8);
+        double factor=(i==l ? 1. : -row[l])*inverse;
+        // Column l is eliminated in this sweep. Its slot can hold
+        // column l of the identity before applying the row operations.
+        row[l]=i==l;
         for(int j=0;j<8;j++) {
-            double p=__shfl_sync(mask,row[j],l,8);
-            double q=__shfl_sync(mask,inv[j],l,8);
-            row[j]=i==l ? row[j]/pivot : row[j]-factor*p;
-            inv[j]=i==l ? inv[j]/pivot : inv[j]-factor*q;
+            double pivotRow=__shfl_sync(mask,row[j],l,8);
+            row[j]=(i==l ? 0. : row[j])+factor*pivotRow;
         }
     }
-    for(int j=0;j<8;j++) data[pos+1].col[j][i]=inv[j];
+    for(int j=0;j<8;j++) data[pos+1].col[j][i]=row[j];
 }
 
 // Separate launch: no consumer can observe a partially assembled
