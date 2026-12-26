@@ -1,0 +1,16 @@
+pf2-plate 3e-06
+changes count 0 0
+velocity fd 5.5208e+01 rel 1.6564e-07 rmMean 1.6569e-07 offset -6.00006e-12 absmax 1.9217e-06 p95 1.9766e-10
+mu0 fd 5.8118e+01 rel 1.4570e-09 rmMean 1.4541e-09 offset 1.07949e-11 absmax 1.7253e-09 p95 4.2091e-10
+wall_shear fd 8.0688e-02 rel 6.4836e-08 rmMean 6.4855e-08 offset -3.13041e-14 absmax 8.5623e-10 p95 1.6665e-12
+p_wall_estimate fd 5.2271e+00 rel 1.2744e-04 rmMean 1.0338e-07 offset -3.27037e-06 absmax 3.3202e-06 p95 3.2712e-06
+p_modified_q2 fd 1.2076e+01 rel 1.1692e-04 rmMean 3.6752e-06 offset -3.27175e-06 absmax 1.4912e-05 p95 3.2712e-06
+p_modified fd 1.0866e+01 rel 1.2984e-04 rmMean 3.5590e-08 offset -3.27051e-06 absmax 3.3308e-06 p95 3.2712e-06
+pf2-wing 3e-06
+changes count 0 0
+velocity fd 1.0554e+01 rel 3.1156e-03 rmMean 3.3405e-03 offset -1.10634e-09 absmax 9.6504e-03 p95 3.5766e-07
+mu0 fd 1.9414e+00 rel 1.8973e-08 rmMean 1.8973e-08 offset 6.28430e-13 absmax 1.0046e-09 p95 1.6690e-10
+wall_shear fd 3.5882e-02 rel 2.6254e-04 rmMean 2.7803e-04 offset 1.26681e-10 absmax 1.0965e-06 p95 3.4040e-09
+p_wall_estimate fd 2.4672e+00 rel 9.3997e-03 rmMean 9.3997e-03 offset -8.78333e-09 absmax 1.3541e-03 p95 5.2014e-05
+p_modified_q2 fd 2.7671e+00 rel 2.0704e-02 rmMean 2.0724e-02 offset -1.01368e-10 absmax 1.8089e-02 p95 2.6448e-05
+p_modified fd 2.7851e+00 rel 2.6295e-02 rmMean 2.6323e-02 offset -1.86681e-10 absmax 2.9020e-02 p95 2.6490e-05

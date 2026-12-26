@@ -81,6 +81,8 @@ struct Body {
 struct Frame {
     Tangent center, axes, velocity;
     Dual cosine, sine, spin, rate, bend, bendRate;
+    Dual heaveAcceleration,rateDerivative,bendAcceleration;
+    double controlJump;
 };
 struct Cell {
     Point lo;

@@ -142,6 +142,12 @@ public:
     // 27 nodal samples per cell. Does not advance or project the flow.
     void pressureField(T* deviceOutput) const;
     void wallShear(WallSample<T>* deviceOutput) const;
+    // One estimate at each wall foot, 27 entries per leaf. Both wall
+    // APIs subtract the mu0-weighted mean of pressureField(). Invalid
+    // entries are zero. See docs/three/pressure.md for the assumptions.
+    void wallPressure(PressureTrace<T>* deviceOutput) const;
+    // User-supplied sites with prescribed pressure Neumann data.
+    void sampleWallPressure(const PressureSite<T>* sites,int count,PressureTrace<T>* output) const;
     // Re-evaluate viscous and WALE stresses at the current W, not the
     // most recent predictor. Borrowed until the next momentum evaluation.
     const Stress<T>* stressField() const;

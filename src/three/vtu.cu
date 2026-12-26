@@ -10,6 +10,7 @@ namespace {
 enum Field {
     Position,Velocity,Projected,MassFlux,ModifiedPressure,Eddy,Vorticity,QCriterion,
     Fluid,Distance,Shear,Foot,Valid,VelocityTangent,PressureTangent,MaskTangent,ShearTangent,
+    WallP,WallPDerivative,WallGradient,WallPValid,
     Recovered,RecoveredTangent,WallYPlus,SpacingPlus,InwardMu,Level,Cut,Connectivity,Offsets,Types
 };
 struct Array {
@@ -72,6 +73,10 @@ __global__ void pack(Snapshot<T> s,Field field,int begin,int n,double* data) {
     case ShearTangent: v=tangent(s.samples[k].shear); break;
     case Foot: v=value(s.samples[k].foot); break;
     case Valid: data[i]=s.samples[k].valid; return;
+    case WallP: data[i]=value(s.traces[k].pressure); return;
+    case WallPDerivative: data[i]=tangent(s.traces[k].pressure); return;
+    case WallGradient: data[i]=value(s.traces[k].normalGradient); return;
+    case WallPValid: data[i]=s.traces[k].valid; return;
     case InwardMu: data[i]=inwardWeight(s.grid,s.wall,s.epsilon,k); return;
     case WallYPlus:
     case SpacingPlus: {
@@ -129,6 +134,14 @@ void writeSnapshot(const char* path,Snapshot<T> s) {
     if(s.wall) {
         metadata("bdim_epsilon",s.epsilon);
         metadata("bdim_solid_mobility",s.solidMobility);
+        metadata("bdim_probe_step",s.probeStep);
+        metadata("bdim_probe_gap",s.probeGap);
+        T reference;
+        gpu::check(cudaMemcpy(&reference,s.reference,sizeof(T),cudaMemcpyDeviceToHost),"wall pressure reference");
+        if constexpr(std::is_same_v<T,Dual>) {
+            metadata("p_wall_reference",reference.v);
+            metadata("d_p_wall_reference",reference.d);
+        } else metadata("p_wall_reference",reference);
     }
     if(s.sheetHalfWidth>0) metadata("bdim_sheet_halfwidth",s.sheetHalfWidth);
     file<<"</FieldData>\n<Piece NumberOfPoints=\""<<27*n<<"\" NumberOfCells=\""<<n<<"\">\n";
@@ -156,6 +169,9 @@ void writeSnapshot(const char* path,Snapshot<T> s) {
         add({Shear,"wall_shear","Float64",3});
         add({Foot,"wall_foot","Float64",3});
         add({Valid,"shear_valid"});
+        add({WallP,"p_wall_estimate"});
+        add({WallGradient,"dp_dn_wall"});
+        add({WallPValid,"p_wall_valid"});
         if(s.nu>0) {
             add({WallYPlus,"wall_y_plus"});
             add({SpacingPlus,"nodal_spacing_plus"});
@@ -167,6 +183,7 @@ void writeSnapshot(const char* path,Snapshot<T> s) {
         add({RecoveredTangent,"d_p_modified_q2"});
         if(s.wall) {
             add({MaskTangent,"d_mu0"});
+            add({WallPDerivative,"d_p_wall_estimate"});
             add({ShearTangent,"d_wall_shear","Float64",3});
         }
     }

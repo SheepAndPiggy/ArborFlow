@@ -28,7 +28,9 @@ __global__ void pose(Body body, const int* step, double dt, Frame* frame, const 
             {body.radius*scale,body.radius/scale,body.radius},
             {body.speed,body.heave*speed,0},
             cosine(angle),sine(angle),spin,body.stretch*speed,
-            bend,bendRate};
+            bend,bendRate,body.heave*(-omega*omega*oscillation),
+            body.stretch*(-omega*omega*oscillation),body.bend*(-omega*omega*oscillation),
+            control ? control->jump : 0.};
 }
 
 // Dyadic cube patches give a spatially ordered, fixed connectivity hierarchy.

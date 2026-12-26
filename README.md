@@ -12,7 +12,7 @@
 | 生成器接口、顶点与八叉树运动 | [surface.cu](src/three/surface.cu)、[forest.cu](src/three/forest.cu)、[wake.cu](src/three/wake.cu)、[transfer.cu](src/three/transfer.cu) |
 | 非共形 DG 传输、应力与 WALE | [momentum.cu](src/three/momentum.cu)、[mortar.cu](src/three/mortar.cu)、[les.cuh](src/three/les.cuh) |
 | 混合投影与压力预条件 | [mixed.cuh](src/three/mixed.cuh)、[schur.cu](src/three/schur.cu)、[bpx.cu](src/three/bpx.cu)、[projection.cu](src/three/projection.cu) |
-| BDIM 核、速度与剪切恢复 | [boundary.cuh](include/diffibm/three/boundary.cuh)、[ibm.cu](src/three/ibm.cu)、[wall.cu](src/three/wall.cu) |
+| BDIM 核、速度、剪切与壁压恢复 | [boundary.cuh](include/diffibm/three/boundary.cuh)、[ibm.cu](src/three/ibm.cu)、[wall.cu](src/three/wall.cu)、[pressure_trace.cu](src/three/pressure_trace.cu) |
 | 观测、载荷与控制 | [report.cu](src/three/report.cu)、[probe.cu](src/three/probe.cu)、[load.cu](src/three/load.cu)、[control.cu](src/three/control.cu)、[Python 环境](python/diffibm.py) |
 | 应用和独立核验 | [LES](apps/les.cu)、[通道](apps/channel.cu)、[三维测试](tests/three/)、[VTU 回读](tests/verify_vtu.py) |
 
@@ -121,6 +121,7 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | weak_div、flux_div、fluid_div | 依次为 U 的弱散度 RMS、M 的单元内散度 RMS、W 在流体侧的单元内散度 RMS |
 | molecular、sgs、rhs_power | 分子和亚格子体耗散、动量右端功率。无物体时还要计算面和稳定项耗散才能闭合 |
 | p_modified、p_modified_q2 | 最后一次投影的修正压力和[单元保均值的二次恢复](docs/three/design.md#压力的局部恢复)。两者均未验证为可直接积分的物理壁压 |
+| p_wall_estimate、dp_dn_wall、p_wall_valid | [流体侧壁压估计与法向梯度](docs/three/pressure.md)。两者仅在有效标记为 1 时使用。壁压减去流体参考值，VTU 元数据含 p_wall_reference |
 | fx、fy、fz、d_fx、d_fy、d_fz | [周期动量平衡](docs/three/design.md#周期控制体合力)估计的区间平均流体对物体总力及其切线。load_dt 是采样区间，load_valid=0 时不可用 |
 | shear_valid、wall_shear、wall_foot | 有效标记为 1 时的物面切向剪切向量及截点。多个节点可以对应同一截点 |
 | inward_mu0 | [内侧压力支撑检查](docs/three/design.md#薄壁内侧支撑检查)，正值表示该次内侧取样未命中纯固体，−1 表示不适用 |

@@ -5,8 +5,8 @@
 
 namespace diffibm::three {
 // Extend Q2 to a query location inside or just outside the leaf.
-template<class T>
-__device__ Vec<T> evaluateQ2(const Vec<T>* u,Vec<T> s) {
+template<class T,class Field>
+__device__ Field evaluateQ2(const Field* u,Vec<T> s) {
     T lx[3]={ (1-s.x)*(1-2*s.x), 4*s.x*(1-s.x), s.x*(2*s.x-1) };
     T ly[3]={ (1-s.y)*(1-2*s.y), 4*s.y*(1-s.y), s.y*(2*s.y-1) };
     T lz[3]={ (1-s.z)*(1-2*s.z), 4*s.z*(1-s.z), s.z*(2*s.z-1) };
@@ -14,13 +14,13 @@ __device__ Vec<T> evaluateQ2(const Vec<T>* u,Vec<T> s) {
     // coordinate remains fixed along the requested derivative.
     int iz=__double2int_rn(2*value(s.z));
     bool slice=unsigned(iz)<3 && value(s.z)==.5*iz && tangent(s.z)==0;
-    Vec<T> v{};
+    Field v{};
     #pragma unroll
     for(int z=0;z<3;z++) {
         int planeId=slice ? iz : z;
-        Vec<T> plane{};
+        Field plane{};
         for(int y=0;y<3;y++) {
-            Vec<T> line{};
+            Field line{};
             for(int x=0;x<3;x++) line=line+u[x+3*y+9*planeId]*lx[x];
             plane=plane+line*ly[y];
         }
@@ -42,8 +42,8 @@ __device__ inline Dual sumEight(Dual x) { return {sumEight(x.v),sumEight(x.d)}; 
 // The fine-lattice centres locate up to eight actual octree polynomials.
 // No fine-lattice array is allocated. A C1 partition of unity across cell
 // boundaries keeps probe evaluations differentiable at stencil changes.
-template<class T,bool grouped=false>
-__device__ Vec<T> interpolate(Grid g,int resolution,const Vec<T>* u,Vec<T> x,
+template<class T,bool grouped=false,class Field=Vec<T>>
+__device__ Field interpolate(Grid g,int resolution,const Field* u,Vec<T> x,
                              const T* support,bool& valid) {
     int base[3];
     Vec<T> blend;
@@ -55,7 +55,7 @@ __device__ Vec<T> interpolate(Grid g,int resolution,const Vec<T>* u,Vec<T> x,
     }
     unsigned units=g.roots<<(g.unitLevel-1);
     unsigned step=units/resolution;
-    Vec<T> sum{};
+    Field sum{};
     T total=0;
     for(int q=grouped ? threadIdx.x%8 : 0;q<8;q+=grouped ? 8 : 1) {
         int id[3];
@@ -88,7 +88,8 @@ __device__ Vec<T> interpolate(Grid g,int resolution,const Vec<T>* u,Vec<T> x,
     }
     if constexpr(grouped) {
         total=sumEight(total);
-        for(int a=0;a<3;a++) sum[a]=sumEight(sum[a]);
+        if constexpr(std::is_same_v<Field,T>) sum=sumEight(sum);
+        else for(int a=0;a<3;a++) sum[a]=sumEight(sum[a]);
     }
     if(value(total)<1e-8) {
         valid=false;

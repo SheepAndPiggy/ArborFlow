@@ -56,15 +56,62 @@ __global__ void check(Grid g,Point exact,const Point* u,const Point* m,const Bou
     }
     out[c]=a;
 }
-template<int X,int Z,bool membrane>
+// For a unit normal impulse, the exterior pressure impulse has slope
+// -1. Its drop along the entire connected fluid column equals its length.
+struct Jump {
+    double sum[2],count[2],total,grad;
+};
+__global__ void pressureJump(Grid g,Point normal,const Boundary<double>* b,
+                             const PressureTrace<double>* p,double dt,double eps,Jump* out) {
+    int c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c>=g.count) return;
+    Jump a{};
+    for(int j=0;j<nodes;j++) {
+        int k=c*nodes+j;
+        if(b[k].distance<0 || b[k].distance>=eps) continue;
+        ++a.total;
+        if(!p[k].valid) continue;
+        int forward=dot(normal,b[k].normal)>0;
+        ++a.count[forward];
+        a.sum[forward]+=p[k].pressure*dt;
+        a.grad=fmax(a.grad,fabs(p[k].normalGradient*dt+(forward ? 1 : -1)));
+    }
+    out[c]=a;
+}
+double checkPressure(Flow& solver,Point normal,double dt,double eps,double spacing) {
+    auto g=solver.grid();
+    gpu::DeviceArray<PressureTrace<double>> p(g.count*nodes);
+    gpu::DeviceArray<Jump> rows(g.count);
+    solver.wallPressure(p.data());
+    pressureJump<<<blocks(g.count),threads>>>(g,normal,solver.boundary(),p.data(),dt,eps,rows.data());
+    Jump a{};
+    for(auto row:rows.download()) {
+        for(int j=0;j<2;j++) {
+            a.count[j]+=row.count[j];
+            a.sum[j]+=row.sum[j];
+        }
+        a.total+=row.total;
+        a.grad=std::max(a.grad,row.grad);
+    }
+    require(a.count[0] && a.count[1] && a.count[0]+a.count[1]==a.total &&
+            a.grad<1.e-12,"piston Neumann data");
+    double jump=a.sum[1]/a.count[1]-a.sum[0]/a.count[0];
+    double expected=spacing-2*membraneOffset(eps);
+    double err=fabs(jump/expected-1);
+    std::cout<<" jump_relative="<<err<<" fraction="<<(a.count[0]+a.count[1])/a.total;
+    return err;
+}
+
 // The exact velocity everywhere after the impulsive start is the unit
 // normal. Use the same geometric refinement for the two pressure tests.
+template<int X,int Z,bool membrane>
 Errors trial(int roots,double phase) {
     constexpr double width=.5;
     Options cfg;
     cfg.grid={roots,3,2};
     double h=1./(roots*4);
     cfg.membrane=membrane;
+    cfg.probeGap=2.5;
     cfg.viscosity=cfg.wale=0;
     cfg.body.stretch=cfg.body.heave=cfg.body.spin=0;
     cfg.body.origin.y=.5+phase*h;
@@ -108,8 +155,11 @@ Errors trial(int roots,double phase) {
              <<" half="<<(membrane ? membraneOffset(.5) : width/2)<<" leaves="<<g.count<<" minMu="<<a.minMu
              <<" normal="<<a.normal<<" core="<<a.core/h/length<<" mean="<<a.mean<<" flux_error="<<a.flux
              <<" exterior="<<a.fluid/a.volume<<" exterior_max="<<a.outer
-             <<" weak="<<r.weakDivergence<<" it="<<r.pressure.iterations<<'\n';
+             <<" weak="<<r.weakDivergence<<" it="<<r.pressure.iterations;
+    double pressure=membrane ? checkPressure(solver,{X/length,1/length,Z/length},cfg.dt,.5*h,1/length) : 0.;
+    std::cout<<'\n';
     if(membrane) {
+        require(pressure<.001*h*h,"pressure impulse jump");
         double tolerance=.0025*h*h;
         require(a.core>0 && a.flux<tolerance && a.outer<tolerance,"membrane velocity mismatch");
     }

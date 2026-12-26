@@ -261,6 +261,8 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/budget.csv
 
 ## 压力的局部恢复
 
+体压力与壁面诊断分开读取。物面截点、压力参考值、法向导数和几何切线的计算见[流体侧壁压](pressure.md)。
+
 装配的是 Q1 修正压力的冲量，输出时除以步长。后处理有两类不同问题。一是 [Maertens 与 Weymouth 式 (31)–(32)](https://doi.org/10.1016/j.cma.2014.09.007) 中物理压力与修正压力之差。二是如何从 DG 梯度恢复更精细的修正压力分布。把两者分别做了[制造场对照](data/pressure-comparison.txt)。直接用现有中心法向模板求 μ₁∂ₙG p̃，并另解一次变系数投影取 p̃−p₁，两个剖面的近壁误差均增大。最后采用第二种处理，不输出未经验证的真实壁压。
 
 参考 [Cockburn 关于局部 Neumann 后处理的介绍](https://www.maths.dur.ac.uk/symposia/101/talks/0509cockburn.pdf) 的思路，在每个叶上保留 Q1 常数模态，令 Q2 压力的梯度在 GLL 内积中最接近混合算子给出的 G p̃，包含粗细面的提升。用 1、√3 ξ、√2(3ξ²−1)/2 在 GLL 质量下正交归一，参考区间 [0,1] 上的导数 Gram 对角为 0、12、24。三维张量基的非零分母为三个方向的对角值之和。每个叶用一个 CUDA block，主值和切线执行同一线性映射。这里没有套用 HDG 的超收敛结论。调用 `pressureField` 或写 VTU 时计算，主时间步和迭代历史均不改变。

@@ -1,0 +1,14 @@
+quadratic_max=6.21502849185e-13
+dynamic steps=20 changes=3 valid=6351 acceleration_max=4.31072152973e-09 pressure_fd=2.01555580135e-08
+pf4-body-0.vtu p_wall_estimate h 1e-05 samples 6353 relative 1.8578850527228658e-07
+pf4-body-0.vtu wall_shear h 1e-05 samples 6353 relative 1.5605098790272352e-07
+pf4-plate-0.vtu p_wall_estimate h 1e-05 samples 41490 relative 3.426848945384463e-06
+pf4-plate-0.vtu wall_shear h 1e-05 samples 41490 relative 1.7299402449832428e-07
+pf4-wing-0.vtu p_wall_estimate h 1e-05 samples 60782 relative 1.1488176207520063e-08
+pf4-wing-0.vtu wall_shear h 1e-05 samples 60782 relative 9.09729786834515e-09
+pf3-body-0.vtu p_wall_estimate h 3e-06 samples 6353 relative 4.165927350231685e-08
+pf3-body-0.vtu wall_shear h 3e-06 samples 6353 relative 3.283695590247154e-08
+pf3-plate-0.vtu p_wall_estimate h 3e-06 samples 41490 relative 1.0530418860269058e-05
+pf3-plate-0.vtu wall_shear h 3e-06 samples 41490 relative 6.483559855047366e-08
+pf3-wing-0.vtu p_wall_estimate h 3e-06 samples 60782 relative 1.4855268839940346e-07
+pf3-wing-0.vtu wall_shear h 3e-06 samples 60782 relative 1.2558821901033547e-07

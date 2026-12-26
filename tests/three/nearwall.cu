@@ -1,5 +1,6 @@
 #include "three/forest.cuh"
 #include "three/channel.cuh"
+#include "three/sample.cuh"
 #include <diffibm/three/solver.cuh>
 #include "check.hpp"
 #include <algorithm>
@@ -180,6 +181,79 @@ __global__ void error(Grid g,double eps,double speed,double nu,double time,
     }
     out[c]=a;
 }
+struct RotorMoment {
+    int count;
+    double sum[2],square[2],gradient;
+};
+__global__ void rotorMoments(Grid g,int n,const Boundary<double>* band,
+                             const PressureTrace<double>* pressure,const double* volume,
+                             RotorMoment* result) {
+    int c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c>=g.count) return;
+    RotorMoment stats[2]{};
+    for(int j=0;j<nodes;j++) {
+        int k=c*nodes+j;
+        const auto& b=band[k];
+        if(b.distance<0 || b.distance>=1./n || !pressure[k].valid) continue;
+        auto foot=g.cells[c].node(j)-b.normal*b.distance;
+        int side=hypot(foot.x-.5,foot.y-.5)>.5*(ri+ro);
+        auto& a=stats[side];
+        bool valid=true;
+        // Same recovered Q2 field, evaluated without excluding the
+        // immersed band and without enforcing the pressure derivative.
+        double raw=interpolate<double>(g,n,volume,foot,nullptr,valid);
+        double p[]={raw,pressure[k].pressure};
+        for(int m=0;m<2;m++) {
+            a.sum[m]+=p[m];
+            a.square[m]+=p[m]*p[m];
+        }
+        double delta=pressure[k].normalGradient-(side ? 0 : ri);
+        a.gradient+=delta*delta;
+        ++a.count;
+    }
+    for(int k=0;k<2;k++) result[2*c+k]=stats[k];
+}
+void rotorPressure(Flow& flow,int n,double samples) {
+    auto g=flow.grid();
+    gpu::DeviceArray<PressureTrace<double>> estimate(g.count*nodes);
+    gpu::DeviceArray<double> q2(g.count*nodes);
+    gpu::DeviceArray<RotorMoment> bins(2*g.count);
+    flow.wallPressure(estimate.data());
+    flow.pressureField(q2.data());
+    rotorMoments<<<blocks(g.count),threads>>>(g,n,flow.boundary(),estimate.data(),q2.data(),bins.data());
+    RotorMoment side[2]{};
+    auto data=bins.download();
+    for(int k=0;k<int(data.size());k++) {
+        auto& a=side[k%2];
+        a.count+=data[k].count;
+        a.gradient+=data[k].gradient;
+        for(int m=0;m<2;m++) {
+            a.sum[m]+=data[k].sum[m];
+            a.square[m]+=data[k].square[m];
+        }
+    }
+    require(side[0].count>0 && side[1].count>0 && side[0].count+side[1].count==samples,
+            "inconsistent valid annulus pressure and shear traces");
+    // Integrate dp/dr=u_theta^2/r. Pressure is defined up to a constant.
+    auto exact=[](double r) { return C*C*(.5*r*r/std::pow(ro,4)-2*log(r)/(ro*ro)-.5/(r*r)); };
+    double reference=exact(ro)-exact(ri),rms[2];
+    std::cout<<"rotor_pressure n="<<n<<" samples="<<samples<<" reference="<<reference;
+    for(int m=0;m<2;m++) {
+        double inner=side[0].sum[m]/side[0].count,outer=side[1].sum[m]/side[1].count;
+        // Equal weight per accepted DG trace. Pair every inner-wall
+        // sample with every outer-wall sample without a quadratic loop.
+        double variance=side[0].square[m]/side[0].count-inner*inner+
+                        side[1].square[m]/side[1].count-outer*outer;
+        double jump=outer-inner;
+        rms[m]=sqrt(std::max(0.,variance)+(jump-reference)*(jump-reference))/reference;
+        std::cout<<(m ? " estimate=" : " direct=")<<jump<<" rms="<<rms[m];
+    }
+    double grad=sqrt((side[0].gradient+side[1].gradient)/samples);
+    std::cout<<" normal_gradient_rms="<<grad<<'\n';
+    require(std::isfinite(grad+rms[1]+rms[0]),"non-finite pressure trace");
+    if(n>=48) require(grad<.002 && rms[1]<.08,"annular pressure difference");
+}
+
 template<bool curved>
 void study(int roots,int level,int steps,double dt=.000125) {
     Options o;
@@ -230,6 +304,7 @@ void study(int roots,int level,int steps,double dt=.000125) {
                  <<" probes="<<a.samples<<"/"<<a.total<<" weak="<<r.weakDivergence
                  <<" div="<<r.fluidDivergence<<" flux_div="<<r.fluxDivergence
                  <<" max_eddy="<<r.maxEddy<<'\n';
+        if(curved && enabled && steps) rotorPressure(flow,n,a.samples);
         if(!enabled) reference=near;
         else {
             require(near<reference && a.samples>0.9*a.total,"near-wall accuracy or coverage");

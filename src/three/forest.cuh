@@ -52,7 +52,7 @@ private:
     int divisions_;
 };
 
-struct ControlState { Dual angle, speed, bend, bendSpeed; };
+struct ControlState { Dual angle, speed, bend, bendSpeed; double jump; };
 void setFrame(Body body, const int* step, double dt, Frame* frame,
               const ControlState* control=nullptr);
 } // namespace diffibm::three

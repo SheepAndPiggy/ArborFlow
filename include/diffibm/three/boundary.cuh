@@ -13,6 +13,16 @@ template<class T> struct WallSample {
     Vec<T> foot, shear;
     double valid;
 };
+// Sites are in the unit box or one periodic image. The unit normal
+// points into the fluid. normalGradient is d_n p.
+template<class T> struct PressureSite {
+    Vec<T> point,normal;
+    T normalGradient;
+};
+template<class T> struct PressureTrace {
+    T pressure,normalGradient;
+    double valid;
+};
 template<class T> __host__ __device__ T scalar(Dual x) {
     if constexpr(std::is_same_v<T,double>) return x.v;
     else return x;

@@ -2,6 +2,7 @@
 #include "forest.cuh"
 #include "ibm.cuh"
 #include "projection.cuh"
+#include "pressure_trace.cuh"
 #include "report.cuh"
 #include "probe.cuh"
 #include "transfer.cuh"
@@ -45,9 +46,13 @@ void validate(const Options& o,bool custom,bool external) {
 template<class T>
 __global__ void tick(int* step, ControlState* state,const T* spinOffset,const T* bendSpeed,double dt) {
     ++*step;
-    state->speed=spinOffset ? Dual(*spinOffset) : Dual(0);
+    Dual speed=spinOffset ? Dual(*spinOffset) : Dual(0);
+    Dual rate=bendSpeed ? Dual(*bendSpeed) : Dual(0);
+    state->jump=speed.v!=state->speed.v || speed.d!=state->speed.d ||
+                rate.v!=state->bendSpeed.v || rate.d!=state->bendSpeed.d;
+    state->speed=speed;
     state->angle=state->angle+state->speed*dt;
-    state->bendSpeed=bendSpeed ? Dual(*bendSpeed) : Dual(0);
+    state->bendSpeed=rate;
     state->bend=state->bend+state->bendSpeed*dt;
 }
 template<class T>
@@ -96,7 +101,9 @@ template<class T> struct Solver<T>::Impl {
     gpu::DeviceArray<Vec<T>> u,trial,first,flux,physical;
     gpu::DeviceArray<Boundary<T>> band;
     gpu::DeviceArray<double> weight,dweight;
-    gpu::DeviceArray<T> fluid,support;
+    gpu::DeviceArray<T> fluid,support,pressureScratch;
+    gpu::DeviceArray<PressureMoment<T>> pressureMoments;
+    bool remapPressure=false;
     Projection projection;
     Momentum<T> momentum;
     Monitor<T> monitor;
@@ -195,6 +202,25 @@ template<class T> struct Solver<T>::Impl {
         } else if(corrected()) recover(g,epsilon,resolution,band.data(),support.data(),projected,
                                      physical.data(),cfg.probeGap);
     }
+    TraceData<T> pressureData() {
+        pressureScratch.resizeDiscard(size_t(size())+1);
+        three::pressureField(current.view(),projection.impulse(),projection.derivative(),cfg.dt,pressureScratch.data());
+        T* reference=cfg.immersed ? pressureScratch.data()+size() : nullptr;
+        if(reference)
+            fluidPressureReference(current.view(),band.data(),pressureScratch.data(),pressureMoments,reference);
+        return {current.view(),resolution,epsilon,cfg.probeGap,pressureScratch.data(),
+                support.data(),projection.stats(),reference};
+    }
+    void pressureOnWall(TraceData<T> data,PressureTrace<T>* out) const {
+        if(remapPressure || traction || profile) {
+            gpu::check(cudaMemsetAsync(out,0,size()*sizeof(*out)),"invalidate auxiliary pressure");
+            return;
+        }
+        TraceMotion motion{frame.data(),surface ? surface->mode() : SpanMode{},
+                           cfg.background,cfg.drive,cfg.viscosity,cfg.dt,scheduled==0,!initial,
+                           cfg.stationaryBoundary,bool(custom),!surface && !custom};
+        pressureAtFeet(data,band.data(),u.data(),motion,out);
+    }
     void updateGeometry(bool adapt) {
         // For a coupled surface/flow layout, feed the posed LBVH to
         // AdaptiveLayout3D directly: splitLeaves needs mutable storage.
@@ -211,6 +237,7 @@ template<class T> struct Solver<T>::Impl {
         step.fillBytes(0);
         control.fillBytes(0);
         scheduled=changes=0;
+        remapPressure=false;
         projection.clearStats();
         monitor.reset();
         setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
@@ -257,6 +284,7 @@ template<class T> struct Solver<T>::Impl {
         transferTo(mesh,false);
         prepare(true);
         projection.project(u.data());
+        remapPressure=true;
         reconstruct(u.data());
     }
     void evaluate(const Vec<T>* stencil) {
@@ -294,6 +322,7 @@ template<class T> struct Solver<T>::Impl {
         predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,cfg.drive,trial.data());
         constrain(u,Stage::Corrector);
         combine<<<blocks(size()),threads>>>(size(),first.data(),u.data());
+        remapPressure=false;
         reconstruct(u.data());
         gpu::check(cudaGetLastError(),"3D projected Heun");
     }
@@ -356,6 +385,21 @@ void Solver<T>::sample(const Point* coordinates,int count,Probe<T>* output) cons
     sampleField(grid(),s.resolution,velocity(),s.support.data(),s.projection,s.cfg.dt,
                 coordinates,count,output);
 }
+template<class T>
+void Solver<T>::wallPressure(PressureTrace<T>* out) const {
+    if(!out || !boundary()) throw std::invalid_argument("wall pressure requires a wall and device output");
+    impl_->pressureOnWall(impl_->pressureData(),out);
+}
+template<class T>
+void Solver<T>::sampleWallPressure(const PressureSite<T>* sites,int count,PressureTrace<T>* out) const {
+    if(!sites || !out || count<=0 || !boundary())
+        throw std::invalid_argument("pressure sites require an immersed wall and nonempty device buffers");
+    if(impl_->remapPressure) {
+        gpu::check(cudaMemsetAsync(out,0,size_t(count)*sizeof(*out)),"invalidate remap pressure");
+        return;
+    }
+    pressureAtSites(impl_->pressureData(),sites,count,out);
+}
 template<class T> const Stress<T>* Solver<T>::stressField() const {
     auto& s=*impl_;
     return s.momentum.evaluateStress(grid(),velocity(),s.fluid.data(),
@@ -383,17 +427,20 @@ template<class T> void Solver<T>::writeVtu(const char* path) {
     if(!path || !*path) throw std::invalid_argument("missing VTU path");
     auto& s=*impl_;
     auto stress=stressField();
+    auto data=s.pressureData();
+    gpu::DeviceArray<PressureTrace<T>> traces;
     gpu::DeviceArray<WallSample<T>> samples;
     if(boundary()) {
         samples.resizeDiscard(s.size());
         wallShear(samples.data());
+        traces.resizeDiscard(s.size());
+        s.pressureOnWall(data,traces.data());
     }
-    gpu::DeviceArray<T> pressure(s.size());
-    pressureField(pressure.data());
     writeSnapshot<T>(path,{grid(),velocity(),projected(),transportFlux(),s.projection.impulse(),
-        s.projection.derivative(),pressure.data(),stress,boundary(),samples.data(),
+        s.projection.derivative(),data.pressure,data.reference,stress,boundary(),samples.data(),traces.data(),
         s.cfg.dt,s.scheduled*s.cfg.dt,s.cfg.viscosity.v,s.epsilon,
-        s.cfg.membrane ? membraneOffset(s.epsilon) : 0.,s.solidMobility});
+        s.cfg.membrane ? membraneOffset(s.epsilon) : 0.,s.solidMobility,
+        1./s.resolution,s.cfg.probeGap});
 }
 template<class T> void Solver<T>::writeSurfaceVtu(const char* path) const {
     if(!path || !*path || !impl_->surface)
