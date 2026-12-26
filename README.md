@@ -45,9 +45,16 @@ python3 -B examples/wing.py build/flexible --flexible
 build/diffibm_les --surface build/flexible/wing.vtu --bend-mode build/flexible/bend.disp \
   --bend .85 --seed bend --pivot .45 .5 .5 --speed 0 --heave .005 --spin .8 \
   --stretch .04 --nu .0000625 --background .25 --roots 8 --level 5 --dt .0004 \
-  --steps 100 --report-every 10 --history output/flexible.csv --vtu output/flexible.vtu
+  --wake-tol .08 --adapt-every 5 --steps 625 --report-every 25 \
+  --history output/flexible.csv --vtu output/flexible.vtu --wall-vtu output/flexible-wall.vtu
+pvpython tests/verify_vtu.py output/flexible.vtu output/flexible.csv
+pvpython tests/verify_wing.py build/flexible output/flexible-wall.vtu output/flexible.csv
+pvpython tools/wing_sections.py output/flexible.vtu output/flexible-wall.vtu output/flexible.csv output/sections.npz
+python3 tools/validation_plots.py wing --sections output/sections.npz
 python3 -B tests/wing_gradient.py build/diffibm_les build/flexible build/bend-study
 ```
+
+[末帧的中截面和展向剖面](docs/three/design.md#可视化与几何回读)使用实际八叉树叶边和导出的三角面。绘图需安装 NumPy 和 Matplotlib。
 
 **Taylor–Green 涡**。Re=1600 的无物体 LES，仍在静态局部加密的非共形八叉树上计算。无量纲时间 t*=2πt，黏度默认为 1/(2π·1600)。下例计算至 t*=20。对比脚本接受 [Incompact3d 的 DNS 数据文件](https://github.com/xcompact3d/Incompact3d/blob/abb010e615cff520f949a210278945346995966c/examples/TGV-Taylor-Green-vortex/TGV_Re1600.dat)，来源为 [Dairay 等，JCP 2017](https://doi.org/10.1016/j.jcp.2017.02.035)。
 
@@ -71,6 +78,7 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | --bend-mode、--bend | 输入参考顶点顺序的 `0 dy 0` 位移文件和无量纲振幅因子，仅支持分段线性展向模态 |
 | --surface | 单位盒内闭合外向的三角 STL 或 VTU。原始拓扑不变 |
 | --no-wall-reconstruction | 关闭切向修正，便于在相同布局上对照，仍可输出流体侧剪切估计 |
+| --wall-vtu | 输入三角物面当前的真实 GPU 顶点位置和法向，另存为 VTU |
 | --history、--vtu | 指定历史 CSV 和末帧高阶 VTU。已有同名文件会被覆盖 |
 
 **湍流通道**。另有 `build/diffibm_channel`，包含可选的静止平板平均应力修正、GPU 剖面积分和 [Lee–Moser DNS 对照](docs/three/channel.md)。

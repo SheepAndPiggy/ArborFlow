@@ -372,6 +372,11 @@ template<class T> void Solver<T>::writeVtu(const char* path) {
     writeSnapshot<T>(path,{grid(),velocity(),projected(),transportFlux(),s.projection.impulse(),
         s.projection.derivative(),pressure.data(),s.momentum.stress(),boundary(),samples.data(),s.cfg.dt});
 }
+template<class T> void Solver<T>::writeSurfaceVtu(const char* path) const {
+    if(!path || !*path || !impl_->surface)
+        throw std::invalid_argument("surface output requires an imported wall and a file path");
+    impl_->surface->writeVtu(path);
+}
 template class Solver<double>;
 template class Solver<Dual>;
 } // namespace diffibm::three

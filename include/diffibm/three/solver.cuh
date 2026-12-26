@@ -129,6 +129,8 @@ public:
     const Report* observe();
     Report report();
     void writeVtu(const char* path);
+    // Current world-space triangles, for an imported reference surface.
+    void writeSurfaceVtu(const char* path) const;
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

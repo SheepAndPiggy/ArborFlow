@@ -1,0 +1,66 @@
+"""Check the documented flexible-wing pose against the original nodal data."""
+import argparse
+import csv
+import math
+from pathlib import Path
+
+import numpy as np
+from vtkmodules.util.numpy_support import vtk_to_numpy
+from vtkmodules.vtkIOXML import vtkXMLUnstructuredGridReader
+
+
+def read(path):
+    reader = vtkXMLUnstructuredGridReader()
+    reader.SetFileName(str(path))
+    reader.Update()
+    grid = reader.GetOutput()
+    assert reader.GetErrorCode() == 0
+    assert grid.GetNumberOfCells() and np.all(vtk_to_numpy(grid.GetCellTypesArray()) == 5)
+    return grid
+
+
+def check(folder, wall, history, amplitude):
+    initial = read(folder/"wing.vtu")
+    result = read(wall)
+    triangles = vtk_to_numpy(initial.GetCells().GetConnectivityArray()).reshape(-1,3)
+    np.testing.assert_array_equal(vtk_to_numpy(result.GetCells().GetConnectivityArray()), triangles.ravel())
+    reference = vtk_to_numpy(initial.GetPoints().GetData())
+    points = vtk_to_numpy(result.GetPoints().GetData())
+    shapes = np.loadtxt(folder/"bend.disp")
+    assert shapes.shape == points.shape and np.all(shapes[:,[0,2]] == 0)
+    with history.open() as f:
+        last = list(csv.DictReader(f))[-1]
+    t = float(last["t"])
+    oscillation = math.sin(2*math.pi*t)
+    pivot = np.array([.45, .5, .5])
+    a = math.exp(.04*oscillation)
+    c, s = math.cos(.8*t), math.sin(.8*t)
+    transform = np.array([[c*a,-s/a,0],[s*a,c/a,0],[0,0,1.]])
+    local = (reference-pivot)+amplitude*oscillation*shapes
+    expected = local@transform.T+pivot+[0,.005*oscillation,0]
+    error = abs(expected-points).max()
+    assert error < 1.e-12, error
+    corner = vtk_to_numpy(result.GetCellData().GetArray("corner_normals")).reshape(-1,3,3)
+    p, q, r = points[triangles].transpose(1,0,2)
+    normals = np.cross(q-p,r-p)
+    normals /= np.linalg.norm(normals,axis=1)[:,None]
+    normal_error = abs(corner-normals[:,None,:]).max()
+    assert normal_error < 1.e-10, normal_error
+
+    def volume(x):
+        u, v, w = (x[triangles]-pivot).transpose(1,0,2)
+        return (u*np.cross(v,w)).sum()/6
+    vol_rel = abs(volume(points)/volume(reference)-1)
+    assert vol_rel < 1.e-12, vol_rel
+    print(wall.name,"t",t,"vertices",len(points),"triangles",len(triangles),
+          "position_max",error,"normal_max",normal_error,"volume_relative",vol_rel)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder",type=Path)
+    parser.add_argument("wall",type=Path)
+    parser.add_argument("history",type=Path)
+    parser.add_argument("--bend",type=float,default=.85)
+    args = parser.parse_args()
+    check(args.folder,args.wall,args.history,args.bend)

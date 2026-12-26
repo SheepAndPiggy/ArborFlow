@@ -26,6 +26,7 @@ struct Run {
     const char* surface=nullptr;
     const char* mode=nullptr;
     const char* vtu=nullptr;
+    const char* wallVtu=nullptr;
 };
 template<class T> Load load(Solver<T>& solver) {
     Load out;
@@ -102,6 +103,7 @@ template<class T> void run(const Run& r) {
         check(a);
         if(!l.valid) throw std::runtime_error("invalid load interval or momentum");
     }
+    if(r.wallVtu) solver.writeSurfaceVtu(r.wallVtu);
     if(r.vtu) {
         auto t=Clock::now();
         solver.writeVtu(r.vtu);
@@ -118,7 +120,7 @@ int main(int argc,char** argv) try {
         std::string_view k=argv[i];
         if(k=="--help") {
             std::cout<<"diffibm_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K] [--wake-tol U]\n"
-                       "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE] [--vtu FINAL.vtu]\n"
+                       "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE] [--vtu FINAL.vtu] [--wall-vtu BODY.vtu]\n"
                        "  [--radius R] [--speed U] [--spin W] [--heave H] [--stretch A] [--background U]\n"
                        "  [--surface WALL.stl|WALL.vtu] [--pivot X Y Z] [--drive GX]\n"
                        "  [--bend-mode FILE.disp --bend AMPLITUDE]\n"
@@ -155,10 +157,20 @@ int main(int argc,char** argv) try {
         else if(k=="--background") o.background.x=number<double>(text);
         else if(k=="--drive") o.drive.x=number<double>(text);
         else if(k=="--vtu") r.vtu=text;
+        else if(k=="--wall-vtu") r.wallVtu=text;
         else if(k=="--history") r.file=text;
         else if(k=="--report-every") r.interval=number<int>(text);
         else if(k=="--seed") r.seed=text;
         else throw std::invalid_argument("unknown argument, see --help");
+    }
+    if(r.wallVtu && !r.surface) throw std::invalid_argument("--wall-vtu requires --surface");
+    const char* paths[]={r.vtu,r.wallVtu,r.file,r.surface,r.mode};
+    for(int i=0;i<3;i++) for(int j=i+1;j<5;j++) {
+        if(!paths[i] || !paths[j]) continue;
+        namespace fs=std::filesystem;
+        if(fs::weakly_canonical(paths[i])==fs::weakly_canonical(paths[j]) ||
+           (fs::exists(paths[i]) && fs::exists(paths[j]) && fs::equivalent(paths[i],paths[j])))
+            throw std::invalid_argument("output paths must differ from each other and the inputs");
     }
     if(r.mode && !r.surface) throw std::invalid_argument("--bend-mode requires a surface");
     if(!r.mode && (bendSet || r.seed=="bend")) throw std::invalid_argument("missing --bend-mode");
