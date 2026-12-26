@@ -75,12 +75,18 @@ __device__ inline Point gradient(Grid grid, const Pressure* p, int c, int k) {
 
 template<class T>
 __device__ inline Trace<T> plane(const Vec<T>* u, int c, int axis, int l) {
-    Trace<T> p{};
-    for(int j=0;j<3;j++) for(int i=0;i<3;i++) {
-        T v=u[nodes*c+node(axis,l,i,j)][axis]*(weight(i)*weight(j));
-        for(int m=0;m<4;m++) p.v[m]=p.v[m]+v*phi(m,i-1,j-1);
+    // Apply the tensor product of [1,4,1]/6 and sqrt(3)[-1,0,1]/6
+    // without forming the nine products for each of the four moments.
+    T sum[3],delta[3];
+    for(int j=0;j<3;j++) {
+        T a=u[nodes*c+node(axis,l,0,j)][axis];
+        T b=u[nodes*c+node(axis,l,1,j)][axis];
+        T d=u[nodes*c+node(axis,l,2,j)][axis];
+        sum[j]=a+4*b+d;
+        delta[j]=d-a;
     }
-    return p;
+    return {{(sum[0]+4*sum[1]+sum[2])*(1./36),(delta[0]+4*delta[1]+delta[2])*(rt3/36),
+             (sum[2]-sum[0])*(rt3/36),(delta[2]-delta[0])*(1./12)}};
 }
 template<class T>
 __device__ inline Trace<T> normalTrace(Grid grid, const Vec<T>* u, int c, int axis, int side) {

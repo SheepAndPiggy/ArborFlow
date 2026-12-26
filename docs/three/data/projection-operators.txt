@@ -1,0 +1,77 @@
+# RTX 5070 Ti, FP64. CUDA event timings, secondary solver contexts resident with empty queues.
+# pressureOpsA
+pr-base median body roots=8 level=3 tangent=0 steps=6 leaves=2164 gpu_ms=4.137663841 wall_ms=4.139146167 min=4.1331045 max=4.412769333
+pr-base median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=35.33128611 wall_ms=35.33380967 min=35.24893917 max=35.44154233
+pr-warp median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=34.25925446 wall_ms=34.261881 min=34.23660117 max=34.27622467
+pr-shared median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=33.84304047 wall_ms=33.8452515 min=33.81269017 max=33.85525
+pr-direct median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=35.3495992 wall_ms=35.35246567 min=35.34212017 max=35.40741833
+pr-moments median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=35.62186178 wall_ms=35.6242745 min=35.605489 max=35.639554
+pr-gauge median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=35.04275258 wall_ms=35.045211 min=35.04252683 max=35.0584535
+pr-shared-moments-gauge median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=33.66140747 wall_ms=33.66372217 min=33.61876817 max=33.708821
+pr-direct-moments-gauge median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=35.21557363 wall_ms=35.21795533 min=35.18812633 max=35.22815067
+pr-warp-moments-gauge median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=34.13185628 wall_ms=34.134167 min=34.11961617 max=34.14584583
+pr-moments median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=20.90826162 wall_ms=20.91016267 min=20.8960185 max=20.93091233
+pr-gauge median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=21.37161001 wall_ms=21.3734585 min=21.355833 max=21.7877055
+pr-shared-moments-gauge median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=20.9174614 wall_ms=20.91929367 min=20.8800405 max=21.12520033
+pr-direct-moments-gauge median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=21.0686086 wall_ms=21.07057167 min=21.04142817 max=21.57451783
+pr-warp-moments-gauge median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=20.91329575 wall_ms=20.91518133 min=20.89198517 max=20.98053767
+pr-base median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=21.20604833 wall_ms=21.2078685 min=21.1663415 max=21.59775467
+pr-warp median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=21.12053808 wall_ms=21.122417 min=21.10069983 max=21.18282733
+pr-shared median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=21.06721624 wall_ms=21.06895167 min=21.06608633 max=21.14547417
+pr-direct median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=21.19667689 wall_ms=21.1985045 min=21.16077133 max=21.2233115
+# pressureOpsB
+pr-base median body roots=6 level=3 tangent=0 steps=8 leaves=1364 gpu_ms=3.586208105 wall_ms=3.587211375 min=3.434770625 max=3.594406875
+pr-base median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=35.41944631 wall_ms=35.42191133 min=35.25204917 max=35.43769817
+pr-shared median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=33.83925883 wall_ms=33.84117033 min=33.70524167 max=33.846532
+pr-shared-gauge median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=33.50469971 wall_ms=33.5069585 min=33.40148883 max=33.51218817
+pr-shared-shuffle median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=33.84284719 wall_ms=33.845198 min=33.78394833 max=33.86143717
+pr-shared-shuffle-gauge median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=33.49456024 wall_ms=33.49694483 min=33.43355217 max=33.543992
+pr-shared-moments-gauge median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=33.65172323 wall_ms=33.65405767 min=33.63271967 max=33.70211133
+pr-shared-shuffle-moments-gauge median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=33.67148844 wall_ms=33.67381483 min=33.662839 max=33.710237
+pr-shared-gauge median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=34.24036026 wall_ms=34.24230125 min=34.19286475 max=34.94634625
+pr-shared-shuffle median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=34.21099091 wall_ms=34.21287 min=34.17794225 max=34.8971415
+pr-shared-shuffle-gauge median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=34.23827362 wall_ms=34.24027 min=34.20865237 max=34.86499275
+pr-shared-moments-gauge median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=34.14723969 wall_ms=34.14917125 min=34.13469725 max=34.79707812
+pr-shared-shuffle-moments-gauge median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=34.1139679 wall_ms=34.11600225 min=34.01452938 max=34.8840115
+pr-base median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=34.50386047 wall_ms=34.505801 min=34.43039175 max=35.190123
+pr-shared median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=34.22888565 wall_ms=34.2307855 min=34.18139912 max=34.96432675
+pr-shared-shuffle-gauge median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=35.33124797 wall_ms=35.333542 min=35.23419717 max=35.38146367
+pr-shared-moments-gauge median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=35.18381755 wall_ms=35.1860665 min=35.0849585 max=35.20252883
+pr-shared-shuffle-moments-gauge median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=35.22558848 wall_ms=35.22783067 min=35.190685 max=35.66009967
+pr-base median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=35.79913076 wall_ms=35.801404 min=35.72346133 max=36.36437433
+pr-shared median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=35.44554138 wall_ms=35.44793817 min=35.2399485 max=36.1131455
+pr-shared-gauge median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=35.33274587 wall_ms=35.33507333 min=35.25626333 max=35.8364385
+pr-shared-shuffle median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=35.34924316 wall_ms=35.35144133 min=35.26567517 max=35.44665167
+pr-shared-shuffle-moments-gauge median body roots=8 level=3 tangent=1 steps=20 leaves=2164 gpu_ms=7.573622131 wall_ms=7.5741916 min=7.559684 max=7.6549243
+pr-base median body roots=8 level=3 tangent=1 steps=20 leaves=2164 gpu_ms=7.943307495 wall_ms=7.943884 min=7.9382427 max=7.98768685
+pr-shared median body roots=8 level=3 tangent=1 steps=20 leaves=2164 gpu_ms=7.897007751 wall_ms=7.89761335 min=7.88102805 max=7.9544521
+pr-shared-gauge median body roots=8 level=3 tangent=1 steps=20 leaves=2164 gpu_ms=7.947898865 wall_ms=7.9485685 min=7.940677 max=7.9507382
+pr-shared-shuffle median body roots=8 level=3 tangent=1 steps=20 leaves=2164 gpu_ms=7.889772797 wall_ms=7.890395 min=7.88139125 max=7.9904155
+pr-shared-shuffle-gauge median body roots=8 level=3 tangent=1 steps=20 leaves=2164 gpu_ms=7.930264282 wall_ms=7.93087455 min=7.9261091 max=8.02286365
+pr-shared-moments-gauge median body roots=8 level=3 tangent=1 steps=20 leaves=2164 gpu_ms=7.570523071 wall_ms=7.57115635 min=7.56119225 max=7.64909555
+# pressurePair
+window median body roots=8 level=3 tangent=0 steps=6 leaves=2164 gpu_ms=4.241194725 wall_ms=4.242741 min=4.183034167 max=4.440849833
+window median body roots=8 level=3 tangent=1 steps=24 leaves=2164 gpu_ms=7.864305496 wall_ms=7.864822292 min=7.841604667 max=7.944070333
+three median body roots=8 level=3 tangent=1 steps=24 leaves=2164 gpu_ms=7.381025314 wall_ms=7.3815495 min=7.376198583 max=7.398704583
+window median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=34.50676346 wall_ms=34.50860563 min=34.452227 max=35.24837575
+three median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=34.05237579 wall_ms=34.05422288 min=34.00743713 max=34.77335337
+window median wing roots=8 level=5 tangent=0 steps=8 leaves=31564 gpu_ms=36.06809998 wall_ms=36.07030737 min=35.683717 max=36.21570925
+three median wing roots=8 level=5 tangent=0 steps=8 leaves=31564 gpu_ms=35.38154984 wall_ms=35.38348562 min=35.19681012 max=35.44352375
+window median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=35.43067678 wall_ms=35.43340683 min=35.25090317 max=35.438734
+three median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=33.65520477 wall_ms=33.65744467 min=33.60010667 max=33.662208
+three median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=33.66159058 wall_ms=33.66397333 min=33.63199017 max=33.67399633
+window median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=35.42208608 wall_ms=35.42447767 min=35.41720983 max=35.4383885
+three median wing roots=8 level=5 tangent=0 steps=8 leaves=31564 gpu_ms=35.31552505 wall_ms=35.31761112 min=35.29615638 max=35.52385375
+window median wing roots=8 level=5 tangent=0 steps=8 leaves=31564 gpu_ms=36.2545433 wall_ms=36.2567185 min=35.77049412 max=36.39062075
+three median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=34.03592682 wall_ms=34.03782363 min=34.030499 max=34.7795905
+window median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=34.48478699 wall_ms=34.48673813 min=34.41533 max=35.12337488
+three median body roots=8 level=3 tangent=1 steps=24 leaves=2164 gpu_ms=7.38401858 wall_ms=7.384550417 min=7.38378675 max=7.404842583
+window median body roots=8 level=3 tangent=1 steps=24 leaves=2164 gpu_ms=7.854094823 wall_ms=7.854613958 min=7.834679667 max=7.904494833
+# Direct operator check
+BPX transfer max=5.551115123e-16
+cells=1224 iterations=47 failures=0 weak=5.399520449e-12 tangent=8.684112877e-12
+correction_max=5.181576656e-16 gauge=3.630383212e-18 gauge_tangent=-3.3267219e-19
+block_only=150 parity_max=5.16908738e-12
+h=0.0001 tangent_rel=9.543170914e-07
+h=1e-05 tangent_rel=9.55220375e-09
+initial=44 repeated=0

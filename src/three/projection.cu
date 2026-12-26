@@ -1,5 +1,6 @@
 #include "projection.cuh"
 #include "transfer.cuh"
+#include "warp.cuh"
 #include <cooperative_groups.h>
 #include <cmath>
 #include <algorithm>
@@ -188,7 +189,10 @@ __global__ void __launch_bounds__(threads,residentBlocks) pcg(Matrix a,Workspace
             pap+=t*b.p[c].v[i];
         }
         double denom=gridSum(pap,b.sums+2*gridDim.x,grid);
-        if(!(denom>0 && isfinite(denom))) break;
+        if(!(denom>0 && isfinite(denom))) {
+            grid.sync(); // finish reading the reduction buffer before reusing it
+            break;
+        }
         double alpha=norm.rho/denom;
         local=preconditioned(a,b,m,options.multilevel,grid,alpha);
         auto next=reduceNorms(local,b.sums,grid);
@@ -199,6 +203,16 @@ __global__ void __launch_bounds__(threads,residentBlocks) pcg(Matrix a,Workspace
         for(int c=first;c<n;c+=stride) b.p[c].v[i]=b.ap[c].v[i]+beta*b.p[c].v[i];
         grid.sync();
     }
+    // Fix the additive constant while the cooperative grid is resident.
+    // Only the first mode contributes to the unit-box pressure mean.
+    double integral=0;
+    for(int c=blockIdx.x*threads+threadIdx.x;c<n;c+=gridDim.x*threads) {
+        double h=a.grid.cells[c].h;
+        integral+=b.solution[c].v[0]*h*h*h;
+    }
+    double mean=gridSum(integral,b.sums+2*gridDim.x,grid);
+    for(int c=blockIdx.x*threads+threadIdx.x;c<n;c+=gridDim.x*threads)
+        b.solution[c].v[0]-=mean;
     if(!blockIdx.x && !threadIdx.x) {
         ++b.stats->calls;
         b.stats->iterations+=it;
@@ -206,16 +220,6 @@ __global__ void __launch_bounds__(threads,residentBlocks) pcg(Matrix a,Workspace
         if(!isfinite(norm.rho) || !isfinite(norm.weak) || norm.rho<0 || norm.weak>target) ++b.stats->failures;
     }
 }
-__global__ void gauge(Grid g,Pressure* p) {
-    double v=0;
-    for(int c=threadIdx.x;c<g.count;c+=threads) {
-        double h=g.cells[c].h;
-        v+=p[c].v[0]*h*h*h;
-    }
-    double mean=blockSum(v);
-    for(int c=threadIdx.x;c<g.count;c+=threads) p[c].v[0]-=mean;
-}
-
 // Two independent sequences: first-stage impulses, and differences
 // between the two Heun stages. Four equispaced samples give the quadratic
 // least-squares predictor with coefficients (9,-3,-5,3)/4, newest first.
@@ -241,11 +245,46 @@ __global__ void rhs(Grid grid,const Vec<T>* u,bool derivative,Pressure* r) {
     int c=blockIdx.x*blockDim.x+threadIdx.x;
     if(c<grid.count) r[c]=divergence(grid,u,c,derivative);
 }
+
+// One tangential mode of the lifted pressure gradient on an endpoint.
+// Use the identical coarse-to-fine trace as gradientLine().
+__device__ double endpoint(Grid grid,const Pressure* p,int c,int a,int side,int m) {
+    int lo=index(a,m,0),hi=index(a,m,1);
+    double grad=2*rt3*p[c].v[hi];
+    const auto& f=grid.face(c,2*a+(side>0));
+    if(f.piece==4) return grad;
+    int j=f.neighbor[0];
+    double own=p[c].v[lo]+rt3*side*p[c].v[hi];
+    double other=p[j].v[lo]-rt3*side*p[j].v[hi];
+    if(f.piece>=0) {
+        auto q=childTrace(pressureTrace(p[j],a,-side),f.piece);
+        other=m==0 ? q.v[0] : m==1 ? q.v[1] : m==2 ? q.v[2] : q.v[3];
+    }
+    return grad+side*(f.piece<0 ? 3 : 6)*(other-own);
+}
 template<class T>
 __global__ void correct(Grid grid,Vec<T>* u,const Pressure* p,const double* w,const double* dw,bool derivative) {
-    int k=blockIdx.x*blockDim.x+threadIdx.x;
-    if(k>=nodes*grid.count) return;
-    Point g=gradient(grid,p,k/nodes,k%nodes);
+    int c=warpCell(),l=cellLane();
+    if(c>=grid.count || l>=nodes) return;
+    int k=nodes*c+l;
+    // Thirty-six coefficients per leaf: three axes, three normal
+    // layers and four tangential modes. The 27 Q2 nodes reuse them.
+    __shared__ double lines[warpCells][36];
+    auto data=lines[threadIdx.x/32];
+    if(l<24) {
+        int a=l/8,side=l%8<4 ? -1 : 1;
+        data[12*a+(side+1)*4+l%4]=endpoint(grid,p,c,a,side,l%4);
+    }
+    if(l<12) data[12*(l/4)+4+l%4]=2*rt3*p[c].v[index(l/4,l%4,1)];
+    __syncwarp(nodeMask);
+    Point g;
+    for(int a=0;a<3;a++) {
+        int j=12*a+4*coordinate(l,a);
+        Trace<double> line;
+        for(int m=0;m<4;m++) line.v[m]=data[j+m];
+        double x=coordinate(l,tangential(a,0))-1.,y=coordinate(l,tangential(a,1))-1.;
+        g[a]=line.eval(x,y)/grid.cells[c].h;
+    }
     if constexpr(std::is_same_v<T,double>) u[k]=u[k]-g*w[k];
     else {
         for(int a=0;a<3;a++) {
@@ -333,8 +372,7 @@ void Projection::project(Vec<T>* u,Stage stage) {
         auto m=hierarchy_.view();
         void* args[]={&a,&b,&options_,&m};
         gpu::check(cudaLaunchCooperativeKernel(kernel,resident,threads,args),"octree pressure CG");
-        gauge<<<1,threads>>>(g,q);
-        correct<<<blocks(nodes*g.count),threads>>>(g,u,q,weight_,direction_,pass!=0);
+        correct<<<cellBlocks(g.count),threads>>>(g,u,q,weight_,direction_,pass!=0);
         if(sequential) remember<<<blocks(8*g.count),threads>>>(g.count,history_[pass].data(),q,head_,corrector);
     }
     if(stage==Stage::Corrector) {

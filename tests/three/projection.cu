@@ -82,6 +82,38 @@ __global__ void verify(Grid g,const Tangent* u,double* errors) {
         errors[2*c+t]=a/(h*h*h);
     }
 }
+
+// Reconstruct each corrected node with the scalar reference gradient.
+// Integrate every Q1 moment directly with its nine GLL products.
+__global__ void checkUpdate(Grid g,const Tangent* initial,const Tangent* result,
+                            const double* w,const double* dw,const Pressure* p,const Pressure* dp,
+                            Point* errors) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x,c=k/nodes,l=k%nodes;
+    if(c>=g.count) return;
+    auto a=gradient(g,p,c,l),b=gradient(g,dp,c,l);
+    double worst=0;
+    for(int j=0;j<3;j++) {
+        auto expected=initial[k][j]-Dual(w[k],dw[k])*Dual(a[j],b[j]);
+        auto diff=result[k][j]-expected;
+        worst=fmax(worst,fabs(diff.v)/(1+fabs(expected.v)));
+        worst=fmax(worst,fabs(diff.d)/(1+fabs(expected.d)));
+    }
+    if(l<9) {
+        int axis=l/3,layer=l%3;
+        auto moments=plane(initial,c,axis,layer);
+        for(int m=0;m<4;m++) {
+            Dual value=0;
+            for(int t=0;t<9;t++) {
+                int i=t%3,j=t/3;
+                auto v=initial[c*nodes+node(axis,layer,i,j)][axis];
+                value=value+v*(weight(i)*weight(j)*phi(m,i-1,j-1));
+            }
+            worst=fmax(worst,fabs(value.v-moments.v[m].v)+fabs(value.d-moments.v[m].d));
+        }
+    }
+    double h=g.cells[c].h;
+    errors[k]={worst,l ? 0. : p[c].v[0]*h*h*h,l ? 0. : dp[c].v[0]*h*h*h};
+}
 }
 int main() {
     std::cout<<std::unitbuf<<std::setprecision(10);
@@ -126,6 +158,20 @@ int main() {
              <<" weak="<<sqrt(primal)<<" tangent="<<sqrt(deriv)<<'\n';
     require(!report.failures && report.calls==2,"two successful projection solves");
     require(sqrt(primal)<1e-7 && sqrt(deriv)<1e-7,"pressure residual");
+    gpu::DeviceArray<Tangent> initial(size);
+    setup<<<blocks(size),threads>>>(g,initial.data(),w.data(),dw.data(),0);
+    checkUpdate<<<blocks(size),threads>>>(g,initial.data(),u.data(),w.data(),dw.data(),
+                                         solver.impulse(),solver.derivative(),v.data());
+    long double mean=0,dmean=0;
+    double worst=0;
+    for(auto a:v.download()) {
+        require(a.x<1.e-11,"projection correction or normal moment");
+        worst=std::max(worst,a.x);
+        mean+=a.y;
+        dmean+=a.z;
+    }
+    std::cout<<"correction_max="<<worst<<" gauge="<<mean<<" gauge_tangent="<<dmean<<'\n';
+    require(std::abs(mean)<1e-12 && std::abs(dmean)<1e-12,"pressure impulse or tangent mean");
     Projection reference({1e-12,1200,0});
     setup<<<blocks(size),threads>>>(g,u.data(),w.data(),dw.data(),0);
     reference.prepare(g,w.data(),dw.data());

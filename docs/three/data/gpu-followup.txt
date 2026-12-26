@@ -1,0 +1,53 @@
+# BPX weights. Reported values in each row are steps, total PCG iterations, failures, maximum PCG iterations, flux divergence.
+base body 64 3731 0 39 5.95554209000166e-13
+base wing 24 1838 0 47 5.80940329615183e-13
+base membrane 24 1653 0 47 5.66123612230816e-13
+base channel 40 2094 0 - 6.522114284e-13
+leaf body 64 3728 0 39 6.20445940173604e-13
+leaf wing 24 1895 0 48 5.57369873451737e-13
+leaf membrane 24 1800 0 51 5.61991814007456e-13
+leaf channel 40 2196 0 - 6.804561345e-13
+parent body 64 3732 0 39 3.55624553982587e-13
+parent wing 24 1851 0 47 4.45092095350915e-13
+parent membrane 24 1663 0 47 6.50373219740019e-13
+parent channel 40 2427 0 - 7.142168837e-13
+nested body 64 3726 0 39 6.23998915754358e-13
+nested wing 24 1904 0 49 6.23214382090783e-13
+nested membrane 24 1819 0 52 4.99535153518967e-13
+nested channel 40 2506 0 - 6.468491374e-13
+mass body 64 5539 0 57 5.0202132277399e-13
+mass membrane 24 66699 41 1500 0.00340253121202099
+squared membrane 2 2554 0 654 1.02220770362398e-12
+blend body 64 3728 0 39 6.26434404756862e-13
+blend wing 24 1838 0 47 5.60393403363113e-13
+blend membrane 24 1651 0 47 5.27448990994609e-13
+blend channel 40 2128 0 - 5.675523483e-13
+blendparent body 64 3727 0 39 6.26456174147213e-13
+blendparent wing 24 1843 0 47 5.92065073893566e-13
+blendparent membrane 24 1653 0 47 5.6592068780104e-13
+blendparent channel 40 2216 0 - 5.720547044e-13
+# Wall probe alternatives. CUDA event times, other allocated contexts idle. Medians of five trials.
+base median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=35.69540151 wall_ms=35.6970205 min=35.67601783 max=36.33067583
+copy median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=35.82514699 wall_ms=35.82688183 min=35.74900467 max=35.96092083
+warp median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=43.37406413 wall_ms=43.37593067 min=43.1387875 max=43.90683583
+warp-copy median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=43.59015401 wall_ms=43.59216733 min=42.95754817 max=43.77643017
+load median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=35.79516856 wall_ms=35.79686417 min=35.7050495 max=36.39417117
+slice median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=35.91765849 wall_ms=35.91938133 min=35.88569967 max=36.20532017
+planes median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=35.90746562 wall_ms=35.90915733 min=35.76450667 max=36.44754567
+linear median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.07363637 wall_ms=36.07531633 min=35.920638 max=36.80594383
+bound5 median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=35.79913076 wall_ms=35.80073333 min=35.6440695 max=36.01151267
+warp-bound5 median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=43.06489054 wall_ms=43.06696867 min=42.78444517 max=43.53650317
+warp-planes median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=43.806132 wall_ms=43.8079595 min=43.23502067 max=43.903823
+copy-planes median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=35.8610026 wall_ms=35.86269233 min=35.7931455 max=36.58830717
+slice median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=21.21718979 wall_ms=21.21868583 min=21.21555883 max=21.71473083
+planes median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=21.26596832 wall_ms=21.26750283 min=21.25345367 max=21.77794017
+linear median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=21.7151947 wall_ms=21.71633 min=21.22932 max=21.818192
+bound5 median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=21.25633621 wall_ms=21.25792117 min=21.25338367 max=22.07004883
+warp-bound5 median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=25.84945679 wall_ms=25.85092033 min=25.83841133 max=26.27085217
+warp-planes median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=25.89008077 wall_ms=25.89165633 min=25.89036867 max=25.919974
+copy-planes median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=21.27498627 wall_ms=21.2764565 min=21.25682133 max=21.72736333
+base median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=21.2283783 wall_ms=21.22977467 min=21.22047883 max=21.2761205
+copy median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=21.22910436 wall_ms=21.23062583 min=21.2070405 max=21.27467117
+warp median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=25.79316711 wall_ms=25.7947605 min=25.779396 max=25.84198433
+warp-copy median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=25.79938253 wall_ms=25.8008645 min=25.78817633 max=25.81382183
+load median body roots=8 level=4 tangent=1 steps=6 leaves=6546 gpu_ms=21.2793541 wall_ms=21.28131333 min=21.2012275 max=21.95938117
