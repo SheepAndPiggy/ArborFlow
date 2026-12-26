@@ -187,28 +187,40 @@ __device__ Dual distanceNormal(surface::LbvhView view,const mesh::Triangle* topo
     n=dx*(1/d);
     return d;
 }
-// At a common span station two adjacent sides of a bend can have
-// exactly the same distance to a GLL node. Average their limiting
-// directions only at roundoff ties. Never mix opposing medial sheets.
+// At an exact span station, the two equally near projections can
+// belong to triangles sharing only one vertex. Walk the incident fan
+// via consistently oriented edges. Ignore all non-tied features.
 __device__ void crease(surface::LbvhView view,const mesh::Triangle* topology,
                        const unsigned* ids,const Tangent* vertices,const double* p,
                        const surface::NearestResult& near,const int* adjacent,
                        Dual& d,Tangent& n) {
-    int i=near.triangle;
-    const auto& tri=view.triangles[i];
-    for(int e=0;e<3;e++) {
-        int j=start(e);
-        if(fabs(tri.v[j][2]-p[2])>8*DBL_EPSILON ||
-           fabs(tri.v[(j+1)%3][2]-p[2])>8*DBL_EPSILON) continue;
-        auto next=near;
-        next.triangle=adjacent[3*i+e];
-        Tangent other;
-        auto distance=distanceNormal(view,topology,ids,vertices,p,next,other);
-        if(fabs(d.v-distance.v)>32*DBL_EPSILON || dot(n,other).v<.99) continue;
-        auto sum=n+other;
-        n=sum*(1/root(dot(sum,sum)));
-        d=(d+distance)*.5;
-        return;
+    int first=near.triangle;
+    const auto& tri=view.triangles[first];
+    double side=(tri.v[0][2]-p[2])+(tri.v[1][2]-p[2])+(tri.v[2][2]-p[2]);
+    if(fabs(side)<=32*DBL_EPSILON) return;
+    for(int j=0;j<3;j++) {
+        if(fabs(tri.v[j][2]-p[2])>8*DBL_EPSILON) continue;
+        int vertex=index(topology[ids[first]],j);
+        int face=first,corner=j;
+        for(int ring=0;ring<view.triangleCount;ring++) {
+            // start maps edge slots to corners and is its own inverse.
+            face=adjacent[3*face+start(corner)];
+            if(face==first) break;
+            auto t=topology[ids[face]];
+            corner=t.v0==unsigned(vertex) ? 0 : t.v1==unsigned(vertex) ? 1 : 2;
+            const auto& a=view.triangles[face];
+            double otherSide=(a.v[0][2]-p[2])+(a.v[1][2]-p[2])+(a.v[2][2]-p[2]);
+            if(otherSide*side>=0) continue;
+            auto next=near;
+            next.triangle=face;
+            Tangent other;
+            auto distance=distanceNormal(view,topology,ids,vertices,p,next,other);
+            if(fabs(d.v-distance.v)>32*DBL_EPSILON || dot(n,other).v<.99) continue;
+            auto sum=n+other;
+            n=sum*(1/root(dot(sum,sum)));
+            d=(d+distance)*.5;
+            return;
+        }
     }
 }
 // Only in the solid, two nearby surface sheets may compete for the

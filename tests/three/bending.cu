@@ -34,6 +34,43 @@ double2 sample(double z) {
     double q=t<0 ? -shape[0] : shape[2];
     return {t*q,q/base};
 }
+
+// The two closest edges meet at one corner, with distinct off-plane
+// projections. Only a query at their symmetry plane is a distance tie.
+void checkCorner(Options o,const mesh::Geometry& wall) {
+    o.body.speed=o.body.heave=o.body.spin=o.body.stretch=0;
+    std::vector<double> mode(12,.015);
+    for(int i=4;i<8;i++) mode[i]=0;
+    MovingSurface model(o,wall,mode);
+    gpu::DeviceArray<Frame> state(1);
+    gpu::DeviceArray<int> step(1);
+    int n=100;
+    step.upload(&n,1);
+    setFrame(o.body,step.data(),o.dt,state.data());
+    model.pose(state.data(),false);
+
+    constexpr double dx=.006,dy=.008;
+    Cell query{{origin.x+.125+dx,origin.y+.1+dy,origin.z},.001};
+    gpu::DeviceArray<Cell> cell(1);
+    cell.upload(&query,1);
+    Grid g{};
+    g.cells=cell.data();
+    g.locations=nodes;
+    g.count=1;
+    gpu::DeviceArray<Boundary<diffibm::Dual>> b(nodes);
+    model.measure(g,state.data(),1./32,b.data());
+    auto v=b.download();
+    auto tied=v[0],upper=v[18];
+    double derivative=.015/base*sin(2*pi*o.body.frequency*o.dt*n);
+    double slope=o.body.bend.v*derivative,den=1+slope*slope;
+    double distance=sqrt(dx*dx+dy*dy/den);
+    closeTo(tied.distance.v,distance,2e-14,"corner distance");
+    closeTo(tied.distance.d,-dy*dy*slope*derivative/(den*den*distance),2e-14,"corner tangent");
+    closeTo(tied.normal.z.v,0.,2e-13,"symmetric closest edges");
+    closeTo(tied.normal.z.d,0.,2e-13,"symmetric normal tangent");
+    closeTo(tied.normal.y.v/tied.normal.x.v,dy/(dx*den),2e-13,"in-plane normal");
+    closeTo(upper.normal.z.v/upper.normal.y.v,-slope,2e-13,"unique closest edge");
+}
 void checkGeometry(Options o,const mesh::Geometry& wall,const std::vector<double>& mode) {
     o.body.speed=o.body.heave=o.body.spin=o.body.stretch=0;
     MovingSurface model(o,wall,mode);
@@ -114,6 +151,7 @@ int main(int argc,char** argv) {
     o.body.speed=.8;
     std::vector<double> mode;
     auto wall=layeredBox(mode);
+    checkCorner(o,wall);
     checkGeometry(o,wall,mode);
     auto ref=run<diffibm::Dual>(o,wall,mode);
     double h=1e-6;
