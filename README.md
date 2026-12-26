@@ -113,7 +113,7 @@ solver.advance(100);
 Report r = solver.report();
 ```
 
-检查 r.finite、r.pressure.failures 和两种质量残差后再用结果。observe() 返回设备报告，report() 同步下载标量。传入自己生成的 DeviceMesh3D 和设备边界回调时，须遵守原始网格、单位盒和借用指针生命周期约定。示例见 [三维通道及曲面](tests/three/nearwall.cu) 和 [GPU 顶点运动](tests/three/surface.cu)。
+检查 r.finite、r.pressure.failures 和两种质量残差后再用结果。observe() 返回设备报告，report() 同步下载标量。传入自己生成的 DeviceMesh3D 和设备边界回调时，根数要与生成器一致，grid.level 要覆盖整个轨迹中最深叶的层级。使用完整 IBM 背景叶、单位周期盒和有效的借用设备指针。外部帧由调用方显式 regrid。示例见 [三维通道及曲面](tests/three/nearwall.cu) 和 [GPU 顶点运动](tests/three/surface.cu)。
 
 ## 验证边界
 

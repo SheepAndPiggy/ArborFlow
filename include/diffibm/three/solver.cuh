@@ -94,6 +94,8 @@ template<class T> using WallProfile=std::function<void(const Options&,Grid,const
 template<class T> class Solver {
 public:
     Solver(Options options,InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr);
+    // External frames need matching roots. grid.level must cover the
+    // deepest leaf across the run, including any later regrid.
     Solver(Options options,const mesh3d::DeviceMesh3D& mesh,
            InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr,
            WallLauncher<T> traction={},WallProfile<T> profile={});

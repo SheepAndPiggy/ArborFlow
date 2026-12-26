@@ -8,7 +8,8 @@ namespace diffibm::three {
 class Topology {
 public:
     Grid view() const;
-    void assign(mesh3d::DeviceMesh3D mesh,bool indexGeometry=false);
+    static void check(const mesh3d::DeviceMesh3D& mesh);
+    void assign(mesh3d::DeviceMesh3D mesh,bool indexGeometry=false,int maxLevel=0);
     bool same(octree::OcTreeDeviceView tree);
 private:
     gpu::DeviceArray<Cell> cells_;

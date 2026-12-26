@@ -113,7 +113,7 @@ template<class T> struct Solver<T>::Impl {
         epsilon=o.epsilonCells/resolution;
         if(external) {
             checkMesh(*external);
-            current.assign(*external,cfg.immersed && (!custom || cfg.stationaryBoundary));
+            current.assign(*external,cfg.immersed && (!custom || cfg.stationaryBoundary),cfg.grid.level);
         } else if(triangles) {
             if(!(cfg.body.radius.v>0) || cfg.body.radius.d!=0)
                 throw std::invalid_argument("a reference surface uses its own size, use a stretch or motion seed");
@@ -123,8 +123,10 @@ template<class T> struct Solver<T>::Impl {
         reset();
     }
     void checkMesh(const mesh3d::DeviceMesh3D& mesh) const {
-        if(mesh.view.tree.grid.rootCount[0]!=unsigned(cfg.grid.roots))
-            throw std::invalid_argument("external root count must match solver grid");
+        Topology::check(mesh);
+        if(mesh.view.tree.grid.rootCount[0]!=unsigned(cfg.grid.roots) ||
+           mesh.view.tree.grid.unitLevel < unsigned(cfg.grid.level))
+            throw std::invalid_argument("external root count or Morton resolution is incompatible");
     }
     int size() const { return nodes*current.view().count; }
     bool corrected() const { return cfg.immersed && cfg.wallReconstruction; }
@@ -216,7 +218,7 @@ template<class T> struct Solver<T>::Impl {
         reconstruct(u.data());
     }
     void transferTo(const mesh3d::DeviceMesh3D& mesh,bool includeTrial) {
-        next.assign(mesh,cfg.immersed && (!custom || cfg.stationaryBoundary));
+        next.assign(mesh,cfg.immersed && (!custom || cfg.stationaryBoundary),cfg.grid.level);
         auto from=current.view(), to=next.view();
         sources.resizeDiscard(to.count);
         mapSources(from,to,sources.data());

@@ -1,4 +1,5 @@
 #include "three/forest.cuh"
+#include <diffibm/three/solver.cuh>
 #include "three/transfer.cuh"
 #include "three/mixed.cuh"
 #include "check.hpp"
@@ -193,11 +194,38 @@ int main() {
     octree::AdaptiveMotion3D motion(cfg,tetrahedron());
     motion.updateDevice({});
     old.assign(motion.deviceMesh());
+    three::Options o;
+    o.immersed=false;
+    o.background={.25,-.125,.375};
+    three::Flow flow(o,motion.deviceMesh());
+    double energy=flow.report().energy.v;
+    int rejected=0;
+    for(int i=0;i<3;i++) {
+        auto invalid=motion.deviceMesh();
+        if(i==0) invalid.neighbors=nullptr;
+        if(i==1) invalid.view.tree.codes=nullptr;
+        if(i==2) invalid.view.nearCount=1;
+        try { flow.regrid(invalid); }
+        catch(const std::invalid_argument&) { rejected++; }
+    }
+    require(rejected==3,"invalid same-size frame reached the fast path");
+    auto shallow=o;
+    shallow.grid.level=2;
+    try { three::Flow undersampled(shallow,motion.deviceMesh()); }
+    catch(const std::invalid_argument&) { rejected++; }
+    require(rejected==4,"under-resolved external probe lattice");
     auto initial=Layout(old.view());
     initial.verify();
     octree::Pose3D pose{{.4,.5,.5},{0,1,0},0.45,{.3,0,0}};
     motion.updateDevice(pose);
     next.assign(motion.deviceMesh());
+    flow.regrid(motion.deviceMesh());
+    flow.regrid(motion.deviceMesh());
+    flow.advance(2);
+    auto result=flow.report();
+    require(result.finite && !result.pressure.failures && result.changes==1 &&
+            result.leaves==next.view().count,"external solver regrid or duplicate frame");
+    closeTo(result.energy.v,energy,1e-11,"external free stream");
     Layout(next.view()).verify();
     require(!old.same(motion.deviceView()),"motion should change octree");
     checkTransfer(old.view(),next.view());

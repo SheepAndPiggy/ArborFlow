@@ -100,10 +100,11 @@ __global__ void periodicBalance(Tree tree, unsigned* words) {
 
 __global__ void importGrid(mesh3d::DeviceMesh3D mesh, Cell* cells, Face* faces,
                            std::uint64_t* codes, std::uint8_t* levels,
-                           std::uint8_t* flags, unsigned* invalid,int* mortars) {
+                           std::uint8_t* flags, unsigned* invalid,int* mortars,int maxLevel) {
     unsigned c=blockIdx.x*blockDim.x+threadIdx.x;
     auto tree=mesh.view.tree;
     if(c>=tree.count) return;
+    if(maxLevel && tree.levels[c]>maxLevel) atomicOr(invalid,16u);
     auto box=octree::cellBox(tree.grid,tree.codes[c],tree.levels[c]);
     auto h=octree::longestEdge(tree.grid,tree.codes[c],tree.levels[c]);
     cells[c]={{box.lo[0],box.lo[1],box.lo[2]},h};
@@ -195,10 +196,10 @@ Grid Topology::view() const {
             mortars_.data(),mortarCount_,locations_ ? representatives_.data() : nullptr,
             locations_ ? nextTrace_.data() : nullptr,locations_ ? locations_ : int(cells_.size())*nodes};
 }
-void Topology::assign(mesh3d::DeviceMesh3D mesh,bool indexGeometry) {
+void Topology::check(const mesh3d::DeviceMesh3D& mesh) {
     auto tree=mesh.view.tree;
     const auto& g=tree.grid;
-    if(!tree.count || !mesh.neighbors || mesh.view.active || mesh.view.nearCount || g.overset ||
+    if(!tree.count || !g.rootCount[0] || !g.unitLevel || !mesh.neighbors || mesh.view.active || mesh.view.nearCount || g.overset ||
        mesh.cellCount()!=tree.count || !tree.codes || !tree.levels)
         throw std::invalid_argument("expected a complete IBM octree with device neighbors");
     if(tree.count>unsigned(std::numeric_limits<int>::max()/81))
@@ -208,6 +209,11 @@ void Topology::assign(mesh3d::DeviceMesh3D mesh,bool indexGeometry) {
            g.rootSize[a]!=1./g.rootCount[0])
             throw std::invalid_argument("expected cubic roots in the unit periodic box");
     }
+}
+void Topology::assign(mesh3d::DeviceMesh3D mesh,bool indexGeometry,int maxLevel) {
+    check(mesh);
+    auto tree=mesh.view.tree;
+    const auto& g=tree.grid;
     unitLevel_=g.unitLevel;
     roots_=g.rootCount[0];
     cells_.resizeDiscard(tree.count);
@@ -218,7 +224,7 @@ void Topology::assign(mesh3d::DeviceMesh3D mesh,bool indexGeometry) {
     mortars_.resizeDiscard(6*tree.count);
     invalid_.fillBytes(0);
     importGrid<<<blocks(tree.count),threads>>>(mesh,cells_.data(),faces_.data(),codes_.data(),
-                                                levels_.data(),flags_.data(),invalid_.data(),mortars_.data());
+                                                levels_.data(),flags_.data(),invalid_.data(),mortars_.data(),maxLevel);
     gpu::check(cudaGetLastError(),"ArborMesh face import");
     if(indexGeometry) {
         int n=tree.count*nodes;
@@ -230,6 +236,7 @@ void Topology::assign(mesh3d::DeviceMesh3D mesh,bool indexGeometry) {
     }
     auto status=invalid_.download();
     locations_=status[2];
+    if(status[0]&16) throw std::invalid_argument("grid.level is below the supplied mesh depth");
     if(status[0]) throw std::invalid_argument("unbalanced or incomplete octree face");
     mortarCount_=int(status[1]);
     if(mortarCount_) {
