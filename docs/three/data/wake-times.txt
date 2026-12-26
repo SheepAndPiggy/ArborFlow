@@ -1,0 +1,18 @@
+name, driver_version, memory.total [MiB]
+NVIDIA GeForce RTX 5070 Ti, 595.99.02, 16303 MiB
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
+wake-vortex 8 3 250 0 .06
+roots=8 level=3 tol=0.06 interval=0 steps=250 leaves=5048..5048 mortars=528 changes=0 relative=0.1648633642 flux_div=5.623901963e-13 momentum=1.110223025e-16 ms=3.122482424
+wake-vortex 8 3 250 10 .06
+roots=8 level=3 tol=0.06 interval=10 steps=250 leaves=5048..4656 mortars=528 changes=23 relative=0.02112782098 flux_div=5.249723112e-13 momentum=1.110223025e-16 ms=3.609749876
+wake-vortex 12 3 375 0 .04
+roots=12 level=3 tol=0.04 interval=0 steps=375 leaves=13908..13908 mortars=1008 changes=0 relative=0.1025820235 flux_div=3.43371112e-13 momentum=0 ms=5.485922627
+wake-vortex 12 3 375 10 .04
+roots=12 level=3 tol=0.04 interval=10 steps=375 leaves=13908..15168 mortars=1080 changes=33 relative=0.007363979531 flux_div=4.19866151e-13 momentum=0 ms=6.757159072
+wake-vortex 16 3 500 0 .03
+roots=16 level=3 tol=0.03 interval=0 steps=500 leaves=32768..32768 mortars=1952 changes=0 relative=0.05464763463 flux_div=4.446773821e-13 momentum=-1.110223025e-16 ms=10.96871185
+wake-vortex 16 3 500 10 .03
+roots=16 level=3 tol=0.03 interval=10 steps=500 leaves=32768..33888 mortars=1920 changes=49 relative=0.004748189381 flux_div=5.683736565e-13 momentum=1.110223025e-16 ms=13.28546364
+process_name
+/usr/libexec/gnome-remote-desktop-daemon

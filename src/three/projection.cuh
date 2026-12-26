@@ -23,7 +23,7 @@ private:
     PressureOptions options_;
     Schur matrix_;
     Hierarchy hierarchy_;
-    int capacity_;
+    int capacity_,compactCapacity_;
     const double *weight_=nullptr,*direction_=nullptr;
     gpu::DeviceArray<Pressure> q_,dq_,r_,p_,ap_;
     gpu::DeviceArray<double> sums_;

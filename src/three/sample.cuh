@@ -23,10 +23,19 @@ __device__ Vec<T> evaluateQ2(const Vec<T>* u,Vec<T> s) {
     return v;
 }
 
+// One aligned group computes a wall probe. All lanes use the same
+// denominator, including when a subset of the DG traces is masked.
+__device__ inline double sumEight(double x) {
+    unsigned mask=0xffu<<(threadIdx.x%32/8*8);
+    for(int d=1;d<8;d*=2) x+=__shfl_xor_sync(mask,x,d,8);
+    return x;
+}
+__device__ inline Dual sumEight(Dual x) { return {sumEight(x.v),sumEight(x.d)}; }
+
 // The fine-lattice centres locate up to eight actual octree polynomials.
 // No fine-lattice array is allocated. A C1 partition of unity across cell
 // boundaries keeps probe evaluations differentiable at stencil changes.
-template<class T>
+template<class T,bool grouped=false>
 __device__ Vec<T> interpolate(Grid g,int resolution,const Vec<T>* u,Vec<T> x,
                              const T* support,bool& valid) {
     int base[3];
@@ -41,7 +50,7 @@ __device__ Vec<T> interpolate(Grid g,int resolution,const Vec<T>* u,Vec<T> x,
     unsigned step=units/resolution;
     Vec<T> sum{};
     T total=0;
-    for(int q=0;q<8;q++) {
+    for(int q=grouped ? threadIdx.x%8 : 0;q<8;q+=grouped ? 8 : 1) {
         int id[3];
         T w=1;
         Vec<T> point;
@@ -60,6 +69,10 @@ __device__ Vec<T> interpolate(Grid g,int resolution,const Vec<T>* u,Vec<T> x,
             sum=sum+evaluateQ2(u+nodes*c,point)*w;
             total=total+w;
         }
+    }
+    if constexpr(grouped) {
+        total=sumEight(total);
+        for(int a=0;a<3;a++) sum[a]=sumEight(sum[a]);
     }
     if(value(total)<1e-8) {
         valid=false;

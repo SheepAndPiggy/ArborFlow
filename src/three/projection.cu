@@ -74,7 +74,7 @@ struct Norms { double rho,weak; };
 // The convergence norm is independent of the preconditioner. With the
 // normalized modal basis this is the squared physical L2 weak divergence.
 __device__ Norms preconditioned(Matrix a, Workspace b, Multilevel m,double strength,
-                               cooperative_groups::grid_group grid) {
+                               cooperative_groups::grid_group grid,double alpha=0) {
     int i=threadIdx.x%8;
     int first=blockIdx.x*(threads/8)+threadIdx.x/8, stride=gridDim.x*(threads/8);
     Norms t{};
@@ -82,6 +82,13 @@ __device__ Norms preconditioned(Matrix a, Workspace b, Multilevel m,double stren
     double scale=vertexScale(i);
     for(int c=first;c<a.grid.count;c+=stride) {
         double r=b.r[c].v[i], h=a.grid.cells[c].h;
+        // The cell still owns its old product. Finish the PCG update
+        // before replacing it with the preconditioned residual.
+        if(alpha!=0) {
+            b.solution[c].v[i]+=alpha*b.p[c].v[i];
+            r-=alpha*b.ap[c].v[i];
+            b.r[c].v[i]=r;
+        }
         const auto& st=a.layout[c];
         double z=st.first<0 ? r/simpleDiagonal(st,i) : precondition(a.data[st.first+1],r,i);
         b.ap[c].v[i]=z;
@@ -116,7 +123,8 @@ __device__ Norms reduceNorms(Norms t,double* sums,cooperative_groups::grid_group
 }
 // Each group of eight lanes owns a leaf. Inactive final groups still
 // participate in both global reductions and every grid synchronization.
-__global__ void pcg(Matrix a,Workspace b,PressureOptions options,Multilevel m) {
+template<int residentBlocks>
+__global__ void __launch_bounds__(threads,residentBlocks) pcg(Matrix a,Workspace b,PressureOptions options,Multilevel m) {
     auto grid=cooperative_groups::this_grid();
     int i=threadIdx.x%8;
     int first=blockIdx.x*(threads/8)+threadIdx.x/8, stride=gridDim.x*(threads/8);
@@ -159,11 +167,7 @@ __global__ void pcg(Matrix a,Workspace b,PressureOptions options,Multilevel m) {
         double denom=gridSum(pap,b.sums+2*gridDim.x,grid);
         if(!(denom>0 && isfinite(denom))) break;
         double alpha=norm.rho/denom;
-        for(int c=first;c<n;c+=stride) {
-            b.solution[c].v[i]+=alpha*b.p[c].v[i];
-            b.r[c].v[i]-=alpha*b.ap[c].v[i];
-        }
-        local=preconditioned(a,b,m,options.multilevel,grid);
+        local=preconditioned(a,b,m,options.multilevel,grid,alpha);
         auto next=reduceNorms(local,b.sums,grid);
         double beta=next.rho/norm.rho;
         norm=next;
@@ -242,9 +246,12 @@ Projection::Projection(PressureOptions options) : options_(options) {
     gpu::check(cudaDeviceGetAttribute(&supported,cudaDevAttrCooperativeLaunch,device),"cooperative kernel support");
     if(!supported) throw std::runtime_error("3D pressure requires CUDA cooperative launch");
     gpu::check(cudaDeviceGetAttribute(&sms,cudaDevAttrMultiProcessorCount,device),"SM count");
-    gpu::check(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&active,pcg,threads,0),"CG occupancy");
+    gpu::check(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&active,pcg<4>,threads,0),"PCG occupancy");
     capacity_=sms*active;
-    sums_.resizeDiscard(3*capacity_);
+    gpu::check(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&active,pcg<6>,threads,0),"compact PCG occupancy");
+    compactCapacity_=sms*active;
+    if(!capacity_ || !compactCapacity_) throw std::runtime_error("no resident PCG blocks");
+    sums_.resizeDiscard(3*std::max(capacity_,compactCapacity_));
     clearStats();
 }
 void Projection::prepare(Grid grid,const double* w,const double* dw,bool newGrid,const Sources* map) {
@@ -279,7 +286,12 @@ template<class T>
 void Projection::project(Vec<T>* u,Stage stage) {
     auto a=matrix_.view();
     auto g=a.grid;
-    int resident=std::min(capacity_,blocks(8*g.count));
+    // Extra blocks hide memory latency when each group must visit many
+    // leaves. On short rows the cost of additional grid barriers dominates.
+    int groups=blocks(8*g.count);
+    bool compact=groups>2*capacity_ && compactCapacity_>capacity_;
+    int resident=std::min(compact ? compactCapacity_ : capacity_,groups);
+    auto kernel=compact ? pcg<6> : pcg<4>;
     constexpr bool dual=std::is_same_v<T,Dual>;
     if constexpr(dual) dq_.resizeDiscard(g.count);
     for(int pass=0;pass<(dual ? 2 : 1);pass++) {
@@ -297,7 +309,7 @@ void Projection::project(Vec<T>* u,Stage stage) {
         Workspace b{r_.data(),p_.data(),ap_.data(),q,sums_.data(),stats_.data(),warm};
         auto m=hierarchy_.view();
         void* args[]={&a,&b,&options_,&m};
-        gpu::check(cudaLaunchCooperativeKernel(pcg,resident,threads,args),"octree pressure CG");
+        gpu::check(cudaLaunchCooperativeKernel(kernel,resident,threads,args),"octree pressure CG");
         gauge<<<1,threads>>>(g,q);
         correct<<<blocks(nodes*g.count),threads>>>(g,u,q,weight_,direction_,pass!=0);
         if(sequential) remember<<<blocks(8*g.count),threads>>>(g.count,history_[pass].data(),q,head_,corrector);

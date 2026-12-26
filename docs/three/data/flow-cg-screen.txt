@@ -1,0 +1,251 @@
+name, driver_version, memory.total [MiB]
+NVIDIA GeForce RTX 5070 Ti, 595.99.02, 16303 MiB
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
+flow-near-default body 8 3 0 64
+rep=0 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.01975495e-13 device_ms=4.537854671 wall_ms=4.538117859
+rep=1 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.01975495e-13 device_ms=4.544055462 wall_ms=4.544262141
+rep=2 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.01975495e-13 device_ms=4.564766407 wall_ms=4.564945422
+rep=3 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.01975495e-13 device_ms=4.541242599 wall_ms=4.541417969
+rep=4 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.01975495e-13 device_ms=4.552065372 wall_ms=4.552253641
+median body roots=8 level=3 tangent=0 steps=64 leaves=2206 gpu_ms=4.544055462 wall_ms=4.544262141 min=4.538117859 max=4.564945422
+flow-tensor-inplace body 8 3 0 64
+rep=0 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.394917011 wall_ms=4.395179734
+rep=1 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.418464661 wall_ms=4.418662406
+rep=2 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.4479146 wall_ms=4.448108813
+rep=3 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.399418354 wall_ms=4.399591375
+rep=4 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.392362595 wall_ms=4.392538078
+median body roots=8 level=3 tangent=0 steps=64 leaves=2206 gpu_ms=4.399418354 wall_ms=4.399591375 min=4.392538078 max=4.448108813
+flow-new-fused5 body 8 3 0 64
+rep=0 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.455823421 wall_ms=4.456096375
+rep=1 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.412185669 wall_ms=4.412385094
+rep=2 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.45472908 wall_ms=4.454913063
+rep=3 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.440145016 wall_ms=4.440338484
+rep=4 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.384090424 wall_ms=4.384280969
+median body roots=8 level=3 tangent=0 steps=64 leaves=2206 gpu_ms=4.440145016 wall_ms=4.440338484 min=4.384280969 max=4.456096375
+flow-new-fused6 body 8 3 0 64
+rep=0 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.469781399 wall_ms=4.470047984
+rep=1 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.535687447 wall_ms=4.535888609
+rep=2 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.52909565 wall_ms=4.529294797
+rep=3 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.522976398 wall_ms=4.523157016
+rep=4 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.422588825 wall_ms=4.422757422
+median body roots=8 level=3 tangent=0 steps=64 leaves=2206 gpu_ms=4.522976398 wall_ms=4.523157016 min=4.422757422 max=4.535888609
+flow-new-row6 body 8 3 0 64
+rep=0 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.50347662 wall_ms=4.503734391
+rep=1 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.424263477 wall_ms=4.424452
+rep=2 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.469543934 wall_ms=4.469723094
+rep=3 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.486032486 wall_ms=4.486210766
+rep=4 leaves=2164..2206 changes=3 pcg=3131 energy=0.0009594295949 dE=0 flux_div=6.019713763e-13 device_ms=4.521243095 wall_ms=4.521418781
+median body roots=8 level=3 tangent=0 steps=64 leaves=2206 gpu_ms=4.486032486 wall_ms=4.486210766 min=4.424452 max=4.521418781
+flow-near-default body 8 3 1 24
+rep=0 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008696175e-13 device_ms=10.29053624 wall_ms=10.29115162
+rep=1 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008696175e-13 device_ms=10.08026123 wall_ms=10.08069754
+rep=2 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008696175e-13 device_ms=10.24070803 wall_ms=10.24119879
+rep=3 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008696175e-13 device_ms=10.18426641 wall_ms=10.18469396
+rep=4 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008696175e-13 device_ms=10.25307973 wall_ms=10.25351096
+median body roots=8 level=3 tangent=1 steps=24 leaves=2164 gpu_ms=10.24070803 wall_ms=10.24119879 min=10.08069754 max=10.29115162
+flow-tensor-inplace body 8 3 1 24
+rep=0 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=9.931081136 wall_ms=9.931663125
+rep=1 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.29754003 wall_ms=10.29802046
+rep=2 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.07367325 wall_ms=10.07409617
+rep=3 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.11095746 wall_ms=10.11138658
+rep=4 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.31480281 wall_ms=10.31522937
+median body roots=8 level=3 tangent=1 steps=24 leaves=2164 gpu_ms=10.11095746 wall_ms=10.11138658 min=9.931663125 max=10.31522937
+flow-new-fused5 body 8 3 1 24
+rep=0 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.06623713 wall_ms=10.06682433
+rep=1 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=9.887002945 wall_ms=9.887439458
+rep=2 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.25593885 wall_ms=10.25637087
+rep=3 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.15021706 wall_ms=10.15063287
+rep=4 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.30495707 wall_ms=10.30541763
+median body roots=8 level=3 tangent=1 steps=24 leaves=2164 gpu_ms=10.15021706 wall_ms=10.15063287 min=9.887439458 max=10.30541763
+flow-new-fused6 body 8 3 1 24
+rep=0 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.05360158 wall_ms=10.05424675
+rep=1 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.17339325 wall_ms=10.17390242
+rep=2 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.30819321 wall_ms=10.30863804
+rep=3 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.34923999 wall_ms=10.34968825
+rep=4 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.43291473 wall_ms=10.43335708
+median body roots=8 level=3 tangent=1 steps=24 leaves=2164 gpu_ms=10.30819321 wall_ms=10.30863804 min=10.05424675 max=10.43335708
+flow-new-row6 body 8 3 1 24
+rep=0 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.09183757 wall_ms=10.09244263
+rep=1 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.31485176 wall_ms=10.31530571
+rep=2 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.33526293 wall_ms=10.33568546
+rep=3 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.36111196 wall_ms=10.36157954
+rep=4 leaves=2164..2164 changes=0 pcg=2527 energy=0.0009550410436 dE=0.0002409279089 flux_div=5.008671986e-13 device_ms=10.14833577 wall_ms=10.14880721
+median body roots=8 level=3 tangent=1 steps=24 leaves=2164 gpu_ms=10.31485176 wall_ms=10.31530571 min=10.09244263 max=10.36157954
+flow-near-default body 8 4 0 24
+rep=0 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330856047e-13 device_ms=11.9874204 wall_ms=11.98809583
+rep=1 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330856047e-13 device_ms=11.93312963 wall_ms=11.93367808
+rep=2 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330856047e-13 device_ms=11.93993123 wall_ms=11.94042775
+rep=3 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330856047e-13 device_ms=11.9409345 wall_ms=11.94139954
+rep=4 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330856047e-13 device_ms=11.91114171 wall_ms=11.91160108
+median body roots=8 level=4 tangent=0 steps=24 leaves=6658 gpu_ms=11.93993123 wall_ms=11.94042775 min=11.91160108 max=11.98809583
+flow-tensor-inplace body 8 4 0 24
+rep=0 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330850824e-13 device_ms=11.57512919 wall_ms=11.57578704
+rep=1 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330850824e-13 device_ms=11.41028214 wall_ms=11.41077362
+rep=2 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330850824e-13 device_ms=11.44079081 wall_ms=11.44124263
+rep=3 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330850824e-13 device_ms=11.37754822 wall_ms=11.37806629
+rep=4 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330850824e-13 device_ms=11.42820104 wall_ms=11.42865792
+median body roots=8 level=4 tangent=0 steps=24 leaves=6658 gpu_ms=11.42820104 wall_ms=11.42865792 min=11.37806629 max=11.57578704
+flow-new-fused5 body 8 4 0 24
+rep=0 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330890478e-13 device_ms=12.0843277 wall_ms=12.08502154
+rep=1 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330890478e-13 device_ms=12.03921636 wall_ms=12.03971762
+rep=2 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330890478e-13 device_ms=11.99037552 wall_ms=11.99084708
+rep=3 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330890478e-13 device_ms=11.9967308 wall_ms=11.99722167
+rep=4 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.330890478e-13 device_ms=12.02159627 wall_ms=12.02206854
+median body roots=8 level=4 tangent=0 steps=24 leaves=6658 gpu_ms=12.02159627 wall_ms=12.02206854 min=11.99084708 max=12.08502154
+flow-new-fused6 body 8 4 0 24
+rep=0 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.33081786e-13 device_ms=11.95657857 wall_ms=11.95721279
+rep=1 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.33081786e-13 device_ms=11.86139043 wall_ms=11.86187379
+rep=2 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.33081786e-13 device_ms=11.87714005 wall_ms=11.87761542
+rep=3 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.33081786e-13 device_ms=11.87010574 wall_ms=11.87055558
+rep=4 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.33081786e-13 device_ms=11.86424764 wall_ms=11.86471775
+median body roots=8 level=4 tangent=0 steps=24 leaves=6658 gpu_ms=11.87010574 wall_ms=11.87055558 min=11.86187379 max=11.95721279
+flow-new-row6 body 8 4 0 24
+rep=0 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.33081786e-13 device_ms=11.87798182 wall_ms=11.878626
+rep=1 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.33081786e-13 device_ms=11.79956182 wall_ms=11.80006279
+rep=2 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.33081786e-13 device_ms=11.81110891 wall_ms=11.81163096
+rep=3 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.33081786e-13 device_ms=11.7637558 wall_ms=11.76422217
+rep=4 leaves=6546..6658 changes=9 pcg=2168 energy=0.0007121963632 dE=0 flux_div=6.33081786e-13 device_ms=11.77220281 wall_ms=11.77270833
+median body roots=8 level=4 tangent=0 steps=24 leaves=6658 gpu_ms=11.79956182 wall_ms=11.80006279 min=11.76422217 max=11.878626
+flow-near-default body 8 5 0 8
+rep=0 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071721675e-13 device_ms=40.40546417 wall_ms=40.40747325
+rep=1 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071721675e-13 device_ms=39.74093628 wall_ms=39.74267413
+rep=2 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071721675e-13 device_ms=39.8331604 wall_ms=39.834714
+rep=3 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071721675e-13 device_ms=39.6461525 wall_ms=39.647709
+rep=4 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071721675e-13 device_ms=39.42866516 wall_ms=39.4303645
+median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=39.74093628 wall_ms=39.74267413 min=39.4303645 max=40.40747325
+flow-tensor-inplace body 8 5 0 8
+rep=0 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071682471e-13 device_ms=39.18407059 wall_ms=39.18622963
+rep=1 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071682471e-13 device_ms=38.31059265 wall_ms=38.31230825
+rep=2 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071682471e-13 device_ms=38.48780441 wall_ms=38.48956825
+rep=3 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071682471e-13 device_ms=38.52835464 wall_ms=38.5302625
+rep=4 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071682471e-13 device_ms=38.44039536 wall_ms=38.44226738
+median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=38.48780441 wall_ms=38.48956825 min=38.31230825 max=39.18622963
+flow-new-fused5 body 8 5 0 8
+rep=0 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.07157e-13 device_ms=38.03465271 wall_ms=38.0371785
+rep=1 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.07157e-13 device_ms=37.40852356 wall_ms=37.41028387
+rep=2 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.07157e-13 device_ms=37.31498718 wall_ms=37.31655662
+rep=3 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.07157e-13 device_ms=37.24497986 wall_ms=37.24645363
+rep=4 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.07157e-13 device_ms=37.2766037 wall_ms=37.27803775
+median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=37.31498718 wall_ms=37.31655662 min=37.24645363 max=38.0371785
+flow-new-fused6 body 8 5 0 8
+rep=0 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071699685e-13 device_ms=38.38203049 wall_ms=38.38392262
+rep=1 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071699685e-13 device_ms=37.86962128 wall_ms=37.87133962
+rep=2 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071699685e-13 device_ms=37.64268112 wall_ms=37.6442815
+rep=3 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071699685e-13 device_ms=37.82553101 wall_ms=37.82702988
+rep=4 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071699685e-13 device_ms=37.67952728 wall_ms=37.680958
+median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=37.82553101 wall_ms=37.82702988 min=37.6442815 max=38.38392262
+flow-new-row6 body 8 5 0 8
+rep=0 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071699685e-13 device_ms=37.84751511 wall_ms=37.84942137
+rep=1 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071699685e-13 device_ms=37.52611542 wall_ms=37.52775075
+rep=2 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071699685e-13 device_ms=37.49323273 wall_ms=37.49478562
+rep=3 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071699685e-13 device_ms=37.44504547 wall_ms=37.44661163
+rep=4 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071699685e-13 device_ms=37.38935471 wall_ms=37.39079412
+median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=37.49323273 wall_ms=37.49478562 min=37.39079412 max=37.84942137
+flow-near-default wing 8 5 0 8 build-vertex/wing/wing.vtu
+rep=0 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951962601e-13 device_ms=44.69194794 wall_ms=44.6940975
+rep=1 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951962601e-13 device_ms=44.47949982 wall_ms=44.48147613
+rep=2 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951962601e-13 device_ms=44.50840378 wall_ms=44.51023725
+rep=3 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951962601e-13 device_ms=44.58111572 wall_ms=44.58279987
+rep=4 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951962601e-13 device_ms=44.48157501 wall_ms=44.483252
+median wing roots=8 level=5 tangent=0 steps=8 leaves=31564 gpu_ms=44.50840378 wall_ms=44.51023725 min=44.48147613 max=44.6940975
+flow-tensor-inplace wing 8 5 0 8 build-vertex/wing/wing.vtu
+rep=0 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951883738e-13 device_ms=43.00300217 wall_ms=43.00528637
+rep=1 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951883738e-13 device_ms=42.7396965 wall_ms=42.74159363
+rep=2 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951883738e-13 device_ms=42.47819519 wall_ms=42.4799595
+rep=3 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951883738e-13 device_ms=42.79217148 wall_ms=42.79387312
+rep=4 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951892176e-13 device_ms=42.94316101 wall_ms=42.94488163
+median wing roots=8 level=5 tangent=0 steps=8 leaves=31564 gpu_ms=42.79217148 wall_ms=42.79387312 min=42.4799595 max=43.00528637
+flow-new-fused5 wing 8 5 0 8 build-vertex/wing/wing.vtu
+rep=0 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951920513e-13 device_ms=42.10595703 wall_ms=42.10810662
+rep=1 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951920513e-13 device_ms=41.94514084 wall_ms=41.94702325
+rep=2 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951920513e-13 device_ms=41.91540527 wall_ms=41.91710338
+rep=3 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951920513e-13 device_ms=41.79856873 wall_ms=41.8001815
+rep=4 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951920513e-13 device_ms=41.98329544 wall_ms=41.9849915
+median wing roots=8 level=5 tangent=0 steps=8 leaves=31564 gpu_ms=41.94514084 wall_ms=41.94702325 min=41.8001815 max=42.10810662
+flow-new-fused6 wing 8 5 0 8 build-vertex/wing/wing.vtu
+rep=0 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.95194272e-13 device_ms=41.84495926 wall_ms=41.84722312
+rep=1 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.95194272e-13 device_ms=41.85589218 wall_ms=41.85768087
+rep=2 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.95194272e-13 device_ms=41.59353256 wall_ms=41.595256
+rep=3 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.951989728e-13 device_ms=42.02807236 wall_ms=42.02963125
+rep=4 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.95194272e-13 device_ms=41.9508934 wall_ms=41.95254425
+median wing roots=8 level=5 tangent=0 steps=8 leaves=31564 gpu_ms=41.85589218 wall_ms=41.85768087 min=41.595256 max=42.02963125
+flow-new-row6 wing 8 5 0 8 build-vertex/wing/wing.vtu
+rep=0 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.95194272e-13 device_ms=41.58411789 wall_ms=41.5862485
+rep=1 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.95194272e-13 device_ms=41.64385605 wall_ms=41.64566075
+rep=2 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.95194272e-13 device_ms=40.98981857 wall_ms=40.991561
+rep=3 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.95194272e-13 device_ms=41.24688721 wall_ms=41.2484775
+rep=4 leaves=31228..31564 changes=2 pcg=651 energy=0.03123905058 dE=0 flux_div=6.95194272e-13 device_ms=41.45212555 wall_ms=41.4537525
+median wing roots=8 level=5 tangent=0 steps=8 leaves=31564 gpu_ms=41.45212555 wall_ms=41.4537525 min=40.991561 max=41.64566075
+flow-near-default tgv 24 2 0 15
+rep=0 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231483054e-13 device_ms=6.185107422 wall_ms=6.1861942
+rep=1 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231483054e-13 device_ms=6.09228363 wall_ms=6.092805533
+rep=2 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231483054e-13 device_ms=6.097497559 wall_ms=6.097954133
+rep=3 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231483054e-13 device_ms=6.095018514 wall_ms=6.095467667
+rep=4 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231483054e-13 device_ms=6.311022949 wall_ms=6.3114864
+median tgv roots=24 level=2 tangent=0 steps=15 leaves=16792 gpu_ms=6.097497559 wall_ms=6.097954133 min=6.092805533 max=6.3114864
+flow-tensor-inplace tgv 24 2 0 15
+rep=0 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231298069e-13 device_ms=6.095041911 wall_ms=6.096037333
+rep=1 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231298069e-13 device_ms=6.093211873 wall_ms=6.093754533
+rep=2 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231298069e-13 device_ms=6.092027791 wall_ms=6.092463333
+rep=3 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231298069e-13 device_ms=6.093403625 wall_ms=6.093845067
+rep=4 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231298069e-13 device_ms=6.118517558 wall_ms=6.1190224
+median tgv roots=24 level=2 tangent=0 steps=15 leaves=16792 gpu_ms=6.093403625 wall_ms=6.093845067 min=6.092463333 max=6.1190224
+flow-new-fused5 tgv 24 2 0 15
+rep=0 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231555157e-13 device_ms=6.012403361 wall_ms=6.0136768
+rep=1 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231555157e-13 device_ms=6.007720439 wall_ms=6.008217333
+rep=2 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231555157e-13 device_ms=6.005875142 wall_ms=6.006374067
+rep=3 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231555157e-13 device_ms=6.008932495 wall_ms=6.009367667
+rep=4 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231555157e-13 device_ms=6.001911418 wall_ms=6.002391733
+median tgv roots=24 level=2 tangent=0 steps=15 leaves=16792 gpu_ms=6.007720439 wall_ms=6.008217333 min=6.002391733 max=6.0136768
+flow-new-fused6 tgv 24 2 0 15
+rep=0 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231515282e-13 device_ms=6.175372823 wall_ms=6.176435933
+rep=1 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231515282e-13 device_ms=6.129896545 wall_ms=6.1304318
+rep=2 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231515282e-13 device_ms=6.135372925 wall_ms=6.13581
+rep=3 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231515282e-13 device_ms=6.125612895 wall_ms=6.126113533
+rep=4 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231515282e-13 device_ms=6.366807556 wall_ms=6.3672456
+median tgv roots=24 level=2 tangent=0 steps=15 leaves=16792 gpu_ms=6.135372925 wall_ms=6.13581 min=6.126113533 max=6.3672456
+flow-new-row6 tgv 24 2 0 15
+rep=0 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231515282e-13 device_ms=6.177169291 wall_ms=6.178371733
+rep=1 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231515282e-13 device_ms=6.09760437 wall_ms=6.098141267
+rep=2 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231515282e-13 device_ms=6.102135213 wall_ms=6.102653867
+rep=3 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231515282e-13 device_ms=6.097713216 wall_ms=6.098173667
+rep=4 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231515282e-13 device_ms=6.269517008 wall_ms=6.270004067
+median tgv roots=24 level=2 tangent=0 steps=15 leaves=16792 gpu_ms=6.102135213 wall_ms=6.102653867 min=6.098141267 max=6.270004067
+flow-near-default tgv 48 2 0 6
+rep=0 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754166473e-13 device_ms=42.01761627 wall_ms=42.01994483
+rep=1 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754166473e-13 device_ms=42.02323151 wall_ms=42.02525483
+rep=2 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754166473e-13 device_ms=42.49232992 wall_ms=42.49415233
+rep=3 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754166473e-13 device_ms=42.56449636 wall_ms=42.5663055
+rep=4 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754166473e-13 device_ms=42.52149455 wall_ms=42.523284
+median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=42.49232992 wall_ms=42.49415233 min=42.01994483 max=42.5663055
+flow-tensor-inplace tgv 48 2 0 6
+rep=0 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754118048e-13 device_ms=42.00184123 wall_ms=42.00574
+rep=1 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754118048e-13 device_ms=42.01646932 wall_ms=42.0184135
+rep=2 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754118048e-13 device_ms=42.61302948 wall_ms=42.61490633
+rep=3 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754118048e-13 device_ms=42.41178131 wall_ms=42.4135885
+rep=4 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754118048e-13 device_ms=42.00510406 wall_ms=42.0070325
+median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=42.01646932 wall_ms=42.0184135 min=42.00574 max=42.61490633
+flow-new-fused5 tgv 48 2 0 6
+rep=0 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754493659e-13 device_ms=39.44645945 wall_ms=39.44912767
+rep=1 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754493659e-13 device_ms=39.49006907 wall_ms=39.4921875
+rep=2 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754493659e-13 device_ms=39.87091319 wall_ms=39.87264083
+rep=3 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754493659e-13 device_ms=39.76164754 wall_ms=39.763438
+rep=4 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754493659e-13 device_ms=39.45083618 wall_ms=39.4525115
+median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=39.49006907 wall_ms=39.4921875 min=39.44912767 max=39.87264083
+flow-new-fused6 tgv 48 2 0 6
+rep=0 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754039939e-13 device_ms=38.8874766 wall_ms=38.88965167
+rep=1 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754039939e-13 device_ms=38.88196309 wall_ms=38.88389983
+rep=2 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754039939e-13 device_ms=39.55890147 wall_ms=39.560686
+rep=3 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754039939e-13 device_ms=39.77002207 wall_ms=39.77178667
+rep=4 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754039939e-13 device_ms=39.02775574 wall_ms=39.0294675
+median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=39.02775574 wall_ms=39.0294675 min=38.88389983 max=39.77178667
+flow-new-row6 tgv 48 2 0 6
+rep=0 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754039939e-13 device_ms=38.94402568 wall_ms=38.94642317
+rep=1 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754039939e-13 device_ms=39.39855957 wall_ms=39.40055233
+rep=2 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754039939e-13 device_ms=39.4667511 wall_ms=39.468675
+rep=3 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754039939e-13 device_ms=38.9623998 wall_ms=38.96424883
+rep=4 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754039939e-13 device_ms=39.05471039 wall_ms=39.05655183
+median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=39.05471039 wall_ms=39.05655183 min=38.94642317 max=39.468675
+process_name
+/usr/libexec/gnome-remote-desktop-daemon

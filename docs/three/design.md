@@ -370,3 +370,13 @@ build/test_3d_oscillating 16 4096 .0006135923151542565 1
 | 95,376 | 10.272 | 9.844 | 5.610 | 3.241 | 59.892 | 59.933 |
 
 原始记录中 near-default、ortho、tensor-face 和 tensor-inplace 依次对应前四个配置。最后两个配置另有 PCG 实验。动体的矩阵随核带每步改变。固定几何的静态通道复用矩阵，单独缩短装配不会等比例加快这类算例。
+
+## PCG 常驻规模和探针并行
+
+[NVIDIA 的启动限制说明](https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/cpp-language-extensions.html)讨论了每个线程能用的寄存器和可同时驻留的线程块之间的关系。参考[融合 GPU 核函数](https://developer.nvidia.com/blog/kernel-fusion-in-nvidia-cuda-optimizing-memory-traffic-and-launch-overhead/)，在更新解向量和残差的同一轮访存中预条件残差。每组线程只改写自己已经消费的矩阵乘积，跨组访问仍由协作网格的屏障约束。没有改变压力的预条件算子、FP64 与弱散度停机标准。
+
+[压力对照](data/pressure-occupancy.txt)和[完整步](data/flow-occupancy.txt)按原来的宽模板检验并发度。[近模板复测](data/flow-cg-screen.txt)中，对应 near-default、tensor-inplace、new-fused5、new-fused6 和 new-row6 的配置依次为 195b45a、只改装配、装配加 5 块目标、装配加 6 块目标、再增加同行广播。广播在 31,564 叶翼上有小幅改善，在其他网格没有一致优势，保留直接读取。2,206 叶动体、6,658 叶动体在 6 块目标下比只改装配慢，大网格则获益。为此编译同一代码的两个启动上限。在 sm_120 上每线程分别用 128 和 80 个寄存器，无局部溢出。实际并发能力用 cudaOccupancyMaxActiveBlocksPerMultiprocessor 分别查询。仅在 128 线程块需求超过首个版本同时可驻留数量的两倍，且第二版确能提高驻留数量时，使用后者。这个切换点来自本机的短批量对照，不保证在其他设备上最优。
+
+前述壁面探针每个需访问八个虚拟中心。按[NVIDIA 的 warp 掩码规则](https://developer.nvidia.com/blog/using-cuda-warp-level-primitives/)把八个相邻线程分到同一探针，各求一个候选叶及其带权贡献。组内交换同时累加分母、三分量和方向导数。所有八条通道都参与归一化和有效性判断，最后只由首线程写每条 DG 迹。单线程插值继续用于控制探针，测试也逐组比较两条路径，包含周期接缝、被遮挡支撑及随机不连续场。[单改壁面插值的记录](data/flow-wall-screen.txt)中，2,164 叶切线 10.27→8.80 ms/步，31,564 叶翼 44.65→44.15 ms/步。把初值复制交给一个额外的设备复制操作没有稳定收益，未采用。
+
+[单卡空闲时重测平移涡](data/wake-times.txt)中 n=64 的固定与每 10 步流场更新耗时为 10.97 和 13.29 ms/步，扰动相对误差为 5.46% 和 0.475%。这组是长轨迹各一次，保留加密成本。它使用 PCG 与装配更新前的构建，同网格配对的时间才可直接比较。

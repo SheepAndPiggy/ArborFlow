@@ -31,6 +31,25 @@ __global__ void checkProfile(Grid g,int n,const Tangent* u,double* error) {
     auto p=x-Point{.375,.5,.5};
     error[k]=fabs(j.z.v-(dot(p,p)-radius*radius))+fabs(j.z.d-(2*p.x-2*radius));
 }
+// Compare the original one-thread interpolation with every lane of a
+// group, including partial stencils, seams and a non-multiple grid tail.
+__global__ void checkSamples(Grid g,const Tangent* u,const Dual* support,double* err) {
+    int id=blockIdx.x*blockDim.x+threadIdx.x;
+    int c=id/8;
+    if(c>=g.count) return;
+    auto cell=g.cells[c];
+    auto p=cell.lo+Point{.92,.28,.64}*cell.h;
+    Tangent x{{c%5 ? p.x : -.003,1.},{p.y,.2},{c%7 ? p.z : 1.001,-.7}};
+    bool a=true,b=true;
+    auto ref=interpolate<Dual>(g,32,u,x,support,a);
+    auto grouped=interpolate<Dual,true>(g,32,u,x,support,b);
+    double d=a==b ? 0 : 1;
+    for(int j=0;j<3;j++) {
+        d+=fabs(ref[j].v-grouped[j].v)/(1+fabs(ref[j].v));
+        d+=fabs(ref[j].d-grouped[j].d)/(1+fabs(ref[j].d));
+    }
+    err[id]=d;
+}
 }
 int main() {
     Forest forest({8,3,2});
@@ -116,6 +135,11 @@ int main() {
         field[k].z={sin(11.*k),cos(13.*k)};
     }
     u.upload(field);
+    errors.resizeDiscard(8*g.count);
+    checkSamples<<<blocks(8*g.count),threads>>>(g,u.data(),support.data(),errors.data());
+    auto gaps=errors.download();
+    for(auto e:gaps) closeTo(e,0,1e-10,"parallel interpolation and tangent");
+    std::cout<<"grouped_sample_error="<<*std::max_element(gaps.begin(),gaps.end())<<'\n';
     recover(g,h,32,band.data(),support.data(),u.data(),separate.data());
     measure(compressed,frame.data(),h,band.data());
     fluidSupport(compressed,h,band.data(),support.data());
