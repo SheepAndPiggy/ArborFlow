@@ -151,12 +151,14 @@ def channel(directory):
     fig, (a, b) = pair()
     a.set_title("Mean streamwise velocity", loc="left", weight="bold", pad=9)
     b.set_title("Reynolds shear stress", loc="left", weight="bold", pad=9)
-    sources = [("channel32.csv", GRAY, "Original · 32"),
-               ("channel32-mean.csv", ORANGE, "Model · 32"),
-               ("channel64-mean.csv", BLUE, "Model · 64")]
+    sources = [("channel64-mean.csv", GRAY, "Earlier model"),
+               ("channel64-normal.csv", BLUE, "Normal recovery"),
+               ("channel64-profile.csv", ORANGE, "Spalding profile")]
     for name, color, label in sources:
         windows = compare_channel.windows(DATA / name, 4, 8)
         assert abs(windows[0][0]-4)<1e-10 and abs(windows[-1][1]-8)<1e-10
+        assert len(windows)==40 and all(rows[0]["n"]==64 and rows[0]["samples"]==20
+                                        for _,_,rows in windows)
         profile = compare_channel.profile(windows)
         for ax, j in [(a,1), (b,5)]:
             ax.plot([p[0]*182.088 for p in profile], [p[j] for p in profile],
