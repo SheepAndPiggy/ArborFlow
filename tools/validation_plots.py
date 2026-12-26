@@ -5,6 +5,7 @@ Usage after building the solver:
   python3 tools/validation_plots.py timing
   python3 tools/validation_plots.py channel --dns /path/to/channel180
   python3 tools/validation_plots.py stress --dns /path/to/channel180
+  python3 tools/validation_plots.py forces
 """
 import argparse
 import csv
@@ -208,6 +209,39 @@ def stress(directory):
     return fig
 
 
+def forces():
+    fig, axes = pair()
+    rows = np.genfromtxt(DATA/"force-windows.csv", names=True, delimiter=",")
+    rows = rows[rows["sheet"]==0]
+    for ax, dim, title in zip(axes, "xy", ("Streamwise force", "Transverse force")):
+        ax.set_title(title, loc="left", weight="bold", pad=9)
+        for dt in (.0004,.0002):
+            data = rows[rows["dt"]==dt]
+            ns = np.unique(data["n"])
+            balance, surface = [], []
+            for n in ns:
+                selected = data[data["n"]==n]
+                assert np.allclose(selected["time"],np.arange(21,26)/100)
+                assert np.all(selected["div"]<1.e-7)
+                balance.append(selected["f"+dim].mean())
+                surface.append((selected["p"+dim]+selected["v"+dim]).mean())
+            for color, values in [(BLUE,balance),(ORANGE,surface)]:
+                ax.plot(ns, np.array(values)*1.e3, color=color, lw=1.15, clip_on=True,
+                        marker="o" if dt==.0004 else "s", ms=4 if dt==.0004 else 6,
+                        mfc=color if dt==.0004 else "none", mew=.85)
+        ax.set_xlabel("Finest resolution  1/h")
+        ax.set_ylabel(f"Force  F{dim}  × 10³")
+        ax.set_xticks(np.unique(rows["n"]))
+        ax.margins(x=.07,y=.1)
+    lines = [Line2D([],[],color=c, lw=1.3,label=label)
+             for c,label in [(BLUE,"Momentum balance"),(ORANGE,"Surface stress")]]
+    lines += [Line2D([],[],color=INK, ls="none", marker=marker, ms=5, mfc=fill, label=label)
+              for marker,fill,label in [("o",INK,"Δt = 0.0004"),("s","none","Δt = 0.0002")]]
+    fig.legend(handles=lines,ncol=4,loc="upper center",bbox_to_anchor=(.51,.995),
+               columnspacing=1.4,handlelength=2,handletextpad=.5)
+    return fig
+
+
 def section(data, tag):
     # Sample the full local Q2 velocity polynomial at subcell centres.
     # Neighbouring DG traces never share values, even at identical points.
@@ -283,7 +317,7 @@ def save(fig, args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("plot", choices=["tgv","timing","channel","stress","wing"])
+    parser.add_argument("plot", choices=["tgv","timing","channel","stress","wing","forces"])
     parser.add_argument("--out", type=Path, default=Path("output/figures"))
     parser.add_argument("--dns", type=Path)
     parser.add_argument("--sections", type=Path, default=DATA / "wing-planes.npz")
@@ -293,6 +327,8 @@ if __name__ == "__main__":
         parser.error("provide --dns for a DNS comparison")
     if args.plot == "wing":
         save(wing(args.sections), args)
+    elif args.plot == "forces":
+        save(forces(), args)
     elif args.plot == "timing":
         save(timing(), args)
     else:
