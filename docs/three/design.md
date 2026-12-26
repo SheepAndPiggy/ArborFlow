@@ -100,3 +100,21 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat run.csv
 ## 投影之外的速度误差
 
 最初 TGV 的质量通量已无散，但 W 的内部散度很大。参考 [Fehn 等，2018，式 (29)–(32)](https://arxiv.org/abs/1801.08103) 和 [Fehn 等，2019，图 8 附近的讨论](https://arxiv.org/abs/1905.00142)，在显式动量项中加入正半定的 grad-div 和法向连续惩罚。点值强散度以质量加权转置导数回送，局部系数为 ζ h‖W‖/3。面法向跳跃使用 ζ 乘两侧速度模的均方根。粗细面的实际跳跃在子面取值，按前述相容投影回送。沿用二维显式推进的 ζ=0.25，未对各 Reynolds 数和网格单独调参。它们不进入 WALE 涡黏度。独立能量测试增加两个非负项。相应 CFL 上限受限制。
+
+### 平面与圆柱形物面的流动验证
+
+tests/three/nearwall.cu 使用生成器的 SurfaceData、AdaptiveLayout3D 及 DeviceMesh3D。给定初始三角片，由生成器做局部加密。算例保持初始非均匀布局，运动边界的连续距离和速度每步由解析回调更新。动态重建另由 advance 测试覆盖。测试数据按 GLL 质量和各叶体积加权，核带误差在流体侧 0≤d<ε 上计算。剪切在有效探针对应的物面截点比较，报告相对误差向量范数的均方根及峰值，探针可能重复指向同一壁面点。不能代替表面积分。
+
+平移通道为两张平面。Y=(y−0.25−Vt) mod 1，流体取 0<Y<1/2。U=(sin(2πY) exp(−4π²νt),V,0)，V=0.2，ν=0.002，壁面剪切向量为 (2πν exp(−4π²νt),0,0)。检验 WALE 在单向平行剪切的解析零值。
+
+旋转圆环为两张沿 z 贯穿周期域的圆柱面。沿用 [Taylor–Couette 解析解](https://farside.ph.utexas.edu/teaching/336L/Fluidhtml/node137.html)，从解析稳态初值出发短时间推进，显式令 Cw=0。rᵢ=0.2、rₒ=0.4，Ωᵢ=1、Ωₒ=0，C=1/(rᵢ⁻²−rₒ⁻²)。法向指向流体，内壁为 +eᵣ、外壁为 −eᵣ。剪切向量内壁取 −2νC/rᵢ² eθ，外壁取 +2νC/rₒ² eθ。首次独立核对误把外壁沿用内壁方向，导致相对误差接近 2，已纠正测试参考。
+
+复现实测序列，输入为算例名、每方向根数、最大层级、步数。默认 dt=0.000125，两层 CUT 邻域，h 为最细叶边长。
+
+```bash
+build-dev/test_3d_nearwall channel 6 3 125
+build-dev/test_3d_nearwall channel 6 4 125
+build-dev/test_3d_nearwall channel 8 4 125
+build-dev/test_3d_nearwall annulus 6 4 40
+build-dev/test_3d_nearwall annulus 8 4 40
+```
