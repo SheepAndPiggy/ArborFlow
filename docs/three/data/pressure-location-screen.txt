@@ -1,0 +1,112 @@
+# RTX 5070 Ti, sm_120, FP64. Quiescent but allocated secondary contexts. Candidate screens only.
+# PCG variants with five samples each after warmup. Elapsed milliseconds.
+base median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.256383985 matrix_bytes=11575360 owner_bytes=886464 solve_ms=3.90348792 range=3.87891197,4.30796814
+trans median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.265471995 matrix_bytes=11993152 owner_bytes=886464 solve_ms=4.01100779 range=3.89017606,4.91315222
+diag median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.255935997 matrix_bytes=11575360 owner_bytes=886464 solve_ms=3.89324808 range=3.88608003,4.19020796
+fast median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.259519994 matrix_bytes=11575360 owner_bytes=886464 solve_ms=4.02329588 range=3.89939189,4.20147181
+defer median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.256832004 matrix_bytes=11575360 owner_bytes=886464 solve_ms=4.25676823 range=4.06425619,5.197824
+doublesum median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.254335999 matrix_bytes=11575360 owner_bytes=886464 solve_ms=3.87071991 range=3.86048007,4.05094385
+direct median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.305887997 matrix_bytes=11575360 owner_bytes=886464 solve_ms=3.976192 range=3.85740805,4.28134394
+defer-doublesum-trans median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.255391985 matrix_bytes=11993152 owner_bytes=886464 solve_ms=4.27008009 range=4.05811214,4.63052797
+fast median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.841440022 matrix_bytes=47507264 owner_bytes=886464 solve_ms=13.7553921 range=13.3969917,14.155776
+defer median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.843424022 matrix_bytes=47507264 owner_bytes=886464 solve_ms=14.4783363 range=14.0380163,14.4814081
+doublesum median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.845503986 matrix_bytes=47507264 owner_bytes=886464 solve_ms=13.7656317 range=13.5720959,14.3646717
+direct median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.843231976 matrix_bytes=47507264 owner_bytes=886464 solve_ms=13.6642561 range=13.5157757,15.0906878
+defer-doublesum-trans median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.845920026 matrix_bytes=49645376 owner_bytes=886464 solve_ms=15.6620798 range=15.0343676,15.8484478
+base median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.843007982 matrix_bytes=47507264 owner_bytes=886464 solve_ms=13.7656317 range=13.6652803,15.4060802
+trans median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.844479978 matrix_bytes=49645376 owner_bytes=886464 solve_ms=14.7742395 range=14.5223684,15.9283199
+diag median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.843551993 matrix_bytes=47507264 owner_bytes=886464 solve_ms=13.8956804 range=13.874176,15.1224318
+direct median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77635205 matrix_bytes=109327104 owner_bytes=839808 solve_ms=29.7113609 range=29.4635525,32.1965752
+defer-doublesum-trans median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.78147197 matrix_bytes=114750208 owner_bytes=839808 solve_ms=33.7008629 range=33.5062065,35.4652176
+base median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77839994 matrix_bytes=109327104 owner_bytes=839808 solve_ms=29.6847363 range=29.6366081,31.4941444
+trans median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.78351998 matrix_bytes=114750208 owner_bytes=839808 solve_ms=31.5105286 range=31.4767361,32.8703995
+diag median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77635205 matrix_bytes=109327104 owner_bytes=839808 solve_ms=30.0318718 range=29.9100151,30.2028809
+fast median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77942395 matrix_bytes=109327104 owner_bytes=839808 solve_ms=29.7840633 range=29.6755199,31.4408951
+defer median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77737606 matrix_bytes=109327104 owner_bytes=839808 solve_ms=31.6006393 range=31.5013123,33.1264
+doublesum median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77635205 matrix_bytes=109327104 owner_bytes=839808 solve_ms=29.7277431 range=29.5403519,32.2723846
+doublesum median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77737606 matrix_bytes=109327104 owner_bytes=839808 solve_ms=29.6591034 range=29.6017914,31.3344002
+defer median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.78249598 matrix_bytes=109327104 owner_bytes=839808 solve_ms=31.8402557 range=31.4777603,33.511425
+fast median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77532804 matrix_bytes=109327104 owner_bytes=839808 solve_ms=30.4312325 range=29.6263676,32.5621758
+diag median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77532804 matrix_bytes=109327104 owner_bytes=839808 solve_ms=30.1158409 range=29.8434563,31.5863037
+trans median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77430403 matrix_bytes=114750208 owner_bytes=839808 solve_ms=32.2549744 range=31.4542084,33.0567665
+base median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77839994 matrix_bytes=109327104 owner_bytes=839808 solve_ms=29.7011204 range=29.5403194,31.2094727
+defer-doublesum-trans median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.77593601 matrix_bytes=114750208 owner_bytes=839808 solve_ms=33.7111053 range=33.6209908,34.9890556
+direct median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.78147197 matrix_bytes=109327104 owner_bytes=839808 solve_ms=29.5608311 range=29.50144,30.4906235
+diag median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.804831982 matrix_bytes=47507264 owner_bytes=886464 solve_ms=13.8506241 range=13.6826878,14.6124802
+trans median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.847328007 matrix_bytes=49645376 owner_bytes=886464 solve_ms=14.6780157 range=14.4035835,15.4511356
+base median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.847455978 matrix_bytes=47507264 owner_bytes=886464 solve_ms=13.6703997 range=13.124608,14.0902395
+defer-doublesum-trans median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.805855989 matrix_bytes=49645376 owner_bytes=886464 solve_ms=15.746048 range=15.6794882,16.7321606
+direct median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.807775974 matrix_bytes=47507264 owner_bytes=886464 solve_ms=13.5383043 range=13.2003841,14.6001921
+doublesum median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.805216014 matrix_bytes=47507264 owner_bytes=886464 solve_ms=13.6273918 range=13.5587835,13.7758722
+defer median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.848191977 matrix_bytes=47507264 owner_bytes=886464 solve_ms=14.5530882 range=14.4660482,15.8976002
+fast median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.846848011 matrix_bytes=47507264 owner_bytes=886464 solve_ms=13.7123842 range=13.5444479,13.7277441
+defer-doublesum-trans median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.264928013 matrix_bytes=11993152 owner_bytes=886464 solve_ms=4.32844782 range=4.04992008,5.14969587
+direct median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.255679995 matrix_bytes=11575360 owner_bytes=886464 solve_ms=3.86048007 range=3.85433602,4.16051197
+doublesum median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.302816004 matrix_bytes=11575360 owner_bytes=886464 solve_ms=4.04582405 range=3.98540807,5.15993595
+defer median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.301791996 matrix_bytes=11575360 owner_bytes=886464 solve_ms=4.36940813 range=4.25984001,5.0903039
+fast median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.306048006 matrix_bytes=11575360 owner_bytes=886464 solve_ms=4.02124786 range=3.90963197,4.2137599
+diag median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.253408015 matrix_bytes=11575360 owner_bytes=886464 solve_ms=3.89734411 range=3.8952961,4.1932478
+trans median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.303840011 matrix_bytes=11993152 owner_bytes=886464 solve_ms=4.02227211 range=4.00588799,4.46975994
+base median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.257407993 matrix_bytes=11575360 owner_bytes=886464 solve_ms=4.00486422 range=3.883008,4.18918419
+# Q2 probe location alternatives. Full batch medians. Five samples each.
+latest-stokes median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.17854977 wall_ms=10.17927594 min=10.17668375 max=10.25480081
+loc-base median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.29769993 wall_ms=10.29833919 min=10.25398825 max=10.42755994
+loc-pre0 median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.18990993 wall_ms=10.19015544 min=10.17825737 max=10.24539713
+loc-pre1 median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.18871975 wall_ms=10.18898725 min=10.18042781 max=10.31941869
+loc-pre3 median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.18968201 wall_ms=10.18993512 min=10.17652563 max=10.22747819
+loc-save median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.19057369 wall_ms=10.19080869 min=10.16883175 max=10.28526475
+loc-short median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.18863392 wall_ms=10.18886087 min=10.18519887 max=10.3380865
+loc-pre1-save median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.18256378 wall_ms=10.18281662 min=10.17564319 max=10.25078325
+loc-pre1-short median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.19095039 wall_ms=10.1911985 min=10.17743912 max=10.24358719
+loc-pre1 median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.60375977 wall_ms=36.60422117 min=36.54283133 max=37.06153167
+loc-pre3 median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.54332733 wall_ms=36.54382067 min=36.4491185 max=37.14073
+loc-save median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.52919515 wall_ms=36.5296695 min=36.45528583 max=37.3527715
+loc-short median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.6058197 wall_ms=36.60631433 min=36.52102433 max=36.62186867
+loc-pre1-save median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.53849538 wall_ms=36.539018 min=36.4665785 max=37.11358067
+loc-pre1-short median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.5401179 wall_ms=36.54064267 min=36.49698 max=36.762066
+latest-stokes median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.57628886 wall_ms=36.57695033 min=36.53121333 max=36.75353033
+loc-base median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.53465525 wall_ms=36.535189 min=36.502644 max=37.51509917
+loc-pre0 median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.57196808 wall_ms=36.57276033 min=36.53524483 max=37.3434495
+loc-pre0 median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.61483256 wall_ms=36.61543433 min=36.5235925 max=37.13060233
+loc-base median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.6415151 wall_ms=36.6421835 min=36.59417633 max=37.1477625
+latest-stokes median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.60886892 wall_ms=36.6094455 min=36.49840517 max=37.10420633
+loc-pre1-short median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.60351054 wall_ms=36.60407167 min=36.49292083 max=37.060229
+loc-pre1-save median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.53973389 wall_ms=36.54026983 min=36.49753217 max=36.72052683
+loc-short median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.59052277 wall_ms=36.591114 min=36.51757267 max=37.09147567
+loc-save median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.58149211 wall_ms=36.58205167 min=36.49854217 max=37.25376667
+loc-pre3 median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.56866709 wall_ms=36.56921933 min=36.45201117 max=36.78730533
+loc-pre1 median wing roots=8 level=5 tangent=0 steps=6 leaves=31564 gpu_ms=36.5389506 wall_ms=36.53945533 min=36.50326133 max=37.31898533
+loc-pre1-short median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.19167233 wall_ms=10.19197256 min=10.18301231 max=10.29475006
+loc-pre1-save median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.18457222 wall_ms=10.18489987 min=10.18226238 max=10.30747956
+loc-short median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.19245625 wall_ms=10.19268425 min=10.17830737 max=10.49249
+loc-save median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.19016647 wall_ms=10.19042738 min=10.18263712 max=10.31635662
+loc-pre3 median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.19138813 wall_ms=10.19167613 min=10.18145275 max=10.31317319
+loc-pre1 median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.18959427 wall_ms=10.18989731 min=10.17731037 max=10.25949919
+loc-pre0 median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.18828011 wall_ms=10.18857419 min=10.17681263 max=10.32714831
+loc-base median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.18584633 wall_ms=10.18615581 min=10.14474875 max=10.30115831
+latest-stokes median body roots=8 level=4 tangent=0 steps=16 leaves=6602 gpu_ms=10.17885399 wall_ms=10.17915056 min=10.17271631 max=10.37269462
+# Two velocity reconstructions on an identical frozen field, medians in ms.
+base test=0 count=31872 locations=285581 ms=5.689321995 memory=0 min=5.686026096 max=5.692240238
+base test=1 count=31872 locations=285581 ms=5.690628052 memory=0 min=5.688672066 max=5.78506422
+base test=2 count=31872 locations=285581 ms=5.688042164 memory=0 min=5.686016083 max=5.783609867
+pre0 test=0 count=31872 locations=285581 ms=5.704527855 memory=131076 min=5.703301907 max=5.705090046
+pre0 test=1 count=31872 locations=285581 ms=5.708576202 memory=131076 min=5.702591896 max=5.829331875
+pre0 test=2 count=31872 locations=285581 ms=5.710206032 memory=131076 min=5.706987858 max=5.885890007
+pre1 test=0 count=31872 locations=285581 ms=5.706711769 memory=65540 min=5.705480099 max=5.707627773
+pre1 test=1 count=31872 locations=285581 ms=5.705649853 memory=65540 min=5.702745914 max=5.805838108
+pre1 test=2 count=31872 locations=285581 ms=5.707352161 memory=65540 min=5.706074238 max=5.889445782
+pre3 test=0 count=31872 locations=285581 ms=5.707327843 memory=16388 min=5.703926086 max=5.912874222
+pre3 test=1 count=31872 locations=285581 ms=5.708313942 memory=16388 min=5.705006123 max=5.942118168
+pre3 test=2 count=31872 locations=285581 ms=5.70870018 memory=16388 min=5.707372189 max=5.71342802
+save test=0 count=31872 locations=285581 ms=5.680706024 memory=27525120 min=5.676373959 max=5.683261871
+save test=1 count=31872 locations=285581 ms=5.701049805 memory=27525120 min=5.698974133 max=5.785538197
+save test=2 count=31872 locations=285581 ms=5.703797817 memory=27525120 min=5.697658062 max=5.823006153
+short test=0 count=31872 locations=285581 ms=5.689045906 memory=13762560 min=5.686151981 max=5.874807835
+short test=1 count=31872 locations=285581 ms=5.695310116 memory=13762560 min=5.692396164 max=5.870883942
+short test=2 count=31872 locations=285581 ms=5.692890167 memory=13762560 min=5.691207886 max=5.7064538
+pre1-save test=0 count=31872 locations=285581 ms=5.679542065 memory=27590660 min=5.674583912 max=5.685039997
+pre1-save test=1 count=31872 locations=285581 ms=5.691574097 memory=27590660 min=5.687605858 max=5.694424152
+pre1-save test=2 count=31872 locations=285581 ms=5.69882822 memory=27590660 min=5.69692421 max=5.700089931
+pre1-short test=0 count=31872 locations=285581 ms=5.689353943 memory=13828100 min=5.68487215 max=5.898015976
+pre1-short test=1 count=31872 locations=285581 ms=5.696278095 memory=13828100 min=5.693953991 max=5.81714201
+pre1-short test=2 count=31872 locations=285581 ms=5.700039864 memory=13828100 min=5.696425915 max=5.821290016

@@ -5,8 +5,10 @@
 namespace diffibm::three {
 template<class T> class SurfaceQuadrature {
 public:
-    SurfaceView<T> sample(FacetMesh mesh,TraceData<T> data,const Vec<T>* velocity,TraceMotion motion);
+    SurfaceView<T> sample(FacetMesh mesh,TraceData<T> data,const Vec<T>* velocity,TraceMotion motion,
+                          SurfaceRule rule=SurfaceRule::Distance);
 private:
+    gpu::DeviceArray<Tangent> normals_;
     gpu::DeviceArray<FacetLoad<T>> faces_;
     gpu::DeviceArray<SurfaceLoad<T>> partial_,total_;
 };

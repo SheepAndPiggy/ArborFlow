@@ -68,6 +68,10 @@ void comoving() {
     std::cout<<"uniform changes="<<r.changes<<" max_force="<<worst<<" slip="<<r.bandSlip<<'\n';
     auto integral=readIntegral(flow);
     require(integral.valid,"co-moving area");
+    bool rejected=false;
+    try { flow.surfaceLoad(SurfaceRule::Stokes); }
+    catch(const std::invalid_argument&) { rejected=true; }
+    require(rejected,"a membrane cannot use the closed-surface rule");
     closeTo(integral.area,.4*.34,1e-13,"moving sheet area");
     for(int i=0;i<3;i++) {
         closeTo(integral.pressureForce[i],0.,1e-10,"co-moving pressure");

@@ -6,11 +6,19 @@ namespace diffibm::three::wall_trace {
 template<class T>
 __device__ bool finite(T x) { return isfinite(value(x)) && isfinite(tangent(x)); }
 
+// A cubic in s=d/(1+H*d) is a polynomial in d divided by (1+H*d)^3.
+// Reuse the distance stencil on its numerator. At the wall ds/dd=1.
+template<class T>
+__device__ T radialFactor(T curvature,double distance) {
+    T q=1.+curvature*distance;
+    return q*q*q;
+}
+
 // Cubic Hermite extension to the wall. In t=d/h, fix the linear
 // coefficient at h*dp/dn. The second divided difference and the first
 // forward difference then determine the quadratic and cubic terms.
-template<class T>
-__device__ PressureTrace<T> trace(TraceData<T> a,PressureSite<T> site) {
+template<bool radial=false,class T>
+__device__ PressureTrace<T> trace(TraceData<T> a,PressureSite<T> site,T curvature=0) {
     if(!finite(site.normalGradient)) return {};
     auto n=site.normal;
     auto length=dot(n,n);
@@ -23,10 +31,22 @@ __device__ PressureTrace<T> trace(TraceData<T> a,PressureSite<T> site) {
     T q=interpolate<T,true>(a.grid,a.resolution,a.pressure,site.point+n*(r+h),a.support,valid);
     T s=interpolate<T,true>(a.grid,a.resolution,a.pressure,site.point+n*(r+2*h),a.support,valid);
     if(!valid) return {};
+    T base=p;
+    if constexpr(radial) {
+        // Remove the common pressure gauge before multiplying.
+        q=(q-p)*radialFactor(curvature,r+h);
+        s=(s-p)*radialFactor(curvature,r+2*h);
+        p=0;
+    }
     T slope=site.normalGradient*h;
     T second=s-q*2.+p;
     T cubic=(second*(.5*(2*l+1))-(q-p-slope))/(3*l*l+6*l+2);
     T wall=p-slope*l-second*(.5*l*l)+cubic*(l*l*(2*l+3));
+    if constexpr(radial) {
+        // The numerator has slope G + 3H*(p_wall-base) at d=0.
+        double sum=1./r+1./(r+h)+1./(r+2*h);
+        wall=base+wall*sum/(sum+3.*curvature);
+    }
     if(a.reference) wall=wall-*a.reference;
     return finite(wall) ? PressureTrace<T>{wall,site.normalGradient,1} : PressureTrace<T>{};
 }
@@ -65,9 +85,9 @@ __device__ Vec<T> materialMotion(Vec<T> foot,Vec<T> n,TraceMotion motion,
     return convert<T>(acc);
 }
 
-template<bool surface=false,class T>
+template<bool surface=false,bool radial=false,class T>
 __device__ PressureTrace<T> atFoot(TraceData<T> a,const Boundary<T>& b,Vec<T> x,
-                                   const Vec<T>* u,TraceMotion motion,Vec<T>* viscous=nullptr) {
+                                   const Vec<T>* u,TraceMotion motion,Vec<T>* viscous=nullptr,T curvature=0) {
     if constexpr(surface) *viscous={};
     auto n=b.normal;
     auto foot=x-n*b.distance;
@@ -95,6 +115,10 @@ __device__ PressureTrace<T> atFoot(TraceData<T> a,const Boundary<T>& b,Vec<T> x,
             if(!valid) return {};
             T b0=dot(p-v-gradient*r,n)/(r*r);
             T b1=dot(q-v-gradient*(r+h),n)/((r+h)*(r+h));
+            if constexpr(radial) {
+                b0=b0*radialFactor(curvature,r);
+                b1=b1*radialFactor(curvature,r+h);
+            }
             normal=normal+scalar<T>(motion.nu)*2.*(b0+(b0-b1)*(r/h));
             if constexpr(surface) {
                 auto s=interpolate<T,true>(a.grid,a.resolution,u,foot+n*(r+2*h),a.support,valid);
@@ -102,6 +126,11 @@ __device__ PressureTrace<T> atFoot(TraceData<T> a,const Boundary<T>& b,Vec<T> x,
                 auto l=(p-v-gradient*r)*(1./r);
                 auto m=(q-v-gradient*(r+h))*(1./(r+h));
                 auto z=(s-v-gradient*(r+2*h))*(1./(r+2*h));
+                if constexpr(radial) {
+                    l=l*radialFactor(curvature,r);
+                    m=m*radialFactor(curvature,r+h);
+                    z=z*radialFactor(curvature,r+2*h);
+                }
                 // The relative normal derivative vanishes. The body's
                 // strain can still exert a normal viscous traction.
                 auto slope=wallSlope(l,m,z,r/h);
@@ -110,6 +139,6 @@ __device__ PressureTrace<T> atFoot(TraceData<T> a,const Boundary<T>& b,Vec<T> x,
             }
         }
     }
-    return trace(a,PressureSite<T>{foot,n,normal});
+    return trace<radial>(a,PressureSite<T>{foot,n,normal},curvature);
 }
 } // namespace diffibm::three::wall_trace

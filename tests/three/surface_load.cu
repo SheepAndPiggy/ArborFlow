@@ -1,5 +1,6 @@
 #include "three/surface_load.cuh"
 #include "facet_check.cuh"
+#include "sphere.hpp"
 #include <array>
 #include <iomanip>
 
@@ -107,30 +108,6 @@ void manufactured() {
     require(!a.valid && a.coverage==0 && !a.pressureForce.y.v,"blocked surface must be invalid");
 }
 
-mesh::Geometry sphere(Point centre,double r,int rings) {
-    mesh::Geometry g;
-    g.positions.push_back({centre.x,centre.y,centre.z+r});
-    g.positions.push_back({centre.x,centre.y,centre.z-r});
-    for(int j=1;j<rings;j++) {
-        double t=pi*j/rings;
-        for(int i=0;i<2*rings;i++) {
-            double a=pi*i/rings;
-            g.positions.push_back({centre.x+r*sin(t)*cos(a),centre.y+r*sin(t)*sin(a),
-                                   centre.z+r*cos(t)});
-        }
-    }
-    auto id=[=](int j,int i){return unsigned(2+(j-1)*2*rings+i%(2*rings));};
-    for(int i=0;i<2*rings;i++) {
-        g.triangles.push_back({0,id(1,i),id(1,i+1)});
-        g.triangles.push_back({1,id(rings-1,i+1),id(rings-1,i)});
-        for(int j=1;j<rings-1;j++) {
-            g.triangles.push_back({id(j,i),id(j+1,i),id(j,i+1)});
-            g.triangles.push_back({id(j+1,i),id(j+1,i+1),id(j,i+1)});
-        }
-    }
-    return g;
-}
-
 // Compare the pressure integral on an actual piecewise planar surface
 // with the separately measured fluid momentum, and the dilute model.
 void startup(int roots,int rings,unsigned layers) {
@@ -143,6 +120,10 @@ void startup(int roots,int rings,unsigned layers) {
     double radius=.125;
     auto mesh=sphere(o.body.origin,radius,rings);
     DifferentiableFlow solver(o,mesh);
+    bool rejected=false;
+    try { solver.surfaceLoad(SurfaceRule::Stokes); }
+    catch(const std::invalid_argument&) { rejected=true; }
+    require(rejected,"a pressure impulse is not steady creeping flow");
     auto a=readIntegral(solver);
     Load l;
     gpu::check(cudaMemcpy(&l,solver.sampleLoad(),sizeof(l),cudaMemcpyDeviceToHost),"sphere momentum");

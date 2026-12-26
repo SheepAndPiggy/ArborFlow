@@ -10,6 +10,7 @@ struct FacetMesh {
     const mesh::Vec3d* reference;
     const Tangent* vertices;
     bool membrane;
+    size_t vertexCount=0;
 };
 // The reference connectivity and sorted IDs do not change. The generator
 // and BDIM see the same coordinates, indexed in the original vertex order.
@@ -27,7 +28,8 @@ public:
     const double* referenceMoments() const { return moments_.data(); }
     surface::LbvhView bvh() const;
     FacetMesh facets() const {
-        return {int(topology_.size()),topology_.data(),initial_.data(),differentiated_.data(),membrane_};
+        return {int(topology_.size()),topology_.data(),initial_.data(),differentiated_.data(),
+                membrane_,initial_.size()};
     }
     SpanMode mode() const { return {sectionZ_.data(),shape_.data(),int(sectionZ_.size())}; }
 private:

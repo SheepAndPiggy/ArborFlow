@@ -416,10 +416,10 @@ void Solver<T>::sampleWallPressure(const PressureSite<T>* sites,int count,Pressu
     }
     pressureAtSites(impl_->pressureData(),sites,count,out);
 }
-template<class T> SurfaceView<T> Solver<T>::surfaceLoad() const {
+template<class T> SurfaceView<T> Solver<T>::surfaceLoad(SurfaceRule rule) const {
     auto& s=*impl_;
     if(!s.surface) throw std::logic_error("surface quadrature requires an imported triangle mesh");
-    return s.integration.sample(s.surface->facets(),s.pressureData(),s.u.data(),s.traceMotion());
+    return s.integration.sample(s.surface->facets(),s.pressureData(),s.u.data(),s.traceMotion(),rule);
 }
 template<class T> const Stress<T>* Solver<T>::stressField() const {
     auto& s=*impl_;

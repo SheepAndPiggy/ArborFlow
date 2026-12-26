@@ -12,6 +12,36 @@ __device__ double length2(mesh::Vec3d a,mesh::Vec3d b) {
     return dot(v,v);
 }
 
+// Nelson Max's vertex weights give radial normals for a closed
+// polyhedron inscribed in a sphere. These normals are used only for
+// the optional curvature estimate, never for distance signs or force.
+__global__ void vertexNormals(FacetMesh mesh,Tangent* out) {
+    int face=blockIdx.x*blockDim.x+threadIdx.x;
+    if(face>=mesh.count) return;
+    auto t=mesh.triangles[face];
+    unsigned index[3]={t.v0,t.v1,t.v2};
+    for(int j=0;j<3;j++) {
+        auto p=mesh.vertices[index[j]];
+        auto u=mesh.vertices[index[(j+1)%3]]-p,v=mesh.vertices[index[(j+2)%3]]-p;
+        auto weight=cross(u,v)*(1./(dot(u,u)*dot(v,v)));
+        auto& dst=out[index[j]];
+        for(int d=0;d<3;d++) {
+            atomicAdd(&dst[d].v,weight[d].v);
+            atomicAdd(&dst[d].d,weight[d].d);
+        }
+    }
+}
+__device__ Tangent normalized(Tangent a) { return a*(1./root(dot(a,a))); }
+
+// Half the surface divergence of the linear vertex-normal interpolant.
+// The two reciprocal edge vectors are the barycentric gradients.
+__device__ Dual curvature(FacetMesh mesh,mesh::Triangle t,const Tangent* normals) {
+    auto p=mesh.vertices[t.v0],u=mesh.vertices[t.v1]-p,v=mesh.vertices[t.v2]-p;
+    auto a=normalized(normals[t.v0]),b=normalized(normals[t.v1]),c=normalized(normals[t.v2]);
+    auto cp=cross(u,v);
+    return (dot(b-a,cross(v,cp))+dot(c-a,cross(cp,u)))*.5/dot(cp,cp);
+}
+
 // Row j of a uniformly subdivided triangle has 2j+1 alternating
 // subtriangles. Use the symmetric, degree-two rule on each one.
 __device__ double2 coordinates(std::uint64_t point,int divisions) {
@@ -35,8 +65,9 @@ template<class T> struct Sum {
 
 // Use the posed area and normal, but fix the quadrature points in
 // material coordinates throughout the run, including its tangent.
-template<class T>
-__global__ void integrate(FacetMesh mesh,TraceData<T> a,const Vec<T>* u,TraceMotion motion,FacetLoad<T>* out) {
+template<bool radial,class T>
+__global__ void integrate(FacetMesh mesh,TraceData<T> a,const Vec<T>* u,TraceMotion motion,
+                          const Tangent* normals,FacetLoad<T>* out) {
     int face=blockIdx.x;
     auto tri=mesh.triangles[face];
     auto p=mesh.reference[tri.v0],q=mesh.reference[tri.v1],s=mesh.reference[tri.v2];
@@ -51,8 +82,18 @@ __global__ void integrate(FacetMesh mesh,TraceData<T> a,const Vec<T>* u,TraceMot
     auto n=value(norm)>0 ? cp*(1/norm) : Vec<T>{};
     auto pivot=convert<T>(motion.frame->center);
     double offset=mesh.membrane ? membraneOffset(a.epsilon) : 0.;
+    T mean=0;
+    bool regular=true;
+    if constexpr(radial) {
+        __shared__ Dual H;
+        if(!threadIdx.x) H=curvature(mesh,tri,normals);
+        __syncthreads();
+        mean=scalar<T>(H);
+        double far=a.epsilon+(a.gap+2)/a.resolution;
+        regular=wall_trace::finite(mean) && 1.+value(mean)*far>0;
+    }
     Sum<T> acc{};
-    if(!a.status->failures && value(norm)>0.) {
+    if(!a.status->failures && value(norm)>0. && regular) {
         for(std::uint64_t i=threadIdx.x/8;i<count;i+=groups) {
             auto ab=coordinates(i,divisions);
             auto x=start+e1*ab.x+e2*ab.y;
@@ -64,7 +105,7 @@ __global__ void integrate(FacetMesh mesh,TraceData<T> a,const Vec<T>* u,TraceMot
                 b.normal=side ? -n : n;
                 Vec<T> viscous{};
                 auto site=x+b.normal*offset;
-                auto y=wall_trace::atFoot<true>(a,b,site,u,motion,&viscous);
+                auto y=wall_trace::atFoot<true,radial>(a,b,site,u,motion,&viscous,mean);
                 valid=valid && y.valid;
                 pressure=pressure+(side ? -y.pressure : y.pressure);
                 force=force+viscous;
@@ -124,12 +165,20 @@ __global__ void combine(int count,const FacetLoad<T>* face,const SurfaceLoad<T>*
 }
 
 template<class T>
-SurfaceView<T> SurfaceQuadrature<T>::sample(FacetMesh mesh,TraceData<T> data,const Vec<T>* velocity,TraceMotion motion) {
+SurfaceView<T> SurfaceQuadrature<T>::sample(FacetMesh mesh,TraceData<T> data,const Vec<T>* velocity,
+                                            TraceMotion motion,SurfaceRule rule) {
     faces_.resizeDiscard(mesh.count);
     int count=std::min(512,blocks(mesh.count));
     partial_.resizeDiscard(count);
     total_.resizeDiscard(1);
-    integrate<<<mesh.count,threads>>>(mesh,data,velocity,motion,faces_.data());
+    if(rule==SurfaceRule::Stokes) {
+        if(mesh.membrane || !mesh.vertexCount || motion.initial)
+            throw std::invalid_argument("Stokes surface rule needs a closed surface after startup");
+        normals_.resizeDiscard(mesh.vertexCount);
+        normals_.fillBytes(0);
+        vertexNormals<<<blocks(mesh.count),threads>>>(mesh,normals_.data());
+        integrate<true><<<mesh.count,threads>>>(mesh,data,velocity,motion,normals_.data(),faces_.data());
+    } else integrate<false><<<mesh.count,threads>>>(mesh,data,velocity,motion,nullptr,faces_.data());
     combine<false,T><<<count,threads>>>(mesh.count,faces_.data(),nullptr,partial_.data());
     combine<true,T><<<1,threads>>>(count,nullptr,partial_.data(),total_.data());
     gpu::check(cudaGetLastError(),"surface stress integral");

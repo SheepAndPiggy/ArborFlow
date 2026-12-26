@@ -147,3 +147,14 @@ pvpython tests/verify_wall_gradient.py build/body-ref.vtu build/body-lo.vtu buil
 | PointData | d_position | 方向模式下逐顶点的位移切线，面与整体量另含 d_ 前缀数组 |
 
 [回读脚本](../../tests/verify_surface_load.py)从坐标与拓扑重算法向、面积和切线，用 −p n A、黏性牵引乘面积和逐面力矩重新积分，并检查与体场同一参考压力。可增加 `--fd lo.vtu hi.vtu 3e-6` 核查输出对参数的差分。参考上面的 20 步弯曲翼与 80 步转动膜片，[四组差分记录](data/surface-vtu-gradient.txt)中三个整体向量导数的最大相对差为 6.64e−8。刚性膜片面积导数为零，使用绝对误差。弯曲翼逐面面积导数的整体范数只有 6.05e−8，扰动 3e−6 时差分给出 2.50e−4 的相对差。用原始顶点、位移模态和解析运动重新计算，最大绝对差为 3.19e−23。
+
+### 受力对照入口
+
+[bench_3d_surface](../../tests/three/bench_surface.cu)以示例的运动参数，在 t=0.20 到 0.25 逐步采样表面应力，GPU 梯形积分出五个宽 0.01 的时间窗，与同窗动量法对照。参数依次为表面路径、位移模态或刚性膜片标志 -、根数、最高层级、邻域层数、探针间隔和总步数。输出的 fx、fy、fz 为动量法，px、py、pz 为平均压力合力，vx、vy、vz 为平均黏性合力，mx、my、mz 是平均力矩，last_f 为区间末的瞬时应力合力，delta 是两种平均力向量的欧氏差除以动量法向量的模。多组结果用于分辨率研究。流场负载的真实误差需要解析解或独立的外部基准。
+
+```bash
+build/bench_3d_surface build/flexible/wing.vtu build/flexible/bend.disp 8 5 2 1 625
+build/bench_3d_surface examples/plate.vtu - 8 4 3 2.5 625
+```
+
+光滑球面低雷诺数试验另有 [SurfaceRule::Stokes](stokes.md)。它不改变此处运动体的诊断或时间推进。

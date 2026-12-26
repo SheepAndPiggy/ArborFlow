@@ -106,6 +106,9 @@ template<class T> struct SurfaceView {
     const SurfaceLoad<T>* total;
     const T* pressureReference;
 };
+// The inverse-radius coordinate derives from the creeping-flow solution
+// on smooth spheres. Select it explicitly for that regime.
+enum class SurfaceRule { Distance, Stokes };
 
 template<class T> using InitialLauncher=void (*)(Grid,const Options&,Vec<T>*);
 
@@ -172,7 +175,7 @@ public:
     // mesh. Device results are borrowed until the next observation or
     // state change. Check total->valid before use. At startup multiply
     // by dt to obtain the pressure impulse. Independent of sampleLoad().
-    SurfaceView<T> surfaceLoad() const;
+    SurfaceView<T> surfaceLoad(SurfaceRule rule=SurfaceRule::Distance) const;
     // Re-evaluate viscous and WALE stresses at the current W, not the
     // most recent predictor. Borrowed until the next momentum evaluation.
     const Stress<T>* stressField() const;
