@@ -53,7 +53,8 @@ int main(int argc, char** argv) {
     int n=g.count;
     gpu::DeviceArray<Point> u(27*n);
     gpu::DeviceArray<double> w(27*n),err(n);
-    Projection solver({1e-11,3000});
+    double strength=argc>3 ? std::stod(argv[3]) : 0.5;
+    Projection solver({1e-11,3000,strength});
     Event start,prepared,projected;
     std::array<double,5> setup{},solve{};
     for(int rep=-1;rep<5;rep++) {
@@ -69,7 +70,7 @@ int main(int argc, char** argv) {
         gpu::check(cudaMemcpy(&status,solver.stats(),sizeof(status),cudaMemcpyDeviceToHost),"bench status");
         double e=0;
         for(auto m:err.download()) e+=m;
-        std::cout<<"roots="<<roots<<" level="<<level<<" leaves="<<n<<" run="<<rep
+        std::cout<<"roots="<<roots<<" level="<<level<<" beta="<<strength<<" leaves="<<n<<" run="<<rep
                  <<" setup_ms="<<prepared.time(start)<<" solve_ms="<<projected.time(prepared)
                  <<" iterations="<<status.iterations<<" weak="<<sqrt(e)<<" fails="<<status.failures<<'\n';
         require(!status.failures && sqrt(e)<1e-7,"benchmark pressure accuracy");
@@ -80,6 +81,6 @@ int main(int argc, char** argv) {
     }
     std::sort(setup.begin(),setup.end());
     std::sort(solve.begin(),solve.end());
-    std::cout<<"median roots="<<roots<<" level="<<level<<" leaves="<<n<<" setup_ms="<<setup[2]
+    std::cout<<"median roots="<<roots<<" level="<<level<<" beta="<<strength<<" leaves="<<n<<" setup_ms="<<setup[2]
              <<" solve_ms="<<solve[2]<<" range="<<solve[0]<<","<<solve[4]<<'\n';
 }

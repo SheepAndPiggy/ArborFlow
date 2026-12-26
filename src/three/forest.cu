@@ -134,7 +134,7 @@ void setFrame(Body body, const int* step, double dt, Frame* frame) {
 }
 
 Grid Topology::view() const {
-    return {int(cells_.size()),cells_.data(),faces_.data(),codes_.data(),levels_.data(),flags_.data(),unitLevel_};
+    return {int(cells_.size()),cells_.data(),faces_.data(),codes_.data(),levels_.data(),flags_.data(),unitLevel_,roots_};
 }
 void Topology::assign(mesh3d::DeviceMesh3D mesh) {
     auto tree=mesh.view.tree;
@@ -150,6 +150,7 @@ void Topology::assign(mesh3d::DeviceMesh3D mesh) {
             throw std::invalid_argument("expected cubic roots in the unit periodic box");
     }
     unitLevel_=g.unitLevel;
+    roots_=g.rootCount[0];
     cells_.resizeDiscard(tree.count);
     faces_.resizeDiscard(6*tree.count);
     codes_.resizeDiscard(tree.count);
@@ -162,7 +163,7 @@ void Topology::assign(mesh3d::DeviceMesh3D mesh) {
     if(invalid_.download()[0]) throw std::invalid_argument("unbalanced or incomplete octree face");
 }
 bool Topology::same(Tree tree) {
-    if(tree.count!=cells_.size() || tree.grid.unitLevel!=unitLevel_) return false;
+    if(tree.count!=cells_.size() || tree.grid.unitLevel!=unitLevel_ || tree.grid.rootCount[0]!=roots_) return false;
     invalid_.fillBytes(0);
     changed<<<blocks(tree.count),threads>>>(tree,view(),invalid_.data());
     gpu::check(cudaGetLastError(),"compare octrees");

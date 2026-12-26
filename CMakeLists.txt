@@ -40,7 +40,7 @@ if(BUILD_TESTING)
     add_test(NAME refined_run COMMAND diffibm_run --n 48 --steps 12 --dt 0.0005)
 endif()
 
-add_library(diffibm3 STATIC src/three/forest.cu src/three/transfer.cu src/three/mixed.cu src/three/schur.cu src/three/projection.cu)
+add_library(diffibm3 STATIC src/three/forest.cu src/three/transfer.cu src/three/mixed.cu src/three/schur.cu src/three/projection.cu src/three/bpx.cu)
 target_include_directories(diffibm3 PUBLIC include PRIVATE src "${ARBOR}/src/3D")
 target_link_libraries(diffibm3 PUBLIC arbormesh)
 target_compile_options(diffibm3 PRIVATE -Xcompiler=-Wall,-Wextra -lineinfo)

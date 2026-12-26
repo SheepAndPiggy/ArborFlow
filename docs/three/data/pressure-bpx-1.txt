@@ -1,0 +1,39 @@
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
+roots=6 level=3 beta=0.5 leaves=1455 run=-1 setup_ms=5.7198081 solve_ms=1.66851199 iterations=39 weak=1.89127949e-10 fails=0
+roots=6 level=3 beta=0.5 leaves=1455 run=0 setup_ms=0.302367985 solve_ms=1.64864004 iterations=39 weak=1.89127949e-10 fails=0
+roots=6 level=3 beta=0.5 leaves=1455 run=1 setup_ms=0.296736002 solve_ms=1.65068805 iterations=39 weak=1.89127949e-10 fails=0
+roots=6 level=3 beta=0.5 leaves=1455 run=2 setup_ms=0.300224006 solve_ms=1.64611197 iterations=39 weak=1.89127949e-10 fails=0
+roots=6 level=3 beta=0.5 leaves=1455 run=3 setup_ms=0.296543986 solve_ms=1.64454401 iterations=39 weak=1.89127949e-10 fails=0
+roots=6 level=3 beta=0.5 leaves=1455 run=4 setup_ms=0.298272014 solve_ms=1.64454401 iterations=39 weak=1.89127949e-10 fails=0
+median roots=6 level=3 beta=0.5 leaves=1455 setup_ms=0.298272014 solve_ms=1.64611197 range=1.64454401,1.65068805
+roots=8 level=4 beta=0.5 leaves=6840 run=-1 setup_ms=5.83708811 solve_ms=3.9480319 iterations=50 weak=4.39953139e-10 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=0 setup_ms=1.10415995 solve_ms=4.727808 iterations=50 weak=4.39953139e-10 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=1 setup_ms=1.10617602 solve_ms=5.5060482 iterations=50 weak=4.39953139e-10 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=2 setup_ms=1.10716796 solve_ms=3.9321599 iterations=50 weak=4.39953139e-10 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=3 setup_ms=1.11289597 solve_ms=4.72905588 iterations=50 weak=4.39953139e-10 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=4 setup_ms=1.10620797 solve_ms=5.17632008 iterations=50 weak=4.39953139e-10 fails=0
+median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=1.10620797 solve_ms=4.72905588 range=3.9321599,5.5060482
+roots=8 level=5 beta=0.5 leaves=24536 run=-1 setup_ms=8.17376041 solve_ms=19.5292473 iterations=66 weak=8.44258613e-10 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=0 setup_ms=3.69635201 solve_ms=19.093504 iterations=66 weak=8.44258613e-10 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=1 setup_ms=4.02150393 solve_ms=20.3524799 iterations=66 weak=8.44258613e-10 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=2 setup_ms=3.71785593 solve_ms=18.9327354 iterations=66 weak=8.44258613e-10 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=3 setup_ms=3.88544011 solve_ms=20.3038712 iterations=66 weak=8.44258613e-10 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=4 setup_ms=4.305408 solve_ms=18.9521923 iterations=66 weak=8.44258613e-10 fails=0
+median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=3.88544011 solve_ms=19.093504 range=18.9327354,20.3524799
+roots=12 level=5 beta=0.5 leaves=54984 run=-1 setup_ms=12.6455679 solve_ms=43.4795837 iterations=72 weak=1.14082819e-09 fails=0
+roots=12 level=5 beta=0.5 leaves=54984 run=0 setup_ms=8.70396805 solve_ms=43.0766068 iterations=72 weak=1.14082819e-09 fails=0
+roots=12 level=5 beta=0.5 leaves=54984 run=1 setup_ms=9.9083519 solve_ms=41.9037132 iterations=72 weak=1.14082819e-09 fails=0
+roots=12 level=5 beta=0.5 leaves=54984 run=2 setup_ms=10.3226557 solve_ms=41.4402542 iterations=72 weak=1.14082819e-09 fails=0
+roots=12 level=5 beta=0.5 leaves=54984 run=3 setup_ms=8.82243156 solve_ms=42.0542412 iterations=72 weak=1.14082819e-09 fails=0
+roots=12 level=5 beta=0.5 leaves=54984 run=4 setup_ms=8.80303955 solve_ms=43.0428162 iterations=72 weak=1.14082819e-09 fails=0
+median roots=12 level=5 beta=0.5 leaves=54984 setup_ms=8.82243156 solve_ms=42.0542412 range=41.4402542,43.0766068
+roots=8 level=6 beta=0.5 leaves=95376 run=-1 setup_ms=18.1973114 solve_ms=77.4670105 iterations=77 weak=1.7436177e-09 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=0 setup_ms=16.7057915 solve_ms=77.2122269 iterations=77 weak=1.7436177e-09 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=1 setup_ms=16.4850883 solve_ms=77.7820129 iterations=77 weak=1.7436177e-09 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=2 setup_ms=16.7523518 solve_ms=76.2122269 iterations=77 weak=1.7436177e-09 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=3 setup_ms=16.4007683 solve_ms=75.5363846 iterations=77 weak=1.7436177e-09 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=4 setup_ms=16.5906239 solve_ms=77.6545944 iterations=77 weak=1.7436177e-09 fails=0
+median roots=8 level=6 beta=0.5 leaves=95376 setup_ms=16.5906239 solve_ms=77.2122269 range=75.5363846,77.7820129
+process_name
+/usr/libexec/gnome-remote-desktop-daemon

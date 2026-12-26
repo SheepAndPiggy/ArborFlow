@@ -1,5 +1,6 @@
 #include "projection.cuh"
 #include <cooperative_groups.h>
+#include <cmath>
 #include <algorithm>
 #include <type_traits>
 
@@ -40,48 +41,129 @@ struct Workspace {
     SolveStats* stats;
 };
 
+__device__ double extend(const Multilevel& m, int c, int corner) {
+    const auto& patch=m.nodes[c];
+    int id=patch.vertex[corner];
+    double z=id>=0 ? m.correction[id] : 0;
+    if(patch.parent>=0) {
+        const auto& p=m.prolonged[patch.parent];
+        for(int j=0;j<8;j++) z+=parentBasis(j,patch.octant,corner)*p.v[j];
+    }
+    return z;
+}
+
+// Add the continuous-space correction sum_l P_l D_l^-1 P_l^T r.
+// All eight lanes of a cell traverse the hierarchy together.
+__device__ void bpx(Matrix a,Workspace b,Multilevel m,double strength,
+                    cooperative_groups::grid_group grid) {
+    int lane=threadIdx.x%8;
+    int first=blockIdx.x*(threads/8)+threadIdx.x/8, stride=gridDim.x*(threads/8);
+    int n=a.grid.count;
+    unsigned mask=0xffu<<(threadIdx.x%32/8*8);
+    for(int c=first;c<n;c+=stride) {
+        double x=b.r[c].v[lane], result=0;
+        for(int j=0;j<8;j++) result+=vertexBasis(lane,j)*__shfl_sync(mask,x,j,8);
+        m.restricted[c].v[lane]=result;
+    }
+    grid.sync();
+    int depth=m.levels->levels;
+    for(int d=depth-1;d>=0;d--) {
+        for(int c=m.levels->begin[d]+first;c<m.levels->end[d];c+=stride) {
+            double result=0;
+            for(int q=0;q<8;q++) {
+                const auto& p=m.restricted[m.nodes[c].child[q]];
+                for(int j=0;j<8;j++) result+=parentBasis(lane,q,j)*p.v[j];
+            }
+            m.restricted[c].v[lane]=result;
+        }
+        grid.sync();
+    }
+    for(int c=first;c<m.levels->count;c+=stride) {
+        double x=0;
+        int k=m.nodes[c].incident[lane];
+        if(k>=0) x=m.restricted[k].v[lane];
+        for(int j=4;j;j/=2) x+=__shfl_down_sync(mask,x,j,8);
+        if(!lane) m.correction[c]=strength*m.scale[c]*x;
+    }
+    grid.sync();
+    for(int d=0;d<depth;d++) {
+        for(int c=m.levels->begin[d]+first;c<m.levels->end[d];c+=stride)
+            m.prolonged[c].v[lane]=extend(m,c,lane);
+        grid.sync();
+    }
+    for(int c=first;c<n;c+=stride) {
+        double x=extend(m,c,lane),result=0;
+        for(int j=0;j<8;j++) result+=vertexBasis(j,lane)*__shfl_sync(mask,x,j,8);
+        b.ap[c].v[lane]+=result;
+    }
+}
+struct Norms { double rho,weak; };
+// The convergence norm is independent of the preconditioner. With the
+// normalized modal basis this is the squared physical L2 weak divergence.
+__device__ Norms preconditioned(Matrix a, Workspace b, Multilevel m,double strength,
+                               cooperative_groups::grid_group grid) {
+    int i=threadIdx.x%8;
+    int first=blockIdx.x*(threads/8)+threadIdx.x/8, stride=gridDim.x*(threads/8);
+    Norms t{};
+    for(int c=first;c<a.grid.count;c+=stride) {
+        double r=b.r[c].v[i], h=a.grid.cells[c].h;
+        b.ap[c].v[i]=precondition(a.inverse[c],r,i);
+        t.weak+=r*r/(h*h*h);
+    }
+    if(strength>0) bpx(a,b,m,strength,grid);
+    for(int c=first;c<a.grid.count;c+=stride)
+        t.rho+=b.r[c].v[i]*b.ap[c].v[i];
+    return t;
+}
+__device__ Norms reduceNorms(Norms t,double* sums,cooperative_groups::grid_group grid) {
+    double rho=blockSum(t.rho), weak=blockSum(t.weak);
+    if(!threadIdx.x) {
+        sums[blockIdx.x]=rho;
+        sums[blockIdx.x+gridDim.x]=weak;
+    }
+    grid.sync();
+    Norms total{};
+    for(int i=threadIdx.x;i<gridDim.x;i+=threads) {
+        total.rho+=sums[i];
+        total.weak+=sums[i+gridDim.x];
+    }
+    return {blockSum(total.rho),blockSum(total.weak)};
+}
 // Each group of eight lanes owns a leaf. Inactive final groups still
 // participate in both global reductions and every grid synchronization.
-__global__ void pcg(Matrix a,Workspace b,PressureOptions options) {
+__global__ void pcg(Matrix a,Workspace b,PressureOptions options,Multilevel m) {
     auto grid=cooperative_groups::this_grid();
     int i=threadIdx.x%8;
     int first=blockIdx.x*(threads/8)+threadIdx.x/8, stride=gridDim.x*(threads/8);
     int n=a.grid.count;
-    double rz=0;
+    auto local=preconditioned(a,b,m,options.multilevel,grid);
     for(int c=first;c<n;c+=stride) {
-        double r=b.r[c].v[i];
-        double z=precondition(a.inverse[c],r,i);
-        b.p[c].v[i]=z;
+        b.p[c].v[i]=b.ap[c].v[i];
         b.solution[c].v[i]=0;
-        rz+=r*z;
     }
-    double rho=gridSum(rz,b.sums,grid);
-    double target=fmax(options.tolerance*options.tolerance*rho,1e-29);
+    auto norm=reduceNorms(local,b.sums,grid);
+    double target=fmax(options.tolerance*options.tolerance*norm.weak,1e-24);
     int it=0;
-    while(it<options.maxIterations && rho>target && isfinite(rho)) {
+    while(it<options.maxIterations && norm.weak>target && norm.rho>0 && isfinite(norm.rho)) {
         double pap=0;
         for(int c=first;c<n;c+=stride) {
             double t=applyRow(a,b.p,c,i);
             b.ap[c].v[i]=t;
             pap+=t*b.p[c].v[i];
         }
-        double denom=gridSum(pap,b.sums+gridDim.x,grid);
+        double denom=gridSum(pap,b.sums+2*gridDim.x,grid);
         if(!(denom>0 && isfinite(denom))) break;
-        double alpha=rho/denom;
-        rz=0;
+        double alpha=norm.rho/denom;
         for(int c=first;c<n;c+=stride) {
             b.solution[c].v[i]+=alpha*b.p[c].v[i];
-            double r=b.r[c].v[i]-alpha*b.ap[c].v[i];
-            b.r[c].v[i]=r;
-            double z=precondition(a.inverse[c],r,i);
-            b.ap[c].v[i]=z;
-            rz+=r*z;
+            b.r[c].v[i]-=alpha*b.ap[c].v[i];
         }
-        double next=gridSum(rz,b.sums,grid);
-        double beta=next/rho;
-        rho=next;
+        local=preconditioned(a,b,m,options.multilevel,grid);
+        auto next=reduceNorms(local,b.sums,grid);
+        double beta=next.rho/norm.rho;
+        norm=next;
         ++it;
-        if(!(rho>target && isfinite(rho))) break;
+        if(!(norm.weak>target && norm.rho>0 && isfinite(norm.rho))) break;
         for(int c=first;c<n;c+=stride) b.p[c].v[i]=b.ap[c].v[i]+beta*b.p[c].v[i];
         grid.sync();
     }
@@ -89,7 +171,7 @@ __global__ void pcg(Matrix a,Workspace b,PressureOptions options) {
         ++b.stats->calls;
         b.stats->iterations+=it;
         b.stats->maximum=max(b.stats->maximum,it);
-        if(!isfinite(rho) || rho<0 || rho>target) ++b.stats->failures;
+        if(!isfinite(norm.rho) || !isfinite(norm.weak) || norm.rho<0 || norm.weak>target) ++b.stats->failures;
     }
 }
 __global__ void gauge(Grid g,Pressure* p) {
@@ -127,7 +209,8 @@ __global__ void correct(Grid grid,Vec<T>* u,const Pressure* p,const double* w,co
 }
 
 Projection::Projection(PressureOptions options) : options_(options) {
-    if(!(options.tolerance>0 && options.tolerance<1 && options.maxIterations>0))
+    if(!(options.tolerance>0 && options.tolerance<1 && options.maxIterations>0 &&
+         options.multilevel>=0 && std::isfinite(options.multilevel)))
         throw std::invalid_argument("invalid PCG options");
     int device,sms,active,supported;
     gpu::check(cudaGetDevice(&device),"get device");
@@ -136,10 +219,14 @@ Projection::Projection(PressureOptions options) : options_(options) {
     gpu::check(cudaDeviceGetAttribute(&sms,cudaDevAttrMultiProcessorCount,device),"SM count");
     gpu::check(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&active,pcg,threads,0),"CG occupancy");
     capacity_=sms*active;
-    sums_.resizeDiscard(2*capacity_);
+    sums_.resizeDiscard(3*capacity_);
     clearStats();
 }
-void Projection::prepare(Grid grid,const double* w,const double* dw) {
+void Projection::prepare(Grid grid,const double* w,const double* dw,bool newGrid) {
+    if(options_.multilevel>0) {
+        if(newGrid || q_.size()!=size_t(grid.count)) hierarchy_.build(grid);
+        hierarchy_.weights(grid,w);
+    }
     weight_=w;
     direction_=dw;
     matrix_.prepare(grid,w);
@@ -159,7 +246,8 @@ void Projection::project(Vec<T>* u) {
         auto q=pass ? dq_.data() : q_.data();
         rhs<<<blocks(g.count),threads>>>(g,u,pass!=0,r_.data());
         Workspace b{r_.data(),p_.data(),ap_.data(),q,sums_.data(),stats_.data()};
-        void* args[]={&a,&b,&options_};
+        auto m=hierarchy_.view();
+        void* args[]={&a,&b,&options_,&m};
         gpu::check(cudaLaunchCooperativeKernel(pcg,resident,threads,args),"octree pressure CG");
         gauge<<<1,threads>>>(g,q);
         correct<<<blocks(nodes*g.count),threads>>>(g,u,q,weight_,direction_,pass!=0);

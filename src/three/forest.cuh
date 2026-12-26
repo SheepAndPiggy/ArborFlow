@@ -16,7 +16,7 @@ private:
     gpu::DeviceArray<std::uint64_t> codes_;
     gpu::DeviceArray<std::uint8_t> levels_,flags_;
     gpu::DeviceArray<unsigned> invalid_{1};
-    unsigned unitLevel_=0;
+    unsigned unitLevel_=0, roots_=0;
 };
 
 class Forest {

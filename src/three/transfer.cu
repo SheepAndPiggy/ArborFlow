@@ -68,7 +68,7 @@ __global__ void change(Grid old, Grid next, const Sources* map, const Vec<T>* sr
 }
 }
 void mapSources(Grid old, Grid next, Sources* map) {
-    if(!old.count || !next.count || old.unitLevel!=next.unitLevel)
+    if(!old.count || !next.count || old.unitLevel!=next.unitLevel || old.roots!=next.roots)
         throw std::invalid_argument("incompatible adaptive DG layouts");
     ranges<<<blocks(next.count),threads>>>(old,next,map);
     gpu::check(cudaGetLastError(),"Morton transfer ranges");

@@ -76,9 +76,24 @@ int main() {
              <<" weak="<<sqrt(primal)<<" tangent="<<sqrt(deriv)<<'\n';
     require(!report.failures && report.calls==2,"two successful projection solves");
     require(sqrt(primal)<1e-7 && sqrt(deriv)<1e-7,"pressure residual");
+    Projection reference({1e-12,1200,0});
+    setup<<<blocks(size),threads>>>(g,u.data(),w.data(),dw.data(),0);
+    reference.prepare(g,w.data(),dw.data());
+    reference.project(u.data());
+    auto baseline=u.download();
+    double parity=0;
+    for(int k=0;k<size;k++) for(int a=0;a<3;a++) {
+        double e=std::abs(baseline[k][a].v-output[k][a].v);
+        double t=std::abs(baseline[k][a].d-output[k][a].d);
+        require(e<1e-8 && t<1e-8,"preconditioner changed solution");
+        parity=std::max({parity,e,t});
+    }
+    require(status(reference).failures==0 && report.maximum<status(reference).maximum,
+            "multilevel should reduce iterations on the reference sphere");
+    std::cout<<"block_only="<<status(reference).maximum<<" parity_max="<<parity<<'\n';
     auto perturbed=[&](double delta) {
         setup<<<blocks(size),threads>>>(g,v.data(),w.data(),nullptr,delta);
-        solver.prepare(g,w.data());
+        solver.prepare(g,w.data(),nullptr,false);
         solver.project(v.data());
         return v.download();
     };

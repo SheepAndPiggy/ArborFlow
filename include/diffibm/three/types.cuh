@@ -78,7 +78,7 @@ struct Grid {
     const std::uint64_t* codes;
     const std::uint8_t* levels;
     const std::uint8_t* flags;
-    unsigned unitLevel;
+    unsigned unitLevel, roots;
     __host__ __device__ const Face& face(int c, int f) const { return faces[6*c+f]; }
 };
 } // namespace diffibm::three
