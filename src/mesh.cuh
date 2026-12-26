@@ -1,0 +1,12 @@
+#pragma once
+#include <diffibm/types.cuh>
+#include <DeviceArray.hpp>
+
+namespace diffibm {
+constexpr int threads=128;
+inline int blocks(int n) { return (n+threads-1)/threads; }
+constexpr double pi=3.14159265358979323846;
+gpu::DeviceArray<Cell> makeGrid(int n);
+void measure(const Cell* cells, int count, Motion motion, double epsilonCells,
+             const int* step, double dt, Boundary* boundary);
+} // namespace diffibm
