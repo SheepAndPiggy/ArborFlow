@@ -195,3 +195,7 @@ python3 tools/profile_sqlite.py build/body-profile.sqlite
 沿用 [Maertens 与 Weymouth 第 10 页式 (33)–(35)](https://doi.org/10.1016/j.cma.2014.09.007) 的核矩、压力投影和两级结构。开启近壁恢复时，以恢复流体侧切向的 Wⁿ 参与新一次浸入，避免对已经平滑的 Uⁿ 的同一剖面连续施加核矩。法向分量仍来自 Uⁿ，输运通量仍由 Uⁿ 构造。这个改动和三次速度延拓是本项目对原离散的修改。关闭恢复时 W=U。法向取样的依据可参阅 [Mittal 等的 ghost cell 方法](https://doi.org/10.1016/j.jcp.2008.01.028) 以及 [Seo 和 Mittal 的高阶边界讨论](https://engineering.jhu.edu/fsag/wp-content/uploads/2014/06/JCP_Seo_Mittal_2011_1.pdf)。完整执行三次延拓的成本比两点法高，欠分辨、狭小间隙和剧烈梯度时仍可能放大插值误差。
 
 [压驱通道的亚单元偏移](data/loads-offsets.txt)在同一时间窗比较 0、1/8、1/4、3/8、1/2 个最细叶宽的上下壁平移。对齐二次解析解时达到舍入误差。非对齐情形下 [n=64、偏移 1/4](data/nearwall-cubic.txt) 的合力相对误差约 1.78e-7。这里的 n 是最细叶宽的倒数。用 `build/test_3d_nearwall force 16 3 32 .25` 复现。该测试检验稳态抛物线在重复浸入中的保持能力，既不约束一般非稳态受力误差，也不消除核带对绝对流体动量估计的偏差。
+
+### 多层预条件器的张量积
+
+八个相邻线程表示同一叶的八个模态或顶点。顶点函数展开的矩阵可以写成 H D，H 是三次二点 Hadamard 变换的张量积，D 的对角元为 (−1/√3)ᵏ/8，k 是模态编号的置位数。于是限制使用 H D，转置使用 D H。父元延拓在每一方向取原顶点值或二点平均，转置保留外侧端点并加两个内侧迹之和的一半。实现参考 [NVIDIA 的 warp 交换原语](https://developer.nvidia.com/blog/using-cuda-warp-level-primitives/) 和 [DG 张量积分解](https://arxiv.org/abs/1907.08492)。每组八个活跃线程以独立掩码交换，未使用隐式锁步假设。投影测试保留直接基函数作独立核对。

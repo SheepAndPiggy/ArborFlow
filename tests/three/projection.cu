@@ -7,6 +7,50 @@
 using namespace diffibm;
 using namespace diffibm::three;
 namespace {
+// A vertex basis (1+-xi)(1+-eta)(1+-zeta)/8 expressed in pressure modes.
+__host__ __device__ constexpr double vertexBasis(int corner,int mode) {
+    double x=0.125;
+    for(int d=0;d<3;d++) if(mode&(1<<d)) x*=(corner&(1<<d)) ? 1/rt3 : -1/rt3;
+    return x;
+}
+// Parent trilinear vertex shape at local corner v in child q. Each
+// coordinate is exactly 0, 1/2 or 1.
+__host__ __device__ constexpr double parentBasis(int i,int q,int v) {
+    int b=q^v;
+    if((v^i)&~b) return 0;
+    return 1./(1<<((b&1)+((b>>1)&1)+(b>>2)));
+}
+
+// Compare every corner, octant and transpose with the explicit basis.
+// Each block generates an independent right hand side.
+__global__ void transferError(double* err) {
+    __shared__ Patch nodes[9];
+    __shared__ Pressure local[8];
+    int k=threadIdx.x,i=k%8,q=k/8;
+    if(k<8) nodes[8].child[i]=i;
+    nodes[q].vertex[i]=-1;
+    if(i==0) {
+        nodes[q].octant=q;
+        nodes[q].parent=0;
+    }
+    double x=sin(double(k+blockIdx.x*64)*.497);
+    local[q].v[i]=x;
+    __syncthreads();
+    unsigned mask=0xffu<<(threadIdx.x%32/8*8);
+    Multilevel m{nodes,nullptr,nullptr,local,local,nullptr};
+    double load=0,project=0,coarse=0,child=0;
+    for(int j=0;j<8;j++) {
+        load+=vertexBasis(i,j)*local[q].v[j];
+        project+=vertexBasis(j,i)*local[q].v[j];
+        child+=parentBasis(j,q,i)*local[0].v[j];
+        for(int l=0;l<8;l++) coarse+=parentBasis(i,l,j)*local[l].v[j];
+    }
+    double e=fabs(hadamard(vertexScale(i)*x,i,mask)-load);
+    e=fmax(e,fabs(vertexScale(i)*hadamard(x,i,mask)-project));
+    e=fmax(e,fabs(extend(m,q,i,mask)-child));
+    e=fmax(e,fabs(restrictChildren(m,8,i,mask)-coarse));
+    err[blockIdx.x*64+k]=e;
+}
 template<class T>
 __global__ void setup(Grid g,Vec<T>* u,double* w,double* dw,double delta) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
@@ -41,6 +85,12 @@ __global__ void verify(Grid g,const Tangent* u,double* errors) {
 }
 int main() {
     std::cout<<std::unitbuf<<std::setprecision(10);
+    gpu::DeviceArray<double> err(16*64);
+    transferError<<<16,64>>>(err.data());
+    auto diff=err.download();
+    auto maxError=*std::max_element(diff.begin(),diff.end());
+    std::cout<<"BPX transfer max="<<maxError<<'\n';
+    require(maxError<2e-14,"tensor BPX transfer");
     Forest forest({6,3,1});
     gpu::DeviceArray<int> step(1);
     step.fillBytes(0);

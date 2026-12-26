@@ -37,17 +37,49 @@ private:
     gpu::DeviceArray<Pressure> restricted_,prolonged_;
 };
 
-// A vertex basis (1+-xi)(1+-eta)(1+-zeta)/8 expressed in pressure modes.
-__host__ __device__ constexpr double vertexBasis(int corner,int mode) {
-    double x=0.125;
-    for(int d=0;d<3;d++) if(mode&(1<<d)) x*=(corner&(1<<d)) ? 1/rt3 : -1/rt3;
+// Eight pressure modes or vertices occupy the low three lane bits.
+// The modal-to-vertex map is H D with a tensor-product Hadamard H.
+// Its transpose D H uses exactly the same three exchanges.
+__device__ inline double vertexScale(int i) {
+    double x=.125;
+    for(int b=1;b<=4;b*=2) if(i&b) x*=-1/rt3;
     return x;
 }
-// Parent trilinear vertex shape at local corner v in child q. Each
-// coordinate is exactly 0, 1/2 or 1.
-__host__ __device__ constexpr double parentBasis(int i,int q,int v) {
-    int b=q^v;
-    if((v^i)&~b) return 0;
-    return 1./(1<<((b&1)+((b>>1)&1)+(b>>2)));
+__device__ inline double hadamard(double x,int i,unsigned mask) {
+    for(int b=1;b<=4;b*=2) {
+        double y=__shfl_xor_sync(mask,x,b,8);
+        x=(i&b) ? y-x : x+y;
+    }
+    return x;
+}
+
+__device__ inline double extend(const Multilevel& m,int c,int corner,unsigned mask) {
+    const auto& patch=m.nodes[c];
+    int id=patch.vertex[corner];
+    double z=id>=0 ? m.correction[id] : 0;
+    if(patch.parent>=0) {
+        double x=m.prolonged[patch.parent].v[corner];
+        for(int b=1;b<=4;b*=2) {
+            double y=__shfl_xor_sync(mask,x,b,8);
+            if((patch.octant^corner)&b) x=.5*(x+y);
+        }
+        z+=x;
+    }
+    return z;
+}
+
+// In one dimension, P^T keeps the outside endpoint and adds half
+// of each child's midpoint trace. Do this along x, then y, then z.
+__device__ inline double mergePair(double lo,double hi,int i,int b,unsigned mask) {
+    double inner=(i&b) ? lo : hi;
+    double other=__shfl_xor_sync(mask,inner,b,8);
+    return ((i&b) ? hi : lo)+.5*(inner+other);
+}
+__device__ inline double restrictChildren(const Multilevel& m,int c,int i,unsigned mask) {
+    double x[8];
+    for(int q=0;q<8;q++) x[q]=m.restricted[m.nodes[c].child[q]].v[i];
+    for(int q=0;q<4;q++) x[q]=mergePair(x[2*q],x[2*q+1],i,1,mask);
+    for(int q=0;q<2;q++) x[q]=mergePair(x[2*q],x[2*q+1],i,2,mask);
+    return mergePair(x[0],x[1],i,4,mask);
 }
 } // namespace diffibm::three

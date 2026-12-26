@@ -42,41 +42,17 @@ struct Workspace {
     bool warm;
 };
 
-__device__ double extend(const Multilevel& m, int c, int corner) {
-    const auto& patch=m.nodes[c];
-    int id=patch.vertex[corner];
-    double z=id>=0 ? m.correction[id] : 0;
-    if(patch.parent>=0) {
-        const auto& p=m.prolonged[patch.parent];
-        for(int j=0;j<8;j++) z+=parentBasis(j,patch.octant,corner)*p.v[j];
-    }
-    return z;
-}
-
 // Add the continuous-space correction sum_l P_l D_l^-1 P_l^T r.
 // All eight lanes of a cell traverse the hierarchy together.
-__device__ void bpx(Matrix a,Workspace b,Multilevel m,double strength,
-                    cooperative_groups::grid_group grid) {
+__device__ void bpx(Multilevel m,double strength,cooperative_groups::grid_group grid) {
     int lane=threadIdx.x%8;
     int first=blockIdx.x*(threads/8)+threadIdx.x/8, stride=gridDim.x*(threads/8);
-    int n=a.grid.count;
     unsigned mask=0xffu<<(threadIdx.x%32/8*8);
-    for(int c=first;c<n;c+=stride) {
-        double x=b.r[c].v[lane], result=0;
-        for(int j=0;j<8;j++) result+=vertexBasis(lane,j)*__shfl_sync(mask,x,j,8);
-        m.restricted[c].v[lane]=result;
-    }
     grid.sync();
     int depth=m.levels->levels;
     for(int d=depth-1;d>=0;d--) {
-        for(int c=m.levels->begin[d]+first;c<m.levels->end[d];c+=stride) {
-            double result=0;
-            for(int q=0;q<8;q++) {
-                const auto& p=m.restricted[m.nodes[c].child[q]];
-                for(int j=0;j<8;j++) result+=parentBasis(lane,q,j)*p.v[j];
-            }
-            m.restricted[c].v[lane]=result;
-        }
+        for(int c=m.levels->begin[d]+first;c<m.levels->end[d];c+=stride)
+            m.restricted[c].v[lane]=restrictChildren(m,c,lane,mask);
         grid.sync();
     }
     for(int c=first;c<m.levels->count;c+=stride) {
@@ -89,13 +65,8 @@ __device__ void bpx(Matrix a,Workspace b,Multilevel m,double strength,
     grid.sync();
     for(int d=0;d<depth;d++) {
         for(int c=m.levels->begin[d]+first;c<m.levels->end[d];c+=stride)
-            m.prolonged[c].v[lane]=extend(m,c,lane);
+            m.prolonged[c].v[lane]=extend(m,c,lane,mask);
         grid.sync();
-    }
-    for(int c=first;c<n;c+=stride) {
-        double x=extend(m,c,lane),result=0;
-        for(int j=0;j<8;j++) result+=vertexBasis(j,lane)*__shfl_sync(mask,x,j,8);
-        b.ap[c].v[lane]+=result;
     }
 }
 struct Norms { double rho,weak; };
@@ -106,15 +77,26 @@ __device__ Norms preconditioned(Matrix a, Workspace b, Multilevel m,double stren
     int i=threadIdx.x%8;
     int first=blockIdx.x*(threads/8)+threadIdx.x/8, stride=gridDim.x*(threads/8);
     Norms t{};
+    unsigned mask=0xffu<<(threadIdx.x%32/8*8);
+    double scale=vertexScale(i);
     for(int c=first;c<a.grid.count;c+=stride) {
         double r=b.r[c].v[i], h=a.grid.cells[c].h;
         const auto& st=a.layout[c];
-        b.ap[c].v[i]=st.first<0 ? r/simpleDiagonal(st,i) : precondition(a.data[st.first+1],r,i);
+        double z=st.first<0 ? r/simpleDiagonal(st,i) : precondition(a.data[st.first+1],r,i);
+        b.ap[c].v[i]=z;
+        if(strength>0) m.restricted[c].v[i]=hadamard(scale*r,i,mask);
+        else t.rho+=r*z;
         t.weak+=r*r/(h*h*h);
     }
-    if(strength>0) bpx(a,b,m,strength,grid);
-    for(int c=first;c<a.grid.count;c+=stride)
-        t.rho+=b.r[c].v[i]*b.ap[c].v[i];
+    if(strength>0) {
+        bpx(m,strength,grid);
+        for(int c=first;c<a.grid.count;c+=stride) {
+            double x=extend(m,c,i,mask);
+            double z=b.ap[c].v[i]+scale*hadamard(x,i,mask);
+            b.ap[c].v[i]=z;
+            t.rho+=b.r[c].v[i]*z;
+        }
+    }
     return t;
 }
 __device__ Norms reduceNorms(Norms t,double* sums,cooperative_groups::grid_group grid) {
