@@ -21,6 +21,7 @@ struct Event {
 };
 struct Env {
     int device;
+    int facets=0;
     bool flexible=false;
     Event ready,done;
     std::unique_ptr<Flow> flow;
@@ -54,6 +55,7 @@ struct Env {
             auto input=readSurface(cfg.surface,flexible ? scenario->mode : nullptr);
             if(cfg.directional) dual=std::make_unique<DifferentiableFlow>(o,input.wall,nullptr,input.mode);
             else flow=std::make_unique<Flow>(o,input.wall,nullptr,input.mode);
+            facets=int(input.wall.triangles.size());
         } else if(cfg.directional) dual=std::make_unique<DifferentiableFlow>(o);
         else flow=std::make_unique<Flow>(o);
     }
@@ -75,6 +77,32 @@ __global__ void packLoad(const Load* load,T* out) {
     for(int i=0;i<3;i++) out[i]=scalar<T>(load->force[i]);
     out[3]=load->interval;
     out[4]=load->valid;
+}
+template<class T>
+__global__ void packSurface(SurfaceView<T> view,T* total,T* faces) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=view.count) return;
+    if(i==0) {
+        const auto& load=*view.total;
+        for(int j=0;j<3;j++) {
+            total[j]=load.pressureForce[j];
+            total[3+j]=load.viscousForce[j];
+            total[6+j]=load.moment[j];
+        }
+        total[9]=load.area;
+        total[10]=load.coverage;
+        total[11]=load.valid;
+    }
+    const auto& f=view.facets[i];
+    auto dst=faces+12*size_t(i);
+    dst[0]=f.pressure;
+    for(int j=0;j<3;j++) {
+        dst[1+j]=f.viscous[j];
+        dst[4+j]=f.normal[j];
+        dst[8+j]=f.moment[j];
+    }
+    dst[7]=f.area;
+    dst[11]=f.coverage;
 }
 template<class T>
 void step(Solver<T>& solver,int reset,int n,const double* action,const double* positions,
@@ -140,6 +168,31 @@ extern "C" int diffibm_load(void* handle,double* output,void* stream) try {
     if(env.dual) packLoad<<<1,1>>>(env.dual->sampleLoad(),reinterpret_cast<diffibm::Dual*>(output));
     else packLoad<<<1,1>>>(env.flow->sampleLoad(),output);
     gpu::check(cudaGetLastError(),"pack force observation");
+    env.done.join(nullptr,caller);
+    return 0;
+} catch(const std::exception& e) {
+    cudaStreamSynchronize(nullptr);
+    lastError=e.what();
+    return 1;
+}
+extern "C" int diffibm_facet_count(void* handle) {
+    return handle ? static_cast<Env*>(handle)->facets : 0;
+}
+extern "C" int diffibm_surface_load(void* handle,double* total,double* faces,int count,void* stream) try {
+    if(!handle || count<=0 || count!=diffibm_facet_count(handle) || total==faces)
+        throw std::invalid_argument("expected distinct outputs for an imported triangle surface");
+    auto& env=*static_cast<Env*>(handle);
+    env.checkDevice();
+    env.checkPointer(total);
+    env.checkPointer(faces);
+    auto caller=static_cast<cudaStream_t>(stream);
+    env.ready.join(caller,nullptr);
+    int blocks=1+(count-1)/128;
+    if(env.dual)
+        packSurface<<<blocks,128>>>(env.dual->surfaceLoad(),reinterpret_cast<diffibm::Dual*>(total),
+                                    reinterpret_cast<diffibm::Dual*>(faces));
+    else packSurface<<<blocks,128>>>(env.flow->surfaceLoad(),total,faces);
+    gpu::check(cudaGetLastError(),"pack surface observations");
     env.done.join(nullptr,caller);
     return 0;
 } catch(const std::exception& e) {

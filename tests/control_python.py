@@ -5,6 +5,36 @@ from pathlib import Path
 from diffibm import FlowEnv
 
 
+def surface_result(env, directional):
+    total, faces = env.surface_load()
+    tail = (12, 2) if directional else (12,)
+    assert total.shape == tail and faces.shape[1:] == tail
+    t = total[:,0] if directional else total
+    q = faces[:,:,0] if directional else faces
+    assert float(t[11]) == float(t[10]) == float(q[:,11].min()) == 1.
+    area = q[:,7:8]
+    assert abs(float(area.sum()-t[9])) < 1.e-12
+    for i, field in enumerate((-q[:,0:1]*area*q[:,4:7], area*q[:,1:4], q[:,8:11])):
+        assert float(abs(field.sum(0)-t[3*i:3*i+3]).max()) < 1.e-11
+    return total, faces
+
+
+def check_surface(backend, result, low, high, h):
+    total, faces = result
+    assert float(abs(total[10:,1]).max()) == float(abs(faces[:,11,1]).max()) == 0.
+    errors = []
+    for a, b, c in zip(result, low, high):
+        fd = (c-b)/(2*h)
+        for columns in ((slice(0,3),slice(3,6),slice(6,9)) if a.ndim==2
+                        else (slice(0,1),slice(1,4),slice(4,7),slice(8,11))):
+            expected = fd[...,columns]
+            actual = a[...,columns,1]
+            error = float(abs(expected-actual).max()/abs(expected).max())
+            assert error < 1e-4, error
+            errors.append(error)
+    print(backend, "surface", len(faces), "pressure/viscous/moment and facet derivative errors", errors)
+
+
 def wing(backend, array, folder):
     # Deliberately vary both actuation channels and their joint direction.
     xyz = array([[.54,.608,.578],[.808,.528,.516]])
@@ -20,22 +50,25 @@ def wing(backend, array, folder):
         for a, b, da, db in controls:
             q = [[a, da], [b, db]] if delta is None else [a+delta*da, b+delta*db]
             obs = env.step(array(q))
+        wall = surface_result(env, delta is None)
         load = env.load()
         status = env.report()
         assert not status["failures"] and status["finite"] and status["changes"] > 0
-        return obs, load, status
+        return obs, load, status, wall
 
     with FlowEnv(xyz, directional=True, **settings) as env:
-        obs, force, state = rollout(env)
+        obs, force, state, surface = rollout(env)
         assert float(obs[:,4,0].min()) == float(force[4,0]) == 1
         assert abs(float(force[3,0])-.0064) < 1e-14
-        repeat, duplicate, _ = rollout(env)
+        repeat, duplicate, _, other = rollout(env)
         assert float(abs(obs-repeat).max()) < 1e-9
         assert float(abs(force-duplicate).max()) < 1e-9
+        assert float(abs(surface[0]-other[0]).max()) < 1e-9
     with FlowEnv(xyz, **settings) as env:
         h = 1e-5
-        lo, low, x = rollout(env, -h)
-        hi, high, y = rollout(env, h)
+        lo, low, x, left = rollout(env, -h)
+        hi, high, y, right = rollout(env, h)
+        check_surface(backend,surface,left,right,h)
         assert all(x[k] == y[k] == state[k] for k in ("leaves", "changes"))
         fd = (hi[:, :3]-lo[:, :3])/(2*h)
         fl = (high[:3]-low[:3])/(2*h)
@@ -45,7 +78,7 @@ def wing(backend, array, folder):
         assert max(vel_err,force_err) < 1e-4
     with FlowEnv(xyz, wake_tol=.02, adapt_every=4, **settings) as env:
         fixed = env.report()
-        out, f, adapted = rollout(env, 0.)
+        out, f, adapted, _ = rollout(env, 0.)
         assert adapted["leaves"] > fixed["leaves"]
         assert float(f[4]) == float(out[:,4].min()) == 1
         print(backend, "adaptive wing", fixed["leaves"], adapted["leaves"])
@@ -63,17 +96,19 @@ def membrane(backend, array):
         for a, da in ((.1,.4),(-.14,.7),(.2,-.5),(.12,.6)):
             signal = [a,da] if delta is None else [a+delta*da]
             out = env.step(array(signal))
+        wall = surface_result(env, delta is None)
         load = env.load()
         info = env.report()
         assert info["finite"] and not info["failures"] and info["changes"]>0
-        return out, load, info
+        return out, load, info, wall
     with FlowEnv(xyz, directional=True, **settings) as env:
-        state, load, info = sample(env)
+        state, load, info, wall = sample(env)
         assert float(state[:,4,0].min()) == float(load[4,0]) == 1.
     with FlowEnv(xyz, **settings) as env:
         h = 1e-5
-        lo, low, a = sample(env, -h)
-        hi, high, b = sample(env, h)
+        lo, low, a, left = sample(env, -h)
+        hi, high, b, right = sample(env, h)
+        check_surface(backend,wall,left,right,h)
         assert all(info[k]==a[k]==b[k] for k in ("leaves","changes"))
         fd = (hi[:,:3]-lo[:,:3])/(2*h)
         ld = (high[:3]-low[:3])/(2*h)
@@ -81,6 +116,42 @@ def membrane(backend, array):
         df = float(abs(ld-load[:3,1]).max()/abs(ld).max())
         print(backend, "membrane", info, "probe_relative", dv, "load_relative", df, flush=True)
         assert dv < 1e-4 and df < 1e-4
+    with FlowEnv(xyz, **dict(settings,steps_per_action=1)) as env:
+        command = array([.03])
+        env.step(command)
+        total, faces = env.surface_load()
+        assert float(total[11]) == float(faces[:,11].max()) == 0.
+        env.step(command)
+        fresh, _ = surface_result(env,False)
+        assert float(fresh[11]) == 1. and float(total[11]) == 0.
+
+    # A pressure-difference sensor drives the next spin increment. The
+    # arithmetic is linear in the observation, so it also transports
+    # the tangent with no special handling in either array library.
+    def feedback(env, command):
+        env.reset()
+        env.load()
+        valid = array([1.])
+        for _ in range(4):
+            env.step(command)
+            total, faces = env.surface_load()
+            valid *= total[11].reshape(-1)[:1]
+            command = (.08*(faces[1,0]-faces[0,0])).reshape(-1)
+        out = env.load()
+        assert float(valid[0]) == 1 and float(out[4].reshape(-1)[0]) == 1.
+        return out
+
+    short = dict(settings,steps_per_action=4)
+    with FlowEnv(xyz, directional=True, **short) as env:
+        ref = feedback(env, array([.03,1.]))
+    with FlowEnv(xyz, **short) as env:
+        h = 1e-5
+        low = feedback(env, array([.03-h]))
+        high = feedback(env, array([.03+h]))
+        fd = (high[:3]-low[:3])/(2*h)
+        error = float(abs(fd-ref[:3,1]).max()/abs(fd).max())
+        print(backend, "wall feedback force derivative relative", error, flush=True)
+        assert error < 1e-4
 
 
 def run(backend):
@@ -106,6 +177,11 @@ def run(backend):
         settings = dict(roots=6, dt=.001, steps_per_action=4, pivot=(.381,.506,.494), stretch=.13)
         with FlowEnv(xyz, directional=True, **settings) as env:
             initial = env.observe()
+            try:
+                env.surface_load()
+                raise AssertionError("analytic geometry has no original facets")
+            except ValueError:
+                pass
             assert initial.shape == (3, 5, 2)
             assert float(env.load()[4, 0]) == 0
             try:

@@ -42,6 +42,10 @@ def _library(path):
     lib.diffibm_step.restype = integer
     lib.diffibm_load.argtypes = [ptr, ptr, ptr]
     lib.diffibm_load.restype = integer
+    lib.diffibm_facet_count.argtypes = [ptr]
+    lib.diffibm_facet_count.restype = integer
+    lib.diffibm_surface_load.argtypes = [ptr, ptr, ptr, integer, ptr]
+    lib.diffibm_surface_load.restype = integer
     lib.diffibm_health.argtypes = [ptr, ct.POINTER(_Health)]
     lib.diffibm_health.restype = integer
     lib.diffibm_destroy.argtypes = [ptr]
@@ -203,6 +207,31 @@ class FlowEnv:
             if self._lib.diffibm_load(self._handle, self._pointer(out), stream):
                 raise RuntimeError(self._error())
             return out
+
+    def surface_load(self):
+        """Return GPU (total, facets) for the current imported surface.
+
+        total [12] holds pressure force, viscous force, moment, area,
+        coverage and validity. facets [N,12] holds pressure (jump for a
+        membrane), viscous traction, normal, area, moment and coverage.
+        Directional mode appends a [value, tangent] dimension to each.
+        Use only complete facets. This does not advance the load window.
+        At startup multiply force by dt for the pressure impulse.
+        """
+        with self._lock, self._guard():
+            if not self._handle:
+                raise RuntimeError("closed environment")
+            count = self._lib.diffibm_facet_count(self._handle)
+            if not count:
+                raise ValueError("surface_load requires an imported triangle mesh")
+            self._check(self._coords)
+            shape = (12, 2) if self._directional else (12,)
+            total, stream = self._output(shape)
+            facets, _ = self._output((count, *shape))
+            if self._lib.diffibm_surface_load(self._handle, self._pointer(total),
+                                              self._pointer(facets), count, stream):
+                raise RuntimeError(self._error())
+            return total, facets
 
     def report(self):
         """Synchronize to retrieve health scalars. Not required inside the rollout."""

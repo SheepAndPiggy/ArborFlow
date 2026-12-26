@@ -1,0 +1,14 @@
+torch surface 2 pressure/viscous/moment and facet derivative errors [2.069150199551441e-09, 1.5886781733236668e-09, 1.985099604021601e-09, 1.824566506667236e-09, 6.397891317805998e-09, 1.6111126711647703e-09, 2.209280355996626e-09]
+torch membrane {'step': 40, 'leaves': 3312, 'changes': 2, 'failures': 0, 'energy': 0.031789235626927106, 'energy_tangent': 0.0003509417682312721, 'flux_divergence': 4.656512729545375e-13, 'finite': 1.0} probe_relative 3.040266771450836e-10 load_relative 6.092890225067226e-08
+torch wall feedback force derivative relative 1.769832534093639e-08
+torch surface 4352 pressure/viscous/moment and facet derivative errors [1.9345039455087884e-09, 4.592326781919633e-09, 1.88667070721886e-09, 1.2984466333795792e-07, 3.732007612220611e-07, 2.7290315913520727e-05, 1.7405427914801228e-08]
+torch flexible {'step': 16, 'leaves': 8170, 'changes': 1, 'failures': 0, 'energy': 0.03126049181208084, 'energy_tangent': 4.0292782503720626e-05, 'flux_divergence': 6.138033954630404e-13, 'finite': 1.0} probe_relative 6.92237732201301e-10 load_relative 2.6963649006198484e-11
+torch adaptive wing 8492 9710
+torch closed_loop {'step': 20, 'leaves': 1371, 'changes': 2, 'failures': 0, 'energy': 0.001131440909095976, 'energy_tangent': 0.0, 'flux_divergence': 5.175468935498519e-13, 'finite': 1.0} probe_y_derivative -0.00042535164540934557 relative 2.5164981209968573e-11 load_relative 7.1038617213061725e-09
+cupy surface 2 pressure/viscous/moment and facet derivative errors [2.069150199551441e-09, 1.5886781733236664e-09, 1.985099807157577e-09, 1.8245667282660075e-09, 6.3978912027961315e-09, 1.611112667399301e-09, 2.2092805321738635e-09]
+cupy membrane {'step': 40, 'leaves': 3312, 'changes': 2, 'failures': 0, 'energy': 0.031789235626927106, 'energy_tangent': 0.0003509417682312721, 'flux_divergence': 4.656512729545375e-13, 'finite': 1.0} probe_relative 3.0402684459744624e-10 load_relative 6.092890225067226e-08
+cupy wall feedback force derivative relative 1.7698325289438565e-08
+cupy surface 4352 pressure/viscous/moment and facet derivative errors [1.9345024887718333e-09, 4.592331650983045e-09, 1.886669514045844e-09, 1.298446613559261e-07, 3.7320076114237744e-07, 2.7290315913520727e-05, 1.7405428351550427e-08]
+cupy flexible {'step': 16, 'leaves': 8170, 'changes': 1, 'failures': 0, 'energy': 0.03126049181208085, 'energy_tangent': 4.029278250372062e-05, 'flux_divergence': 6.138056590286942e-13, 'finite': 1.0} probe_relative 6.922401574665109e-10 load_relative 7.479209086062913e-11
+cupy adaptive wing 8492 9710
+cupy closed_loop {'step': 20, 'leaves': 1371, 'changes': 2, 'failures': 0, 'energy': 0.001131440909095976, 'energy_tangent': 0.0, 'flux_divergence': 5.175468935498519e-13, 'finite': 1.0} probe_y_derivative -0.00042535164540934557 relative 2.5164981209968573e-11 load_relative 7.1038617213061725e-09

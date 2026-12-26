@@ -152,3 +152,40 @@ python examples/bench_control.py
 | 5 步 | 168.53 ms | 59.3 | 343.56 ms | 29.1 |
 
 两档主值总回报分别为 −6.401025 和 −6.400993。加密间隔改变了轨迹，不能把动作频率的差全部归为等价加速。快速运动或临界小间隙下要重新检查覆盖。这里是给定小规模轨迹的环境交互时长，未测多环境并发或真实训练的样本效率。
+
+## 随物面运动的压力传感器
+
+导入三角网格后，`total, faces = env.surface_load()` 返回当前时刻原始面序的一组 GPU 数组。PyTorch 与 CuPy 继续使用调用方的当前流。每次调用按需在 GPU 做[实际物面积分](pressure.md#真实运动三角面上的力与力矩)。只有主动读取时才有这笔计算和输出缓冲的成本。调用不会推进时间、取走 `env.load()` 的动量窗口或改变物体姿态。
+
+| 输出 | 主值形状 | 按 Python 索引的内容 |
+|---|---|---|
+| total | (12,) | 0:3 压力合力，3:6 黏性合力，6:9 关于当前枢轴的力矩，9 面积，10 完整覆盖比例，11 全体有效标记 |
+| faces | (N,12) | 0 壁压或薄膜压差，1:4 黏性牵引，4:7 单位法向，7 面积，8:11 该面的力矩积分，11 覆盖比例 |
+
+N 为原始三角面数。`directional=True` 时两者均增加长度 2 的末维，依次为主值和切线。对覆盖和有效性不传播导数。闭合实体的压力零点是流体体积均值，压差传感器可避免零点漂移。物面没有独立的着色面重新编号。几何改变后保留同一材料三角形的索引。只有 faces[:,11]==1 的行具有完整应力数据。全体结果要求 total[11]==1。解析椭球没有三角面编号，调用此接口会报错。
+
+在动作变化的第一个子步，壁面瞬时加速度不连续，表面法将该时刻标为无效。若每步都改变动作，请使用区间动量奖励。控制间隔允许多个子步时，可以在末步读取连续动作下的应力。初始投影只用于诊断压力冲量。压差是数值有效面上的量，实际压力孔位置、面积、信号带宽和噪声仍需单独建模。
+
+下面演示一条四次决策的设备端反馈链。它检验数据路径，增益没有针对减阻训练。
+
+```python
+import torch
+from diffibm import FlowEnv
+
+xyz = torch.tensor([[.535, .67, .52]], device="cuda", dtype=torch.float64)
+with FlowEnv(xyz, surface="examples/plate.vtu", membrane=True, probe_gap=2.5,
+             layers=3, pivot=(.475, .49375, .5), speed=.4, heave=.015, spin=.83,
+             dt=.0006, nu=.0000625, background=.25, steps_per_action=4) as env:
+    env.reset()
+    env.load()
+    omega = xyz.new_tensor([.03])
+    for _ in range(4):
+        obs = env.step(omega)
+        total, faces = env.surface_load()
+        omega = (.08 * (faces[1, 0] - faces[0, 0]) * total[11]).reshape(1)
+    interval_load = env.load()
+```
+
+低层 C 接口通过 `diffibm_facet_count` 取得几何输入面数，再调用 `diffibm_surface_load`，传入不重叠的两个设备输出及调用者流。方向模式下用户缓冲均按两个连续双精度数存一个值。流间用 CUDA Event 保序，Python 的张量由调用者持有，遵守 [PyTorch 的 record_stream 规则](https://docs.pytorch.org/docs/stable/generated/torch.Tensor.record_stream.html)和 [CuPy Stream 接口](https://docs.cupy.dev/en/stable/reference/generated/cupy.cuda.Stream.html)。
+
+[非默认 CUDA 流测试记录](data/wall-feedback.txt)中两种后端都核对了上面的压差反馈。算例让初次角速度增量带单位方向导数，四次动作后合力导数相对整段中心差分偏差均为 1.77e−8。另在 4352 面弯曲翼上同时扰动四段角速度和弯曲速率。记录里每行七个相对差依次为压力合力、黏性合力、力矩、面压力、面黏性牵引、法向和面力矩，按各自最大绝对分量归一。最大偏差 2.73e−5 来自逐面法向。只有一个子步的跳变动作被标为无效，保持同一动作后恢复可采样。该测试检验离散灵敏度与流间依赖，没有将数值传感器当作实测硬件。

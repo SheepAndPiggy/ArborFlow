@@ -44,6 +44,13 @@ int diffibm_step(void* handle,int reset,int steps,const double* omega,
 // output: [5] or [5,2]. Fx, Fy, Fz, interval, valid. First call after
 // construction/reset establishes the reference momentum (valid=0).
 int diffibm_load(void* handle,double* output,void* stream);
+// Number of original triangles, or zero for an analytic body.
+int diffibm_facet_count(void* handle);
+// Instantaneous observations. total: [12] contains pressure and viscous
+// forces, moment, area, coverage and validity. facets: [count,12] contains
+// pressure (jump on a sheet), viscous traction, normal, area, moment and
+// coverage. Append a dimension of 2 to both in directional mode.
+int diffibm_surface_load(void* handle,double* total,double* facets,int count,void* stream);
 int diffibm_health(void* handle,DiffibmHealth* report);
 #ifdef __cplusplus
 }

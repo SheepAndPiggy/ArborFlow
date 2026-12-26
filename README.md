@@ -131,7 +131,7 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | wall_y_plus、nodal_spacing_plus | [黏性壁面单位](docs/three/design.md#壁面单位和-vtu-时间)下的节点离壁距离和本叶轴向间距，−1 为无效。ν=0 时省略 |
 | mu0、band_distance、level、refinement_cut | 核流体权重、带内有符号距离、叶层级、加密三角片的 CUT 标记 |
 
-物面文件含逐面平均压力（膜片为压差）、黏性牵引、力矩及覆盖率。仅在 FieldData 的 surface_load_valid 为 1 时使用整体量。CUDA 接口 `surfaceLoad()` 直接返回设备指针，详见[真实物面求积](docs/three/pressure.md#真实运动三角面上的力与力矩)。非定常时刻的应力积分与 CSV 区间动量法有不同的采样含义。
+物面文件含逐面平均压力（膜片为压差）、黏性牵引、力矩及覆盖率。仅在 FieldData 的 surface_load_valid 为 1 时使用整体量。CUDA 接口 `surfaceLoad()` 直接返回设备指针，PyTorch/CuPy 可用 [env.surface_load() 读取随体压力和力矩](docs/three/control.md#随物面运动的压力传感器)，详见[真实物面求积](docs/three/pressure.md#真实运动三角面上的力与力矩)。非定常时刻的应力积分与 CSV 区间动量法有不同的采样含义。
 
 [三维 CUDA 接口](include/diffibm/three/solver.cuh)提供 Flow 和 DifferentiableFlow。主值和切线在同一离散拓扑序列上传播，对压力方程隐式求导。支持一次一个联合方向。最近特征切换、插值支撑失效、端点和离散网格决策不具有通用光滑导数。未实现反向伴随。
 
