@@ -23,6 +23,8 @@ def check(volume, surface):
     t = meta.GetArray("TimeValue").GetTuple1(0)
     eps = meta.GetArray("bdim_epsilon").GetTuple1(0)
     half = meta.GetArray("bdim_sheet_halfwidth").GetTuple1(0)
+    floor = meta.GetArray("bdim_solid_mobility").GetTuple1(0)
+    assert math.isclose(floor, max(1.e-12, 1.e-4*(2*eps)**3), rel_tol=1.e-14)
     assert math.isclose(half, eps*(1+math.sqrt(3)), rel_tol=1.e-14)
     centre = np.array([.475+.12*t, .49375+.015*np.sin(2*np.pi*t), .5])
     c,s = np.cos(.83*t), np.sin(.83*t)

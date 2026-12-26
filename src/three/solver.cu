@@ -85,7 +85,7 @@ template<class T> struct Solver<T>::Impl {
     WallLauncher<T> traction;
     WallProfile<T> profile;
     int resolution,scheduled=0,changes=0;
-    double epsilon;
+    double epsilon,solidMobility=minimumMobility;
     std::unique_ptr<Forest> forest;
     std::unique_ptr<MovingSurface> surface;
     Topology current,next;
@@ -117,6 +117,12 @@ template<class T> struct Solver<T>::Impl {
             throw std::invalid_argument("a cached mask requires an external mesh and wall callback");
         resolution=o.grid.roots<<(o.grid.level-1);
         epsilon=o.kernelCells()/resolution;
+        // Leakage through a numerical sheet of width O(h) scales
+        // like mobility/h. Target O(h^2) until the conditioning guard.
+        if(cfg.membrane) {
+            double h=1./resolution;
+            solidMobility=std::fmax(1.e-12,minimumMobility*h*h*h);
+        }
         if(external) {
             checkMesh(*external);
             current.assign(*external,cfg.immersed && (!custom || cfg.stationaryBoundary || cfg.fixedMask),cfg.grid.level);
@@ -164,10 +170,7 @@ template<class T> struct Solver<T>::Impl {
             if(!topology && cfg.fixedMask) return;
             fluidSupport(g,epsilon,band.data(),support.data());
         }
-        // A pressure jump across a thin sheet is particularly sensitive
-        // to residual solid-side mobility. Keep a strictly positive floor.
-        mobility(g,band.data(),fluid.data(),weight.data(),dweight.data(),
-                 cfg.membrane ? 1.e-8 : minimumMobility);
+        mobility(g,band.data(),fluid.data(),weight.data(),dweight.data(),solidMobility);
         projection.prepare(g,weight.data(),dweight.data(),topology,map);
     }
     void constrain(gpu::DeviceArray<Vec<T>>& dst,Stage stage=Stage::Independent) {
@@ -390,7 +393,7 @@ template<class T> void Solver<T>::writeVtu(const char* path) {
     writeSnapshot<T>(path,{grid(),velocity(),projected(),transportFlux(),s.projection.impulse(),
         s.projection.derivative(),pressure.data(),stress,boundary(),samples.data(),
         s.cfg.dt,s.scheduled*s.cfg.dt,s.cfg.viscosity.v,s.epsilon,
-        s.cfg.membrane ? membraneOffset(s.epsilon) : 0.});
+        s.cfg.membrane ? membraneOffset(s.epsilon) : 0.,s.solidMobility});
 }
 template<class T> void Solver<T>::writeSurfaceVtu(const char* path) const {
     if(!path || !*path || !impl_->surface)

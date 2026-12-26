@@ -109,7 +109,10 @@ Errors trial(int roots,double phase) {
              <<" normal="<<a.normal<<" core="<<a.core/h/length<<" mean="<<a.mean<<" flux_error="<<a.flux
              <<" exterior="<<a.fluid/a.volume<<" exterior_max="<<a.outer
              <<" weak="<<r.weakDivergence<<" it="<<r.pressure.iterations<<'\n';
-    if(membrane) require(a.core>0 && a.flux<5e-5 && a.outer<5e-5,"membrane velocity mismatch");
+    if(membrane) {
+        double tolerance=.0025*h*h;
+        require(a.core>0 && a.flux<tolerance && a.outer<tolerance,"membrane velocity mismatch");
+    }
     return a;
 }
 }

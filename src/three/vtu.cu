@@ -126,7 +126,10 @@ void writeSnapshot(const char* path,Snapshot<T> s) {
     };
     metadata("TimeValue",s.time);
     metadata("kinematic_viscosity",s.nu);
-    if(s.wall) metadata("bdim_epsilon",s.epsilon);
+    if(s.wall) {
+        metadata("bdim_epsilon",s.epsilon);
+        metadata("bdim_solid_mobility",s.solidMobility);
+    }
     if(s.sheetHalfWidth>0) metadata("bdim_sheet_halfwidth",s.sheetHalfWidth);
     file<<"</FieldData>\n<Piece NumberOfPoints=\""<<27*n<<"\" NumberOfCells=\""<<n<<"\">\n";
     std::vector<Array> arrays;

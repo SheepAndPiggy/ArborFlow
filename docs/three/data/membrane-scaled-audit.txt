@@ -1,0 +1,4 @@
+inward checks 35 positive weight 0 of 21250
+fluid samples 21250 of 21250 spacing_plus median, p95, max [2.71450898 3.87809585 7.83758726]
+plate-cubic.vtu cells 10298 points 278046 levels 1 4 energy 0.031045102172744643 valid_wall_samples 41766
+plate plate-cubic.vtu time 0.25 halfwidth 0.021344146934131853 band_nodes 41766 mu_error 1.3322676295501878e-14 d_mu_error 1.0702549957386509e-13
