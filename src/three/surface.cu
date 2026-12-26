@@ -1,7 +1,6 @@
 #include "surface.cuh"
 #include "kinematics.cuh"
 #include <Refit.cuh>
-#include <VtuWriter.hpp>
 #include <thrust/execution_policy.h>
 #include <thrust/sort.h>
 #include <thrust/unique.h>
@@ -131,15 +130,6 @@ __global__ void faceNormals(int n,const mesh::Triangle* topology,const unsigned*
         auto& vertex=vertices[index(t,j)];
         for(int d=0;d<3;d++) atomicAdd(&vertex[d],angle*normal[d]);
     }
-}
-// Restore the input triangle order for the generator's surface
-// writer. Otherwise it would recompute normals from the host copy.
-__global__ void exportNormals(int n,const unsigned* ids,const surface::NormalD* normals,
-                              mesh::Vec3d* corners) {
-    int i=blockIdx.x*blockDim.x+threadIdx.x;
-    if(i>=n) return;
-    const auto& v=normals[i].v;
-    for(int j=0;j<3;j++) corners[3*ids[i]+j]={v[0],v[1],v[2]};
 }
 __global__ void pseudonormals(int n,const mesh::Triangle* topology,const unsigned* ids,
                               const int* neighbor,const Point* vertices,const surface::NormalD* normals,
@@ -369,19 +359,6 @@ MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall,
     if(invalid.download()[0] || (!membrane_ && !(moments_.download()[0]>0)))
         throw std::invalid_argument(membrane_ ? "expected a consistently oriented manifold sheet"
                                                : "expected a closed, consistently outward-oriented surface");
-}
-void MovingSurface::writeVtu(const char* path) const {
-    // This is the actual device frame used for measuring the wall.
-    // Only explicit output stages the triangle data on the host.
-    mesh::MeshIR data;
-    int n=reference_.triangleCount();
-    gpu::DeviceArray<mesh::Vec3d> corners(3*n);
-    exportNormals<<<blocks(n),threads>>>(n,reference_.sortedTriangleIds().data(),normals_.data(),corners.data());
-    gpu::check(cudaGetLastError(),"pack surface normals");
-    data.attributes.corner_normals=corners.download();
-    data.geometry.positions=posed_.download();
-    data.geometry.triangles=topology_.download();
-    mesh::writeVtu(path,data,mesh::VtuOutputEncoding::AppendedRaw);
 }
 surface::LbvhView MovingSurface::bvh() const {
     auto view=reference_.view();

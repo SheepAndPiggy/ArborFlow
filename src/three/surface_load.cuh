@@ -10,4 +10,7 @@ private:
     gpu::DeviceArray<FacetLoad<T>> faces_;
     gpu::DeviceArray<SurfaceLoad<T>> partial_,total_;
 };
+template<class T>
+void writeSurfaceSnapshot(const char* path,FacetMesh mesh,size_t vertices,SurfaceView<T> loads,
+                          const Frame* frame,double time,double dt);
 } // namespace diffibm::three

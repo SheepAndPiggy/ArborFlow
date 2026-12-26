@@ -133,7 +133,7 @@ SurfaceView<T> SurfaceQuadrature<T>::sample(FacetMesh mesh,TraceData<T> data,con
     combine<false,T><<<count,threads>>>(mesh.count,faces_.data(),nullptr,partial_.data());
     combine<true,T><<<1,threads>>>(count,nullptr,partial_.data(),total_.data());
     gpu::check(cudaGetLastError(),"surface stress integral");
-    return {mesh.count,faces_.data(),total_.data()};
+    return {mesh.count,faces_.data(),total_.data(),data.reference};
 }
 template class SurfaceQuadrature<double>;
 template class SurfaceQuadrature<Dual>;

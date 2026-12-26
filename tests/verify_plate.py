@@ -36,6 +36,13 @@ def check(volume, surface):
     np.testing.assert_array_equal(triangles,[0,2,1,1,2,3])
     normals = vtk_to_numpy(wall.GetCellData().GetArray("corner_normals")).reshape(-1,3)
     np.testing.assert_allclose(normals, np.tile(rotation[:,1],(6,1)), atol=1e-13, rtol=0)
+    if wall.GetPointData().HasArray("d_position"):
+        dr = t*np.array([[-s,-c,0],[c,-s,0],[0,0,0]])
+        np.testing.assert_allclose(vtk_to_numpy(wall.GetPointData().GetArray("d_position")),
+                                   ref@dr.T, atol=1e-13, rtol=0)
+        np.testing.assert_allclose(vtk_to_numpy(wall.GetCellData().GetArray("d_area")),0.,atol=1e-15)
+        np.testing.assert_allclose(vtk_to_numpy(wall.GetCellData().GetArray("d_normal")),
+                                   np.tile(dr[:,1],(2,1)),atol=1e-13,rtol=0)
     p = (vtk_to_numpy(data.GetPoints().GetData())-centre)@rotation
     nearest = np.clip(p,[-.2,0,-.17],[.2,0,.17])
     delta = p-nearest

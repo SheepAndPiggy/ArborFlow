@@ -454,7 +454,9 @@ template<class T> void Solver<T>::writeVtu(const char* path) {
 template<class T> void Solver<T>::writeSurfaceVtu(const char* path) const {
     if(!path || !*path || !impl_->surface)
         throw std::invalid_argument("surface output requires an imported wall and a file path");
-    impl_->surface->writeVtu(path);
+    auto& s=*impl_;
+    writeSurfaceSnapshot(path,s.surface->facets(),s.surface->vertexCount(),surfaceLoad(),
+                         s.frame.data(),s.scheduled*s.cfg.dt,s.cfg.dt);
 }
 template class Solver<double>;
 template class Solver<Dual>;

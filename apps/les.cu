@@ -110,7 +110,12 @@ template<class T> void run(const Run& r) {
         check(a);
         if(!l.valid) throw std::runtime_error("invalid load interval or momentum");
     }
-    if(r.wallVtu) solver.writeSurfaceVtu(r.wallVtu);
+    if(r.wallVtu) {
+        auto t=Clock::now();
+        solver.writeSurfaceVtu(r.wallVtu);
+        std::cout<<"wall_vtu_ms="<<std::chrono::duration<double,std::milli>(Clock::now()-t).count()
+                 <<" bytes="<<std::filesystem::file_size(r.wallVtu)<<'\n';
+    }
     if(r.vtu) {
         auto t=Clock::now();
         solver.writeVtu(r.vtu);

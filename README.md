@@ -13,7 +13,7 @@
 | 非共形 DG 传输、应力与 WALE | [momentum.cu](src/three/momentum.cu)、[mortar.cu](src/three/mortar.cu)、[les.cuh](src/three/les.cuh) |
 | 混合投影与压力预条件 | [mixed.cuh](src/three/mixed.cuh)、[schur.cu](src/three/schur.cu)、[bpx.cu](src/three/bpx.cu)、[projection.cu](src/three/projection.cu) |
 | BDIM 核、速度、剪切与壁压恢复 | [boundary.cuh](include/diffibm/three/boundary.cuh)、[ibm.cu](src/three/ibm.cu)、[wall.cu](src/three/wall.cu)、[pressure_trace.cu](src/three/pressure_trace.cu) |
-| 观测、载荷与控制 | [report.cu](src/three/report.cu)、[probe.cu](src/three/probe.cu)、[load.cu](src/three/load.cu)、[control.cu](src/three/control.cu)、[Python 环境](python/diffibm.py) |
+| 观测、载荷与控制 | [report.cu](src/three/report.cu)、[probe.cu](src/three/probe.cu)、[周期合力](src/three/load.cu)、[物面积分](src/three/surface_load.cu)、[control.cu](src/three/control.cu)、[Python 环境](python/diffibm.py) |
 | 应用和独立核验 | [LES](apps/les.cu)、[通道](apps/channel.cu)、[三维测试](tests/three/)、[VTU 回读](tests/verify_vtu.py) |
 
 ## 编译和自检
@@ -47,7 +47,8 @@ python3 -B examples/wing.py build/wing
 build/diffibm_les --surface build/wing/wing.vtu --pivot .45 .5 .5 \
   --speed 0 --heave .005 --spin .8 --stretch .04 --nu .0000625 --background .25 \
   --roots 8 --level 5 --layers 2 --dt .0004 --steps 100 --report-every 10 \
-  --history output/wing.csv --vtu output/wing.vtu
+  --history output/wing.csv --vtu output/wing.vtu --wall-vtu output/wing-wall.vtu
+pvpython tests/verify_surface_load.py output/wing-wall.vtu --volume output/wing.vtu
 ```
 
 **柔性翼**。生成器 `020ef77` 及以上版本带有展向模态示例。使用它给出的顶点顺序和位移，按弦长同步缩放。弯曲、刚体运动和保体积伸缩可叠加。[三截面几何测试](tests/three/bending.cu)和[有限翼差分扫描](tests/wing_gradient.py)分别验证运动学和 30 步载荷。
@@ -61,6 +62,7 @@ build/diffibm_les --surface build/flexible/wing.vtu --bend-mode build/flexible/b
   --history output/flexible.csv --vtu output/flexible.vtu --wall-vtu output/flexible-wall.vtu
 pvpython tests/verify_vtu.py output/flexible.vtu output/flexible.csv
 pvpython tests/verify_wing.py build/flexible output/flexible-wall.vtu output/flexible.csv
+pvpython tests/verify_surface_load.py output/flexible-wall.vtu --volume output/flexible.vtu
 pvpython tools/wing_sections.py output/flexible.vtu output/flexible-wall.vtu output/flexible.csv output/sections.npz
 python3 tools/validation_plots.py wing --sections output/sections.npz
 python3 -B tests/wing_gradient.py build/diffibm_les build/flexible build/bend-study
@@ -76,6 +78,7 @@ build/diffibm_les --surface examples/plate.vtu --membrane --pivot .475 .49375 .5
   --roots 8 --level 4 --layers 3 --probe-gap 2.5 --seed spin --steps 625 --report-every 25 \
   --history output/membrane.csv --vtu output/membrane.vtu --wall-vtu output/membrane-wall.vtu
 pvpython tests/verify_plate.py output/membrane.vtu output/membrane-wall.vtu
+pvpython tests/verify_surface_load.py output/membrane-wall.vtu --volume output/membrane.vtu
 ```
 
 **Taylor–Green 涡**。Re=1600 的无物体 LES，仍在静态局部加密的非共形八叉树上计算。无量纲时间 t*=2πt，黏度默认为 1/(2π·1600)。下例计算至 t*=20。对比脚本接受 [Incompact3d 的 DNS 数据文件](https://github.com/xcompact3d/Incompact3d/blob/abb010e615cff520f949a210278945346995966c/examples/TGV-Taylor-Green-vortex/TGV_Re1600.dat)，来源为 [Dairay 等，JCP 2017](https://doi.org/10.1016/j.jcp.2017.02.035)。
@@ -102,7 +105,7 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | --surface | 单位盒内的三角 STL 或 VTU。实体要求闭合且外向。原始拓扑不变 |
 | --membrane | 将 --surface 解释为零厚度中面，使用 BDIM-σ。实体翼型不要开启 |
 | --no-wall-reconstruction | 关闭切向及法向修正，便于在相同布局上对照，仍可输出流体侧剪切估计 |
-| --wall-vtu | 输入三角物面当前的真实 GPU 顶点位置和法向，另存为 VTU |
+| --wall-vtu | GPU 上的实际三角面、法向、[表面应力和力矩](docs/three/pressure.md#物面-vtu)，原始面序。要求 --surface |
 | --history、--vtu | 指定历史 CSV 和末帧高阶 VTU。已有同名文件会被覆盖 |
 
 **湍流通道**。另有 `build/diffibm_channel`，包含静止平板平均应力修正、GPU 剖面积分和 [Lee–Moser DNS 对照](docs/three/channel.md)。用 `--wall-gradient` 选用[平面平均切向梯度](docs/three/channel.md#同一探针距离下的梯度修正)，仅用于网格对齐、水平统计均匀的平行壁。
@@ -127,6 +130,8 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | inward_mu0 | [内侧压力支撑检查](docs/three/design.md#薄壁内侧支撑检查)，正值表示该次内侧取样未命中纯固体，−1 表示不适用 |
 | wall_y_plus、nodal_spacing_plus | [黏性壁面单位](docs/three/design.md#壁面单位和-vtu-时间)下的节点离壁距离和本叶轴向间距，−1 为无效。ν=0 时省略 |
 | mu0、band_distance、level、refinement_cut | 核流体权重、带内有符号距离、叶层级、加密三角片的 CUT 标记 |
+
+物面文件含逐面平均压力（膜片为压差）、黏性牵引、力矩及覆盖率。仅在 FieldData 的 surface_load_valid 为 1 时使用整体量。CUDA 接口 `surfaceLoad()` 直接返回设备指针，详见[真实物面求积](docs/three/pressure.md#真实运动三角面上的力与力矩)。非定常时刻的应力积分与 CSV 区间动量法有不同的采样含义。
 
 [三维 CUDA 接口](include/diffibm/three/solver.cuh)提供 Flow 和 DifferentiableFlow。主值和切线在同一离散拓扑序列上传播，对压力方程隐式求导。支持一次一个联合方向。最近特征切换、插值支撑失效、端点和离散网格决策不具有通用光滑导数。未实现反向伴随。
 

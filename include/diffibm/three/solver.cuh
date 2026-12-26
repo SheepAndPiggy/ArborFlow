@@ -104,6 +104,7 @@ template<class T> struct SurfaceView {
     int count;
     const FacetLoad<T>* facets;
     const SurfaceLoad<T>* total;
+    const T* pressureReference;
 };
 
 template<class T> using InitialLauncher=void (*)(Grid,const Options&,Vec<T>*);
@@ -181,7 +182,7 @@ public:
     const Report* observe();
     Report report();
     void writeVtu(const char* path);
-    // Current world-space triangles, for an imported reference surface.
+    // Posed triangles, one-sided stresses, load and coverage.
     void writeSurfaceVtu(const char* path) const;
 private:
     struct Impl;

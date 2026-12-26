@@ -131,3 +131,19 @@ pvpython tests/verify_wall_gradient.py build/body-ref.vtu build/body-lo.vtu buil
 | 128 | 8 | 36,480 | 0.492945 | 0.493150 | 0.042% | 0.150% |
 
 使用 `build/test_3d_surface_load 32 96 8` 可复测最后一行。参数依次为根数、极角等分数、CUT 邻层，最大层级固定为 3。固体和流体的几何离散误差可能抵消。例如 16,128 面的 n=64 档对稀相参考的偏差小于 n=128 档，和独立动量法的一致性却较差。此表未验证有限雷诺数下的非定常升阻力。
+
+### 物面 VTU
+
+`--wall-vtu` 写生成器的实际运动面。`wall_vtu_ms` 含按需压力恢复、应力和力矩求积、规约、主机暂存与写文件，独立于推进时间。数据按当前坐标和输入面序排列，使用小端 UInt64 块长度及无压缩的附加二进制。保留 `corner_normals`、`region_ids` 和 `source_face_ids`。区域号按原有输出填零，源面编号自零开始。文件可交由相邻生成器重新读取，重用时该帧会成为新参考几何。
+
+| 位置 | 数组 | 含义 |
+|---|---|---|
+| CellData | area、normal、coverage | 面积、朝向流体的单位法向（膜片为正侧法向）、可用求积点比例 |
+| CellData | wall_pressure 或 pressure_jump | 实体的平均壁压，或膜片正侧减负侧的压差 |
+| CellData | viscous_traction、facet_moment | 平均黏性牵引与已对面积积分的力矩 |
+| FieldData | pressure_force、viscous_force、surface_moment、moment_origin | 总压力合力、黏性合力、总力矩和当前枢轴 |
+| FieldData | surface_load_valid、surface_coverage | 全部面有效标记及面积加权可用比例 |
+| FieldData | TimeValue、step_size、p_wall_reference | 当前时刻、固定步长、与体场共用的流体压力参考值 |
+| PointData | d_position | 方向模式下逐顶点的位移切线，面与整体量另含 d_ 前缀数组 |
+
+[回读脚本](../../tests/verify_surface_load.py)从坐标与拓扑重算法向、面积和切线，用 −p n A、黏性牵引乘面积和逐面力矩重新积分，并检查与体场同一参考压力。可增加 `--fd lo.vtu hi.vtu 3e-6` 核查输出对参数的差分。参考上面的 20 步弯曲翼与 80 步转动膜片，[四组差分记录](data/surface-vtu-gradient.txt)中三个整体向量导数的最大相对差为 6.64e−8。刚性膜片面积导数为零，使用绝对误差。弯曲翼逐面面积导数的整体范数只有 6.05e−8，扰动 3e−6 时差分给出 2.50e−4 的相对差。用原始顶点、位移模态和解析运动重新计算，最大绝对差为 3.19e−23。

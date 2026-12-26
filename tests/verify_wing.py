@@ -46,6 +46,18 @@ def check(folder, wall, history, amplitude):
     normals /= np.linalg.norm(normals,axis=1)[:,None]
     normal_error = abs(corner-normals[:,None,:]).max()
     assert normal_error < 1.e-10, normal_error
+    if result.GetPointData().HasArray("d_position"):
+        # For the documented bend seed the derivative is the reference
+        # mode transformed by the prescribed rotation and stretch.
+        dx = oscillation*shapes@transform.T
+        np.testing.assert_allclose(vtk_to_numpy(result.GetPointData().GetArray("d_position")),
+                                   dx, rtol=1.e-12, atol=1.e-14)
+        da, db, dc = dx[triangles].transpose(1,0,2)
+        p0, q0, r0 = expected[triangles].transpose(1,0,2)
+        darea = ((np.cross(db-da,r0-p0)+np.cross(q0-p0,dc-da))*normals).sum(axis=1)/2
+        actual = vtk_to_numpy(result.GetCellData().GetArray("d_area"))
+        np.testing.assert_allclose(actual,darea,rtol=1.e-10,atol=1.e-16)
+        print("bend area tangent max error",np.max(np.abs(actual-darea)))
 
     def volume(x):
         u, v, w = (x[triangles]-pivot).transpose(1,0,2)

@@ -21,7 +21,6 @@ public:
     mesh3d::DeviceMesh3D mesh() const { return generator_.deviceMesh(); }
     template<class T>
     void measure(Grid g,const Frame* frame,double eps,Boundary<T>* band) const;
-    void writeVtu(const char* path) const;
     const mesh::Vec3d* vertices() const { return posed_.data(); }
     bool hasMode() const { return !sectionZ_.empty(); }
     size_t vertexCount() const { return posed_.size(); }

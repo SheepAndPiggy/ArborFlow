@@ -49,7 +49,8 @@ add_library(diffibm3 STATIC
     src/three/mortar.cu src/three/momentum.cu
     src/three/ibm.cu src/three/wall.cu src/three/surface.cu
     src/three/solver.cu src/three/pressure_field.cu src/three/pressure_trace.cu src/three/report.cu
-    src/three/load.cu src/three/surface_load.cu src/three/probe.cu src/three/vtu.cu)
+    src/three/load.cu src/three/surface_load.cu src/three/probe.cu src/three/vtu.cu
+    src/three/surface_vtu.cu)
 target_include_directories(diffibm3 PUBLIC include PRIVATE src "${ARBOR}/src/3D")
 target_link_libraries(diffibm3 PUBLIC arbormesh)
 target_compile_options(diffibm3 PRIVATE -Xcompiler=-Wall,-Wextra -lineinfo)
