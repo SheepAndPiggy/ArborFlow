@@ -11,12 +11,12 @@ constexpr double C=1./(1./(ri*ri)-1./(ro*ro));
 
 // Input triangulations for the generator only. The verification uses
 // analytic distances and independently evaluated exact profiles.
-mesh::Geometry surfaceMesh(bool curved) {
+mesh::Geometry surfaceMesh(bool curved,double shift=0) {
     mesh::Geometry shape;
     int pieces=curved ? 192 : 1;
     for(int j=0;j<2;j++) for(int i=0;i<pieces;i++) {
         double r=j ? ro : ri;
-        double y=j ? .75 : .25;
+        double y=(j ? .75 : .25)+shift;
         auto a=unsigned(shape.positions.size());
         for(int q=0;q<4;q++) {
             double f=double(i+q%2)/pieces;
@@ -53,7 +53,7 @@ __global__ void profile(Grid g,double eps,double speed, const Frame* frame,
         }
     } else {
         if(!initial) speed=frame->velocity.x.v;
-        double y=p.y-.25-(initial ? 0. : speed*(*step)*dt);
+        double y=p.y-.25-(initial ? 0. : speed*(*step)*dt+(frame->center.y.v-.5));
         y-=floor(y);
         if(initial) {
             initial[k]={sin(2*pi*y),speed,0};
@@ -76,25 +76,30 @@ void measureWall(Grid g,const Frame* frame,double eps,const int* step,double dt,
     profile<curved><<<blocks(nodes*g.count),threads>>>(g,eps,0,frame,step,dt,nullptr,b);
 }
 
-__global__ void parabola(Grid g,Point* initial) {
+__global__ void parabola(Grid g,double center,Point* initial) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=nodes*g.count) return;
-    double y=4*(g.cells[k/nodes].node(k%nodes).y-.5);
+    double y=4*(g.cells[k/nodes].node(k%nodes).y-center);
     initial[k]={1-y*y,0,0};
 }
-void poiseuille(Grid g,const Options&,Point* u) {
-    parabola<<<blocks(nodes*g.count),threads>>>(g,u);
+void poiseuille(Grid g,const Options& o,Point* u) {
+    parabola<<<blocks(nodes*g.count),threads>>>(g,o.body.origin.y,u);
 }
-void forceStudy(int roots,int level,int steps) {
+void forceStudy(int roots,int level,int steps,double offset=0) {
+    require(roots>=2 && roots<=256 && level>=1 && level<=12 && steps>0 &&
+            offset>=0 && offset<1,"invalid channel study");
     Options o;
     o.grid={roots,level,2};
     o.body.speed=0;
+    o.body.heave=0;
+    double shift=offset/(roots<<(level-1));
+    o.body.origin.y=.5+shift;
     o.dt=.00025;
     o.viscosity=.002;
     o.drive.x=32*o.viscosity.v;
     Forest forest(o.grid);
     surface::SurfaceData surface;
-    surface.build(surfaceMesh(false),{},false);
+    surface.build(surfaceMesh(false,shift),{},false);
     forest.update(surface.view());
     Flow flow(o,forest.mesh(),poiseuille,measureWall<false>);
     // Exclude the transient of the initial smoothed profile from the
@@ -107,7 +112,7 @@ void forceStudy(int roots,int level,int steps) {
     auto r=flow.report();
     double exact=16*o.viscosity.v;
     double rel=std::abs(l.force.x.v/exact-1);
-    std::cout<<"Poiseuille n="<<(roots<<(level-1))<<" leaves="<<r.leaves<<" t="<<r.time
+    std::cout<<"Poiseuille n="<<(roots<<(level-1))<<" offset="<<offset<<" leaves="<<r.leaves<<" t="<<r.time
              <<" force="<<l.force.x.v<<" exact="<<exact<<" rel="<<rel
              <<" Py="<<l.fluidMomentum.y.v<<" mean="<<l.fluidMomentum.x.v/l.fluidVolume.v
              <<" volume="<<l.fluidVolume.v<<" weak="<<r.weakDivergence<<'\n';
@@ -115,7 +120,7 @@ void forceStudy(int roots,int level,int steps) {
             r.mortars && r.maxEddy<1e-14,"driven channel");
     closeTo(l.fluidVolume.v,.5,1e-12,"channel volume");
     closeTo(std::abs(l.force.y.v)+std::abs(l.force.z.v),0,1e-10,"channel transverse force");
-    require(rel<.05,"channel drag");
+    require(rel<1e-4,"channel drag");
 }
 
 struct Error {
@@ -179,6 +184,7 @@ void study(int roots,int level,int steps) {
     Options o;
     o.grid={roots,level,2};
     o.body.speed=.2;
+    o.body.heave=0;
     o.dt=.000125;
     o.viscosity=.002;
     // The rotating annulus is an exact laminar solution. The translating
@@ -231,15 +237,16 @@ void study(int roots,int level,int steps) {
 }
 int main(int argc,char** argv) {
     std::cout<<std::unitbuf<<std::setprecision(10);
-    if(argc==5) {
+    if(argc==5 || argc==6) {
         int roots=std::stoi(argv[2]),level=std::stoi(argv[3]),steps=std::stoi(argv[4]);
         if(std::string(argv[1])=="channel") study<false>(roots,level,steps);
-        else if(std::string(argv[1])=="force") forceStudy(roots,level,steps);
+        else if(std::string(argv[1])=="force") forceStudy(roots,level,steps,argc==6 ? std::stod(argv[5]) : 0);
         else if(std::string(argv[1])=="annulus") study<true>(roots,level,steps);
         else throw std::invalid_argument("expected channel, force or annulus");
     } else {
         study<false>(6,3,40);
         study<true>(6,4,12);
         forceStudy(6,3,32);
+        forceStudy(6,3,32,.25);
     }
 }

@@ -199,9 +199,12 @@ template<class T> struct Solver<T>::Impl {
                           select<T>(cfg.viscosity),select<T>(cfg.wale),trial.data());
     }
     void advance(const T* spinOffset) {
-        // Evaluate R(U^n) on its own old grid. If the layout changes, move
-        // both U^n and U^n + dt R(U^n) before the first new-geometry BC.
+        // Evaluate on the old grid. Extend the fluid-side tangential
+        // polynomial before applying the new BDIM kernel to avoid
+        // convolving the old wall profile twice. Keep the projected
+        // normal component and the RT1 advector.
         evaluate(velocity());
+        if(corrected()) u.swap(physical);
         predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,cfg.drive,trial.data());
         tick<<<1,1>>>(step.data(),control.data(),spinOffset,cfg.dt);
         ++scheduled;

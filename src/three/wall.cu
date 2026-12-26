@@ -44,9 +44,12 @@ __global__ void correction(Grid g,double eps,int resolution,const Boundary<T>* b
     auto l=probe(g,band,support,k,projected,x,resolution,r,valid);
     auto m=probe(g,band,support,k,projected,x,resolution,r+h,valid);
     if(!valid) return;
-    auto curvature=(m-l)*(1/h);
-    auto slope=l-curvature*r;
-    auto profile=(slope+curvature*d)*d;
+    auto z=probe(g,band,support,k,projected,x,resolution,r+2*h,valid);
+    auto second=valid ? (z-m*2.+l)*0.5 : Vec<T>{};
+    auto t=(d-r)/h;
+    auto ratio=l+(m-l)*t+second*(t*(t-1));
+    auto profile=ratio*d;
+    auto derivative=ratio+(m-l+second*(2*t-1))*(d/h);
     // Geometry, fluid-only samples and polynomial coefficients are
     // common to a point. The projected velocity is trace-specific.
     for(int j=k;j>=0;j=g.next(j)) {
@@ -54,7 +57,7 @@ __global__ void correction(Grid g,double eps,int resolution,const Boundary<T>* b
         Vec<T> delta;
         if(value(d)>=0) {
             T q=d/eps;
-            auto remainder=current-profile*b.mu0-(slope+curvature*(2*d))*b.mu1;
+            auto remainder=current-profile*b.mu0-derivative*b.mu1;
             delta=profile+remainder*(q*q*(3-2*q))-current;
         } else {
             delta=(profile-current)*b.extension;

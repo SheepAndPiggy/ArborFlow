@@ -1,0 +1,10 @@
+Poiseuille n=24 offset=0 leaves=7776 t=0.016 force=0.032 exact=0.032 rel=0 Py=1.24307824e-20 mean=0.6702942736 volume=0.5 weak=3.543886445e-15
+Poiseuille n=24 offset=0.125 leaves=7776 t=0.016 force=0.03199999855 exact=0.032 rel=4.520971253e-08 Py=-6.906960719e-21 mean=0.6702599263 volume=0.5 weak=3.351299183e-15
+Poiseuille n=24 offset=0.25 leaves=7776 t=0.016 force=0.0320000021 exact=0.032 rel=6.552245724e-08 Py=1.956505329e-20 mean=0.6702354697 volume=0.5 weak=2.759220276e-15
+Poiseuille n=24 offset=0.375 leaves=7776 t=0.016 force=0.03200000174 exact=0.032 rel=5.432590156e-08 Py=-1.172529587e-20 mean=0.6702695541 volume=0.5 weak=3.327062018e-15
+Poiseuille n=24 offset=0.5 leaves=7776 t=0.016 force=0.032 exact=0.032 rel=0 Py=9.158429585e-21 mean=0.6702968699 volume=0.5 weak=3.04216131e-15
+Poiseuille n=32 offset=0 leaves=18432 t=0.016 force=0.032 exact=0.032 rel=0 Py=8.463559326e-37 mean=0.668706079 volume=0.5 weak=2.685334913e-15
+Poiseuille n=32 offset=0.125 leaves=13952 t=0.016 force=0.03199999526 exact=0.032 rel=1.482698513e-07 Py=2.072310758e-20 mean=0.6686874852 volume=0.5 weak=2.127596546e-15
+Poiseuille n=32 offset=0.25 leaves=13952 t=0.016 force=0.03200000271 exact=0.032 rel=8.468854951e-08 Py=1.758731659e-20 mean=0.6686745874 volume=0.5 weak=3.07254494e-15
+Poiseuille n=32 offset=0.375 leaves=13952 t=0.016 force=0.03200000271 exact=0.032 rel=8.465472257e-08 Py=2.478806214e-20 mean=0.6686935812 volume=0.5 weak=1.274808237e-15
+Poiseuille n=32 offset=0.5 leaves=13952 t=0.016 force=0.032 exact=0.032 rel=0 Py=7.657483488e-21 mean=0.6687086144 volume=0.5 weak=2.569067432e-15
