@@ -1,6 +1,7 @@
 #include "pressure.cuh"
 #include "check.hpp"
 #include <random>
+#include <algorithm>
 using namespace diffibm;
 
 __global__ void identities(const Cell* grid, int n, const Vector* u,
@@ -16,6 +17,22 @@ __global__ void identities(const Cell* grid, int n, const Vector* u,
         sum+=weight(k%3)*weight(k/3)*(g.x*v.x+g.y*v.y);
     }
     error[c]=sum-dot(p[c],b);
+}
+// Check the fused operator against the two distinct gradient/divergence
+// kernels on discontinuous pressure data with nodal coefficient jumps.
+__global__ void explicitGradient(const Cell* cells, int size, const Modes* p,
+                                 const Dual* w, Vector* u) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=size) return;
+    auto g=gradient(cells[k/9],k/9,k%3,k/3%3,p);
+    u[k]={w[k].v*g.x,w[k].v*g.y};
+}
+__global__ void compareSchur(const Cell* cells, int count, const Modes* p,
+                             const Dual* w, const Vector* u, double* errors) {
+    int c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c>=count) return;
+    auto diff=schur(cells[c],c,p,w)-transpose(cells[c],c,u);
+    errors[c]=sqrt(dot(diff,diff));
 }
 int main() {
     std::cout<<std::unitbuf;
@@ -46,6 +63,18 @@ int main() {
         return sqrt(residual/n);
     };
     require(check()>0.1,"nontrivial divergence");
+    std::vector<Dual> coeff(9*n);
+    for(auto& x:coeff) x=std::pow(10.,2*(next()-1));
+    gpu::DeviceArray<Dual> w;
+    w.upload(coeff);
+    explicitGradient<<<blocks(9*n),threads>>>(grid.data(),9*n,p.data(),w.data(),u.data());
+    compareSchur<<<blocks(n),threads>>>(grid.data(),n,p.data(),w.data(),u.data(),error.data());
+    double worst=0;
+    for(double e:error.download()) {
+        closeTo(e,0,1e-12,"fused Schur complement");
+        worst=std::max(worst,e);
+    }
+    std::cout<<"max_Schur_error="<<worst<<'\n';
     gpu::DeviceArray<Velocity> f, a(9*n), b(9*n);
     f.upload(field);
     predict(grid.data(),n,f.data(),f.data(),0.,1.,a.data());

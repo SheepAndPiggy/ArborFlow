@@ -61,11 +61,41 @@ __device__ inline Modes transpose(const Cell& cell, int c, const Vector* u) {
     return sum;
 }
 
+// Fused B w G. At a shared face both traces have the same central
+// gradient lift. Compute both without materializing the 9 vector nodes.
+// Keep transpose() and gradient() separate for RHS, correction and parity.
+__device__ inline Modes schur(const Cell& cell, int c, const Modes* p, const Dual* w) {
+    Modes result{};
+    Modes m=p[c];
+    for(int axis=0;axis<2;axis++) {
+        for(int t=0;t<3;t++) {
+            double z=t-1;
+            double value=m.c+z*(axis==0 ? m.y : m.x);
+            double slope=(axis==0 ? m.x : m.y)+z*m.xy;
+            double a=0, b=(8./3)*slope*w[faceNode(c,axis,1,t)].v;
+            for(int side=0;side<2;side++) {
+                double s=2*side-1;
+                int other=cell.neighbor[2*axis+side];
+                Modes r=p[other];
+                double remote=r.c+z*(axis==0 ? r.y : r.x);
+                double dr=(axis==0 ? r.x : r.y)+z*r.xy;
+                double lift=3*s*(remote-value-s*(slope+dr));
+                double localFlux=w[faceNode(c,axis,2*side,t)].v*(2*slope+lift);
+                double remoteFlux=w[faceNode(other,axis,2-2*side,t)].v*(2*dr+lift);
+                a-=0.5*s*(localFlux+remoteFlux);
+                b-=(localFlux+3*remoteFlux)/6.;
+            }
+            Modes line=axis==0 ? Modes{a,b,z*a,z*b} : Modes{a,z*a,b,z*b};
+            result=result+line*weight(t);
+        }
+    }
+    return result;
+}
+
 // Cholesky factor of the four-mode pressure block, reciprocal diagonal.
 struct Block { double l[4][4]; };
 struct Convergence {
-    double rho, target, alpha, beta;
-    int active, iterations, maxIterations, failures;
+    int maxIterations, failures;
 };
 class Projection {
 public:
@@ -76,7 +106,7 @@ public:
     const Modes* tangentPressure() const { return dq_.data(); }
     const Convergence* status() const { return state_.data(); }
 private:
-    int count_;
+    int count_, resident_;
     gpu::DeviceArray<Dual> mobility_;
     gpu::DeviceArray<Block> factors_;
     gpu::DeviceArray<Modes> q_, dq_, r_, p_, ap_;

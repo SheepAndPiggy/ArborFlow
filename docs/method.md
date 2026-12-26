@@ -24,3 +24,9 @@ FixedMotion2D::initialize 会 download 再 makeMesh，prepare 会在主机遍历
 ## 局部散度控制
 
 Fehn, Wall & Kronbichler, [Robust and efficient discontinuous Galerkin methods for under-resolved turbulent incompressible flows](https://arxiv.org/abs/1801.08103)，RAG PDF 第 9–10 页，式 (23)、(29)–(32)。弱约束不消除单元内部的全部散度模态。此处在显式动量残差中加入 grad-div 和面法向跳跃项。为减轻显式刚度，采用节点速度和两侧速度均方根，系数分别为 0.25 |u| h/3 和 0.25 U_face。速度模长在零处用 1e-20 的平方速度平滑。论文采用单元平均量，本实现的局部系数和显式时间步需另行验证。
+
+## GPU 压力迭代
+
+参考 [NVIDIA 多线程块 CG 示例](https://github.com/NVIDIA/cuda-samples/blob/master/cpp/4_CUDA_Libraries/conjugateGradientMultiBlockCG/conjugateGradientMultiBlockCG.cu) 及 [CUDA 编程最佳实践](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/)，按设备占用上限启动协作网格。一个线程块含一个 warp。各线程块重复相同顺序的末级归约，交替用两组暂存区并在网格内同步。单个 CUDA 核函数完成一次 PCG 求解。面上的两侧梯度共享中心通量的提升项，直接在单元内合并 B w G，测试仍保留独立 G 和 B 的对照。每次求解的系数可变，单元几何固定。
+
+Krank 等，A high-order semi-explicit discontinuous Galerkin solver for 3D incompressible flow with application to DNS and LES of turbulent channel flow，RAG PDF 第 17 页，讨论了压力外推和几何多重网格。此处压力系统由带核权重的混合算子构造，不能直接套用该文的迭代次数。当前块预条件没有消除迭代数随网格规模的增长。

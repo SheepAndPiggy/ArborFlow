@@ -1,4 +1,6 @@
 #include "pressure.cuh"
+#include <cooperative_groups.h>
+#include <algorithm>
 
 namespace diffibm {
 namespace {
@@ -55,113 +57,93 @@ __device__ Modes precondition(const Block& a, Modes b) {
     return {x[0],x[1],x[2],x[3]};
 }
 
-// Two fixed-order reductions per PCG iteration. No host convergence polling.
-__device__ double sumBlock(double x) {
-    __shared__ double sums[threads/32];
-    int lane=threadIdx.x%32, warp=threadIdx.x/32;
+// One warp per block. Each block repeats the same final reduction, so
+// every lane takes exactly the same exit branch around grid.sync().
+constexpr int lanes=32;
+__device__ double warpSum(double x) {
     for(int j=16;j;j/=2) x+=__shfl_down_sync(0xffffffff,x,j);
-    if(lane==0) sums[warp]=x;
-    __syncthreads();
-    x=threadIdx.x<threads/32 ? sums[lane] : 0;
-    if(!warp) for(int j=16;j;j/=2) x+=__shfl_down_sync(0xffffffff,x,j);
-    return x;
+    return __shfl_sync(0xffffffff,x,0);
 }
-__device__ void partialDot(double value, double* partial) {
-    double sum=sumBlock(value);
-    if(!threadIdx.x) partial[blockIdx.x]=sum;
+__device__ double gridSum(double x, double* sums, cooperative_groups::grid_group grid) {
+    double local=warpSum(x);
+    if(threadIdx.x==0) sums[blockIdx.x]=local;
+    grid.sync();
+    double total=0;
+    for(int i=threadIdx.x;i<gridDim.x;i+=lanes) total+=sums[i];
+    return warpSum(total);
 }
 __global__ void extract(int size, const Velocity* u, Vector* work) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k<size) work[k]={u[k].x.v,u[k].y.v};
 }
-__global__ void initialize(int n, const Cell* cells, const Vector* work, const Block* factors,
-                           Modes* q, Modes* r, Modes* p, double* partial) {
-    int c=blockIdx.x*blockDim.x+threadIdx.x;
-    double rho=0;
-    if(c<n) {
-        Modes rhs=transpose(cells[c],c,work);
-        q[c]={};
-        r[c]=rhs;
-        p[c]=precondition(factors[c],rhs);
-        rho=dot(rhs,p[c]);
+struct System {
+    int n;
+    const Cell* cells;
+    const Dual* mobility;
+    const Block* factors;
+    const Vector* rhs;
+    Modes *q,*r,*p,*ap;
+    double* partial;
+    Convergence* status;
+};
+
+// Persistent matrix-free PCG. The two alternating reduction buffers prevent
+// a fast block from overwriting sums still being read by another block.
+__global__ void solve(System a, int limit, double tolerance) {
+    auto grid=cooperative_groups::this_grid();
+    int first=blockIdx.x*lanes+threadIdx.x, stride=gridDim.x*lanes;
+    double rz=0;
+    for(int c=first;c<a.n;c+=stride) {
+        Modes rhs=transpose(a.cells[c],c,a.rhs);
+        Modes z=precondition(a.factors[c],rhs);
+        a.q[c]={};
+        a.r[c]=rhs;
+        a.p[c]=z;
+        rz+=dot(rhs,z);
     }
-    partialDot(rho,partial);
-}
-enum Operation { Start, Alpha, Beta };
-__global__ void scalar(Operation op, int n, const double* partial,
-                       Convergence* s, int count, double tol) {
-    double value=0;
-    for(int i=threadIdx.x;i<n;i+=threads) value+=partial[i];
-    double sum=sumBlock(value);
-    if(threadIdx.x) return;
-    if(op!=Start && !s->active) return;
-    if(!isfinite(sum) || sum<0 || (op==Alpha && sum==0)) {
-        s->active=0;
-        ++s->failures;
-        return;
+    double rho=gridSum(rz,a.partial,grid);
+    double target=fmax(tolerance*tolerance*rho,1e-30*a.n);
+    int it=0;
+    while(it<limit && rho>target && isfinite(rho)) {
+        double pap=0;
+        for(int c=first;c<a.n;c+=stride) {
+            Modes v=schur(a.cells[c],c,a.p,a.mobility);
+            a.ap[c]=v;
+            pap+=dot(a.p[c],v);
+        }
+        double denom=gridSum(pap,a.partial+gridDim.x,grid);
+        if(!(denom>0 && isfinite(denom))) break;
+        double alpha=rho/denom;
+        rz=0;
+        for(int c=first;c<a.n;c+=stride) {
+            a.q[c]=a.q[c]+a.p[c]*alpha;
+            Modes v=a.r[c]-a.ap[c]*alpha;
+            a.r[c]=v;
+            Modes z=precondition(a.factors[c],v);
+            a.ap[c]=z;
+            rz+=dot(v,z);
+        }
+        double next=gridSum(rz,a.partial,grid);
+        double beta=next/rho;
+        rho=next;
+        ++it;
+        if(!(rho>target && isfinite(rho))) break;
+        for(int c=first;c<a.n;c+=stride) a.p[c]=a.ap[c]+a.p[c]*beta;
+        grid.sync();
     }
-    if(op==Alpha) {
-        s->alpha=s->rho/sum;
-        return;
+    if(first==0) {
+        if(!isfinite(rho) || rho<0 || rho>target) ++a.status->failures;
+        a.status->maxIterations=max(a.status->maxIterations,it);
     }
-    if(op==Start) {
-        s->iterations=0;
-        s->target=fmax(tol*tol*sum,1e-30*count);
-    } else {
-        s->beta=sum/s->rho;
-        ++s->iterations;
-    }
-    s->rho=sum;
-    s->active=sum>s->target;
 }
-__global__ void applyGradient(int size, const Cell* cells, const Modes* p,
-                              const Dual* w, Vector* work, const Convergence* s) {
-    int k=blockIdx.x*blockDim.x+threadIdx.x;
-    if(!s->active || k>=size) return;
-    int c=k/9;
-    auto g=gradient(cells[c],c,k%3,k/3%3,p);
-    work[k]={w[k].v*g.x,w[k].v*g.y};
-}
-__global__ void applyTranspose(int n, const Cell* cells, const Vector* work, const Modes* p,
-                               Modes* ap, double* partial, const Convergence* s) {
-    if(!s->active) return;
-    int c=blockIdx.x*blockDim.x+threadIdx.x;
-    double sum=0;
-    if(c<n) {
-        ap[c]=transpose(cells[c],c,work);
-        sum=dot(ap[c],p[c]);
-    }
-    partialDot(sum,partial);
-}
-__global__ void update(int n, const Block* factors, Modes* q, Modes* r, const Modes* p,
-                       const Modes* ap, double* partial, const Convergence* s) {
-    if(!s->active) return;
-    int c=blockIdx.x*blockDim.x+threadIdx.x;
-    double rho=0;
-    if(c<n) {
-        q[c]=q[c]+p[c]*s->alpha;
-        Modes v=r[c]-ap[c]*s->alpha;
-        r[c]=v;
-        rho=dot(v,precondition(factors[c],v));
-    }
-    partialDot(rho,partial);
-}
-__global__ void direction(int n, const Block* factors, const Modes* r, Modes* p,
-                          const Convergence* s) {
-    int c=blockIdx.x*blockDim.x+threadIdx.x;
-    if(s->active && c<n) p[c]=precondition(factors[c],r[c])+p[c]*s->beta;
-}
-__global__ void fixGauge(int n, Modes* q, Convergence* s) {
+__global__ void fixGauge(int n, Modes* q) {
     double sum=0;
     for(int i=threadIdx.x;i<n;i+=threads) sum+=q[i].c;
-    double total=sumBlock(sum);
-    __shared__ double mean;
-    if(!threadIdx.x) {
-        if(s->active) ++s->failures;
-        s->maxIterations=max(s->iterations,s->maxIterations);
-        mean=total/n;
-    }
+    __shared__ double parts[threads/lanes];
+    double total=warpSum(sum);
+    if(threadIdx.x%lanes==0) parts[threadIdx.x/lanes]=total;
     __syncthreads();
+    double mean=warpSum(threadIdx.x%lanes<threads/lanes ? parts[threadIdx.x%lanes] : 0.)/n;
     for(int i=threadIdx.x;i<n;i+=threads) q[i].c-=mean;
 }
 // Differentiate A q = B u*, A = B w G. The second RHS is B(du* - dw Gq).
@@ -183,7 +165,15 @@ __global__ void correct(int size, const Cell* cells, const Dual* w, const Modes*
 }
 Projection::Projection(int n)
     : count_(n), mobility_(9*n), factors_(n), q_(n), dq_(n), r_(n), p_(n), ap_(n),
-      work_(9*n), partial_(blocks(n)), state_(1) {
+      work_(9*n), state_(1) {
+    int device, sms, capacity, supported;
+    gpu::check(cudaGetDevice(&device),"get device");
+    gpu::check(cudaDeviceGetAttribute(&supported,cudaDevAttrCooperativeLaunch,device),"cooperative launch");
+    if(!supported) throw std::runtime_error("pressure solver requires CUDA cooperative launch");
+    gpu::check(cudaDeviceGetAttribute(&sms,cudaDevAttrMultiProcessorCount,device),"SM count");
+    gpu::check(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&capacity,solve,lanes,0),"PCG occupancy");
+    resident_=std::min((n+lanes-1)/lanes,sms*capacity);
+    partial_.resizeDiscard(2*resident_);
     state_.fillBytes(0);
     dq_.fillBytes(0);
 }
@@ -193,28 +183,16 @@ void Projection::prepare(const Cell* cells, const Boundary* boundary) {
     gpu::check(cudaGetLastError(),"pressure weights");
 }
 void Projection::project(const Cell* cells, Velocity* u, int limit, double tol, bool tangent) {
-    int n=count_, nb=blocks(n), nv=blocks(9*n);
-    auto w=mobility_.data();
-    auto factors=factors_.data();
-    auto r=r_.data(), p=p_.data(), ap=ap_.data();
-    auto work=work_.data();
-    auto partial=partial_.data();
-    auto s=state_.data();
-    extract<<<nv,threads>>>(9*n,u,work);
+    int n=count_, nv=blocks(9*n);
+    extract<<<nv,threads>>>(9*n,u,work_.data());
     for(int pass=0;pass<(tangent ? 2 : 1);pass++) {
         auto q=pass==0 ? q_.data() : dq_.data();
-        initialize<<<nb,threads>>>(n,cells,work,factors,q,r,p,partial);
-        scalar<<<1,threads>>>(Start,nb,partial,s,n,tol);
-        for(int iter=0;iter<limit;iter++) {
-            applyGradient<<<nv,threads>>>(9*n,cells,p,w,work,s);
-            applyTranspose<<<nb,threads>>>(n,cells,work,p,ap,partial,s);
-            scalar<<<1,threads>>>(Alpha,nb,partial,s,n,tol);
-            update<<<nb,threads>>>(n,factors,q,r,p,ap,partial,s);
-            scalar<<<1,threads>>>(Beta,nb,partial,s,n,tol);
-            direction<<<nb,threads>>>(n,factors,r,p,s);
-        }
-        fixGauge<<<1,threads>>>(n,q,s);
-        correct<<<nv,threads>>>(9*n,cells,w,q,pass!=0,u,work);
+        System a{n,cells,mobility_.data(),factors_.data(),work_.data(),q,
+                 r_.data(),p_.data(),ap_.data(),partial_.data(),state_.data()};
+        void* args[]={&a,&limit,&tol};
+        gpu::check(cudaLaunchCooperativeKernel(solve,resident_,lanes,args),"cooperative PCG");
+        fixGauge<<<1,threads>>>(n,q);
+        correct<<<nv,threads>>>(9*n,cells,mobility_.data(),q,pass!=0,u,work_.data());
     }
     gpu::check(cudaGetLastError(),"pressure projection");
 }
