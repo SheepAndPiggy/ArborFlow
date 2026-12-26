@@ -1,15 +1,16 @@
 #include "periodic.cuh"
+#include "number.hpp"
 #include <DeviceArray.hpp>
 #include <StlReader.hpp>
 #include <VtuReader.hpp>
 #include <filesystem>
 #include <algorithm>
-#include "number.hpp"
 #include <chrono>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <string_view>
+#include <vector>
 
 namespace {
 using namespace diffibm::three;
@@ -25,6 +26,7 @@ struct Run {
     int steps=10,interval=0;
     const char* file=nullptr;
     const char* surface=nullptr;
+    const char* mode=nullptr;
     const char* vtu=nullptr;
 };
 template<class T> Load load(Solver<T>& solver) {
@@ -57,7 +59,17 @@ template<class T> void run(const Run& r) {
         auto ext=std::filesystem::path(r.surface).extension();
         if(ext!=".stl" && ext!=".vtu") throw std::invalid_argument("surface must be .stl or .vtu");
         auto ref=ext==".stl" ? mesh::readStl(r.surface) : mesh::readVtu(r.surface);
-        instance=std::make_unique<Solver<T>>(r.cfg,ref.geometry,initial);
+        std::vector<double> bend;
+        if(r.mode) {
+            std::ifstream data(r.mode);
+            bend.resize(ref.geometry.positions.size());
+            double x,z;
+            for(auto& y:bend)
+                if(!(data>>x>>y>>z) || x!=0 || z!=0)
+                    throw std::invalid_argument("expected one 0 dy 0 displacement per vertex");
+            if(!(data>>std::ws).eof()) throw std::invalid_argument("extra bending-mode entries");
+        }
+        instance=std::make_unique<Solver<T>>(r.cfg,ref.geometry,initial,bend);
     } else instance=std::make_unique<Solver<T>>(r.cfg,initial);
     auto& solver=*instance;
     Report a=solver.report();
@@ -111,7 +123,7 @@ template<class T> void run(const Run& r) {
 int main(int argc,char** argv) try {
     Run r;
     auto& o=r.cfg;
-    bool viscositySet=false,meshSet=false;
+    bool viscositySet=false,meshSet=false,bendSet=false;
     for(int i=1;i<argc;i++) {
         std::string_view k=argv[i];
         if(k=="--help") {
@@ -119,7 +131,8 @@ int main(int argc,char** argv) try {
                        "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE] [--vtu FINAL.vtu]\n"
                        "  [--radius R] [--speed U] [--spin W] [--heave H] [--stretch A] [--background U]\n"
                        "  [--surface WALL.stl|WALL.vtu] [--pivot X Y Z] [--drive GX]\n"
-                       "  [--seed none|radius|speed|spin|heave|stretch|nu|wale|drive] [--no-wall-reconstruction]\n";
+                       "  [--bend-mode FILE.disp --bend AMPLITUDE]\n"
+                       "  [--seed none|radius|speed|spin|heave|stretch|bend|nu|wale|drive] [--no-wall-reconstruction]\n";
             return 0;
         }
         if(k=="--no-wall-reconstruction") { o.wallReconstruction=false; continue; }
@@ -127,6 +140,8 @@ int main(int argc,char** argv) try {
         auto text=argv[i];
         if(k=="--case") r.problem=text;
         else if(k=="--surface") r.surface=text;
+        else if(k=="--bend-mode") r.mode=text;
+        else if(k=="--bend") { o.body.bend=number<double>(text); bendSet=true; }
         else if(k=="--pivot") {
             if(i+2>=argc) throw std::invalid_argument("--pivot requires three coordinates");
             o.body.origin.x=number<double>(text);
@@ -154,6 +169,9 @@ int main(int argc,char** argv) try {
         else if(k=="--seed") r.seed=text;
         else throw std::invalid_argument("unknown argument, see --help");
     }
+    if(r.mode && !r.surface) throw std::invalid_argument("--bend-mode requires a surface");
+    if(!r.mode && (bendSet || r.seed=="bend")) throw std::invalid_argument("missing --bend-mode");
+    if(r.mode && !bendSet) o.body.bend=1;
     if(r.interval<0 || r.steps<0) throw std::invalid_argument("invalid step count");
     if(r.problem=="abc" || r.problem=="tgv") {
         if(r.surface) throw std::invalid_argument("surface requires the body case");
@@ -162,6 +180,7 @@ int main(int argc,char** argv) try {
         if(r.problem=="tgv" && !viscositySet) o.viscosity=1/(wave*1600);
     } else if(r.problem!="body") throw std::invalid_argument("unknown case");
     if(r.seed=="nu") o.viscosity.d=1;
+    else if(r.seed=="bend") o.body.bend.d=1;
     else if(r.seed=="drive") o.drive.x.d=1;
     else if(r.seed=="wale") o.wale.d=1;
     else if(r.seed=="speed") o.body.speed.d=1;

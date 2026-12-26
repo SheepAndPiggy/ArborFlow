@@ -52,10 +52,11 @@ struct Body {
     Point origin{0.375,0.5,0.5};
     Dual radius=0.125, speed=0.45, heave=0.035, spin=1, stretch=0.1;
     double frequency=1;
+    Dual bend=0; // spanwise mode coefficient for imported surfaces
 };
 struct Frame {
     Tangent center, axes, velocity;
-    Dual cosine, sine, spin, rate;
+    Dual cosine, sine, spin, rate, bend, bendRate;
 };
 struct Cell {
     Point lo;

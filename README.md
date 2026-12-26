@@ -17,7 +17,7 @@ build/diffibm_les --help
 
 只需 C++/CUDA 即可求解。可选 Python 绑定用 PyTorch 或 CuPy。VTU 独立回读检查使用 ParaView 的 pvpython 和 NumPy。构建目录中的程序须在有 GPU 访问权限的主机上运行。
 
-## 三个入口
+## 运行示例
 
 **动态椭球**。在单位周期盒内进行平移、绕 z 转动、升沉和保体积伸缩，沿途可跨周期接缝。命令给出 2200 步的轨迹、最终场和形状方向导数。若只需小规模自检，可直接运行不带参数的主程序。
 
@@ -38,6 +38,17 @@ build/diffibm_les --surface build/wing/wing.vtu --pivot .45 .5 .5 \
   --history output/wing.csv --vtu output/wing.vtu
 ```
 
+**柔性翼**。生成器 `020ef77` 及以上版本带有展向模态示例。使用它给出的顶点顺序和位移，按弦长同步缩放。弯曲、刚体运动和保体积伸缩可叠加。[三截面几何测试](tests/three/bending.cu)和[有限翼差分扫描](tests/wing_gradient.py)分别验证运动学和 30 步载荷。
+
+```bash
+python3 -B examples/wing.py build/flexible --flexible
+build/diffibm_les --surface build/flexible/wing.vtu --bend-mode build/flexible/bend.disp \
+  --bend .85 --seed bend --pivot .45 .5 .5 --speed 0 --heave .005 --spin .8 \
+  --stretch .04 --nu .0000625 --background .25 --roots 8 --level 5 --dt .0004 \
+  --steps 100 --report-every 10 --history output/flexible.csv --vtu output/flexible.vtu
+python3 -B tests/wing_gradient.py build/diffibm_les build/flexible build/bend-study
+```
+
 **Taylor–Green 涡**。Re=1600 的无物体 LES，仍在静态局部加密的非共形八叉树上计算。无量纲时间 t*=2πt，黏度默认为 1/(2π·1600)。下例计算至 t*=20。对比脚本接受 [Incompact3d 的 DNS 数据文件](https://github.com/xcompact3d/Incompact3d/blob/abb010e615cff520f949a210278945346995966c/examples/TGV-Taylor-Green-vortex/TGV_Re1600.dat)，来源为 [Dairay 等，JCP 2017](https://doi.org/10.1016/j.jcp.2017.02.035)。
 
 ```bash
@@ -55,10 +66,13 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | --pivot X Y Z、--speed、--spin、--heave | 初始中心或枢轴、x 平移速度、角速度、升沉振幅 |
 | --radius、--stretch | 解析椭球参考半径和对数伸缩振幅。三角输入使用自身尺寸 |
 | --drive | 均匀流体加速度的 x 分量，默认 0。CUDA 接口可设三分量 |
-| --seed | 默认 none。可选 speed、heave、stretch、spin、radius、nu、wale、drive 其中之一 |
+| --seed | 默认 none。可选 speed、heave、stretch、bend、spin、radius、nu、wale、drive 其中之一 |
+| --bend-mode、--bend | 输入参考顶点顺序的 `0 dy 0` 位移文件和无量纲振幅因子，仅支持分段线性展向模态 |
 | --surface | 单位盒内闭合外向的三角 STL 或 VTU。原始拓扑不变 |
 | --no-wall-reconstruction | 关闭切向修正，便于在相同布局上对照，仍可输出流体侧剪切估计 |
 | --history、--vtu | 指定历史 CSV 和末帧高阶 VTU。已有同名文件会被覆盖 |
+
+**湍流通道**。另有 `build/diffibm_channel`，包含可选的静止平板平均应力修正、GPU 剖面积分和 [Lee–Moser DNS 对照](docs/three/channel.md)。
 
 ## 物理量和接口
 

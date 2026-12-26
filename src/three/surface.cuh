@@ -1,5 +1,6 @@
 #pragma once
 #include "forest.cuh"
+#include "bend.cuh"
 #include <diffibm/three/solver.cuh>
 
 namespace diffibm::three {
@@ -7,7 +8,7 @@ namespace diffibm::three {
 // and BDIM see the same coordinates, indexed in the original vertex order.
 class MovingSurface {
 public:
-    MovingSurface(const Options& options,const mesh::Geometry& reference);
+    MovingSurface(const Options& options,const mesh::Geometry& reference,std::span<const double> spanMode={});
     void pose(const Frame* frame,bool adapt);
     octree::OcTreeDeviceView leaves() const { return generator_.deviceView(); }
     mesh3d::DeviceMesh3D mesh() const { return generator_.deviceMesh(); }
@@ -18,10 +19,12 @@ public:
     const double* referenceMoments() const { return moments_.data(); }
 private:
     surface::LbvhView bvh() const;
+    SpanMode mode() const { return {sectionZ_.data(),shape_.data(),int(sectionZ_.size())}; }
+    gpu::DeviceArray<double> sectionZ_,shape_;
     Point pivot_;
     double margin_;
     gpu::DeviceArray<unsigned> invalid_{1};
-    gpu::DeviceArray<double> moments_{4}; // volume, first moments about the pivot
+    gpu::DeviceArray<double> moments_{5}; // volume, first moments and integrated mode
     octree::AdaptiveMotion3D generator_;
     surface::SurfaceData reference_;
     gpu::DeviceArray<mesh::Vec3d> initial_,posed_;

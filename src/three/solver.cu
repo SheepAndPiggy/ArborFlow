@@ -26,7 +26,7 @@ void validate(const Options& o,bool custom,bool external) {
             throw std::invalid_argument("non-finite initial velocity, drive or origin");
     auto b=o.body;
     if(!finite(b.speed) || !finite(b.spin) || !finite(b.heave) || !finite(b.stretch) ||
-       !finite(b.radius) || !std::isfinite(b.frequency))
+       !finite(b.radius) || !finite(b.bend) || !std::isfinite(b.frequency))
         throw std::invalid_argument("non-finite body parameter");
     if(custom && !o.immersed) throw std::invalid_argument("custom boundary requires immersed=true");
     if(!external && (!(b.radius.v>0) || b.radius.v*std::exp(std::abs(b.stretch.v))>=0.5))
@@ -85,9 +85,12 @@ template<class T> struct Solver<T>::Impl {
     Monitor<T> monitor;
 
     Impl(Options o,InitialLauncher<T> init,BoundaryLauncher<T> boundary,
-         const mesh3d::DeviceMesh3D* external,const mesh::Geometry* triangles=nullptr)
+         const mesh3d::DeviceMesh3D* external,const mesh::Geometry* triangles=nullptr,
+         std::span<const double> spanMode={})
         : cfg(o),initial(init),custom(boundary),projection(o.pressure) {
         validate(cfg,custom || triangles,external || triangles);
+        if((cfg.body.bend.v!=0 || cfg.body.bend.d!=0) && spanMode.empty())
+            throw std::invalid_argument("bending requires a surface and spanwise mode");
         if(cfg.stationaryBoundary && (!custom || !external))
             throw std::invalid_argument("stationaryBoundary requires an external mesh and wall callback");
         resolution=o.grid.roots<<(o.grid.level-1);
@@ -98,7 +101,7 @@ template<class T> struct Solver<T>::Impl {
         } else if(triangles) {
             if(!(cfg.body.radius.v>0) || cfg.body.radius.d!=0)
                 throw std::invalid_argument("a reference surface uses its own size, use a stretch or motion seed");
-            surface=std::make_unique<MovingSurface>(cfg,*triangles);
+            surface=std::make_unique<MovingSurface>(cfg,*triangles,spanMode);
         } else forest=std::make_unique<Forest>(cfg.grid);
         reset();
     }
@@ -252,8 +255,9 @@ template<class T> Solver<T>::Solver(Options o,const mesh3d::DeviceMesh3D& mesh,
         throw std::invalid_argument("traction correction needs a stationary reconstructed wall");
     impl_->traction=std::move(traction);
 }
-template<class T> Solver<T>::Solver(Options o,const mesh::Geometry& wall,InitialLauncher<T> init)
-    : impl_(std::make_unique<Impl>(o,init,nullptr,nullptr,&wall)) {}
+template<class T> Solver<T>::Solver(Options o,const mesh::Geometry& wall,InitialLauncher<T> init,
+                                    std::span<const double> spanMode)
+    : impl_(std::make_unique<Impl>(o,init,nullptr,nullptr,&wall,spanMode)) {}
 template<class T> Solver<T>::~Solver()=default;
 template<class T> void Solver<T>::advance(int steps,const T* spinOffset) {
     if(steps<0 || steps>INT_MAX-impl_->scheduled) throw std::invalid_argument("invalid step count");

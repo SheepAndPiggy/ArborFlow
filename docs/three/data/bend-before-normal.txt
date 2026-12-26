@@ -1,0 +1,15 @@
+h=0.0001 counts=True field=energy end=3.1540747e-05 mean=0.00020539463 trajectory=0.00087890866
+h=0.0001 counts=True field=fx end=0.0095450773 mean=0.00075772874 trajectory=0.66174606
+h=0.0001 counts=True field=fy end=0.024180033 mean=0.00065658229 trajectory=0.30005193
+h=3e-05 counts=True field=energy end=0.00010515044 mean=0.00068472555 trajectory=0.0029299856
+h=3e-05 counts=True field=fx end=0.031820335 mean=0.0025256035 trajectory=2.2062702
+h=3e-05 counts=True field=fy end=0.080601036 mean=0.0021886436 trajectory=1.0001722
+h=1e-05 counts=True field=energy end=4.4867772e-09 mean=8.5538399e-10 trajectory=3.5270669e-08
+h=1e-05 counts=True field=fx end=1.1878635e-07 mean=2.6981758e-07 trajectory=2.2020125e-06
+h=1e-05 counts=True field=fy end=2.1539958e-07 mean=2.1730115e-08 trajectory=2.9630449e-08
+h=3e-06 counts=True field=energy end=1.1356941e-07 mean=1.6824388e-08 trajectory=1.2612258e-07
+h=3e-06 counts=True field=fx end=2.7312828e-07 mean=3.3362109e-08 trajectory=4.4970124e-07
+h=3e-06 counts=True field=fy end=2.7054458e-07 mean=2.9795362e-09 trajectory=1.667092e-08
+h=1e-06 counts=True field=energy end=1.9710476e-07 mean=1.054973e-08 trajectory=2.9166978e-07
+h=1e-06 counts=True field=fx end=1.0634741e-06 mean=3.9881042e-07 trajectory=1.6543922e-06
+h=1e-06 counts=True field=fy end=5.2183874e-07 mean=5.5131146e-09 trajectory=3.8030076e-08

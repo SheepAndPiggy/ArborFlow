@@ -2,6 +2,7 @@
 #include "boundary.cuh"
 #include <functional>
 #include <memory>
+#include <span>
 
 namespace mesh { struct Geometry; }
 namespace mesh3d { struct DeviceMesh3D; }
@@ -87,7 +88,10 @@ public:
            WallLauncher<T> traction={});
     // Closed, oriented reference in world coordinates. The motion is
     // relative to options.body.origin. The mesh must stay inside the box.
-    Solver(Options options,const mesh::Geometry& wall,InitialLauncher<T> initial=nullptr);
+    // Optional y-only spanwise displacement, in reference vertex order.
+    // Copied during construction, scaled by body.bend*sin(2*pi*f*t).
+    Solver(Options options,const mesh::Geometry& wall,InitialLauncher<T> initial=nullptr,
+           std::span<const double> spanMode={});
     ~Solver();
     // Optional angular velocity increment is one device scalar held for
     // this interval. Reset clears both its integrated angle and the flow.

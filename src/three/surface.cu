@@ -3,7 +3,9 @@
 #include <Refit.cuh>
 #include <thrust/execution_policy.h>
 #include <thrust/sort.h>
+#include <thrust/unique.h>
 #include <cmath>
+#include <cfloat>
 
 namespace diffibm::three {
 namespace {
@@ -25,8 +27,20 @@ __device__ int index(mesh::Triangle t,int k) {
 // AB, CA, BC so a matched edge must have the opposite orientation.
 __device__ int start(int e) { return e==0 ? 0 : e==1 ? 2 : 1; }
 
+__global__ void getSections(int n,const mesh::Vec3d* p,double pivot,double* z) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i<n) z[i]=p[i].z-pivot;
+}
+__global__ void checkSections(SpanMode mode,int* invalid) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=mode.count) return;
+    if(!isfinite(mode.amp[i]) || (i && mode.z[i]==mode.z[i-1] && mode.amp[i]!=mode.amp[i-1]))
+        atomicExch(invalid,1);
+}
+
 __global__ void edges(surface::LbvhView view,const mesh::Triangle* topology,
-                      const unsigned* ids,int* parent,Code* keys,int* order,Point pivot,double* moments) {
+                      const unsigned* ids,int* parent,Code* keys,int* order,Point pivot,double* moments,
+                      SpanMode mode,int* invalid) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=view.triangleCount) return;
     if(i<view.triangleCount-1) {
@@ -46,6 +60,15 @@ __global__ void edges(surface::LbvhView view,const mesh::Triangle* topology,
     auto first=(a+b+c)*(0.25*volume);
     atomicAdd(moments,volume);
     for(int d=0;d<3;d++) atomicAdd(moments+1+d,first[d]);
+    if(mode.count) {
+        int i0=mode.section(a.z),i1=mode.section(b.z),i2=mode.section(c.z);
+        if(max(i0,max(i1,i2))-min(i0,min(i1,i2))>1) atomicExch(invalid,1);
+        // Integral of phi(z) over the body via div(0,y phi,0).
+        // The product of two affine functions is quadratic on each face.
+        double u=mode.amp[i0],w=mode.amp[i1],q=mode.amp[i2];
+        double sum=(a.y+b.y+c.y)*(u+w+q)+a.y*u+b.y*w+c.y*q;
+        atomicAdd(moments+4,cross(b-a,c-a).y*sum/24);
+    }
 }
 __global__ void pairs(int n,const Code* keys,const int* order,const mesh::Triangle* topology,
                       const unsigned* ids,int* neighbor,int* invalid) {
@@ -62,12 +85,14 @@ __global__ void pairs(int n,const Code* keys,const int* order,const mesh::Triang
     neighbor[b]=a/3;
 }
 __global__ void moveVertices(int n,const mesh::Vec3d* initial,Point pivot,const Frame* state,
-                             mesh::Vec3d* positions,Tangent* dual,double margin,unsigned* invalid) {
+                             SpanMode mode,mesh::Vec3d* positions,Tangent* dual,double margin,unsigned* invalid) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=n) return;
     auto r=coordinates(initial[i])-pivot;
     auto scale=state->axes.x/state->axes.z;
-    auto p=state->center+rotate({scale*r.x,r.y/scale,r.z},state->cosine,state->sine);
+    Dual y=r.y;
+    if(mode.count) y=y+state->bend*mode.evaluate(r.z).x;
+    auto p=state->center+rotate({scale*r.x,y/scale,r.z},state->cosine,state->sine);
     if(invalid) for(int a=0;a<3;a++)
         if(!(p[a].v>=margin && p[a].v<=1-margin)) atomicExch(invalid,1u);
     positions[i]={p.x.v,p.y.v,p.z.v};
@@ -140,10 +165,76 @@ __device__ Dual distanceNormal(surface::LbvhView view,const mesh::Triangle* topo
     n=dx*(1/d);
     return d;
 }
+// At a common span station two adjacent sides of a bend can have
+// exactly the same distance to a GLL node. Average their limiting
+// directions only at roundoff ties. Never mix opposing medial sheets.
+__device__ void crease(surface::LbvhView view,const mesh::Triangle* topology,
+                       const unsigned* ids,const Tangent* vertices,const double* p,
+                       const surface::NearestResult& near,const int* adjacent,
+                       Dual& d,Tangent& n) {
+    int i=near.triangle;
+    const auto& tri=view.triangles[i];
+    for(int e=0;e<3;e++) {
+        int j=start(e);
+        if(fabs(tri.v[j][2]-p[2])>8*DBL_EPSILON ||
+           fabs(tri.v[(j+1)%3][2]-p[2])>8*DBL_EPSILON) continue;
+        auto next=near;
+        next.triangle=adjacent[3*i+e];
+        Tangent other;
+        auto distance=distanceNormal(view,topology,ids,vertices,p,next,other);
+        if(fabs(d.v-distance.v)>32*DBL_EPSILON || dot(n,other).v<.99) continue;
+        auto sum=n+other;
+        n=sum*(1/root(dot(sum,sum)));
+        d=(d+distance)*.5;
+        return;
+    }
+}
+// Only in the solid, two nearby surface sheets may compete for the
+// nearest point. Keep the exact signed distance for the BDIM moments.
+// Blend compatible, face-interior projections with inverse-distance
+// weights. A common scale cancels from both the normal and its tangent.
+__device__ Tangent solidNormal(surface::LbvhView view,const mesh::Triangle* topology,
+                               const unsigned* ids,const Tangent* vertices,const double* p,
+                               const surface::NearestResult& near,const int* parents,Dual distance,Tangent n) {
+    constexpr double cutoff=1.04; // cutoff^-1024 < 4e-18
+    double radius2=near.distance*near.distance*cutoff*cutoff;
+    int first=view.triangleCount-1;
+    Tangent sum=n;
+    bool mixed=false;
+    for(int i=0;;) {
+        if(surface::boxDistanceSq(view.boxes[i],p)<=radius2) {
+            if(i<first) { i=view.left[i]; continue; }
+            int t=i-first;
+            double q[3];
+            if(t!=near.triangle &&
+               surface::closestPointOnTriangle(view.triangles[t],p,q)==surface::FeatureFace) {
+                Point diff{q[0]-p[0],q[1]-p[1],q[2]-p[2]};
+                if(dot(diff,diff)<=radius2 && dot(load(view.normals[t].v),value(n))>.5) {
+                    auto face=topology[ids[t]];
+                    auto u=vertices[face.v1]-vertices[face.v0],v=vertices[face.v2]-vertices[face.v0];
+                    auto m=cross(u,v);
+                    m=m*(1/root(dot(m,m)));
+                    auto other=dot(m,vertices[face.v0]-Tangent{p[0],p[1],p[2]});
+                    if(other.v>0) {
+                        auto x=-distance/other;
+                        for(int k=0;k<10;k++) x=x*x;
+                        sum=sum+m*x;
+                        mixed=true;
+                    }
+                }
+            }
+        }
+        // Traverse the generator's existing LBVH without another stack.
+        while(i && i==view.right[parents[i]]) i=parents[i];
+        if(!i) break;
+        i=view.right[parents[i]];
+    }
+    return mixed ? sum*(1/root(dot(sum,sum))) : n;
+}
 template<class T>
 __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topology,
                       const unsigned* ids,const Tangent* vertices,const Frame* state,double eps,
-                      Boundary<T>* out) {
+                      SpanMode mode,const int* adjacent,const int* parents,Boundary<T>* out) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=g.locations) return;
     int k=g.representative(i);
@@ -158,7 +249,13 @@ __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topolo
     }
     auto near=surface::nearestSurfacePoint(view,p);
     Tangent r=Tangent{x.x,x.y,x.z}-state->center;
-    b.wall=convert<T>(state->velocity+spin(r,*state)+stretch(r,*state));
+    auto speed=state->velocity+spin(r,*state)+stretch(r,*state);
+    double2 bend{};
+    if(mode.count) {
+        bend=mode.evaluate(r.z.v);
+        speed=speed+bendRate(*state,bend.x);
+    }
+    b.wall=convert<T>(speed);
     if(near.distance>=2*eps) {
         b=moments(b,T(near.sign*near.distance),eps);
         for(int j=k;j>=0;j=g.next(j)) out[j]=b;
@@ -166,16 +263,28 @@ __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topolo
     }
     Tangent n;
     auto d=distanceNormal(view,topology,ids,vertices,p,near,n);
+    if(d.v< -1e-10) n=solidNormal(view,topology,ids,vertices,p,near,parents,d,n);
+    else if(mode.count && near.distance>1e-12)
+        crease(view,topology,ids,vertices,p,near,adjacent,d,n);
     b.normal=convert<T>(n);
     auto strain=stretch(n,*state);
-    b.gradient=convert<T>(strain+spin(n,*state));
-    b.strain=convert<T>(strain*2.);
+    auto gradient=strain+spin(n,*state);
+    strain=strain*2.;
+    if(mode.count) {
+        auto dz=bendRate(*state,bend.y);
+        gradient=gradient+dz*n.z;
+        strain=strain+dz*n.z;
+        strain.z=strain.z+dot(dz,n);
+    }
+    b.gradient=convert<T>(gradient);
+    b.strain=convert<T>(strain);
     b=moments(b,scalar<T>(d),eps);
     for(int j=k;j>=0;j=g.next(j)) out[j]=b;
 }
 }
 
-MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall)
+MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall,
+                             std::span<const double> spanMode)
     : pivot_(o.body.origin),margin_(settings(o).envelope.min.x),generator_(settings(o),wall) {
     if(wall.triangles.size()<4 || wall.triangles.size()>size_t(INT_MAX)/3)
         throw std::invalid_argument("invalid triangle count");
@@ -198,10 +307,25 @@ MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall)
     gpu::DeviceArray<int> order(3*n),invalid(1);
     invalid.fillBytes(0);
     moments_.fillBytes(0);
+    if(!spanMode.empty()) {
+        if(spanMode.size()!=initial_.size() || spanMode.size()>INT_MAX)
+            throw std::invalid_argument("expected one displacement per reference vertex");
+        sectionZ_.resizeDiscard(initial_.size());
+        shape_.upload(spanMode.data(),spanMode.size());
+        getSections<<<blocks(initial_.size()),threads>>>(initial_.size(),initial_.data(),pivot_.z,sectionZ_.data());
+        auto z=sectionZ_.data(),y=shape_.data();
+        thrust::sort_by_key(thrust::device,z,z+initial_.size(),y);
+        checkSections<<<blocks(initial_.size()),threads>>>(mode(),invalid.data());
+        auto end=thrust::unique_by_key(thrust::device,z,z+initial_.size(),y);
+        sectionZ_.resizeDiscard(end.first-z);
+        shape_.resizeDiscard(sectionZ_.size());
+    }
     auto ids=reference_.sortedTriangleIds().data();
     edges<<<blocks(n),threads>>>(reference_.view(),topology_.data(),ids,parents_.data(),
-                                 keys.data(),order.data(),pivot_,moments_.data());
+                                 keys.data(),order.data(),pivot_,moments_.data(),mode(),invalid.data());
     gpu::check(cudaGetLastError(),"index mesh adjacency");
+    if(!spanMode.empty() && invalid.download()[0])
+        throw std::invalid_argument("bending needs one finite y displacement per z and adjacent sections");
     thrust::sort_by_key(thrust::device,keys.data(),keys.data()+3*n,order.data());
     pairs<<<blocks((3*n+1)/2),threads>>>(3*n,keys.data(),order.data(),topology_.data(),
                                          ids,neighbor_.data(),invalid.data());
@@ -220,7 +344,7 @@ surface::LbvhView MovingSurface::bvh() const {
 void MovingSurface::pose(const Frame* frame,bool adapt) {
     if(!adapt) invalid_.fillBytes(0);
     moveVertices<<<blocks(posed_.size()),threads>>>(posed_.size(),initial_.data(),pivot_,frame,
-                                                    posed_.data(),differentiated_.data(),margin_,
+                                                    mode(),posed_.data(),differentiated_.data(),margin_,
                                                     adapt ? nullptr : invalid_.data());
     gpu::check(cudaGetLastError(),"deform surface vertices");
     if(adapt) {
@@ -242,7 +366,7 @@ void MovingSurface::pose(const Frame* frame,bool adapt) {
 template<class T>
 void MovingSurface::measure(Grid g,const Frame* frame,double eps,Boundary<T>* band) const {
     query<<<blocks(g.locations),threads>>>(g,bvh(),topology_.data(),reference_.sortedTriangleIds().data(),
-                                             differentiated_.data(),frame,eps,band);
+                                             differentiated_.data(),frame,eps,mode(),neighbor_.data(),parents_.data(),band);
     gpu::check(cudaGetLastError(),"query moving surface");
 }
 template void MovingSurface::measure(Grid,const Frame*,double,Boundary<double>*) const;

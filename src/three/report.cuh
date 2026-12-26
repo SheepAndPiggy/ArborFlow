@@ -22,7 +22,7 @@ private:
     gpu::DeviceArray<Sums> intermediate_;
     gpu::DeviceArray<Report> result_{1};
     gpu::DeviceArray<Load> load_{1};
-    gpu::DeviceArray<Tangent> partialMomentum_;
+    gpu::DeviceArray<Tangent> partialMomentum_,centered_{1};
     gpu::DeviceArray<Dual> partialVolume_;
 };
 } // namespace diffibm::three
