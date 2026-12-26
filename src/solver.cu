@@ -1,5 +1,6 @@
 #include <diffibm/solver.cuh>
 #include "pressure.cuh"
+#include <algorithm>
 #include <cmath>
 #include <climits>
 
@@ -10,7 +11,7 @@ void validate(const Config& cfg) {
     auto m=cfg.motion;
     if(cfg.n<3 || cfg.n>15000 || !valid(cfg.viscosity) || cfg.viscosity.v<0 ||
        !std::isfinite(cfg.background) || !std::isfinite(cfg.dt) || cfg.dt<=0 ||
-       !(cfg.tolerance>0 && cfg.tolerance<1) || cfg.maxIterations<1 ||
+       !(cfg.tolerance>0 && cfg.tolerance<1) || cfg.maxIterations<0 ||
        !std::isfinite(cfg.epsilonCells) || cfg.epsilonCells<=0)
         throw std::invalid_argument("invalid grid, flow, time or projection settings");
     if(!valid(m.radius) || !valid(m.heave) || !valid(m.speed) || !valid(m.spin) ||
@@ -150,6 +151,7 @@ struct Solver::Impl {
 
 Solver::Solver(Config config) {
     validate(config);
+    if(!config.maxIterations) config.maxIterations=std::max(320,10*config.n);
     impl_=std::make_unique<Impl>(config);
 }
 Solver::~Solver()=default;

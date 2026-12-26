@@ -31,12 +31,31 @@ __device__ Velocity line(const Cell& cell, int c, int axis, int i, int t,
         Dual a=component(inside,axis), b=component(outside,axis);
         Dual speed=2*root(a*a+b*b+1e-20);
         convection=convection+((inside*a-outside*b)*sign-jump*speed)*(0.5/weight(i));
+        Dual normalJump=(a-b)*root(0.5*(norm2(inside)+norm2(outside))+1e-20);
+        if(axis==0) convection.x=convection.x-normalJump*(0.25/weight(i));
+        else convection.y=convection.y-normalJump*(0.25/weight(i));
         Velocity diff{};
         for(int j=0;j<3;j++)
             diff=diff+field[faceNode(other,axis,j,t)]*D(2-f,j)-u[j]*D(f,j);
         laplace=laplace+(diff*(0.5*sign)-jump*9.)*(1./weight(i));
     }
     return (convection+laplace*(nu/cell.h))*(1./cell.h);
+}
+// Explicit grad-div penalty, tau_D = 0.25 |u| h/(p+1). Apply the
+// mass-adjoint derivative to the weighted, dimensionless divergence.
+__device__ Dual scaledDivergence(const Velocity* u, int i, int j) {
+    Dual div=0;
+    for(int t=0;t<3;t++)
+        div=div+D(i,t)*u[3*j+t].x+D(j,t)*u[3*t+i].y;
+    return div*root(norm2(u[3*j+i])+1e-20);
+}
+__device__ Velocity penalty(const Velocity* u, int i, int j, double h) {
+    Velocity result{};
+    for(int t=0;t<3;t++) {
+        result.x=result.x+scaledDivergence(u,t,j)*(D(t,i)*weight(t)/weight(i));
+        result.y=result.y+scaledDivergence(u,i,t)*(D(t,j)*weight(t)/weight(j));
+    }
+    return result*(0.25/(3*h));
 }
 __global__ void advanceFree(const Cell* cells, int size, const Velocity* old,
                             const Velocity* stage, Dual nu, double dt, Velocity* result) {
@@ -45,7 +64,7 @@ __global__ void advanceFree(const Cell* cells, int size, const Velocity* old,
     int c=k/9, i=k%3, j=k/3%3;
     auto x=line(cells[c],c,0,i,j,stage,nu);
     auto y=line(cells[c],c,1,j,i,stage,nu);
-    result[k]=old[k]+(x+y)*dt;
+    result[k]=old[k]+(x+y-penalty(stage+9*c,i,j,cells[c].h))*dt;
 }
 
 // Centered difference at +/- h/2. Average both DG traces at a coincident face.

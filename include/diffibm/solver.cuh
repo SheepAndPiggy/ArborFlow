@@ -12,7 +12,7 @@ struct Config {
     double epsilonCells=1;
     Initial initial=Initial::Uniform;
     double background=0;
-    int maxIterations=320;
+    int maxIterations=0; // 0 selects max(320, 10*n)
     double tolerance=1e-12;
 };
 struct Diagnostics {

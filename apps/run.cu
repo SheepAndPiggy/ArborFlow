@@ -64,12 +64,13 @@ int main(int argc, char** argv) try {
     else if(seed=="radius") c.motion.radius.d=1;
     else if(seed=="nu") c.viscosity.d=1;
     else if(seed!="none") throw std::invalid_argument("unknown derivative seed");
-    c.maxIterations=std::max(320,10*c.n);
     Solver s(c);
     s.advance(steps);
     auto a=s.diagnostics();
     std::cout<<std::setprecision(12)<<"n="<<c.n<<" steps="<<a.steps<<" time="<<a.time
-             <<" energy="<<a.energy.v<<" d_energy_d_"<<seed<<'='<<a.energy.d
+             <<" energy="<<a.energy.v;
+    if(seed!="none") std::cout<<" d_energy_d_"<<seed<<'='<<a.energy.d;
+    std::cout
              <<" weak_div="<<a.weakDivergence<<" interior_div="<<a.interiorDivergence
              <<" solid_slip="<<a.solidSlip<<" band_slip="<<a.bandSlip
              <<" pcg_max="<<a.maxIterations<<" failures="<<a.failures<<'\n';
