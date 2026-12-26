@@ -29,6 +29,49 @@ double exact(Point x,const Body& b,double t,double delta) {
     double z=std::abs(x.z-origin.z)-half.z;
     return std::hypot(std::max(u,0.),std::max(v,0.),std::max(z,0.))+std::min(std::max({u,v,z}),0.);
 }
+void checkReuse(const mesh::Geometry& wall) {
+    Options o;
+    o.body.origin=origin;
+    o.body.speed=o.body.spin=o.body.heave=o.body.stretch=0;
+    o.background.x=.25;
+    o.viscosity.d=1;
+    DifferentiableFlow cached(o,wall),reference(o,wall);
+    gpu::DeviceArray<diffibm::Dual> command(1);
+    command.fillBytes(0);
+    auto compare=[&]{
+        auto a=cached.report(),b=reference.report();
+        require(a.finite && b.finite && !a.pressure.failures && !b.pressure.failures &&
+                a.leaves==b.leaves && a.changes==b.changes,"stationary reuse");
+        closeTo(a.energy.v,b.energy.v,1.e-13,"stationary energy");
+        closeTo(a.energy.d,b.energy.d,1.e-12,"stationary sensitivity");
+        return a;
+    };
+    // A borrowed zero command forces a fresh pose and pressure setup.
+    cached.advance(8);
+    reference.advance(8,command.data());
+    auto first=compare();
+    require(!first.changes && std::abs(first.energy.d)>1.e-8,"steady geometry still advances the flow");
+    diffibm::Dual speed{2.,1.};
+    command.upload(&speed,1);
+    cached.advance(12,command.data());
+    reference.advance(12,command.data());
+    compare();
+    cached.advance(2);
+    reference.advance(2);
+    compare();
+    cached.reset();
+    cached.advance(8);
+    auto replay=cached.report();
+    closeTo(first.energy.d,replay.energy.d,1e-12,"stationary reuse after reset");
+
+    o.body.spin={0.,1.};
+    o.viscosity.d=0;
+    DifferentiableFlow tangent(o,wall);
+    tangent.advance(5);
+    auto q=tangent.report();
+    require(q.finite && !q.pressure.failures && std::abs(q.energy.d)>1e-10,
+            "zero nominal speed lost motion derivative");
+}
 }
 int main() {
     std::cout<<std::setprecision(12)<<std::unitbuf;
@@ -38,6 +81,7 @@ int main() {
     cfg.body.spin=1.37;
     cfg.dt=.001;
     auto wall=box();
+    checkReuse(wall);
     MovingSurface generator(cfg,wall);
     auto shifted=cfg;
     shifted.body.origin.x-=.03;

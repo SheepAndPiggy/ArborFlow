@@ -17,6 +17,11 @@
 namespace diffibm::three {
 namespace {
 bool finite(Dual x) { return std::isfinite(x.v) && std::isfinite(x.d); }
+bool atRest(const Body& b) {
+    for(auto v:{b.speed,b.heave,b.spin,b.stretch,b.bend})
+        if(v.v!=0 || v.d!=0) return false;
+    return true;
+}
 void validate(const Options& o,bool custom,bool external) {
     if(o.grid.roots<2 || o.grid.roots>256 || o.grid.level<1 || o.grid.level>12 ||
        !std::isfinite(o.wakeTolerance) || o.wakeTolerance<0 ||
@@ -105,7 +110,7 @@ template<class T> struct Solver<T>::Impl {
     gpu::DeviceArray<T> fluid,support,pressureScratch;
     gpu::DeviceArray<PressureMoment<T>> pressureMoments;
     SurfaceQuadrature<T> integration;
-    bool remapPressure=false;
+    bool remapPressure=false,staticGeometry=false;
     Projection projection;
     Momentum<T> momentum;
     Monitor<T> monitor;
@@ -242,6 +247,9 @@ template<class T> struct Solver<T>::Impl {
         control.fillBytes(0);
         scheduled=changes=0;
         remapPressure=false;
+        // A geometry derivative can move a nominally static body. Cache
+        // only if both primal and tangent kinematics are time invariant.
+        staticGeometry=cfg.immersed && !custom && !cfg.wakeTolerance && atRest(cfg.body);
         projection.clearStats();
         monitor.reset();
         setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
@@ -306,10 +314,14 @@ template<class T> struct Solver<T>::Impl {
                                            corrected() ? physical.data() : nullptr,band.data());
         tick<<<1,1>>>(step.data(),control.data(),spinOffset,bendSpeed,cfg.dt);
         ++scheduled;
-        if(!cfg.stationaryBoundary) setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
+        // Receiving an action opts out until reset, even if its device
+        // value is currently zero. No host read of the control is needed.
+        if(spinOffset || bendSpeed) staticGeometry=false;
+        if(!cfg.stationaryBoundary && !staticGeometry)
+            setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
         bool changed=false;
-        bool adapt=cfg.adaptEvery && scheduled%cfg.adaptEvery==0;
-        updateGeometry(adapt);
+        bool adapt=!staticGeometry && cfg.adaptEvery && scheduled%cfg.adaptEvery==0;
+        if(!staticGeometry) updateGeometry(adapt);
         if(adapt && (forest || surface)) {
             if(cfg.wakeTolerance>0)
                 forest->refineWake(current.view(),u.data(),band.data(),cfg.wakeTolerance);
@@ -319,7 +331,7 @@ template<class T> struct Solver<T>::Impl {
                 changed=true;
             }
         }
-        prepare(changed,changed ? sources.data() : nullptr);
+        if(!staticGeometry) prepare(changed,changed ? sources.data() : nullptr);
         constrain(first,Stage::Predictor);
         reconstruct(first.data());
         evaluate(corrected() ? physical.data() : first.data());

@@ -1,0 +1,19 @@
+# Shared RTX 5070 Ti. Nsight Systems counts only, excluding setup, warmup and reports.
+prereuse fixed-body 8 3 0 16
+rep=0 leaves=2360..2360 changes=0 pcg=787 energy=0.030610802 dE=0 flux_div=4.481249121e-13
+tick=16 pcg=32 correction=32 geometry=16 query=0 moveVertices=0 supportWeights=16 coefficients=16 assemble=16 invert=16
+Device-to-Device calls=16 bytes=37760
+Device-to-Host calls=96 bytes=2112
+prereuse fixed-wing 8 4 0 8 build/wing/wing.vtu
+rep=0 leaves=8492..8492 changes=0 pcg=550 energy=0.03098807689 dE=0 flux_div=5.192951074e-13
+tick=8 pcg=16 correction=16 geometry=0 query=8 moveVertices=8 supportWeights=8 coefficients=8 assemble=8 invert=16
+Device-to-Device calls=16 bytes=486112
+Device-to-Host calls=80 bytes=1632
+reuse fixed-body 8 3 0 16
+rep=0 leaves=2360..2360 changes=0 pcg=787 energy=0.030610802 dE=0 flux_div=4.481249121e-13
+tick=16 pcg=32 correction=32 geometry=0 query=0 moveVertices=0 supportWeights=0 coefficients=0 assemble=0 invert=0
+No CUDA memcpy records
+reuse fixed-wing 8 4 0 8 build/wing/wing.vtu
+rep=0 leaves=8492..8492 changes=0 pcg=550 energy=0.03098807689 dE=0 flux_div=5.192986401e-13
+tick=8 pcg=16 correction=16 geometry=0 query=0 moveVertices=0 supportWeights=0 coefficients=0 assemble=0 invert=0
+No CUDA memcpy records

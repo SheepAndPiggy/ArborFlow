@@ -25,12 +25,13 @@ struct Event {
 };
 template<class T> void bench(Options cfg,std::string scene,int steps,const char* file) {
     std::unique_ptr<Solver<T>> engine;
+    bool stationary=scene=="fixed-wing" || scene=="fixed-body";
     if(scene=="tgv") {
         cfg.immersed=false;
         cfg.adaptEvery=0;
         cfg.viscosity=1./(1600*benchmark_case::wave);
         engine=std::make_unique<Solver<T>>(cfg,benchmark_case::periodic<T,true>);
-    } else if(scene=="wing" && file) {
+    } else if((scene=="wing" || scene=="fixed-wing") && file) {
         auto wing=mesh::readVtu(file);
         cfg.body.origin={.45,.5,.5};
         cfg.body.speed=0;
@@ -39,13 +40,22 @@ template<class T> void bench(Options cfg,std::string scene,int steps,const char*
         cfg.body.stretch=.04;
         cfg.viscosity=.0000625;
         cfg.background.x=.25;
+        if(stationary) cfg.body.heave=cfg.body.spin=cfg.body.stretch=0;
         engine=std::make_unique<Solver<T>>(cfg,wing.geometry);
-    } else if(scene=="body") {
-        if constexpr(std::is_same_v<T,diffibm::Dual>) cfg.body.stretch.d=1.;
+    } else if(scene=="body" || scene=="fixed-body") {
+        if(stationary) {
+            cfg.body.speed=cfg.body.heave=cfg.body.spin=cfg.body.stretch=0;
+            cfg.background.x=.25;
+        }
+        if constexpr(std::is_same_v<T,diffibm::Dual>) {
+            if(stationary) cfg.body.radius.d=1.;
+            else cfg.body.stretch.d=1.;
+        }
         engine=std::make_unique<Solver<T>>(cfg);
-    } else throw std::invalid_argument("expected body, tgv or wing with VTU");
+    } else throw std::invalid_argument("expected body, fixed-body, tgv, wing or fixed-wing with VTU");
     if constexpr(std::is_same_v<T,diffibm::Dual>)
-        if(scene!="body") throw std::invalid_argument("tangent benchmark uses body geometry");
+        if(scene!="body" && scene!="fixed-body")
+            throw std::invalid_argument("tangent benchmark uses body geometry");
 
     constexpr int warmup=3;
     Event start,end;
