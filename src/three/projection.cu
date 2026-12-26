@@ -45,18 +45,41 @@ struct Workspace {
 
 // Add the continuous-space correction sum_l P_l D_l^-1 P_l^T r.
 // All eight lanes of a cell traverse the hierarchy together.
-__device__ void bpx(Multilevel m,double strength,cooperative_groups::grid_group grid) {
+__device__ void bpx(Multilevel m,double strength,int roots,cooperative_groups::grid_group grid) {
     int lane=threadIdx.x%8;
     int first=blockIdx.x*(threads/8)+threadIdx.x/8, stride=gridDim.x*(threads/8);
     unsigned mask=0xffu<<(threadIdx.x%32/8*8);
     grid.sync();
     int depth=m.levels->levels;
-    for(int d=depth-1;d>=0;d--) {
+    int base=m.levels->begin[0],last=m.levels->end[0];
+    // With one or more steps below the root layer this is a complete
+    // periodic grid, stored as a contiguous range of internal nodes.
+    constexpr int maxCoarse=27; // 2^3 or 3^3, all eight incidences exist
+    bool local=roots>2 && !(roots&1) && last-base<=maxCoarse;
+    for(int d=depth-1;d>=int(local);d--) {
         for(int c=m.levels->begin[d]+first;c<m.levels->end[d];c+=stride)
             m.restricted[c].v[lane]=restrictChildren(m,c,lane,mask);
         grid.sync();
     }
+    if(local && blockIdx.x==0) {
+        // Replace two device-wide barriers by block barriers while
+        // the other blocks work on the remaining vertex corrections.
+        __shared__ double restricted[maxCoarse][8],corrected[maxCoarse];
+        int start=base+threadIdx.x/8;
+        for(int c=start;c<last;c+=threads/8)
+            restricted[c-base][lane]=restrictChildren(m,c,lane,mask);
+        __syncthreads();
+        for(int c=start;c<last;c+=threads/8) {
+            double x=restricted[m.nodes[c].incident[lane]-base][lane];
+            for(int j=4;j;j/=2) x+=__shfl_down_sync(mask,x,j,8);
+            if(!lane) corrected[c-base]=strength*m.scale[c]*x;
+        }
+        __syncthreads();
+        for(int c=start;c<last;c+=threads/8)
+            m.prolonged[c].v[lane]=corrected[m.nodes[c].vertex[lane]-base];
+    }
     for(int c=first;c<m.levels->count;c+=stride) {
+        if(local && c>=base && c<last) continue;
         double x=0;
         int k=m.nodes[c].incident[lane];
         if(k>=0) x=m.restricted[k].v[lane];
@@ -64,7 +87,7 @@ __device__ void bpx(Multilevel m,double strength,cooperative_groups::grid_group 
         if(!lane) m.correction[c]=strength*m.scale[c]*x;
     }
     grid.sync();
-    for(int d=0;d<depth;d++) {
+    for(int d=int(local);d<depth;d++) {
         for(int c=m.levels->begin[d]+first;c<m.levels->end[d];c+=stride)
             m.prolonged[c].v[lane]=extend(m,c,lane,mask);
         grid.sync();
@@ -97,7 +120,7 @@ __device__ Norms preconditioned(Matrix a, Workspace b, Multilevel m,double stren
         t.weak+=r*r/(h*h*h);
     }
     if(strength>0) {
-        bpx(m,strength,grid);
+        bpx(m,strength,a.grid.roots,grid);
         for(int c=first;c<a.grid.count;c+=stride) {
             double x=extend(m,c,i,mask);
             double z=b.ap[c].v[i]+scale*hadamard(x,i,mask);
