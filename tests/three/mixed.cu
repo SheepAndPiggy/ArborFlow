@@ -113,8 +113,14 @@ int main() {
     auto assembled=b.download();
     auto layout=std::vector<Stencil>(n);
     gpu::check(cudaMemcpy(layout.data(),matrix.view().layout,n*sizeof(Stencil),cudaMemcpyDeviceToHost),"audit blocks");
-    auto diag=std::vector<Block>(8*n);
-    gpu::check(cudaMemcpy(diag.data(),matrix.view().data,matrix.matrixBytes()-n*sizeof(Stencil),cudaMemcpyDeviceToHost),"audit blocks");
+    std::vector<Block> diag;
+    auto readBlocks=[&] {
+        auto bytes=matrix.matrixBytes()-n*sizeof(Stencil);
+        require(bytes%sizeof(Block)==0,"invalid block layout");
+        diag.resize(bytes/sizeof(Block));
+        if(bytes) gpu::check(cudaMemcpy(diag.data(),matrix.view().data,bytes,cudaMemcpyDeviceToHost),"audit blocks");
+    };
+    readBlocks();
     matrix.precondition(dp.data(),b.data());
     auto z=b.download();
     double worst=0, invError=0;
@@ -150,8 +156,7 @@ int main() {
         }
         if(pass>=4) require(dense==n && int(active.size())==n,"mixed centre mistaken for a pure phase");
         if(pass==0 || pass==3) require(dense>int(active.size()),"expected repeated pure-phase block layouts");
-        gpu::check(cudaMemcpy(diag.data(),matrix.view().data,matrix.matrixBytes()-n*sizeof(Stencil),
-                              cudaMemcpyDeviceToHost),"read cached blocks");
+        readBlocks();
         matrix.precondition(dp.data(),b.data());
         auto pre=b.download();
         for(int c=0;c<n;c++) for(int i=0;i<8;i++) {
