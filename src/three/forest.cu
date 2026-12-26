@@ -126,14 +126,14 @@ __global__ void importGrid(mesh3d::DeviceMesh3D mesh, Cell* cells, Face* faces,
         unsigned first=periodic ? across(tree,u,size,f) : adj.cells[0].cell;
         if(first>=tree.count) { atomicOr(invalid,1u); continue; }
         int delta=int(tree.levels[first])-int(tree.levels[c]);
-        if(delta>1 || delta< -1) { atomicOr(invalid,2u); continue; }
+        if(delta>1 || delta< -1) { atomicOr(invalid,periodic ? 32u : 2u); continue; }
         if(delta>0) face.piece=4;
         if(delta<0) face.piece=(u[tangential(axis,0)]/size%2)+2*(u[tangential(axis,1)]/size%2);
         if(!periodic && adj.count!=unsigned(face.count())) atomicOr(invalid,4u);
         for(int q=0;q<face.count();q++) {
             unsigned id=periodic ? across(tree,u,size,f,q) : adj.cells[q].cell;
             if(id>=tree.count || int(tree.levels[id])!=int(tree.levels[c])+delta)
-                atomicOr(invalid,8u);
+                atomicOr(invalid,periodic ? 32u : 8u);
             else face.neighbor[q]=int(id);
         }
         if(face.piece==4) {
@@ -251,6 +251,7 @@ void Topology::assign(mesh3d::DeviceMesh3D mesh,bool indexGeometry,int maxLevel)
     auto status=invalid_.download();
     locations_=status[2];
     if(status[0]&16) throw std::invalid_argument("grid.level is below the supplied mesh depth");
+    if(status[0]==32) throw PeriodicImbalance();
     if(status[0]) throw std::invalid_argument("unbalanced or incomplete octree face");
     mortarCount_=int(status[1]);
     if(mortarCount_) {
@@ -279,6 +280,7 @@ Forest::Forest(GridOptions options) : options_(options), divisions_(8) {
     while(divisions_<64 && divisions_*divisions_<resolution) divisions_*=2;
 }
 void Forest::roots() {
+    window_.clear();
     double h=std::nextafter(1./options_.roots,0.);
     tree_.buildBaseGrid({{0,0,0},{1,1,1}},{h,h,h});
 }
@@ -299,7 +301,9 @@ void Forest::update(const Frame* frame) {
     surface::refitTriangles(bvh,parents_.data(),arrivals_.data(),boxes_.data());
     update(bvh);
 }
-void Forest::update(surface::LbvhView surface) {
+void Forest::update(surface::LbvhView surface,const Frame* periodic) {
+    if(periodic) surface=window_.center(surface,periodic,options_.roots);
+    else window_.clear();
     adaptive_.update(tree_,surface,options_.level,options_.layers);
     balanceSeams();
 }
@@ -315,7 +319,7 @@ void Forest::balanceSeams() {
     }
 }
 mesh3d::DeviceMesh3D Forest::mesh() {
-    auto tree=tree_.deviceView();
+    auto tree=leaves();
     octree::LocalPartition::indexFaces(tree,neighbors_);
     mesh3d::DeviceMesh3D mesh;
     mesh.view.tree=tree;

@@ -134,12 +134,13 @@ int main(int argc,char** argv) try {
             std::cout<<"diffibm_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K] [--wake-tol U] [--probe-gap H]\n"
                        "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE] [--vtu FINAL.vtu] [--wall-vtu BODY.vtu]\n"
                        "  [--radius R] [--speed U] [--spin W] [--heave H] [--stretch A] [--background U]\n"
-                       "  [--surface WALL.stl|WALL.vtu] [--membrane] [--pivot X Y Z] [--drive GX]\n"
+                       "  [--surface WALL.stl|WALL.vtu] [--periodic-surface] [--membrane] [--pivot X Y Z] [--drive GX]\n"
                        "  [--bend-mode FILE.disp --bend AMPLITUDE]\n"
                        "  [--seed none|radius|speed|spin|heave|stretch|bend|nu|wale|drive] [--no-wall-reconstruction]\n";
             return 0;
         }
         if(k=="--membrane") { o.membrane=true; continue; }
+        if(k=="--periodic-surface") { o.periodicSurface=true; continue; }
         if(k=="--no-wall-reconstruction") { o.wallReconstruction=false; continue; }
         if(++i==argc) throw std::invalid_argument("missing argument");
         auto text=argv[i];
@@ -178,6 +179,7 @@ int main(int argc,char** argv) try {
         else throw std::invalid_argument("unknown argument, see --help");
     }
     if(o.membrane && !r.surface) throw std::invalid_argument("--membrane requires --surface");
+    if(o.periodicSurface && !r.surface) throw std::invalid_argument("--periodic-surface requires --surface");
     if(o.membrane && !stretchSet) o.body.stretch=0;
     if(r.wallVtu && !r.surface) throw std::invalid_argument("--wall-vtu requires --surface");
     const char* paths[]={r.vtu,r.wallVtu,r.file,r.surface,r.mode};

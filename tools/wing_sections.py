@@ -41,7 +41,7 @@ def outline(wall, axis, xy):
     return curve
 
 
-def extract(field, wall, history):
+def extract(field, wall, history, periodic=False):
     with history.open() as f:
         last = list(csv.DictReader(f))[-1]
     n = field.GetNumberOfCells()
@@ -55,6 +55,8 @@ def extract(field, wall, history):
     velocity = vtk_to_numpy(field.GetPointData().GetArray("velocity"))
     data = {"time": float(last["t"]), "leaves": n}
     for axis, xy, tag in [(2,[0,1],"xy"), (0,[2,1],"zy")]:
+        if periodic and tag=="zy":
+            continue
         cells = np.flatnonzero(abs(lo[:,axis]-.5) < 1.e-13)
         # Read all nine GLL samples on this trace of each selected leaf.
         face = np.flatnonzero(param[:,axis] == 0)
@@ -67,6 +69,14 @@ def extract(field, wall, history):
         data[tag+"_h"] = h[cells]
         data[tag+"_u"] = velocity[trace].reshape(-1,3,3,3)
         data[tag+"_wall"] = outline(wall,axis,xy)
+        if periodic:
+            # The x=0.5 cut is an exact root face in this example.
+            base = data["xy_lo"][:,0]
+            assert not np.any((base<.5) & (base+h[cells]>.5+1.e-12))
+            base[base>=.5] -= 1.
+            assert data["xy_wall"][:,0].min()<0<data["xy_wall"][:,0].max()
+            curl = vtk_to_numpy(field.GetPointData().GetArray("vorticity"))
+            data["xy_curl"] = curl[trace,2].reshape(-1,3,3)
         print(tag, "leaves", len(cells), "range h", h[cells].min(), h[cells].max(),
               "wall points", len(data[tag+"_wall"]))
     return data
@@ -78,5 +88,7 @@ if __name__ == "__main__":
     parser.add_argument("wall", type=Path)
     parser.add_argument("history", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--periodic-midspan",action="store_true")
     args = parser.parse_args()
-    np.savez_compressed(args.destination, **extract(read(args.field),read(args.wall),args.history))
+    np.savez_compressed(args.destination, **extract(read(args.field),read(args.wall),args.history,
+                                                  args.periodic_midspan))

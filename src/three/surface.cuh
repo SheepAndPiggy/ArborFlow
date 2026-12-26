@@ -2,6 +2,7 @@
 #include "forest.cuh"
 #include "bend.cuh"
 #include <diffibm/three/solver.cuh>
+#include <optional>
 
 namespace diffibm::three {
 struct FacetMesh {
@@ -18,8 +19,8 @@ class MovingSurface {
 public:
     MovingSurface(const Options& options,const mesh::Geometry& reference,std::span<const double> spanMode={});
     void pose(const Frame* frame,bool adapt);
-    octree::OcTreeDeviceView leaves() const { return generator_.deviceView(); }
-    mesh3d::DeviceMesh3D mesh() const { return generator_.deviceMesh(); }
+    octree::OcTreeDeviceView leaves() const { return generator_.value().deviceView(); }
+    mesh3d::DeviceMesh3D mesh() const { return generator_.value().deviceMesh(); }
     template<class T>
     void measure(Grid g,const Frame* frame,double eps,Boundary<T>* band) const;
     const mesh::Vec3d* vertices() const { return posed_.data(); }
@@ -36,10 +37,12 @@ private:
     gpu::DeviceArray<double> sectionZ_,shape_;
     Point pivot_;
     double margin_;
+    int periodicRoots_=0;
+    double reach_=0;
     bool membrane_;
     gpu::DeviceArray<unsigned> invalid_{1};
     gpu::DeviceArray<double> moments_{5}; // volume, first moments and integrated mode
-    octree::AdaptiveMotion3D generator_;
+    std::optional<octree::AdaptiveMotion3D> generator_;
     surface::SurfaceData reference_;
     gpu::DeviceArray<mesh::Vec3d> initial_,posed_;
     gpu::DeviceArray<Tangent> differentiated_;

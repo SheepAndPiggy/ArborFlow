@@ -1,0 +1,40 @@
+6 80 0 1
+roots=6 membrane=0 wake=1 steps=80 leaves=2190/2190 changes=19/19 first_mismatch=-1 max_W=2.505745611e-12 dW=2.89546425031e-12 mask=8.74300631892e-15 energy=0.0414773852991 dE=6.98155765456e-05
+facets=12 coverage=1 valid=1
+facets=12 coverage=1 valid=1
+periodic energy tangent relative=9.38717770183e-08
+facets=12 coverage=1 valid=1
+facets=12 coverage=1 valid=1
+surface FD pressure=3.12104316817e-09 viscous=2.87155363558e-09 moment=2.49537353603e-08
+7 100 0 0
+roots=7 membrane=0 wake=0 steps=100 leaves=2247/2247 changes=28/28 first_mismatch=-1 max_W=5.80091530367e-14 dW=8.1556983389e-13 mask=1.74929515318e-14 energy=0.0404891048288 dE=0.000180955625159
+facets=12 coverage=1 valid=1
+facets=12 coverage=1 valid=1
+periodic energy tangent relative=1.79683234958e-09
+facets=12 coverage=1 valid=1
+facets=12 coverage=1 valid=1
+surface FD pressure=3.49502033196e-09 viscous=1.84277540916e-09 moment=6.2571454837e-09
+8 100 1 0
+roots=8 membrane=1 wake=0 steps=100 leaves=2346/2346 changes=12/12 first_mismatch=-1 max_W=2.30926389122e-14 dW=8.34887714518e-14 mask=2.75335310107e-14 energy=0.0363952087408 dE=-1.61228250047e-05
+facets=2 coverage=1 valid=1
+facets=2 coverage=1 valid=1
+periodic energy tangent relative=1.813022521e-08
+facets=2 coverage=1 valid=1
+facets=2 coverage=1 valid=1
+surface FD pressure=1.91688746183e-09 viscous=1.65196304675e-10 moment=4.57423716729e-10
+10 120 1 1
+roots=10 membrane=1 wake=1 steps=120 leaves=4535/4535 changes=25/25 first_mismatch=-1 max_W=2.8538282848e-12 dW=1.02519381873e-12 mask=4.76285677564e-14 energy=0.0349081948891 dE=0.000343452591664
+facets=2 coverage=1 valid=1
+facets=2 coverage=1 valid=1
+periodic energy tangent relative=3.17491621882e-09
+facets=2 coverage=1 valid=1
+facets=2 coverage=1 valid=1
+surface FD pressure=1.31708000762e-08 viscous=1.80597736668e-09 moment=1.34213089999e-08
+10 120 0 1
+roots=10 membrane=0 wake=1 steps=120 leaves=5746/5746 changes=30/30 first_mismatch=-1 max_W=4.71889194387e-12 dW=4.36317648678e-12 mask=4.13558076673e-14 energy=0.0388328663345 dE=9.37125263946e-05
+facets=12 coverage=1 valid=1
+facets=12 coverage=1 valid=1
+periodic energy tangent relative=2.71313169709e-08
+facets=12 coverage=1 valid=1
+facets=12 coverage=1 valid=1
+surface FD pressure=9.59786923585e-09 viscous=3.91087857396e-09 moment=1.03214802256e-08

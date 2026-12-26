@@ -76,7 +76,7 @@ def wing(backend, array, folder):
         force_err = float(abs(fl-force[:3,1]).max()/abs(fl).max())
         print(backend, "flexible", state, "probe_relative", vel_err, "load_relative", force_err)
         assert max(vel_err,force_err) < 1e-4
-    with FlowEnv(xyz, wake_tol=.02, adapt_every=4, **settings) as env:
+    with FlowEnv(xyz, wake_tol=.02, adapt_every=4, periodic_surface=True, **settings) as env:
         fixed = env.report()
         out, f, adapted, _ = rollout(env, 0.)
         assert adapted["leaves"] > fixed["leaves"]

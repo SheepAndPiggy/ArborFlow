@@ -37,10 +37,13 @@ __global__ void indicator(Grid g,const Vec<T>* u,const Boundary<T>* wall,double 
 // Every requested region is an old Morton interval. If its lower
 // endpoint is already inside a finer leaf, the entire region has
 // split by at least one level and this request is satisfied.
-__global__ void mark(Grid old,const std::uint8_t* target,octree::OcTreeDeviceView tree,unsigned* marks) {
+__global__ void mark(Grid old,const std::uint8_t* target,octree::OcTreeDeviceView tree,
+                     const RootShift* window,unsigned* marks) {
     int c=blockIdx.x*blockDim.x+threadIdx.x;
     if(c>=old.count || target[c]<=1) return;
-    auto id=octree::findLeaf(tree.codes,tree.count,old.codes[c]);
+    auto key=old.codes[c];
+    if(window) key=window->map(key,tree.grid,-1);
+    auto id=octree::findLeaf(tree.codes,tree.count,key);
     if(tree.levels[id]<target[c]) atomicOr(marks+id/4,1u<<(8*(id%4)));
 }
 }
@@ -54,12 +57,13 @@ bool Forest::refineWake(Grid old,const Vec<T>* u,const Boundary<T>* band,double 
         auto tree=tree_.deviceView();
         marks_.resizeDiscard((tree.count+3)/4);
         marks_.fillBytes(0);
-        mark<<<blocks(old.count),threads>>>(old,targets_.data(),tree,marks_.data());
+        mark<<<blocks(old.count),threads>>>(old,targets_.data(),tree,window_.shift(),marks_.data());
         gpu::check(cudaGetLastError(),"mark wake refinements");
         if(!tree_.splitLeaves(reinterpret_cast<const std::uint8_t*>(marks_.data()))) break;
         changed=true;
     }
     if(changed) {
+        window_.invalidate();
         tree_.balance();
         balanceSeams();
     }

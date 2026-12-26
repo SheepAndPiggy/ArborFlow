@@ -44,7 +44,7 @@ if(DIFFIBM_BUILD_2D_REFERENCE)
 endif()
 
 add_library(diffibm3 STATIC
-    src/three/forest.cu src/three/transfer.cu src/three/wake.cu
+    src/three/forest.cu src/three/window.cu src/three/transfer.cu src/three/wake.cu
     src/three/mixed.cu src/three/schur.cu src/three/projection.cu src/three/bpx.cu
     src/three/mortar.cu src/three/momentum.cu
     src/three/ibm.cu src/three/wall.cu src/three/surface.cu
@@ -82,7 +82,7 @@ if(BUILD_TESTING)
     add_executable(bench_3d_pressure tests/three/bench_pressure.cu)
     target_include_directories(bench_3d_pressure PRIVATE src tests)
     target_link_libraries(bench_3d_pressure PRIVATE diffibm3)
-    foreach(name forest mixed projection momentum wall advance accuracy nearwall surface control traction bending pressure wake impulse oscillating piston membrane pressure_trace surface_load stokes)
+    foreach(name forest mixed projection momentum wall advance accuracy nearwall surface control traction bending pressure wake impulse oscillating piston membrane pressure_trace surface_load stokes periodic_surface)
         add_executable(test_3d_${name} tests/three/${name}.cu)
         target_include_directories(test_3d_${name} PRIVATE src tests)
         target_link_libraries(test_3d_${name} PRIVATE diffibm3)

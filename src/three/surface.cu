@@ -97,7 +97,8 @@ __global__ void pairs(int n,const Code* keys,const int* order,const mesh::Triang
     neighbor[a]=b/3;
 }
 __global__ void moveVertices(int n,const mesh::Vec3d* initial,Point pivot,const Frame* state,
-                             SpanMode mode,mesh::Vec3d* positions,Tangent* dual,double margin,unsigned* invalid) {
+                             SpanMode mode,mesh::Vec3d* positions,Tangent* dual,double margin,
+                             int roots,double reach,unsigned* invalid) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=n) return;
     auto r=coordinates(initial[i])-pivot;
@@ -105,8 +106,19 @@ __global__ void moveVertices(int n,const mesh::Vec3d* initial,Point pivot,const 
     Dual y=r.y;
     if(mode.count) y=y+state->bend*mode.evaluate(r.z).x;
     auto p=state->center+rotate({scale*r.x,y/scale,r.z},state->cosine,state->sine);
-    if(invalid) for(int a=0;a<3;a++)
-        if(!(p[a].v>=margin && p[a].v<=1-margin)) atomicExch(invalid,1u);
+    if(invalid) {
+        auto shift=roots ? RootShift::centered(*state,roots) : RootShift{};
+        for(int a=0;a<3;a++) {
+            double x=p[a].v;
+            if(roots) {
+                // Within the active band, the image nearest the pivot
+                // must be the unique relevant image of this surface.
+                if(!(fabs(x-state->center[a].v)+reach<.5)) atomicExch(invalid,1u);
+                x-=double(shift.offset[a])/roots;
+            }
+            if(!(x>=margin && x<=1-margin)) atomicExch(invalid,1u);
+        }
+    }
     positions[i]={p.x.v,p.y.v,p.z.v};
     dual[i]=p;
 }
@@ -258,11 +270,13 @@ __device__ Tangent solidNormal(surface::LbvhView view,const mesh::Triangle* topo
 template<class T>
 __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topology,
                       const unsigned* ids,const Tangent* vertices,const Frame* state,double eps,
-                      SpanMode mode,const int* adjacent,const int* parents,bool membrane,Boundary<T>* out) {
+                      SpanMode mode,const int* adjacent,const int* parents,bool membrane,
+                      bool periodic,Boundary<T>* out) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=g.locations) return;
     int k=g.representative(i);
     auto x=g.cells[k/27].node(k%27);
+    if(periodic) for(int a=0;a<3;a++) x[a]-=nearbyint(x[a]-state->center[a].v);
     double p[3]={x.x,x.y,x.z};
     Boundary<T> b{};
     double active=2*eps+(membrane ? membraneOffset(eps) : 0.);
@@ -310,10 +324,15 @@ __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topolo
 
 MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall,
                              std::span<const double> spanMode)
-    : pivot_(o.body.origin),margin_(settings(o).envelope.min.x),membrane_(o.membrane),
-      generator_(settings(o),wall) {
+    : pivot_(o.body.origin),margin_(settings(o).envelope.min.x),membrane_(o.membrane) {
     if((!membrane_ && wall.triangles.size()<4) || wall.triangles.size()>size_t(INT_MAX)/3)
         throw std::invalid_argument("invalid triangle count");
+    if(o.periodicSurface) {
+        double h=1./(o.grid.roots<<(o.grid.level-1));
+        periodicRoots_=o.grid.roots;
+        reach_=margin_+o.kernelCells()*h;
+        margin_=std::max(margin_,(double(o.grid.layers)+1)*h);
+    } else generator_.emplace(settings(o),wall);
     reference_.build(wall,{},false);
     topology_.upload(wall.triangles);
     initial_.upload(wall.positions);
@@ -369,15 +388,17 @@ surface::LbvhView MovingSurface::bvh() const {
     return view;
 }
 void MovingSurface::pose(const Frame* frame,bool adapt) {
+    if(adapt && periodicRoots_) throw std::logic_error("periodic layout needs the centered forest");
     if(!adapt) invalid_.fillBytes(0);
     moveVertices<<<blocks(posed_.size()),threads>>>(posed_.size(),initial_.data(),pivot_,frame,
                                                     mode(),posed_.data(),differentiated_.data(),margin_,
-                                                    adapt ? nullptr : invalid_.data());
+                                                    periodicRoots_,reach_,adapt ? nullptr : invalid_.data());
     gpu::check(cudaGetLastError(),"deform surface vertices");
     if(adapt) {
         const octree::VertexFrame3D input{{posed_.data(),posed_.size()},{},octree::VertexMemory::Device};
-        generator_.updateVertices({&input,1});
+        generator_.value().updateVertices({&input,1});
     } else if(invalid_.download()[0]) {
+        if(periodicRoots_) throw std::invalid_argument("surface and its kernel or refinement layers exceed the periodic window");
         throw std::invalid_argument("moving surface left the wall envelope");
     }
     int n=triangles_.size();
@@ -393,7 +414,8 @@ void MovingSurface::pose(const Frame* frame,bool adapt) {
 template<class T>
 void MovingSurface::measure(Grid g,const Frame* frame,double eps,Boundary<T>* band) const {
     query<<<blocks(g.locations),threads>>>(g,bvh(),topology_.data(),reference_.sortedTriangleIds().data(),
-                                             differentiated_.data(),frame,eps,mode(),neighbor_.data(),parents_.data(),membrane_,band);
+                                             differentiated_.data(),frame,eps,mode(),neighbor_.data(),parents_.data(),
+                                             membrane_,periodicRoots_!=0,band);
     gpu::check(cudaGetLastError(),"query moving surface");
 }
 template void MovingSurface::measure(Grid,const Frame*,double,Boundary<double>*) const;

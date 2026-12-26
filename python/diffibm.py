@@ -35,9 +35,9 @@ def _library(path):
         path = os.environ.get("DIFFIBM_LIBRARY", default)
     lib = ct.CDLL(os.fspath(path))
     ptr, integer = ct.c_void_p, ct.c_int
-    lib.diffibm_create_wall.argtypes = [ct.POINTER(_Config), ct.POINTER(_Case),
-                                         ct.c_double, ct.c_double, integer]
-    lib.diffibm_create_wall.restype = ptr
+    lib.diffibm_create_periodic.argtypes = [ct.POINTER(_Config), ct.POINTER(_Case),
+                                            ct.c_double, ct.c_double, integer, integer]
+    lib.diffibm_create_periodic.restype = ptr
     lib.diffibm_step.argtypes = [ptr, integer, integer, ptr, ptr, integer, ptr, ptr]
     lib.diffibm_step.restype = integer
     lib.diffibm_load.argtypes = [ptr, ptr, ptr]
@@ -71,7 +71,8 @@ class FlowEnv:
 
     For a zero-thickness rigid mid-surface set membrane=True, provide
     surface, and omit stretch. probe_gap is measured from the outer edge
-    of the kernel in finest-cell widths.
+    of the kernel in finest-cell widths. periodic_surface=True moves a
+    compact triangle mesh across periodic seams with its pivot.
     """
 
     def __init__(self, probes, *, steps_per_action=4, roots=8, level=3, layers=2,
@@ -79,7 +80,7 @@ class FlowEnv:
                  radius=0.125, speed=0.45, heave=0.035, spin=1., stretch=None,
                  pivot=(0.375, 0.5, 0.5), surface=None, library=None,
                  background=0., drive=0., bend_mode=None, bend=0., wake_tol=0.,
-                 probe_gap=1., membrane=False):
+                 probe_gap=1., membrane=False, periodic_surface=False):
         self._handle = None
         self._lock = Lock()
         if not isinstance(steps_per_action, int) or not 0 < steps_per_action < 2**31:
@@ -93,6 +94,8 @@ class FlowEnv:
             stretch = 0. if membrane else .1
         if membrane and (surface is None or stretch != 0 or bend_mode is not None):
             raise ValueError("membrane requires a rigid mid-surface without stretch or bending")
+        if periodic_surface and surface is None:
+            raise ValueError("periodic_surface requires an imported surface")
         self._steps = steps_per_action
         self._directional = bool(directional)
         self._flexible = bend_mode is not None
@@ -124,8 +127,9 @@ class FlowEnv:
         scenario = _Case(background, drive, bend,
                          None if bend_mode is None else os.fsencode(bend_mode))
         with self._guard():
-            self._handle = self._lib.diffibm_create_wall(ct.byref(cfg), ct.byref(scenario),
-                                                          wake_tol, probe_gap, int(membrane))
+            self._handle = self._lib.diffibm_create_periodic(ct.byref(cfg), ct.byref(scenario),
+                                                             wake_tol, probe_gap, int(membrane),
+                                                             int(periodic_surface))
             if not self._handle:
                 raise RuntimeError(self._error())
 

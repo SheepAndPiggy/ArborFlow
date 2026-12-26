@@ -1,9 +1,14 @@
 #pragma once
 #include "basis.cuh"
+#include "window.cuh"
 #include <AdaptiveLayout3D.hpp>
 #include <DeviceMesh3D.hpp>
+#include <stdexcept>
 
 namespace diffibm::three {
+struct PeriodicImbalance : std::invalid_argument {
+    PeriodicImbalance() : std::invalid_argument("periodic octree faces violate 2:1 balance") {}
+};
 // Owned layout survives invalidation of the generator's borrowed device view.
 class Topology {
 public:
@@ -32,17 +37,18 @@ public:
     // The supplied frame is device-resident. It determines the refinement
     // surface only. The solver uses the analytic distance, not facet normals.
     void update(const Frame* frame);
-    void update(surface::LbvhView surface);
+    void update(surface::LbvhView surface,const Frame* periodic=nullptr);
     void roots();
     template<class T>
     bool refineWake(Grid old,const Vec<T>* u,const Boundary<T>* band,double tolerance);
-    octree::OcTreeDeviceView leaves() const { return tree_.deviceView(); }
+    octree::OcTreeDeviceView leaves() { return window_.world(tree_.deviceView()); }
     mesh3d::DeviceMesh3D mesh();
 private:
     void balanceSeams();
     GridOptions options_;
     octree::OcTreeData tree_;
     octree::AdaptiveLayout3D adaptive_;
+    PeriodicWindow window_;
     gpu::DeviceArray<unsigned> neighbors_;
     gpu::DeviceArray<unsigned> marks_;
     gpu::DeviceArray<std::uint8_t> targets_;

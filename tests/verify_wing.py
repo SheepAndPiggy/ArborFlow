@@ -19,7 +19,7 @@ def read(path):
     return grid
 
 
-def check(folder, wall, history, amplitude):
+def check(folder, wall, history, amplitude, speed):
     initial = read(folder/"wing.vtu")
     result = read(wall)
     triangles = vtk_to_numpy(initial.GetCells().GetConnectivityArray()).reshape(-1,3)
@@ -37,7 +37,11 @@ def check(folder, wall, history, amplitude):
     c, s = math.cos(.8*t), math.sin(.8*t)
     transform = np.array([[c*a,-s/a,0],[s*a,c/a,0],[0,0,1.]])
     local = (reference-pivot)+amplitude*oscillation*shapes
-    expected = local@transform.T+pivot+[0,.005*oscillation,0]
+    centre = np.mod(pivot + [speed*t,.005*oscillation,0], 1.)
+    expected = local@transform.T+centre
+    if result.GetFieldData().HasArray("moment_origin"):
+        np.testing.assert_allclose(result.GetFieldData().GetArray("moment_origin").GetTuple(0),
+                                   centre,rtol=0.,atol=1.e-13)
     error = abs(expected-points).max()
     assert error < 1.e-12, error
     corner = vtk_to_numpy(result.GetCellData().GetArray("corner_normals")).reshape(-1,3,3)
@@ -59,10 +63,10 @@ def check(folder, wall, history, amplitude):
         np.testing.assert_allclose(actual,darea,rtol=1.e-10,atol=1.e-16)
         print("bend area tangent max error",np.max(np.abs(actual-darea)))
 
-    def volume(x):
-        u, v, w = (x[triangles]-pivot).transpose(1,0,2)
+    def volume(x, origin):
+        u, v, w = (x[triangles]-origin).transpose(1,0,2)
         return (u*np.cross(v,w)).sum()/6
-    vol_rel = abs(volume(points)/volume(reference)-1)
+    vol_rel = abs(volume(points,centre)/volume(reference,pivot)-1)
     assert vol_rel < 1.e-12, vol_rel
     print(wall.name,"t",t,"vertices",len(points),"triangles",len(triangles),
           "position_max",error,"normal_max",normal_error,"volume_relative",vol_rel)
@@ -74,5 +78,6 @@ if __name__ == "__main__":
     parser.add_argument("wall",type=Path)
     parser.add_argument("history",type=Path)
     parser.add_argument("--bend",type=float,default=.85)
+    parser.add_argument("--speed",type=float,default=0.)
     args = parser.parse_args()
-    check(args.folder,args.wall,args.history,args.bend)
+    check(args.folder,args.wall,args.history,args.bend,args.speed)

@@ -6,6 +6,7 @@ Usage after building the solver:
   python3 tools/validation_plots.py channel --dns /path/to/channel180
   python3 tools/validation_plots.py stress --dns /path/to/channel180
   python3 tools/validation_plots.py forces
+  python3 tools/validation_plots.py crossing
 """
 import argparse
 import csv
@@ -242,7 +243,7 @@ def forces():
     return fig
 
 
-def section(data, tag):
+def section(data, tag, scale=.25):
     # Sample the full local Q2 velocity polynomial at subcell centres.
     # Neighbouring DG traces never share values, even at identical points.
     lo, h = data[tag+"_lo"], data[tag+"_h"]
@@ -252,13 +253,56 @@ def section(data, tag):
     t = (np.arange(steps)+.5)/steps
     phi = np.stack(((1-t)*(1-2*t), 4*t*(1-t), t*(2*t-1)), axis=-1)
     sampled = np.einsum("ia,jb,nabc->nijc", phi, phi, u, optimize=True)
-    speed = np.linalg.norm(sampled, axis=-1).reshape(-1)/.25
+    speed = np.linalg.norm(sampled, axis=-1).reshape(-1)/scale
     square = np.array([[0,0],[1,0],[1,1],[0,1]])
     y,x = np.indices((steps,steps))
     tiles = (np.stack([x,y], axis=2).reshape(-1,1,2)+square)/steps
     coords = (lo[:,None,None,:]+h[:,None,None,None]*tiles).reshape(-1,4,2)
     mesh = lo[:,None,:]+h[:,None,None]*square
     return coords, speed, mesh, outline
+
+
+def crossing(path):
+    with np.load(path) as data:
+        coords, speed, mesh, outline = section(data,"xy",1.)
+        t = float(data["time"])
+        u = data["xy_u"]
+        h = data["xy_h"][:,None,None]
+        # Check the exported vorticity against the two in-plane strong
+        # derivatives before rendering a positive-side DG trace.
+        d = np.array([[-3.,4.,-1.],[-1.,0.,1.],[1.,-4.,3.]])
+        curl = (np.einsum("jk,nak->naj",d,u[...,1])-np.einsum("ik,nkj->nij",d,u[...,0]))/h
+        np.testing.assert_allclose(curl,data["xy_curl"],rtol=1e-10,atol=1e-11)
+        steps = round(math.sqrt(len(coords)/len(mesh)))
+        x = (np.arange(steps)+.5)/steps
+        phi = np.stack(((1-x)*(1-2*x),4*x*(1-x),x*(2*x-1)),axis=1)
+        vort = np.einsum("ia,jb,nab->nij",phi,phi,curl).ravel()
+    fig, axes = plt.subplots(1,2,figsize=(WIDTH,106/25.4))
+    fig.subplots_adjust(left=.085,right=.98,top=.89,bottom=.235,wspace=.21)
+    vmax = math.ceil(max(abs(vort))/50)*50
+    for i,(ax,values,cmap,norm,title) in enumerate(zip(
+            axes,[speed,vort],["viridis","RdBu_r"],
+            [mpl.colors.Normalize(0,math.ceil(max(speed)*2)/2),
+             mpl.colors.AsinhNorm(linear_width=4,vmin=-vmax,vmax=vmax)],
+            ["Speed and leaf edges","Spanwise vorticity"])):
+        colors = PolyCollection(coords,array=values,cmap=cmap,norm=norm,
+                                edgecolors="none",rasterized=True,antialiased=False)
+        ax.add_collection(colors)
+        if not i:
+            ax.add_collection(PolyCollection(mesh,facecolors="none",edgecolors="white",
+                                             linewidth=.28,alpha=.4,rasterized=True))
+        ax.axvline(0,color=INK if i else "white",lw=.8,ls=(0,(4,3)),alpha=.8)
+        ax.fill(*outline.T,facecolor="#F8F7EE",edgecolor=INK,lw=.9,zorder=4)
+        ax.set(xlim=(-.5,.5),ylim=(0,1),aspect="equal",xlabel="Periodic x",ylabel="y" if not i else "")
+        ax.set_title(title,loc="left",pad=9,weight="bold")
+        ax.set_title(f"t = {t:.2f}",loc="right",fontsize=8,pad=9)
+        ax.text(-.16,1.05,"ab"[i],transform=ax.transAxes,fontsize=10,weight="bold")
+        bounds = ax.get_position()
+        bar = fig.add_axes([bounds.x0,.107,bounds.width,.030],label=f"<colorbar>{i}")
+        fig.colorbar(colors,cax=bar,orientation="horizontal",
+                     ticks=[-vmax,-50,-5,0,5,50,vmax] if i else None,
+                     format=mpl.ticker.StrMethodFormatter("{x:g}") if i else None)
+    return fig
 
 
 def wing(path):
@@ -317,18 +361,20 @@ def save(fig, args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("plot", choices=["tgv","timing","channel","stress","wing","forces"])
+    parser.add_argument("plot", choices=["tgv","timing","channel","stress","wing","forces","crossing"])
     parser.add_argument("--out", type=Path, default=Path("output/figures"))
     parser.add_argument("--dns", type=Path)
-    parser.add_argument("--sections", type=Path, default=DATA / "wing-planes.npz")
+    parser.add_argument("--sections", type=Path)
     parser.add_argument("--audit", action="store_true", help="run optional external panel-alignment checks")
     args = parser.parse_args()
     if args.plot in ("tgv","channel","stress") and args.dns is None:
         parser.error("provide --dns for a DNS comparison")
     if args.plot == "wing":
-        save(wing(args.sections), args)
+        save(wing(args.sections or DATA / "wing-planes.npz"), args)
     elif args.plot == "forces":
         save(forces(), args)
+    elif args.plot == "crossing":
+        save(crossing(args.sections or DATA / "crossing-plane.npz"), args)
     elif args.plot == "timing":
         save(timing(), args)
     else:

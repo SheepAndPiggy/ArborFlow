@@ -47,6 +47,9 @@ struct Options {
     // A rigid zero-thickness mid-surface. BDIM-sigma sets the kernel
     // width and the solid pressure floor. Set body.stretch=0 as well.
     bool membrane=false;
+    // Wrap an imported compact body with its pivot, preserving a complete
+    // uncut triangle mesh for distance queries and stress integration.
+    bool periodicSurface=false;
     double kernelCells() const { return membrane ? .5 : epsilonCells; }
 };
 
@@ -140,7 +143,8 @@ public:
            WallLauncher<T> traction={},WallProfile<T> profile={});
     // Closed oriented solid, or an oriented mid-surface (membrane).
     // Inputs are in world coordinates. The motion is
-    // relative to options.body.origin. The mesh must stay inside the box.
+    // relative to options.body.origin. Keep the mesh inside the box or
+    // explicitly request periodicSurface for a compact moving body.
     // Optional y-only spanwise displacement, in reference vertex order.
     // Copied during construction, scaled by body.bend*sin(2*pi*f*t).
     Solver(Options options,const mesh::Geometry& wall,InitialLauncher<T> initial=nullptr,

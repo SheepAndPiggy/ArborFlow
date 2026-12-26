@@ -32,6 +32,10 @@ void* diffibm_create_adaptive(const DiffibmConfig* config,const DiffibmCase* sce
 // mid-surface and zero stretch. The earlier entry points use gap 1.
 void* diffibm_create_wall(const DiffibmConfig* config,const DiffibmCase* scenario,
                          double wake_tolerance,double probe_gap,int membrane);
+// Optional periodic wrapping of a compact imported surface. Existing
+// entry points retain their original motion envelope.
+void* diffibm_create_periodic(const DiffibmConfig* config,const DiffibmCase* scenario,
+                             double wake_tolerance,double probe_gap,int membrane,int periodic_surface);
 void diffibm_destroy(void* handle);
 const char* diffibm_error(void);
 // xyz: [count,3]. omega: [1] or [2] (value, tangent). With a supplied

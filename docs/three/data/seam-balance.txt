@@ -1,0 +1,33 @@
+physical leaves=9052 periodic leaves=9094
+roots=6 membrane=0 wake=1 steps=80 leaves=2190/2190 changes=19/19 first_mismatch=-1 max_W=2.50599541118e-12 dW=2.89534975856e-12 mask=3.64569485711e-14 energy=0.0414773852991 dE=6.98155765456e-05
+facets=12 coverage=1 valid=1
+facets=12 coverage=1 valid=1
+step=0 leaves=8492 cross_face_imbalance=0 imported
+step=25 leaves=8170 cross_face_imbalance=0 imported
+step=50 leaves=8324 cross_face_imbalance=0 imported
+step=75 leaves=7876 cross_face_imbalance=0 imported
+step=100 leaves=7974 cross_face_imbalance=0 imported
+step=125 leaves=7792 cross_face_imbalance=0 imported
+step=150 leaves=7778 cross_face_imbalance=0 imported
+step=175 leaves=8058 cross_face_imbalance=0 imported
+step=200 leaves=7988 cross_face_imbalance=0 imported
+step=225 leaves=8422 cross_face_imbalance=0 imported
+step=250 leaves=8842 cross_face_imbalance=24 unbalanced or incomplete octree face
+step=275 leaves=8674 cross_face_imbalance=24 unbalanced or incomplete octree face
+step=300 leaves=8716 cross_face_imbalance=24 unbalanced or incomplete octree face
+step=325 leaves=8310 cross_face_imbalance=56 unbalanced or incomplete octree face
+step=350 leaves=8422 cross_face_imbalance=80 unbalanced or incomplete octree face
+step=375 leaves=8562 cross_face_imbalance=106 unbalanced or incomplete octree face
+step=400 leaves=8240 cross_face_imbalance=124 unbalanced or incomplete octree face
+step=425 leaves=8352 cross_face_imbalance=178 unbalanced or incomplete octree face
+step=450 leaves=8114 cross_face_imbalance=202 unbalanced or incomplete octree face
+step=475 wall left motion envelope
+step=50 time=0.02 leaves=8324 mortars=1102 changes=2 h=0.015625..0.125 E=0.0332164745 dE=0 volume=0.9957117582 weak=1.164797751e-12 flux_div=1.164806483e-12 fluid_div=0.4566241603 max_speed=3.091583639 CFL=0.09031329034 diffusive=0.000829728831 sgs=0.0001091886076 molecular=0.001503893881 max_eddy=0.0004439262885 solid_slip=0 band_slip=0.3283283114 Fx=-0.1301845866 Fy=-0.07165388033 Fz=3.436939571e-08 pcg_max=47 fails=0
+step=100 time=0.04 leaves=7974 mortars=1068 changes=4 h=0.015625..0.125 E=0.03324279846 dE=0 volume=0.9957110968 weak=8.600531418e-13 flux_div=8.600698875e-13 fluid_div=0.4655756205 max_speed=3.128786249 CFL=0.09009000037 diffusive=0.0007652727189 sgs=0.0001064722977 molecular=0.001472886089 max_eddy=0.0004045853997 solid_slip=0 band_slip=0.3299583171 Fx=-0.00674869516 Fy=0.01544995215 Fz=-3.226443444e-09 pcg_max=47 fails=0
+step=150 time=0.06 leaves=7778 mortars=1072 changes=6 h=0.015625..0.125 E=0.03326022087 dE=0 volume=0.9957195277 weak=7.684755899e-13 flux_div=7.684891931e-13 fluid_div=0.4718414652 max_speed=3.120641305 CFL=0.09063930761 diffusive=0.0008306444503 sgs=0.0001028753992 molecular=0.001396296043 max_eddy=0.0004444851381 solid_slip=0 band_slip=0.3373410438 Fx=-0.005228102231 Fy=0.01833332855 Fz=-5.063826288e-09 pcg_max=47 fails=0
+step=200 time=0.08 leaves=7988 mortars=1108 changes=8 h=0.015625..0.125 E=0.0332640882 dE=0 volume=0.9957051713 weak=9.49907751e-13 flux_div=9.499017264e-13 fluid_div=0.4409733101 max_speed=3.10080824 CFL=0.08686935478 diffusive=0.0009044991142 sgs=8.590505565e-05 molecular=0.001369495511 max_eddy=0.0004895624476 solid_slip=0 band_slip=0.351228192 Fx=-0.005316527596 Fy=0.02099919107 Fz=-3.344184641e-09 pcg_max=47 fails=0
+step=250 time=0.1 leaves=8870 mortars=1194 changes=10 h=0.015625..0.125 E=0.03327829579 dE=0 volume=0.9957121209 weak=7.304534865e-13 flux_div=7.304120542e-13 fluid_div=0.4748069791 max_speed=3.096075592 CFL=0.09025737104 diffusive=0.0006707369823 sgs=8.928613275e-05 molecular=0.00138867104 max_eddy=0.0003468853652 solid_slip=0 band_slip=0.3583355521 Fx=-0.004736158147 Fy=0.02274465066 Fz=1.567464265e-09 pcg_max=47 fails=0
+step=300 time=0.12 leaves=8744 mortars=1142 changes=12 h=0.015625..0.125 E=0.03329920272 dE=0 volume=0.9957150509 weak=7.32583126e-13 flux_div=7.326159438e-13 fluid_div=0.4533834152 max_speed=3.145544695 CFL=0.09051435434 diffusive=0.0007062871478 sgs=8.543915652e-05 molecular=0.001372597328 max_eddy=0.0003685834642 solid_slip=0 band_slip=0.339407371 Fx=-0.004033352939 Fy=0.02372840067 Fz=-3.387581756e-10 pcg_max=47 fails=0
+step=350 time=0.14 leaves=8478 mortars=1116 changes=14 h=0.015625..0.125 E=0.03332453181 dE=0 volume=0.9957055232 weak=9.445081329e-13 flux_div=9.445230679e-13 fluid_div=0.479073489 max_speed=3.151018589 CFL=0.08990813629 diffusive=0.0006606956124 sgs=0.0001174178924 molecular=0.001389271231 max_eddy=0.0003407565994 solid_slip=0 band_slip=0.3307682291 Fx=-0.006004239346 Fy=0.02590525767 Fz=-4.000063627e-11 pcg_max=47 fails=0
+step=400 time=0.16 leaves=8338 mortars=1122 changes=16 h=0.015625..0.125 E=0.03336308164 dE=0 volume=0.9957098571 weak=8.232171127e-13 flux_div=8.232062805e-13 fluid_div=0.50182831 max_speed=3.136028643 CFL=0.08928001063 diffusive=0.0007396645887 sgs=0.0001352046509 molecular=0.00139697055 max_eddy=0.0003889554374 solid_slip=0 band_slip=0.338575149 Fx=-0.006483407977 Fy=0.02564025417 Fz=2.5298368e-09 pcg_max=47 fails=0
+step=450 time=0.18 leaves=8310 mortars=1110 changes=18 h=0.015625..0.125 E=0.0334226037 dE=0 volume=0.9957104348 weak=6.997391067e-13 flux_div=6.99752676e-13 fluid_div=0.5389303106 max_speed=3.125339187 CFL=0.09018837107 diffusive=0.0009240891672 sgs=0.0002074090464 molecular=0.001398755221 max_eddy=0.0005015192671 solid_slip=0 band_slip=0.3379737897 Fx=-0.00657945258 Fy=0.02711204633 Fz=-1.816657073e-09 pcg_max=47 fails=0

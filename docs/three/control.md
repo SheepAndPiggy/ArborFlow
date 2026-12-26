@@ -29,7 +29,7 @@ with FlowEnv(xyz, steps_per_action=4) as env:
 - 坐标是单位盒中固定的世界坐标。输出为 N×5 的 [u,v,w,修正压力,有效标志]。速度采用连续加权的局部 Q2 插值，压力取所在叶 Q1 的值，落在间断面时采用正侧迹。压力没有物理压力恢复。探针位置无效、所在单元受核带污染、无可用流体支撑或压力失败时输出全零，必须读取最后一列。特别注意初始投影的压力不能作稳态压力。
 - directional=True 时输入是 [动作,方向种子]，输出为 N×5×2，最后一维为 [主值,切线]。每一步都会从前一步的状态切线继续传播。非光滑的拓扑、探针有效性和最近特征切换不包含在导数内。输入必须为连续、同一 GPU 上的 float64 张量且不要求 PyTorch 自动求导。此接口直接给出前向方向导数，未实现 PyTorch 反向伴随。
 - 底层通过 [C ABI](../../include/diffibm/three/control.h) 接受设备指针。采用 [PyTorch CUDA 流的生命周期规则](https://docs.pytorch.org/docs/main/notes/cuda.html) 和 [CuPy 的设备互操作规则](https://docs.cupy.dev/en/stable/user_guide/interoperability.html)。在调用方流和求解器默认流间记录、等待 CUDA 事件。探针由调用方持有且不能在运行中调整大小。返回的观测由调用方独立分配，后续推进不覆盖。单独调用 report 会同步并下载健康标量。生成器及压力布局仍有少量尺寸和状态同步，不在每步回传场变量。多实例不代表融合的向量化环境。
-- 同一实例支持 surface 参数加载 STL/VTU，相同的角速度增量会进入 GPU 顶点运动。传入物面时请按几何位置设置 pivot，并控制运动包络。
+- 同一实例支持 surface 参数加载 STL/VTU，相同的角速度增量会进入 GPU 顶点运动。传入物面时请按几何位置设置 pivot，并控制运动包络。若需要跨越周期缝，设置 periodic_surface=True 并满足[区域边距](periodic.md#适用范围)。
 
 ## 短训练实验
 

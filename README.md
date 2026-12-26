@@ -9,7 +9,7 @@
 | 工作 | 主要位置 |
 |---|---|
 | CUDA 接口、状态推进与复位 | [solver.cuh](include/diffibm/three/solver.cuh)、[solver.cu](src/three/solver.cu) |
-| 生成器接口、顶点与八叉树运动 | [surface.cu](src/three/surface.cu)、[forest.cu](src/three/forest.cu)、[wake.cu](src/three/wake.cu)、[transfer.cu](src/three/transfer.cu) |
+| 生成器接口、顶点与八叉树运动 | [surface.cu](src/three/surface.cu)、[forest.cu](src/three/forest.cu)、[周期窗口](src/three/window.cu)、[wake.cu](src/three/wake.cu)、[transfer.cu](src/three/transfer.cu) |
 | 非共形 DG 传输、应力与 WALE | [momentum.cu](src/three/momentum.cu)、[mortar.cu](src/three/mortar.cu)、[les.cuh](src/three/les.cuh) |
 | 混合投影与压力预条件 | [mixed.cuh](src/three/mixed.cuh)、[schur.cu](src/three/schur.cu)、[bpx.cu](src/three/bpx.cu)、[projection.cu](src/three/projection.cu) |
 | BDIM 核、速度、剪切与壁压恢复 | [boundary.cuh](include/diffibm/three/boundary.cuh)、[ibm.cu](src/three/ibm.cu)、[wall.cu](src/three/wall.cu)、[pressure_trace.cu](src/three/pressure_trace.cu) |
@@ -40,7 +40,7 @@ build/diffibm_les --roots 8 --level 3 --dt .00075 --steps 2200 --seed stretch \
 pvpython tests/verify_vtu.py output/ellipsoid.vtu output/ellipsoid.csv
 ```
 
-**生成器有限翼**。复用相邻工程的有限展长 NACA0012 示例，转成单位盒坐标，弦长 0.4、展长 0.32。直接读取原三角面连通，变形和升沉的顶点在 GPU 更新，适配网格和求解使用同一批坐标。翼型始终须位于周期盒内并预留核带。该短例检验移动几何耦合，未与开放远场的升阻力数据校准。
+**生成器有限翼**。复用相邻工程的有限展长 NACA0012 示例，转成单位盒坐标，弦长 0.4、展长 0.32。直接读取原三角面连通，变形和升沉的顶点在 GPU 更新，适配网格和求解使用同一批坐标。默认模式下翼型须位于周期盒内并预留核带。该短例检验移动几何耦合，未与开放远场的升阻力数据校准。
 
 ```bash
 python3 -B examples/wing.py build/wing
@@ -69,6 +69,22 @@ python3 -B tests/wing_gradient.py build/diffibm_les build/flexible build/bend-st
 ```
 
 [末帧的中截面和展向剖面](docs/three/design.md#可视化与几何回读)使用实际八叉树叶边和导出的三角面。绘图需安装 NumPy 和 Matplotlib。
+
+**跨周期缝的弯曲翼**。使用上面的 build/flexible 输入。几何和流场都可随运动更新，跨缝时保持完整的物面三角片。核带与窗口边距要求见[周期运动](docs/three/periodic.md)。
+
+```bash
+build/diffibm_les --surface build/flexible/wing.vtu --bend-mode build/flexible/bend.disp \
+  --periodic-surface --bend .85 --seed bend --pivot .45 .5 .5 --speed 1.2 --spin .8 \
+  --heave .005 --stretch .04 --nu .0000625 --background .25 --roots 8 --level 4 --layers 2 \
+  --dt .0004 --wake-tol .08 --adapt-every 5 --steps 3250 --report-every 50 \
+  --history output/crossing.csv --vtu output/crossing.vtu --wall-vtu output/crossing-wall.vtu
+pvpython tests/verify_vtu.py output/crossing.vtu output/crossing.csv
+pvpython tests/verify_wing.py build/flexible output/crossing-wall.vtu output/crossing.csv --speed 1.2
+pvpython tests/verify_surface_load.py output/crossing-wall.vtu --volume output/crossing.vtu
+pvpython tools/wing_sections.py output/crossing.vtu output/crossing-wall.vtu output/crossing.csv \
+  output/crossing-plane.npz --periodic-midspan
+python3 tools/validation_plots.py crossing --sections output/crossing-plane.npz
+```
 
 **刚性薄膜**。对零厚度中面启用 [BDIM-σ](docs/three/membrane.md)，可输入有开边的定向三角片。求解采用随网格缩小的数值厚度。文件和壁面运动保留真实中面。薄膜仅支持刚体运动。
 
@@ -102,7 +118,8 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | --drive | 均匀流体加速度的 x 分量，默认 0。CUDA 接口可设三分量 |
 | --seed | 默认 none。可选 speed、heave、stretch、bend、spin、radius、nu、wale、drive 其中之一 |
 | --bend-mode、--bend | 输入参考顶点顺序的 `0 dy 0` 位移文件和无量纲振幅因子，仅支持分段线性展向模态 |
-| --surface | 单位盒内的三角 STL 或 VTU。实体要求闭合且外向。原始拓扑不变 |
+| --surface | 一份连贯的三角 STL 或 VTU。实体要求闭合且外向。原始拓扑不变 |
+| --periodic-surface | 为导入的紧凑三角面启用[整根平移窗口](docs/three/periodic.md)，允许跨越周期缝 |
 | --membrane | 将 --surface 解释为零厚度中面，使用 BDIM-σ。实体翼型不要开启 |
 | --no-wall-reconstruction | 关闭切向及法向修正，便于在相同布局上对照，仍可输出流体侧剪切估计 |
 | --wall-vtu | GPU 上的实际三角面、法向、[表面应力和力矩](docs/three/pressure.md#物面-vtu)，原始面序。要求 --surface |

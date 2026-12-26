@@ -120,6 +120,8 @@ template<class T> struct Solver<T>::Impl {
          std::span<const double> spanMode={})
         : cfg(o),initial(init),custom(boundary),projection(o.pressure) {
         validate(cfg,custom || triangles,external || triangles);
+        if(o.periodicSurface && !triangles)
+            throw std::invalid_argument("periodic surface motion requires imported triangles");
         if(cfg.membrane && ((!triangles && !custom) || !spanMode.empty() ||
                             cfg.body.stretch.v!=0 || cfg.body.stretch.d!=0))
             throw std::invalid_argument("a membrane needs a rigid mid-surface or a custom boundary");
@@ -144,7 +146,7 @@ template<class T> struct Solver<T>::Impl {
             if(!(cfg.body.radius.v>0) || cfg.body.radius.d!=0)
                 throw std::invalid_argument("a reference surface uses its own size, use a stretch or motion seed");
             surface=std::make_unique<MovingSurface>(cfg,*triangles,spanMode);
-            if(cfg.wakeTolerance>0) forest=std::make_unique<Forest>(cfg.grid);
+            if(cfg.wakeTolerance>0 || cfg.periodicSurface) forest=std::make_unique<Forest>(cfg.grid);
         } else forest=std::make_unique<Forest>(cfg.grid);
         reset();
     }
@@ -221,7 +223,7 @@ template<class T> struct Solver<T>::Impl {
     TraceMotion traceMotion() const {
         return {frame.data(),surface ? surface->mode() : SpanMode{},
                 cfg.background,cfg.drive,cfg.viscosity,cfg.dt,scheduled==0,!initial,
-                cfg.stationaryBoundary,bool(custom),!surface && !custom};
+                cfg.stationaryBoundary,bool(custom),cfg.periodicSurface || (!surface && !custom)};
     }
     void pressureOnWall(TraceData<T> data,PressureTrace<T>* out) const {
         if(remapPressure || traction || profile) {
@@ -235,12 +237,27 @@ template<class T> struct Solver<T>::Impl {
         // AdaptiveLayout3D directly: splitLeaves needs mutable storage.
         if(surface) surface->pose(frame.data(),adapt && !forest);
         if(!adapt || !forest) return;
-        if(surface) forest->update(surface->bvh());
+        if(surface) forest->update(surface->bvh(),cfg.periodicSurface ? frame.data() : nullptr);
         else if(!cfg.immersed && cfg.wakeTolerance>0) forest->roots();
         else forest->update(frame.data());
     }
     mesh3d::DeviceMesh3D layout() {
         return forest ? forest->mesh() : surface->mesh();
+    }
+    void importLayout(Topology& target,mesh3d::DeviceMesh3D mesh) {
+        bool index=cfg.immersed && (!custom || cfg.stationaryBoundary || cfg.fixedMask);
+        try {
+            target.assign(mesh,index,cfg.grid.level);
+        } catch(const PeriodicImbalance&) {
+            // AdaptiveMotion3D balances physical faces. Opposite box
+            // faces may require extra splits. Rebuild from the same
+            // posed LBVH before transferring any state. Only an owned
+            // surface can provide this repair for subsequent frames.
+            if(!surface || forest) throw;
+            forest=std::make_unique<Forest>(cfg.grid);
+            forest->update(surface->bvh());
+            target.assign(forest->mesh(),index,cfg.grid.level);
+        }
     }
     void reset() {
         step.fillBytes(0);
@@ -254,7 +271,7 @@ template<class T> struct Solver<T>::Impl {
         monitor.reset();
         setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
         updateGeometry(true);
-        if(surface || forest) current.assign(layout(),cfg.immersed && !custom);
+        if(surface || forest) importLayout(current,layout());
         // Re-evaluate the prescribed initial field on the actual leaves.
         // Resampling avoids carrying unresolved root interpolation error.
         for(int pass=1;;pass++) {
@@ -271,7 +288,7 @@ template<class T> struct Solver<T>::Impl {
         reconstruct(u.data());
     }
     void transferTo(const mesh3d::DeviceMesh3D& mesh,bool includeTrial) {
-        next.assign(mesh,cfg.immersed && (!custom || cfg.stationaryBoundary || cfg.fixedMask),cfg.grid.level);
+        importLayout(next,mesh);
         auto from=current.view(), to=next.view();
         sources.resizeDiscard(to.count);
         mapSources(from,to,sources.data());
