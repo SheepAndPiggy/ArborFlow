@@ -114,3 +114,7 @@
 28. 新增双设备动作控制，保留原 C ABI，CLI 和 Python 共享曲面与模态读取。关联 MeshRefineCUDA 714cb5b 工作区的 Release 构建通过 22 项 CTest。PyTorch、CuPy 都在非默认流上通过柔性翼 4 个动作的联合切线对照和复位。单动作策略训练复测在留出速度和升沉组合上把探针横向速度 RMS 降低 3.01%。详见[控制说明](docs/three/control.md)。
 
 29. 在解析投影子问题比较原始压力、式 (32) 的中心法向离散与单元 Q2 恢复。采用保持均值的局部恢复，主值和切线通过，VTU 增加 p_modified_q2 和 d_p_modified_q2，pvpython 独立核查单元均值。90,112 叶的近壁压力 RMS 0.000709，原始为 0.000835。固定一层和固定物理加密厚度的结果分开列出。
+
+30. 默认仅构建 3D，二维参考用 DIFFIBM_BUILD_2D_REFERENCE=ON 可选。增加无滑移条件下的法向二次重构、静止平板专用平衡速度剖面及其导数检查。直接在相邻 MeshRefineCUDA f51a1df 工作区构建，16 项三维测试全部通过。562176 叶的压力切线试验与另两项大任务并发时显存不足，独占复测成功，恢复相对误差 0.0737%。[2200 步](docs/three/data/motion-normal.csv)跨 401 次布局变化，[五档柔性翼](docs/three/data/bend-normal.txt)和[两种 GPU 张量](docs/three/data/control-normal.txt)的导数复验通过。对照见[壁面层](docs/three/channel.md)。
+
+31. [共享前后压力](docs/three/data/pressure-shared.txt)与[整步性能](docs/three/data/flow-shared.txt)同场配对。55712 叶装配由 8.09 降至 5.69 ms，求解由 33.51 降至 32.06 ms。24382 叶动体 42.83→39.06 ms/步，31564 叶翼 46.86→44.14。叶定位额外索引在同卡独占复测中仍无稳定收益。前十个完整配置之后命令收到终止信号，第 11 个配置起整组重跑。原始记录只保留每种配置的 5 个完整重复。法向恢复引入后用[独立最新复测](docs/three/data/flow-normal.txt)标明额外代价。

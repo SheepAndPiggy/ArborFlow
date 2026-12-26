@@ -1,0 +1,55 @@
+name, driver_version, memory.total [MiB]
+NVIDIA GeForce RTX 5070 Ti, 595.99.02, 16303 MiB
+process_name
+/usr/libexec/gnome-remote-desktop-daemon
+flow-normal body 8 3 0 64
+rep=0 leaves=2164..2206 changes=3 pcg=3139 energy=0.001125725607 dE=0 flux_div=5.371165765e-13 device_ms=4.571696281 wall_ms=4.571979594
+rep=1 leaves=2164..2206 changes=3 pcg=3139 energy=0.001125725607 dE=0 flux_div=5.371165765e-13 device_ms=4.572964668 wall_ms=4.573179375
+rep=2 leaves=2164..2206 changes=3 pcg=3139 energy=0.001125725607 dE=0 flux_div=5.371165765e-13 device_ms=4.639417648 wall_ms=4.639623641
+rep=3 leaves=2164..2206 changes=3 pcg=3139 energy=0.001125725607 dE=0 flux_div=5.371165765e-13 device_ms=4.619484425 wall_ms=4.6196915
+rep=4 leaves=2164..2206 changes=3 pcg=3139 energy=0.001125725607 dE=0 flux_div=5.371165765e-13 device_ms=4.590763092 wall_ms=4.590978766
+median body roots=8 level=3 tangent=0 steps=64 leaves=2206 gpu_ms=4.590763092 wall_ms=4.590978766 min=4.571979594 max=4.639623641
+flow-normal body 8 3 1 24
+rep=0 leaves=2164..2164 changes=0 pcg=2555 energy=0.001098564446 dE=0.0002915004415 flux_div=5.690337331e-13 device_ms=10.33431753 wall_ms=10.33506263
+rep=1 leaves=2164..2164 changes=0 pcg=2555 energy=0.001098564446 dE=0.0002915004415 flux_div=5.690337331e-13 device_ms=10.04488118 wall_ms=10.04546696
+rep=2 leaves=2164..2164 changes=0 pcg=2555 energy=0.001098564446 dE=0.0002915004415 flux_div=5.690337331e-13 device_ms=10.47591972 wall_ms=10.47642842
+rep=3 leaves=2164..2164 changes=0 pcg=2555 energy=0.001098564446 dE=0.0002915004415 flux_div=5.690337331e-13 device_ms=10.56258392 wall_ms=10.56309125
+rep=4 leaves=2164..2164 changes=0 pcg=2555 energy=0.001098564446 dE=0.0002915004415 flux_div=5.690337331e-13 device_ms=10.2344532 wall_ms=10.23494367
+median body roots=8 level=3 tangent=1 steps=24 leaves=2164 gpu_ms=10.33431753 wall_ms=10.33506263 min=10.04546696 max=10.56309125
+flow-normal body 8 4 0 24
+rep=0 leaves=6546..6658 changes=9 pcg=2147 energy=0.0007811060894 dE=0 flux_div=6.209726024e-13 device_ms=12.02800751 wall_ms=12.02877121
+rep=1 leaves=6546..6658 changes=9 pcg=2147 energy=0.0007811060894 dE=0 flux_div=6.209726024e-13 device_ms=11.90447108 wall_ms=11.90506912
+rep=2 leaves=6546..6658 changes=9 pcg=2147 energy=0.0007811060894 dE=0 flux_div=6.209726024e-13 device_ms=11.8939565 wall_ms=11.89451792
+rep=3 leaves=6546..6658 changes=9 pcg=2147 energy=0.0007811060894 dE=0 flux_div=6.209726024e-13 device_ms=11.91341019 wall_ms=11.91395058
+rep=4 leaves=6546..6658 changes=9 pcg=2147 energy=0.0007811060894 dE=0 flux_div=6.209726024e-13 device_ms=11.95820491 wall_ms=11.95875162
+median body roots=8 level=4 tangent=0 steps=24 leaves=6658 gpu_ms=11.91341019 wall_ms=11.91395058 min=11.89451792 max=12.02877121
+flow-normal body 8 5 0 8
+rep=0 leaves=24158..24382 changes=8 pcg=1013 energy=0.0006320853543 dE=0 flux_div=6.678521126e-13 device_ms=40.31032562 wall_ms=40.31252125
+rep=1 leaves=24158..24382 changes=8 pcg=1013 energy=0.0006320853543 dE=0 flux_div=6.678521126e-13 device_ms=40.15018463 wall_ms=40.152246
+rep=2 leaves=24158..24382 changes=8 pcg=1013 energy=0.0006320853543 dE=0 flux_div=6.678521126e-13 device_ms=40.14795685 wall_ms=40.14979987
+rep=3 leaves=24158..24382 changes=8 pcg=1013 energy=0.0006320853543 dE=0 flux_div=6.678521126e-13 device_ms=40.06582642 wall_ms=40.067566
+rep=4 leaves=24158..24382 changes=8 pcg=1013 energy=0.0006320853543 dE=0 flux_div=6.678521126e-13 device_ms=39.67704773 wall_ms=39.67883312
+median body roots=8 level=5 tangent=0 steps=8 leaves=24382 gpu_ms=40.14795685 wall_ms=40.14979987 min=39.67883312 max=40.31252125
+flow-normal wing 8 5 0 8 build-vertex/wing/wing.vtu
+rep=0 leaves=31228..31564 changes=2 pcg=645 energy=0.03123670991 dE=0 flux_div=5.728835385e-13 device_ms=44.68806839 wall_ms=44.69045012
+rep=1 leaves=31228..31564 changes=2 pcg=645 energy=0.03123670991 dE=0 flux_div=5.728835385e-13 device_ms=44.39370346 wall_ms=44.395889
+rep=2 leaves=31228..31564 changes=2 pcg=645 energy=0.03123670991 dE=0 flux_div=5.728835385e-13 device_ms=44.30997849 wall_ms=44.31197662
+rep=3 leaves=31228..31564 changes=2 pcg=645 energy=0.03123670991 dE=0 flux_div=5.728835385e-13 device_ms=45.19380569 wall_ms=45.19586313
+rep=4 leaves=31228..31564 changes=2 pcg=645 energy=0.03123670991 dE=0 flux_div=5.728835385e-13 device_ms=44.47753525 wall_ms=44.479534
+median wing roots=8 level=5 tangent=0 steps=8 leaves=31564 gpu_ms=44.47753525 wall_ms=44.479534 min=44.31197662 max=45.19586313
+flow-normal tgv 24 2 0 15
+rep=0 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231483054e-13 device_ms=6.093262736 wall_ms=6.0942922
+rep=1 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231483054e-13 device_ms=6.092360433 wall_ms=6.092981667
+rep=2 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231483054e-13 device_ms=6.097188314 wall_ms=6.0976854
+rep=3 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231483054e-13 device_ms=6.094284566 wall_ms=6.0948056
+rep=4 leaves=16792..16792 changes=0 pcg=454 energy=0.1249737193 dE=0 flux_div=5.231483054e-13 device_ms=6.109627787 wall_ms=6.110167867
+median tgv roots=24 level=2 tangent=0 steps=15 leaves=16792 gpu_ms=6.094284566 wall_ms=6.0948056 min=6.092981667 max=6.110167867
+flow-normal tgv 48 2 0 6
+rep=0 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754166473e-13 device_ms=41.93645986 wall_ms=41.9390715
+rep=1 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754166473e-13 device_ms=41.92593638 wall_ms=41.92833133
+rep=2 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754166473e-13 device_ms=42.36547089 wall_ms=42.36765817
+rep=3 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754166473e-13 device_ms=42.36756388 wall_ms=42.36957983
+rep=4 leaves=121064..121064 changes=0 pcg=221 energy=0.1249887783 dE=0 flux_div=5.754166473e-13 device_ms=42.48953501 wall_ms=42.49163017
+median tgv roots=48 level=2 tangent=0 steps=6 leaves=121064 gpu_ms=42.36547089 wall_ms=42.36765817 min=41.92833133 max=42.49163017
+process_name
+/usr/libexec/gnome-remote-desktop-daemon

@@ -52,9 +52,19 @@ __global__ void uniform(int n,Point background,Vec<T>* u) {
     if(i<n) u[i]={background.x,background.y,background.z};
 }
 template<class T>
-__global__ void predict(int n,const Vec<T>* u,double dt,Tangent drive,Vec<T>* trial) {
+__global__ void predict(int n,Vec<T>* base,double dt,Tangent drive,Vec<T>* trial,
+                        const Vec<T>* projected=nullptr,const Boundary<T>* band=nullptr) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
-    if(i<n) trial[i]=u[i]+(trial[i]+convert<T>(drive))*dt;
+    if(i>=n) return;
+    auto v=base[i];
+    if(projected) {
+        // Only the momentum operator uses normal recovery. The two
+        // immersed stages retain the projected normal base component.
+        auto normal=band[i].normal;
+        v=v+normal*dot(projected[i]-v,normal);
+        base[i]=v;
+    }
+    trial[i]=v+(trial[i]+convert<T>(drive))*dt;
 }
 template<class T>
 __global__ void combine(int n,const Vec<T>* predictor,Vec<T>* u) {
@@ -69,6 +79,7 @@ template<class T> struct Solver<T>::Impl {
     InitialLauncher<T> initial;
     BoundaryLauncher<T> custom;
     WallLauncher<T> traction;
+    WallProfile<T> profile;
     int resolution,scheduled=0,changes=0;
     double epsilon;
     std::unique_ptr<Forest> forest;
@@ -158,7 +169,11 @@ template<class T> struct Solver<T>::Impl {
     void reconstruct(const Vec<T>* projected) {
         auto g=current.view();
         reconstructFlux(g,projected,flux.data());
-        if(corrected()) recover(g,epsilon,resolution,band.data(),support.data(),projected,physical.data());
+        if(profile) {
+            gpu::check(cudaMemcpyAsync(physical.data(),projected,size()*sizeof(Vec<T>),cudaMemcpyDeviceToDevice),
+                       "initialize custom wall profile");
+            profile(cfg,g,band.data(),projected,physical.data());
+        } else if(corrected()) recover(g,epsilon,resolution,band.data(),support.data(),projected,physical.data());
     }
     void reset() {
         step.fillBytes(0);
@@ -221,7 +236,8 @@ template<class T> struct Solver<T>::Impl {
         // normal component and the RT1 advector.
         evaluate(velocity());
         if(corrected()) u.swap(physical);
-        predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,cfg.drive,trial.data());
+        predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,cfg.drive,trial.data(),
+                                           corrected() ? physical.data() : nullptr,band.data());
         tick<<<1,1>>>(step.data(),control.data(),spinOffset,bendSpeed,cfg.dt);
         ++scheduled;
         if(!cfg.stationaryBoundary) setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
@@ -251,11 +267,16 @@ template<class T> struct Solver<T>::Impl {
 template<class T> Solver<T>::Solver(Options o,InitialLauncher<T> init,BoundaryLauncher<T> body)
     : impl_(std::make_unique<Impl>(o,init,body,nullptr)) {}
 template<class T> Solver<T>::Solver(Options o,const mesh3d::DeviceMesh3D& mesh,
-                                    InitialLauncher<T> init,BoundaryLauncher<T> body,WallLauncher<T> traction)
+                                    InitialLauncher<T> init,BoundaryLauncher<T> body,
+                                    WallLauncher<T> traction,WallProfile<T> profile)
     : impl_(std::make_unique<Impl>(o,init,body,&mesh)) {
-    if(traction && !(o.stationaryBoundary && o.wallReconstruction))
+    if((traction || profile) && !(o.stationaryBoundary && o.wallReconstruction))
         throw std::invalid_argument("traction correction needs a stationary reconstructed wall");
     impl_->traction=std::move(traction);
+    if(profile) {
+        impl_->profile=std::move(profile);
+        impl_->reconstruct(impl_->u.data());
+    }
 }
 template<class T> Solver<T>::Solver(Options o,const mesh::Geometry& wall,InitialLauncher<T> init,
                                     std::span<const double> spanMode)

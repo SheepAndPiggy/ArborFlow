@@ -20,13 +20,15 @@ __global__ void supportWeights(Grid g,double eps,const Boundary<T>* b,T* out) {
 
 template<class T>
 __device__ Vec<T> probe(Grid g,const Boundary<T>* band,const T* support,int k,const Vec<T>* u,Point point,
-                        int resolution,double distance,bool& valid) {
+                        int resolution,double distance,bool& valid,T* normal=nullptr) {
     const auto& b=band[k];
     auto offset=distance-b.distance;
     Vec<T> x=b.normal*offset;
     for(int a=0;a<3;a++) x[a]=x[a]+point[a];
     auto v=interpolate(g,resolution,u,x,support,valid);
-    return tangentialPart(v-b.wall-b.gradient*offset,b.normal)*(1./distance);
+    auto relative=v-b.wall-b.gradient*offset;
+    if(normal) *normal=dot(relative,b.normal);
+    return tangentialPart(relative,b.normal)*(1./distance);
 }
 template<class T>
 __global__ void correction(Grid g,double eps,int resolution,const Boundary<T>* band,
@@ -37,11 +39,24 @@ __global__ void correction(Grid g,double eps,int resolution,const Boundary<T>* b
     for(int j=k;j>=0;j=g.next(j)) out[j]=projected[j];
     const auto& b=band[k];
     T d=b.distance;
-    if(value(d)>=eps || (value(d)<0 && value(b.extension)==0)) return;
+    if(value(d)>=2*eps || (value(d)<0 && value(b.extension)==0)) return;
     auto x=g.cells[k/27].node(k%27);
     double h=1./resolution,r=eps+2*h;
     bool valid=true;
-    auto l=probe(g,band,support,k,projected,x,resolution,r,valid);
+    T reference=0;
+    auto l=probe(g,band,support,k,projected,x,resolution,r,valid,&reference);
+    if(!valid) return;
+    // Solenoidal fields with equal traces have zero relative normal
+    // derivative at a smooth wall. Match the quadratic continuation to
+    // the projected normal component over the first two kernel widths.
+    T q=d/(2*eps);
+    T blend=value(d)<0 ? b.extension : 1-q*q*(3-2*q);
+    T vn=reference*(d*d/(r*r));
+    for(int j=k;j>=0;j=g.next(j)) {
+        T current=dot(projected[j]-b.wall,b.normal);
+        out[j]=projected[j]+b.normal*((vn-current)*blend);
+    }
+    if(value(d)>=eps) return;
     auto m=probe(g,band,support,k,projected,x,resolution,r+h,valid);
     if(!valid) return;
     auto z=probe(g,band,support,k,projected,x,resolution,r+2*h,valid);
@@ -62,7 +77,7 @@ __global__ void correction(Grid g,double eps,int resolution,const Boundary<T>* b
         } else {
             delta=(profile-current)*b.extension;
         }
-        out[j]=projected[j]+delta;
+        out[j]=out[j]+delta;
     }
 }
 

@@ -128,8 +128,66 @@ __global__ void impose(int n,const Column* columns,const Vec<T>* mean,
     }
 }
 
+// Invert y+ = Y(u+) for a physical distance. Differentiate the
+// implicit root, so the result does not depend on the iteration count.
+template<class T>
+__device__ T velocityPlus(T y) {
+    double r=value(y),slope;
+    double x=fmin(r,log1p(9.8*r)/.41+1);
+    for(int i=0;i<16;i++) {
+        double f=spalding(x,slope);
+        double d=(f-r)/slope;
+        x-=d;
+        if(fabs(d)<=1e-13*x) break;
+    }
+    spalding(x,slope);
+    return scalar<T>({x,tangent(y)/slope});
+}
+template<class T>
+__device__ Vec<T> midpoint(Vec<T> tau,Vec<T> edge,double h,T nu) {
+    T norm2=dot(tau,tau);
+    auto v=edge*.5;
+    if(value(norm2)>1e-40) {
+        T ut=root(root(norm2)),y=h*ut/nu;
+        v=v+tau*((velocityPlus(y*.5)-velocityPlus(y)*.5)/ut);
+    }
+    return v;
+}
+// The first fluid element has endpoints 0 and h, and one midpoint.
+// Add the wall-law departure from its secant at h/2. This respects
+// no slip and keeps the measured outer trace at h. Continuity gives
+// a quadratic wall-normal leading term. Reflect the tangential field
+// oddly and the normal component evenly into the two ghost elements.
+template<class T>
+__global__ void profile(Grid g,int n,const Column* columns,const Boundary<T>* band,
+                        const Vec<T>* u,Vec<T>* v,T nu) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=18*n*n) return;
+    auto a=columns[k/9];
+    int t=k%9;
+    constexpr double match=.0625;
+    auto p=g.cells[a.cell[3]].node(node(1,0,t%3,t/3));
+    Vec<T> x{p.x,a.sign==1 ? .25+match : .75-match,p.z};
+    bool ok=true;
+    auto sample=interpolate<T>(g,n,u,x,nullptr,ok);
+    auto tau=stress(sample,match,nu);
+    auto mid=midpoint(tau,u[address(a,3,2,t)],1./n,nu);
+    auto far=u[address(a,4,2,t)].y;
+    for(int j=0;j<3;j++) for(int layer=0;layer<2;layer++) {
+        int m=layer*2+j;
+        int i=address(a,3+layer,j,t);
+        auto vel=m==0 ? Vec<T>{} : m==1 ? mid : u[i];
+        double z=m*.25,s=z*z*(3-2*z);
+        vel.y=far*((1-s)*z*z)+u[i].y*s;
+        v[i]=vel;
+        int ghost=address(a,2-layer,2-j,t);
+        auto w=band[ghost].extension;
+        v[ghost]={-vel.x*w,vel.y*w,-vel.z*w};
+    }
+}
+
 template<class T> class PlaneStress {
-    int n_,groups_;
+    int n_=0,groups_=0;
     gpu::DeviceArray<Column> columns_;
     gpu::DeviceArray<Vec<T>> history_,traction_,defect_,partials_,mean_{2};
 public:
@@ -148,6 +206,16 @@ public:
         gpu::check(cudaGetLastError(),"channel stress column map");
         if(count.download()[0]!=unsigned(2*n*n))
             throw std::invalid_argument("expected three uniform solid cells and two fluid cells at each wall");
+    }
+    WallProfile<T> reconstruction() {
+        return [this](const Options& o,Grid g,const Boundary<T>* b,const Vec<T>* v,Vec<T>* w) {
+            reconstruct(o,g,b,v,w);
+        };
+    }
+    void reconstruct(const Options& o,Grid g,const Boundary<T>* b,const Vec<T>* projected,Vec<T>* out) {
+        if(!n_) setup(g,o.grid.roots<<(o.grid.level-1));
+        profile<<<blocks(18*n_*n_),threads>>>(g,n_,columns_.data(),b,projected,out,scalar<T>(o.viscosity));
+        gpu::check(cudaGetLastError(),"channel velocity profile");
     }
     void operator()(const Options& o,WallStage<T> s) {
         correct<<<blocks(18*n_*n_),threads>>>(s,columns_.data(),n_,history_.data(),o.dt,

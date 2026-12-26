@@ -4,3 +4,8 @@ channel32.csv n=32 t_outer=4..8 windows=40 bulk_plus=12.8044 drag_ratio=1.37367 
 channel32-mean.csv n=32 t_outer=4..6 windows=20 bulk_plus=15.4006 drag_ratio=1.05388 urms_peak=3.47984 u_rel=0.0689977 urms_rel=0.266529 vrms_rel=0.129444 wrms_rel=0.192046 -uv_rel=0.476894
 channel32-mean.csv n=32 t_outer=6..8 windows=20 bulk_plus=15.2668 drag_ratio=1.06172 urms_peak=3.1567 u_rel=0.0672655 urms_rel=0.22882 vrms_rel=0.0938109 wrms_rel=0.100906 -uv_rel=0.305451
 channel32-mean.csv n=32 t_outer=4..8 windows=40 bulk_plus=15.3337 drag_ratio=1.0578 urms_peak=3.32854 u_rel=0.0677707 urms_rel=0.246739 vrms_rel=0.102337 wrms_rel=0.146845 -uv_rel=0.379769
+channel64-mean.csv n=64 t_outer=4..6 windows=20 bulk_plus=15.4377 drag_ratio=1.03151 urms_peak=2.63544 u_rel=0.0297361 urms_rel=0.0488324 vrms_rel=0.163952 wrms_rel=0.208242 -uv_rel=0.175641
+channel64-mean.csv n=64 t_outer=6..8 windows=20 bulk_plus=15.3735 drag_ratio=1.04314 urms_peak=2.59583 u_rel=0.025632 urms_rel=0.0926924 vrms_rel=0.127916 wrms_rel=0.201409 -uv_rel=0.175249
+channel64-mean.csv n=64 t_outer=4..8 windows=40 bulk_plus=15.4056 drag_ratio=1.03733 urms_peak=2.61656 u_rel=0.0272324 urms_rel=0.0699097 vrms_rel=0.140906 wrms_rel=0.204961 -uv_rel=0.16325
+channel32-normal.csv n=32 t_outer=4..8 windows=40 bulk_plus=15.4291 drag_ratio=1.04156 urms_peak=3.5136 u_rel=0.0711989 urms_rel=0.290755 vrms_rel=0.137351 wrms_rel=0.194318 -uv_rel=0.237055
+channel32-profile.csv n=32 t_outer=4..8 windows=40 bulk_plus=15.4784 drag_ratio=1.02067 urms_peak=1.9012 u_rel=0.0307344 urms_rel=0.230588 vrms_rel=0.182337 wrms_rel=0.115062 -uv_rel=0.333552

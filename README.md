@@ -15,7 +15,7 @@ ctest --test-dir build -R '^octree_' --output-on-failure
 build/diffibm_les --help
 ```
 
-只需 C++/CUDA 即可求解。可选 Python 绑定用 PyTorch 或 CuPy。VTU 独立回读检查使用 ParaView 的 pvpython 和 NumPy。构建目录中的程序须在有 GPU 访问权限的主机上运行。
+默认只构建三维八叉树主路径。旧二维对照需显式加 `-DDIFFIBM_BUILD_2D_REFERENCE=ON`。只需 C++/CUDA 即可求解。可选 Python 绑定用 PyTorch 或 CuPy。VTU 独立回读检查使用 ParaView 的 pvpython 和 NumPy。构建目录中的程序须在有 GPU 访问权限的主机上运行。
 
 ## 运行示例
 

@@ -94,6 +94,7 @@ int main() {
             closeTo(s.foot[i].v,center+radius*b.normal[i].v,1e-12,"sphere foot");
             if(std::abs(b.distance.v)<1e-14) {
                 closeTo(field[k][i].v-dot*b.normal[i].v,0,1e-11,"tangential no-slip");
+                closeTo(field[k][i].v,b.wall[i].v,1e-11,"wall value including no penetration");
                 exact++;
             }
         }

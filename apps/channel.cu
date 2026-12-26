@@ -113,7 +113,7 @@ struct Run {
     int roots=8,level=3,layers=2,steps=40,sample=5,report=20;
     double dt=.001;
     const char* history=nullptr;
-    bool cache=true,wallModel=false;
+    bool cache=true,wallModel=false,profile=false;
 };
 void run(const Run& r) {
     if(r.roots<2 || r.roots>128 || r.level<2 || r.level>7 || r.layers<1 ||
@@ -137,8 +137,10 @@ void run(const Run& r) {
     channel_model::PlaneStress<double> model;
     WallLauncher<double> closure;
     if(r.wallModel) closure=std::ref(model);
-    Flow flow(o,forest.mesh(),initial,wall,closure);
-    if(r.wallModel) model.setup(flow.grid(),n);
+    WallProfile<double> profile;
+    if(r.profile) profile=model.reconstruction();
+    Flow flow(o,forest.mesh(),initial,wall,closure,profile);
+    if(r.wallModel && !r.profile) model.setup(flow.grid(),n);
     auto g=flow.grid();
     if(!g.mortarCount) throw std::runtime_error("expected a locally refined mesh");
     int bins=n/2+1;
@@ -153,7 +155,7 @@ void run(const Run& r) {
     flow.sampleLoad();
     std::cout<<std::unitbuf<<std::setprecision(10)<<"Re_tau="<<ret<<" nu="<<nu<<" drive="<<drive
              <<" first_y_plus="<<ret/(2*n*half)<<" leaves="<<g.count<<" mortars="<<g.mortarCount
-             <<" cache="<<r.cache<<" wall_model="<<r.wallModel<<" dt="<<r.dt<<'\n';
+             <<" cache="<<r.cache<<" wall_model="<<r.wallModel<<" profile="<<r.profile<<" dt="<<r.dt<<'\n';
     using Clock=std::chrono::steady_clock;
     auto start=Clock::now();
     for(int window=0;window<r.steps/r.report;window++) {
@@ -201,9 +203,10 @@ int main(int argc,char** argv) try {
         std::string_view k=argv[i];
         if(k=="--help") {
             std::cout<<"diffibm_channel [--roots N --level L --layers K --dt DT --steps K]\n"
-                       "  [--sample-every S --report-every R --history FILE --no-cache] [--wall-model]\n";
+                       "  [--sample-every S --report-every R --history FILE --no-cache] [--wall-model|--wall-profile]\n";
             return 0;
         }
+        if(k=="--wall-profile") { r.profile=r.wallModel=true; continue; }
         if(k=="--wall-model") { r.wallModel=true; continue; }
         if(k=="--no-cache") { r.cache=false; continue; }
         if(++i==argc) throw std::invalid_argument("missing argument");

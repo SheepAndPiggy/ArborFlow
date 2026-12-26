@@ -11,7 +11,7 @@ DG-FEM 采用 Q2 节点速度、Q1 不连续模态压力、SIPG 黏性和 RT1 �
 需要支持 cooperative launch 的 NVIDIA 显卡、CUDA Toolkit、CMake ≥ 3.24、C++20 编译器和相邻的 MeshRefineCUDA 源码。默认按本机 GPU 架构生成，可显式设置 CMAKE_CUDA_ARCHITECTURES。ArborMesh 在其他位置时，给配置命令追加 -DARBOR=/path/to/MeshRefineCUDA。
 
 ```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDIFFIBM_BUILD_2D_REFERENCE=ON
 cmake --build build -j 6
 ctest --test-dir build --output-on-failure
 build/diffibm_run --help

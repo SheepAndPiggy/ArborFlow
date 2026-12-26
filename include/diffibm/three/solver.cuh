@@ -79,6 +79,10 @@ template<class T> struct WallStage {
     Vec<T>* candidate;
 };
 template<class T> using WallLauncher=std::function<void(const Options&,WallStage<T>)>;
+// A prescribed wall model can reconstruct its own momentum stencil.
+// The last buffer starts as a copy of projected. Do not overwrite U or M.
+template<class T> using WallProfile=std::function<void(const Options&,Grid,const Boundary<T>*,
+                                                       const Vec<T>* projected,Vec<T>* stencil)>;
 
 // CUDA field views are borrowed until advance, reset, regrid or destruction.
 // The internal grid uses ArborMesh dynamic refinement. An external IBM
@@ -88,7 +92,7 @@ public:
     Solver(Options options,InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr);
     Solver(Options options,const mesh3d::DeviceMesh3D& mesh,
            InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr,
-           WallLauncher<T> traction={});
+           WallLauncher<T> traction={},WallProfile<T> profile={});
     // Closed, oriented reference in world coordinates. The motion is
     // relative to options.body.origin. The mesh must stay inside the box.
     // Optional y-only spanwise displacement, in reference vertex order.
