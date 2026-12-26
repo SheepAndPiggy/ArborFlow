@@ -72,8 +72,9 @@ double jumpPower(Grid g,const std::vector<Point>& u,const std::vector<Point>& fl
             }
             double alpha=0.5*sqrt(flow[k][f/2]*flow[k][f/2]+1e-28);
             double penalty=6/h*(nu+0.5*(stress[k].eddy+mu));
+            double c=stabilization*sqrt(0.5*(square(other)+square(u[k]))+1e-24);
             for(int d=0;d<3;d++) other[d]-=u[k][d];
-            power+=weight(t%3)*weight(t/3)*h*h*(alpha+penalty)*square(other);
+            power+=weight(t%3)*weight(t/3)*h*h*((alpha+penalty)*square(other)+c*other[f/2]*other[f/2]);
         }
     }
     return power;
@@ -120,7 +121,7 @@ int main() {
         momentum.evaluate(g,field.data(),rt.data(),nullptr,nu,cw,result.data());
         auto rate=result.download();
         auto stress=fetch(momentum.stress(),count);
-        long double power=0,sgs=0,visc=0;
+        long double power=0,sgs=0,visc=0,divLoss=0;
         Point mean{};
         for(int k=0;k<count;k++) {
             double a=mass(k%27)*std::pow(cells[k/27].h,3);
@@ -129,14 +130,21 @@ int main() {
                 mean[i]+=a*rate[k][i];
                 power+=a*u[k][i]*rate[k][i];
             }
+            double div=0;
+            for(int axis=0;axis<3;axis++) {
+                int i=coordinate(k%27,axis);
+                for(int l=0;l<3;l++)
+                    div+=u[k+(l-i)*stride(axis)][axis]*deriv(i,l)/cells[k/27].h;
+            }
+            divLoss+=a*(stabilization/3)*cells[k/27].h*sqrt(square(u[k])+1e-24)*div*div;
             sgs+=2*a*stress[k].eddy*stress[k].strain2;
             visc+=2*a*nu*stress[k].strain2;
         }
         double faces=jumpPower(g,u,flow,stress,nu);
-        double defect=power+faces+sgs+visc;
+        double defect=power+faces+sgs+visc+divLoss;
         std::cout<<"cw="<<cw<<" net_momentum="<<sqrt(square(mean))<<" dE="<<power
                  <<" face_loss="<<faces<<" SGS="<<sgs<<" molecular="<<visc
-                 <<" budget="<<defect<<'\n';
+                 <<" grad_div="<<divLoss<<" budget="<<defect<<'\n';
         require(sqrt(square(mean))<1e-10 && power<0,"momentum conservation or dissipation");
         require(cw==0 ? sgs==0 : sgs>0,"SGS budget");
         closeTo(defect/(1+std::abs(power)),0,1e-11,"split DG energy balance");

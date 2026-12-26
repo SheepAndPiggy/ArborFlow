@@ -90,6 +90,7 @@ __global__ void rates(Grid grid,const Vec<T>* velocity,const Vec<T>* flow,
         T damping=0.5*safeSqrt(m*m+1e-28)+penalty;
         auto jump=out[9+k];
         auto common=(traction+stress[fine].tau.column(axis))*(0.5*sign)-jump*damping;
+        common[axis]=common[axis]-jump[axis]*normalPenalty(s.fine[k]+jump,s.fine[k]);
         s.exchange[k]=common-s.fine[k]*(0.5*sign*m);
     }
     __syncthreads();
