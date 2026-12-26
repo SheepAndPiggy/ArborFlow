@@ -1,0 +1,16 @@
+valid pressure traces 11022 pressure reconstruction sample error 2.427650825186175e-15
+inward checks 60 positive weight 0 of 6854
+fluid samples 6854 of 6854 spacing_plus median, p95, max [1.81423827 2.27036258 2.33456218]
+ellipsoid.vtu cells 2234 points 60318 levels 1 3 energy 0.0019392849486574788 valid_wall_samples 11022
+valid pressure traces 248568 pressure reconstruction sample error 3.8041587369496116e-16
+inward checks 25 positive weight 41748 of 136348
+fluid samples 136348 of 136348 spacing_plus median, p95, max [3.05234414 3.88062933 5.30920018]
+wing.vtu cells 30822 points 832194 levels 1 5 energy 0.0312632384758412 valid_wall_samples 248568
+wing-wall.vtu facets 4352 area 0.2896281522112519 valid 4352 pressure force [ 3.43813892e-04 -7.69019164e-03  4.90305579e-10] viscous force [ 6.02671245e-04 -3.95296293e-05  5.43551492e-11]
+valid pressure traces 41766 pressure reconstruction sample error 6.660488614282053e-16
+inward checks 35 positive weight 0 of 21250
+fluid samples 21250 of 21250 spacing_plus median, p95, max [2.71450898 3.87809585 7.83758726]
+membrane.vtu cells 10298 points 278046 levels 1 4 energy 0.031045102172744643 valid_wall_samples 41766
+membrane-wall.vtu facets 2 area 0.136 valid 2 pressure force [-0.00302671  0.01437662  0.        ] viscous force [1.15237513e-04 2.42609832e-05 2.87308714e-11]
+plate membrane.vtu time 0.25 halfwidth 0.021344146934131853 band_nodes 41766 mu_error 1.3322676295501878e-14 d_mu_error 1.0702549957386509e-13
+vortex.vtu cells 16792 points 453384 levels 1 2 energy 0.0700446964366837 valid_wall_samples 0

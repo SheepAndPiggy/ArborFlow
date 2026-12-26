@@ -1,0 +1,9 @@
+valid pressure traces 254624 pressure reconstruction sample error 1.9306730684683655e-16
+inward checks 62 positive weight 41696 of 139640
+fluid samples 139640 of 139640 spacing_plus median, p95, max [3.05958864 3.83615073 4.46890368]
+flexible.vtu cells 38172 points 1030644 levels 1 5 energy 0.031384526001406426 valid_wall_samples 254624
+flexible-wall.vtu facets 4352 area 0.2976045503899479 valid 4352 pressure force [ 1.22373936e-03 -5.28366591e-03 -2.10073427e-09] viscous force [ 6.68822383e-04  8.80059428e-05 -8.14941332e-10]
+bend area tangent max error 1.2758433768017899e-20
+flexible-wall.vtu t 0.25 vertices 2178 triangles 4352 position_max 1.1102230246251565e-16 normal_max 5.551115123125783e-16 volume_relative 4.440892098500626e-16
+xy leaves 937 range h 0.0078125 0.125 wall points 129
+zy leaves 850 range h 0.0078125 0.125 wall points 215
