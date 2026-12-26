@@ -33,14 +33,21 @@ struct Run {
     const char* surface=nullptr;
     const char* vtu=nullptr;
 };
-void write(std::ostream& os,Report a) {
+template<class T> Load load(Solver<T>& solver) {
+    Load out;
+    gpu::check(cudaMemcpy(&out,solver.sampleLoad(),sizeof(out),cudaMemcpyDeviceToHost),"3D load");
+    return out;
+}
+void write(std::ostream& os,Report a,const Load& l) {
     os<<std::setprecision(15)<<a.step<<','<<a.time<<','<<a.time*wave<<','<<a.leaves<<','<<a.mortars
       <<','<<a.changes<<','<<a.minH<<','<<a.maxH<<','<<a.volume<<','<<a.energy.v<<','<<a.energy.d
       <<','<<a.weakDivergence<<','<<a.fluxDivergence<<','<<a.fluidDivergence
       <<','<<a.molecularLoss<<','<<a.subgridLoss<<','<<a.momentumPower
       <<','<<a.maxEddy<<','<<a.maxSpeed<<','<<a.courant<<','<<a.diffusive
       <<','<<a.solidSlip<<','<<a.bandSlip<<','<<a.pressure.calls<<','<<a.pressure.iterations
-      <<','<<a.pressure.maximum<<','<<a.pressure.failures<<','<<a.finite<<'\n';
+      <<','<<a.pressure.maximum<<','<<a.pressure.failures<<','<<a.finite
+      <<','<<l.force.x.v<<','<<l.force.y.v<<','<<l.force.z.v
+      <<','<<l.force.x.d<<','<<l.force.y.d<<','<<l.force.z.d<<','<<l.interval<<','<<l.valid<<'\n';
 }
 void check(Report a) {
     if(!a.finite || a.pressure.failures || a.weakDivergence>1e-6 || a.fluxDivergence>1e-6)
@@ -60,6 +67,7 @@ template<class T> void run(const Run& r) {
     } else instance=std::make_unique<Solver<T>>(r.cfg,initial);
     auto& solver=*instance;
     Report a=solver.report();
+    Load l=load(solver);
     double setup=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
     std::ofstream f;
     if(r.file) {
@@ -67,8 +75,9 @@ template<class T> void run(const Run& r) {
         f.open(r.file);
         f<<"step,t,t_star,leaves,mortars,changes,h_min,h_max,volume,energy,d_energy,weak_div,flux_div,fluid_div,"
            "molecular,sgs,rhs_power,max_eddy,max_speed,cfl,diffusive,solid_slip,band_slip,"
-           "pcg_calls,pcg_iterations,pcg_max,pcg_failures,finite\n";
-        write(f,a);
+           "pcg_calls,pcg_iterations,pcg_max,pcg_failures,finite,"
+           "fx,fy,fz,d_fx,d_fy,d_fz,load_dt,load_valid\n";
+        write(f,a,l);
     }
     check(a);
     std::cout<<std::setprecision(10)<<"case="<<r.problem<<" seed="<<r.seed<<" E0="<<a.energy.v
@@ -81,7 +90,8 @@ template<class T> void run(const Run& r) {
         gpu::check(cudaDeviceSynchronize(),"LES advance");
         advance+=std::chrono::duration<double,std::milli>(Clock::now()-time).count();
         a=solver.report();
-        if(r.file) { write(f,a); f.flush(); }
+        l=load(solver);
+        if(r.file) { write(f,a,l); f.flush(); }
         std::cout<<"step="<<a.step<<" time="<<a.time<<" leaves="<<a.leaves<<" mortars="<<a.mortars
                  <<" changes="<<a.changes<<" h="<<a.minH<<".."<<a.maxH
                  <<" E="<<a.energy.v<<" dE="<<a.energy.d<<" volume="<<a.volume
@@ -90,9 +100,11 @@ template<class T> void run(const Run& r) {
                  <<" CFL="<<a.courant<<" diffusive="<<a.diffusive
                  <<" sgs="<<a.subgridLoss<<" molecular="<<a.molecularLoss
                  <<" max_eddy="<<a.maxEddy<<" solid_slip="<<a.solidSlip<<" band_slip="<<a.bandSlip
+                 <<" Fx="<<l.force.x.v<<" Fy="<<l.force.y.v<<" Fz="<<l.force.z.v
                  <<" pcg_max="<<a.pressure.maximum<<" fails="<<a.pressure.failures
                  <<" avg_step_ms="<<advance/a.step<<std::endl;
         check(a);
+        if(!l.valid) throw std::runtime_error("invalid load interval or momentum");
     }
     if(r.vtu) {
         auto t=Clock::now();
@@ -112,8 +124,8 @@ int main(int argc,char** argv) try {
             std::cout<<"diffibm_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K]\n"
                        "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE] [--vtu FINAL.vtu]\n"
                        "  [--radius R] [--speed U] [--spin W] [--heave H] [--stretch A] [--background U]\n"
-                       "  [--surface WALL.stl|WALL.vtu] [--pivot X Y Z]\n"
-                       "  [--seed none|radius|speed|spin|heave|stretch|nu|wale] [--no-wall-reconstruction]\n";
+                       "  [--surface WALL.stl|WALL.vtu] [--pivot X Y Z] [--drive GX]\n"
+                       "  [--seed none|radius|speed|spin|heave|stretch|nu|wale|drive] [--no-wall-reconstruction]\n";
             return 0;
         }
         if(k=="--no-wall-reconstruction") { o.wallReconstruction=false; continue; }
@@ -141,6 +153,7 @@ int main(int argc,char** argv) try {
         else if(k=="--heave") o.body.heave=number<double>(text);
         else if(k=="--stretch") o.body.stretch=number<double>(text);
         else if(k=="--background") o.background.x=number<double>(text);
+        else if(k=="--drive") o.drive.x=number<double>(text);
         else if(k=="--vtu") r.vtu=text;
         else if(k=="--history") r.file=text;
         else if(k=="--report-every") r.interval=number<int>(text);
@@ -155,6 +168,7 @@ int main(int argc,char** argv) try {
         if(r.problem=="tgv" && !viscositySet) o.viscosity=1/(wave*1600);
     } else if(r.problem!="body") throw std::invalid_argument("unknown case");
     if(r.seed=="nu") o.viscosity.d=1;
+    else if(r.seed=="drive") o.drive.x.d=1;
     else if(r.seed=="wale") o.wale.d=1;
     else if(r.seed=="speed") o.body.speed.d=1;
     else if(r.seed=="radius") o.body.radius.d=1;

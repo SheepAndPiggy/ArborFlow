@@ -39,6 +39,14 @@ int main() {
     cfg.dt=.001;
     auto wall=box();
     MovingSurface generator(cfg,wall);
+    auto shifted=cfg;
+    shifted.body.origin.x-=.03;
+    MovingSurface offCenter(shifted,wall);
+    double m[4];
+    gpu::check(cudaMemcpy(m,offCenter.referenceMoments(),sizeof(m),cudaMemcpyDeviceToHost),"body moments");
+    closeTo(m[0],8*half.x*half.y*half.z,1e-14,"box volume");
+    closeTo(m[1]/m[0],.03,1e-13,"off-center moment");
+    closeTo(std::abs(m[2])+std::abs(m[3]),0,1e-14,"centred moments");
     gpu::DeviceArray<Frame> frame(1);
     gpu::DeviceArray<int> step(1);
     Topology mesh;

@@ -41,7 +41,7 @@ if(BUILD_TESTING)
 endif()
 
 add_library(diffibm3 STATIC src/three/forest.cu src/three/transfer.cu src/three/mixed.cu src/three/schur.cu src/three/projection.cu src/three/bpx.cu
-    src/three/mortar.cu src/three/momentum.cu src/three/ibm.cu src/three/wall.cu src/three/solver.cu src/three/report.cu src/three/surface.cu src/three/probe.cu src/three/vtu.cu)
+    src/three/mortar.cu src/three/momentum.cu src/three/ibm.cu src/three/wall.cu src/three/solver.cu src/three/report.cu src/three/load.cu src/three/surface.cu src/three/probe.cu src/three/vtu.cu)
 target_include_directories(diffibm3 PUBLIC include PRIVATE src "${ARBOR}/src/3D")
 target_link_libraries(diffibm3 PUBLIC arbormesh)
 target_compile_options(diffibm3 PRIVATE -Xcompiler=-Wall,-Wextra -lineinfo)

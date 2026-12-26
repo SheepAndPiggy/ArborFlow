@@ -15,11 +15,13 @@ public:
     void measure(Grid g,const Frame* frame,double eps,Boundary<T>* band) const;
     const mesh::Vec3d* vertices() const { return posed_.data(); }
     size_t vertexCount() const { return posed_.size(); }
+    const double* referenceMoments() const { return moments_.data(); }
 private:
     surface::LbvhView bvh() const;
     Point pivot_;
     double margin_;
     gpu::DeviceArray<unsigned> invalid_{1};
+    gpu::DeviceArray<double> moments_{4}; // volume, first moments about the pivot
     octree::AdaptiveMotion3D generator_;
     surface::SurfaceData reference_;
     gpu::DeviceArray<mesh::Vec3d> initial_,posed_;

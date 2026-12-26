@@ -11,11 +11,18 @@ struct Sums {
 };
 template<class T> class Monitor {
 public:
+    void reset() { load_.fillBytes(0); }
+    const Load* sampleLoad(Grid g,const Vec<T>* projected,const Boundary<T>* custom,
+                           const Frame* frame,const double* moments,const Options& cfg,
+                           const int* step,const SolveStats* status);
     const Report* collect(Grid g,const Vec<T>* u,const Vec<T>* w,const Vec<T>* massFlux,
                           const Vec<T>* rate,const Stress<T>* stress,const Boundary<T>* band,
                           double dt,double viscosity,const int* step,int changes,const SolveStats* status);
 private:
     gpu::DeviceArray<Sums> intermediate_;
     gpu::DeviceArray<Report> result_{1};
+    gpu::DeviceArray<Load> load_{1};
+    gpu::DeviceArray<Tangent> partialMomentum_;
+    gpu::DeviceArray<Dual> partialVolume_;
 };
 } // namespace diffibm::three

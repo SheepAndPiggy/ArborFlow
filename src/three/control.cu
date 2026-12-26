@@ -64,6 +64,12 @@ struct Env {
     }
 };
 template<class T>
+__global__ void packLoad(const Load* load,T* out) {
+    for(int i=0;i<3;i++) out[i]=scalar<T>(load->force[i]);
+    out[3]=load->interval;
+    out[4]=load->valid;
+}
+template<class T>
 void step(Solver<T>& solver,int reset,int n,const double* action,const double* positions,
           int count,double* output) {
     if(reset) solver.reset();
@@ -96,6 +102,23 @@ extern "C" int diffibm_step(void* handle,int reset,int steps,const double* omega
     env.ready.join(caller,nullptr);
     if(env.dual) step(*env.dual,reset,steps,omega,xyz,count,obs);
     else step(*env.flow,reset,steps,omega,xyz,count,obs);
+    env.done.join(nullptr,caller);
+    return 0;
+} catch(const std::exception& e) {
+    cudaStreamSynchronize(nullptr);
+    lastError=e.what();
+    return 1;
+}
+extern "C" int diffibm_load(void* handle,double* output,void* stream) try {
+    if(!handle) throw std::invalid_argument("invalid solver");
+    auto& env=*static_cast<Env*>(handle);
+    env.checkDevice();
+    env.checkPointer(output);
+    auto caller=static_cast<cudaStream_t>(stream);
+    env.ready.join(caller,nullptr);
+    if(env.dual) packLoad<<<1,1>>>(env.dual->sampleLoad(),reinterpret_cast<diffibm::Dual*>(output));
+    else packLoad<<<1,1>>>(env.flow->sampleLoad(),output);
+    gpu::check(cudaGetLastError(),"pack force observation");
     env.done.join(nullptr,caller);
     return 0;
 } catch(const std::exception& e) {

@@ -25,6 +25,7 @@ def run(backend):
         with FlowEnv(xyz, directional=True, **settings) as env:
             initial = env.observe()
             assert initial.shape == (3, 5, 2)
+            assert float(env.load()[4, 0]) == 0
             try:
                 env.step(array([1.0]))
                 raise AssertionError("incorrect action size accepted")
@@ -35,8 +36,12 @@ def run(backend):
                 out = env.step(act)
             retained = out.clone() if backend == "torch" else out.copy()
             data = env.report()
+            force = env.load()
+            assert force.shape == (5, 2) and float(force[4, 0]) == 1
+            assert float(force[3, 0]) == .016 and float(abs(env.load()-force).max()) == 0
             assert data["step"] == 16 and data["finite"] and not data["failures"]
             obs0 = env.reset()
+            assert float(env.load()[4, 0]) == 0
             assert env.report()["step"] == 0
             assert float(abs(initial-obs0).max()) < 1e-10
             assert float(abs(out-retained).max()) == 0
@@ -46,11 +51,15 @@ def run(backend):
         with FlowEnv(xyz, **settings) as env:
             def trajectory(delta):
                 env.reset()
+                env.load()
                 for _ in range(4):
                     final = env.step(array([.36+delta]))
-                return final
+                return final, env.load()
             h = 1e-5
-            lo, hi = trajectory(-h), trajectory(h)
+            (lo, f_lo), (hi, f_hi) = trajectory(-h), trajectory(h)
+            f_fd = (f_hi[:3]-f_lo[:3])/(2*h)
+            f_err = float(abs(force[:3, 1]-f_fd).max()/abs(f_fd).max())
+            assert f_err < 1e-4
             fd = (hi-lo)/(2*h)
             exact = float(out[0, 1, 1])
             err = abs(float(fd[0, 1])/exact-1)
@@ -63,7 +72,8 @@ def run(backend):
             closed = env.report()
             assert closed["step"] == 20 and not closed["failures"] and closed["finite"]
             stream.synchronize()
-            print(backend, "closed_loop", closed, "probe_y_derivative", exact, "relative", err)
+            print(backend, "closed_loop", closed, "probe_y_derivative", exact, "relative", err,
+                  "load_relative", f_err)
     try:
         env.observe()
         raise AssertionError("closed environment accepted")

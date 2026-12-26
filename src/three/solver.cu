@@ -21,8 +21,8 @@ void validate(const Options& o,bool custom,bool external) {
        !std::isfinite(o.epsilonCells) || o.epsilonCells<=0)
         throw std::invalid_argument("invalid octree, viscosity, LES or temporal parameters");
     for(int a=0;a<3;a++)
-        if(!std::isfinite(o.background[a]) || !std::isfinite(o.body.origin[a]))
-            throw std::invalid_argument("non-finite initial velocity or origin");
+        if(!std::isfinite(o.background[a]) || !std::isfinite(o.body.origin[a]) || !finite(o.drive[a]))
+            throw std::invalid_argument("non-finite initial velocity, drive or origin");
     auto b=o.body;
     if(!finite(b.speed) || !finite(b.spin) || !finite(b.heave) || !finite(b.stretch) ||
        !finite(b.radius) || !std::isfinite(b.frequency))
@@ -49,9 +49,9 @@ __global__ void uniform(int n,Point background,Vec<T>* u) {
     if(i<n) u[i]={background.x,background.y,background.z};
 }
 template<class T>
-__global__ void predict(int n,const Vec<T>* u,double dt,Vec<T>* trial) {
+__global__ void predict(int n,const Vec<T>* u,double dt,Tangent drive,Vec<T>* trial) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
-    if(i<n) trial[i]=u[i]+trial[i]*dt;
+    if(i<n) trial[i]=u[i]+(trial[i]+convert<T>(drive))*dt;
 }
 template<class T>
 __global__ void combine(int n,const Vec<T>* predictor,Vec<T>* u) {
@@ -149,6 +149,7 @@ template<class T> struct Solver<T>::Impl {
         control.fillBytes(0);
         scheduled=changes=0;
         projection.clearStats();
+        monitor.reset();
         setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
         if(surface) {
             surface->pose(frame.data(),true);
@@ -201,7 +202,7 @@ template<class T> struct Solver<T>::Impl {
         // Evaluate R(U^n) on its own old grid. If the layout changes, move
         // both U^n and U^n + dt R(U^n) before the first new-geometry BC.
         evaluate(velocity());
-        predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,trial.data());
+        predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,cfg.drive,trial.data());
         tick<<<1,1>>>(step.data(),control.data(),spinOffset,cfg.dt);
         ++scheduled;
         setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
@@ -220,7 +221,7 @@ template<class T> struct Solver<T>::Impl {
         constrain(first,Stage::Predictor);
         reconstruct(first.data());
         evaluate(corrected() ? physical.data() : first.data());
-        predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,trial.data());
+        predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,cfg.drive,trial.data());
         constrain(u,Stage::Corrector);
         combine<<<blocks(size()),threads>>>(size(),first.data(),u.data());
         reconstruct(u.data());
@@ -266,6 +267,12 @@ void Solver<T>::sample(const Point* coordinates,int count,Probe<T>* output) cons
     const auto& s=*impl_;
     sampleField(grid(),s.resolution,velocity(),s.support.data(),s.projection,s.cfg.dt,
                 coordinates,count,output);
+}
+template<class T> const Load* Solver<T>::sampleLoad() {
+    auto& s=*impl_;
+    return s.monitor.sampleLoad(grid(),projected(),s.custom ? boundary() : nullptr,
+        s.frame.data(),s.surface ? s.surface->referenceMoments() : nullptr,
+        s.cfg,s.step.data(),s.projection.stats());
 }
 template<class T> const Report* Solver<T>::observe() {
     auto& s=*impl_;

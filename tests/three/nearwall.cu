@@ -76,6 +76,48 @@ void measureWall(Grid g,const Frame* frame,double eps,const int* step,double dt,
     profile<curved><<<blocks(nodes*g.count),threads>>>(g,eps,0,frame,step,dt,nullptr,b);
 }
 
+__global__ void parabola(Grid g,Point* initial) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=nodes*g.count) return;
+    double y=4*(g.cells[k/nodes].node(k%nodes).y-.5);
+    initial[k]={1-y*y,0,0};
+}
+void poiseuille(Grid g,const Options&,Point* u) {
+    parabola<<<blocks(nodes*g.count),threads>>>(g,u);
+}
+void forceStudy(int roots,int level,int steps) {
+    Options o;
+    o.grid={roots,level,2};
+    o.body.speed=0;
+    o.dt=.00025;
+    o.viscosity=.002;
+    o.drive.x=32*o.viscosity.v;
+    Forest forest(o.grid);
+    surface::SurfaceData surface;
+    surface.build(surfaceMesh(false),{},false);
+    forest.update(surface.view());
+    Flow flow(o,forest.mesh(),poiseuille,measureWall<false>);
+    // Exclude the transient of the initial smoothed profile from the
+    // steady drag measurement. Sample again after an equal time interval.
+    flow.advance(steps);
+    flow.sampleLoad();
+    flow.advance(steps);
+    Load l;
+    gpu::check(cudaMemcpy(&l,flow.sampleLoad(),sizeof(l),cudaMemcpyDeviceToHost),"channel load");
+    auto r=flow.report();
+    double exact=16*o.viscosity.v;
+    double rel=std::abs(l.force.x.v/exact-1);
+    std::cout<<"Poiseuille n="<<(roots<<(level-1))<<" leaves="<<r.leaves<<" t="<<r.time
+             <<" force="<<l.force.x.v<<" exact="<<exact<<" rel="<<rel
+             <<" Py="<<l.fluidMomentum.y.v<<" mean="<<l.fluidMomentum.x.v/l.fluidVolume.v
+             <<" volume="<<l.fluidVolume.v<<" weak="<<r.weakDivergence<<'\n';
+    require(l.valid && l.interval==steps*o.dt && r.finite && !r.pressure.failures &&
+            r.mortars && r.maxEddy<1e-14,"driven channel");
+    closeTo(l.fluidVolume.v,.5,1e-12,"channel volume");
+    closeTo(std::abs(l.force.y.v)+std::abs(l.force.z.v),0,1e-10,"channel transverse force");
+    require(rel<.05,"channel drag");
+}
+
 struct Error {
     double sum,area,near,strip,shear,samples,total,peak,err[2],used[2];
 };
@@ -192,10 +234,12 @@ int main(int argc,char** argv) {
     if(argc==5) {
         int roots=std::stoi(argv[2]),level=std::stoi(argv[3]),steps=std::stoi(argv[4]);
         if(std::string(argv[1])=="channel") study<false>(roots,level,steps);
+        else if(std::string(argv[1])=="force") forceStudy(roots,level,steps);
         else if(std::string(argv[1])=="annulus") study<true>(roots,level,steps);
-        else throw std::invalid_argument("expected channel or annulus");
+        else throw std::invalid_argument("expected channel, force or annulus");
     } else {
         study<false>(6,3,40);
         study<true>(6,4,12);
+        forceStudy(6,3,32);
     }
 }

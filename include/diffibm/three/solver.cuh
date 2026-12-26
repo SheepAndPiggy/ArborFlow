@@ -23,6 +23,7 @@ struct Options {
     Dual viscosity=0.001;
     Dual wale=0.5;
     Point background{};
+    Tangent drive{}; // uniform acceleration applied to the fluid
     double epsilonCells=1;
     // 0 freezes the initial octree. For externally supplied frames call
     // regrid() explicitly. The physical wall is still measured every step.
@@ -47,6 +48,15 @@ struct Report {
     double molecularLoss, subgridLoss, momentumPower;
     double maxEddy, maxSpeed, courant, diffusive;
     double solidSlip, bandSlip, finite;
+};
+
+// Net force from the fluid on all immersed bodies at unit density.
+// The first sample establishes the interval origin (valid=0).
+struct Load {
+    Tangent force,fluidMomentum;
+    Dual fluidVolume;
+    double interval;
+    int step,initialized,valid;
 };
 
 template<class T> using InitialLauncher=void (*)(Grid,const Options&,Vec<T>*);
@@ -78,6 +88,9 @@ public:
     const double* pressureImpulse() const;
     const double* pressureTangent() const;
     void wallShear(WallSample<T>* deviceOutput) const;
+    // Device result valid until the next load sample or reset. Diagnostics,
+    // probes and file output do not consume a load sampling interval.
+    const Load* sampleLoad();
     const Report* observe();
     Report report();
     void writeVtu(const char* path);

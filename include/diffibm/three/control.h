@@ -25,6 +25,9 @@ const char* diffibm_error(void);
 // With reset=1 reset before applying the action. steps=0 only samples.
 int diffibm_step(void* handle,int reset,int steps,const double* omega,
                  const double* xyz,int count,double* obs,void* stream);
+// output: [5] or [5,2]. Fx, Fy, Fz, interval, valid. First call after
+// construction/reset establishes the reference momentum (valid=0).
+int diffibm_load(void* handle,double* output,void* stream);
 int diffibm_health(void* handle,DiffibmHealth* report);
 #ifdef __cplusplus
 }

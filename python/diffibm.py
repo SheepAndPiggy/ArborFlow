@@ -34,6 +34,8 @@ def _library(path):
     lib.diffibm_create.restype = ptr
     lib.diffibm_step.argtypes = [ptr, integer, integer, ptr, ptr, integer, ptr, ptr]
     lib.diffibm_step.restype = integer
+    lib.diffibm_load.argtypes = [ptr, ptr, ptr]
+    lib.diffibm_load.restype = integer
     lib.diffibm_health.argtypes = [ptr, ct.POINTER(_Health)]
     lib.diffibm_health.restype = integer
     lib.diffibm_destroy.argtypes = [ptr]
@@ -120,6 +122,11 @@ class FlowEnv:
     def _error(self):
         return self._lib.diffibm_error().decode()
 
+    def _output(self, shape):
+        if self._torch:
+            return self._coords.new_empty(shape), self._xp.cuda.current_stream().cuda_stream
+        return self._xp.empty(shape, dtype=self._xp.float64), self._xp.cuda.get_current_stream().ptr
+
     def _sample(self, reset, action=None):
         with self._lock, self._guard():
             if not self._handle:
@@ -129,11 +136,7 @@ class FlowEnv:
                 raise ValueError("cannot resize a borrowed probe buffer")
             n = self._shape[0]
             shape = (n, 5, 2) if self._directional else (n, 5)
-            out = self._coords.new_empty(shape) if self._torch else self._xp.empty(shape, dtype=self._xp.float64)
-            if self._torch:
-                stream = self._xp.cuda.current_stream().cuda_stream
-            else:
-                stream = self._xp.cuda.get_current_stream().ptr
+            out, stream = self._output(shape)
             code = self._lib.diffibm_step(
                 self._handle, reset, self._steps if action is not None else 0,
                 self._pointer(action) if action is not None else None,
@@ -153,6 +156,22 @@ class FlowEnv:
 
     def observe(self):
         return self._sample(False)
+
+    def load(self):
+        """Return GPU [Fx, Fy, Fz, interval, valid], or [5,2] with tangents.
+
+        The first call after construction or reset supplies a baseline and
+        returns valid=0. Each later call averages from the previous sample.
+        Calling load twice at one step returns the same force.
+        """
+        with self._lock, self._guard():
+            if not self._handle:
+                raise RuntimeError("closed environment")
+            self._check(self._coords)
+            out, stream = self._output((5, 2) if self._directional else (5,))
+            if self._lib.diffibm_load(self._handle, self._pointer(out), stream):
+                raise RuntimeError(self._error())
+            return out
 
     def report(self):
         """Synchronize to retrieve health scalars. Not required inside the rollout."""

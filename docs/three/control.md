@@ -36,3 +36,17 @@ with FlowEnv(xyz, steps_per_action=4) as env:
 [train_spin.py](../../examples/train_spin.py) 参考 [Vanilla Policy Gradient](https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html)，用 REINFORCE 的余下回报和相同情景的无控制基线。策略参数只有一个增益，均值由探针 y 速度乘增益给出，使用一对正负高斯扰动，经 tanh 限制为 ±2。策略梯度只通过策略分布计算。每段回报为 −(v/0.02)²−0.01(ΔΩ/2)²，训练目标是抑制局部横向运动同时约束控制幅度。时间步长 0.0015，每 5 个子步改变一次动作，共 10 个动作。训练平移速度为 0.15，升沉幅度 ±0.022。留出速度 0.19，升沉幅度 ±0.015，两种正负工况互为镜像，不代表两个独立统计样本。
 
 [训练记录](data/feedback.txt)来自固定随机种子 41、10 次 Adam 更新，比较确定性策略与无控制。仅是短时闭环和训练接口检验。该体内探针在仿真中可用，真实系统需要单独建立传感器可观测性。没有验证减阻、成本最优、长时控制或更广泛的泛化。
+
+## 合力作为奖励
+
+在 reset 后调用一次 `env.load()` 建立参考动量。然后每次调用返回上次采样以来的平均 [Fx, Fy, Fz, Δt, valid]。切线版形状为 (5,2)，首列主值，次列导数。输出和探针一样保留在调用者的 GPU 上。首帧以及投影失败时 valid 为零，区间数据不可用。report 和 observe 不会重置该区间。同一时刻多次采样返回同一个结果。
+
+```python
+obs = env.reset()
+env.load()
+obs = env.step(command)
+fx, fy, fz, interval, valid = env.load()  # directional=False
+reward = -fx * valid
+```
+
+此例假设固定世界轴上的正 x 合力为希望减小的方向。若存在来流方向变化，须先投影到实际阻力方向。训练时应将失败轨迹单独终止或屏蔽。物理假设和精度见[动量平衡](design.md#周期控制体合力)。

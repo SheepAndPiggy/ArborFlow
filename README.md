@@ -54,7 +54,8 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | --nu、--wale | 分子运动黏度和 WALE 系数。默认 Cw=0.5，设 0 可做光滑解析对照 |
 | --pivot X Y Z、--speed、--spin、--heave | 初始中心或枢轴、x 平移速度、角速度、升沉振幅 |
 | --radius、--stretch | 解析椭球参考半径和对数伸缩振幅。三角输入使用自身尺寸 |
-| --seed | 默认 none。可选 speed、heave、stretch、spin、radius、nu、wale 其中之一 |
+| --drive | 均匀流体加速度的 x 分量，默认 0。CUDA 接口可设三分量 |
+| --seed | 默认 none。可选 speed、heave、stretch、spin、radius、nu、wale、drive 其中之一 |
 | --surface | 单位盒内闭合外向的三角 STL 或 VTU。原始拓扑不变 |
 | --no-wall-reconstruction | 关闭切向修正，便于在相同布局上对照，仍可输出流体侧剪切估计 |
 | --history、--vtu | 指定历史 CSV 和末帧高阶 VTU。已有同名文件会被覆盖 |
@@ -72,6 +73,7 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | weak_div、flux_div、fluid_div | 依次为 U 的弱散度 RMS、M 的单元内散度 RMS、W 在流体侧的单元内散度 RMS |
 | molecular、sgs、rhs_power | 分子和亚格子体耗散、动量右端功率。无物体时还要计算面和稳定项耗散才能闭合 |
 | p_modified | 最后一次压力投影的修正压力。不是直接用于气动力积分的物理壁压 |
+| fx、fy、fz、d_fx、d_fy、d_fz | [周期动量平衡](docs/three/design.md#周期控制体合力)估计的区间平均流体对物体总力及其切线。load_dt 是采样区间，load_valid=0 时不可用 |
 | shear_valid、wall_shear、wall_foot | 有效标记为 1 时的物面切向剪切向量及截点。多个节点可以对应同一截点 |
 | mu0、band_distance、level、refinement_cut | 核流体权重、带内有符号距离、叶层级、加密三角片的 CUT 标记 |
 

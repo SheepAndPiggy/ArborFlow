@@ -6,6 +6,11 @@
 
 using namespace diffibm::three;
 namespace {
+template<class T> Load load(Solver<T>& solver) {
+    Load out;
+    gpu::check(cudaMemcpy(&out,solver.sampleLoad(),sizeof(out),cudaMemcpyDeviceToHost),"test load");
+    return out;
+}
 void valid(const Report& a) {
     require(a.finite && !a.pressure.failures && a.maxSpeed<5,"invalid 3D trajectory");
     require(a.weakDivergence<1e-7 && a.fluxDivergence<1e-7,"3D continuity residual");
@@ -39,6 +44,7 @@ void derivative(bool stretch) {
     Flow minus(cfg);
     p.v+=2*h;
     Flow plus(cfg);
+    require(!load(ref).valid && !load(minus).valid && !load(plus).valid,"load needs an interval");
     gpu::DeviceArray<int> failed(1);
     failed.fillBytes(0);
     for(int step=0;step<=24;step++) {
@@ -52,6 +58,17 @@ void derivative(bool stretch) {
     require(failed.download()[0]==0,"different Morton histories");
     auto a=ref.report(),b=minus.report(),c=plus.report();
     valid(a); valid(b); valid(c);
+    auto l=load(ref),lower=load(minus),upper=load(plus);
+    require(l.valid && lower.valid && upper.valid,"force interval");
+    double fErr=0,fRef=0;
+    for(int j=0;j<3;j++) {
+        double derivative=(upper.force[j].v-lower.force[j].v)/(2*h);
+        fErr+=std::pow(derivative-l.force[j].d,2);
+        fRef+=derivative*derivative;
+    }
+    std::cout<<"force FD_relative="<<sqrt(fErr/fRef)<<" Fx="<<l.force.x.v<<" dFx="<<l.force.x.d<<'\n';
+    require(sqrt(fErr/fRef)<1e-4,"load derivative");
+    closeTo(load(ref).force.x.v,l.force.x.v,0,"same-step force");
     require(a.changes>0 && a.maxEddy>0 && a.subgridLoss>0,"dynamic LES must be active");
     double fd=(c.energy.v-b.energy.v)/(2*h);
     double rel=std::abs(fd/a.energy.d-1);
@@ -66,6 +83,7 @@ void derivative(bool stretch) {
     require(std::abs(a.energy.d)>1e-10 && rel<1e-4 && sqrt(sum/den)<1e-4,"3D derivative");
     if(stretch) {
         ref.reset();
+        require(!load(ref).valid,"stale force after reset");
         ref.advance(24);
         auto duplicate=ref.report();
         valid(duplicate);
@@ -84,7 +102,12 @@ int main() {
     cfg.body.spin=cfg.body.stretch=cfg.body.heave=0.;
     cfg.body.speed=cfg.background.x=0.5;
     Flow uniform(cfg);
+    load(uniform);
     uniform.advance(40);
+    auto l=load(uniform);
+    require(l.valid && l.interval==40*cfg.dt,"co-moving load interval");
+    closeTo(l.force.x.v,0,1e-10,"co-moving load");
+    closeTo(l.fluidVolume.v,1-4*std::acos(-1.)/3*std::pow(cfg.body.radius.v,3),1e-14,"sphere volume");
     auto d=uniform.report();
     valid(d);
     require(d.changes>0,"expected adaptive motion");
@@ -92,6 +115,17 @@ int main() {
              <<" band_slip="<<d.bandSlip<<" flux_div="<<d.fluxDivergence<<'\n';
     closeTo(d.solidSlip+d.bandSlip,0,1e-11,"co-moving wall");
     closeTo(d.energy.v,d.volume*0.125,1e-11,"co-moving energy");
+    cfg.immersed=false;
+    cfg.adaptEvery=0;
+    cfg.drive.y={-.04,1};
+    DifferentiableFlow driven(cfg);
+    load(driven);
+    driven.advance(5);
+    auto free=load(driven);
+    require(free.valid,"unobstructed momentum balance");
+    closeTo(free.fluidMomentum.y.v,-.04*.01,1e-13,"uniform drive");
+    closeTo(free.fluidMomentum.y.d,.01,1e-13,"drive tangent");
+    closeTo(std::abs(free.force.y.v)+std::abs(free.force.y.d),0,1e-10,"spurious unbounded force");
     derivative(true);
     derivative(false);
 }

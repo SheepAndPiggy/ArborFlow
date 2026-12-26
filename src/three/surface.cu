@@ -26,7 +26,7 @@ __device__ int index(mesh::Triangle t,int k) {
 __device__ int start(int e) { return e==0 ? 0 : e==1 ? 2 : 1; }
 
 __global__ void edges(surface::LbvhView view,const mesh::Triangle* topology,
-                      const unsigned* ids,int* parent,Code* keys,int* order,double* volume) {
+                      const unsigned* ids,int* parent,Code* keys,int* order,Point pivot,double* moments) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=view.triangleCount) return;
     if(i<view.triangleCount-1) {
@@ -41,7 +41,11 @@ __global__ void edges(surface::LbvhView view,const mesh::Triangle* topology,
         order[3*i+e]=3*i+e;
     }
     auto& v=view.triangles[i];
-    atomicAdd(volume,dot(load(v.v[0]),cross(load(v.v[1]),load(v.v[2]))));
+    auto a=load(v.v[0])-pivot,b=load(v.v[1])-pivot,c=load(v.v[2])-pivot;
+    double volume=dot(a,cross(b,c))/6;
+    auto first=(a+b+c)*(0.25*volume);
+    atomicAdd(moments,volume);
+    for(int d=0;d<3;d++) atomicAdd(moments+1+d,first[d]);
 }
 __global__ void pairs(int n,const Code* keys,const int* order,const mesh::Triangle* topology,
                       const unsigned* ids,int* neighbor,int* invalid) {
@@ -192,18 +196,17 @@ MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall)
     neighbor_.resizeDiscard(3*n);
     gpu::DeviceArray<Code> keys(3*n);
     gpu::DeviceArray<int> order(3*n),invalid(1);
-    gpu::DeviceArray<double> volume(1);
     invalid.fillBytes(0);
-    volume.fillBytes(0);
+    moments_.fillBytes(0);
     auto ids=reference_.sortedTriangleIds().data();
     edges<<<blocks(n),threads>>>(reference_.view(),topology_.data(),ids,parents_.data(),
-                                 keys.data(),order.data(),volume.data());
+                                 keys.data(),order.data(),pivot_,moments_.data());
     gpu::check(cudaGetLastError(),"index mesh adjacency");
     thrust::sort_by_key(thrust::device,keys.data(),keys.data()+3*n,order.data());
     pairs<<<blocks((3*n+1)/2),threads>>>(3*n,keys.data(),order.data(),topology_.data(),
                                          ids,neighbor_.data(),invalid.data());
     gpu::check(cudaGetLastError(),"pair surface edges");
-    if(invalid.download()[0] || !(volume.download()[0]>0))
+    if(invalid.download()[0] || !(moments_.download()[0]>0))
         throw std::invalid_argument("expected a closed, consistently outward-oriented surface");
 }
 surface::LbvhView MovingSurface::bvh() const {
