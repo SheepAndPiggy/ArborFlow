@@ -16,14 +16,17 @@ add_library(arbor2d STATIC
 target_include_directories(arbor2d PUBLIC ${ARBOR}/include)
 target_link_libraries(arbor2d PUBLIC CUDA::cudart)
 
-add_library(diffibm STATIC src/mesh.cu src/geometry.cu src/dg.cu src/pressure.cu)
+add_library(diffibm STATIC src/mesh.cu src/geometry.cu src/dg.cu src/pressure.cu src/solver.cu)
 target_include_directories(diffibm PUBLIC include PRIVATE src)
 target_link_libraries(diffibm PUBLIC arbor2d)
 target_compile_options(diffibm PRIVATE -Xcompiler=-Wall,-Wextra -lineinfo)
 
+add_executable(diffibm_run apps/run.cu)
+target_link_libraries(diffibm_run PRIVATE diffibm)
+
 include(CTest)
 if(BUILD_TESTING)
-    foreach(name geometry operators)
+    foreach(name geometry operators convergence motion)
         add_executable(test_${name} tests/${name}.cu)
         target_include_directories(test_${name} PRIVATE src)
         target_link_libraries(test_${name} PRIVATE diffibm)
