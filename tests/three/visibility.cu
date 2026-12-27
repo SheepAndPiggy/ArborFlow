@@ -1,6 +1,7 @@
 #include "three/visibility.cuh"
 #include "three/basis.cuh"
 #include "facet_check.cuh"
+#include <algorithm>
 #include <array>
 #include <vector>
 
@@ -98,6 +99,50 @@ void gapTest(bool narrow,bool band=false) {
     require(hits[0]>0 && hits[1]>0 && !hits[2],"incorrect near-wall probe masks");
 }
 
+void addBox(mesh::Geometry& wall,Point lo,Point hi) {
+    unsigned base=wall.positions.size();
+    for(int i=0;i<8;i++)wall.positions.push_back(
+        {i&1?hi.x:lo.x,i&2?hi.y:lo.y,i&4?hi.z:lo.z});
+    for(int a=0;a<3;a++)for(int s=0;s<2;s++) {
+        unsigned i=base+(s<<a),j=1u<<tangential(a,0),k=1u<<tangential(a,1);
+        if(s==(a==1))std::swap(j,k);
+        wall.triangles.push_back({i,i+j,i+j+k});
+        wall.triangles.push_back({i,i+j+k,i+k});
+    }
+}
+// Start inside a slab. Some rays meet another slab after leaving,
+// including hits at a shared diagonal or on a periodic image.
+__global__ void compareExits(Visibility view,int n,int* checks) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=n)return;
+    double x=(int(i%257)-128)/1024.,z=(int(i/257%129)-64)/512.;
+    double d=i%3==0 ? 1.e-10 : (i%3==1 ? .125*h : h);
+    Point p{.5+x,.5-d,.5+z};
+    if(i&1) p.y+=1.;
+    Point ray{i%4 ? .4*x : 0.,1.,i%4 ? .7*z : 0.};
+    ray=ray*(1./sqrt(dot(ray,ray)));
+    double r=(.5+i/257/129)*h;
+    int direct=visibleProbes<false>(view,p,ray,r,h,true);
+    int fast=visibleProbes(view,p,ray,r,h,true);
+    if(direct!=fast) atomicAdd(checks,1);
+    atomicAdd(checks+1+direct,1);
+}
+void outward() {
+    mesh::Geometry wall;
+    addBox(wall,{.25,.4,.25},{.75,.5,.75});
+    addBox(wall,{.5,.5+3*h,.375},{.7,.5+3.25*h,.625});
+    surface::SurfaceData geometry;
+    geometry.build(wall,{},true);
+    gpu::DeviceArray<int> checks(5);
+    checks.fillBytes(0);
+    constexpr int n=257*129*5;
+    compareExits<<<blocks(n),threads>>>({geometry.view()},n,checks.data());
+    auto counts=checks.download();
+    for(int j=1;j<=4;j++)require(counts[j]>0,"missing visible prefix");
+    std::cout<<"outward queries="<<n<<" mismatches="<<counts[0]<<'\n';
+    require(!counts[0],"incorrect early exit");
+}
+
 __global__ void rays(Visibility view,int* out) {
     int i=threadIdx.x;
     // Start on a sheet, aim at the other, exactly through its shared edge.
@@ -143,6 +188,7 @@ void periodic() {
 
 int main() try {
     periodic();
+    outward();
     gapTest(true);
     gapTest(false);
 #ifdef DIFFIBM_CHECK_BAND
