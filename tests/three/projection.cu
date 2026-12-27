@@ -23,9 +23,9 @@ __host__ __device__ constexpr double parentBasis(int i,int q,int v) {
 
 // Compare every corner, octant and transpose with the explicit basis.
 // Each block generates an independent right hand side.
-__global__ void transferError(double* err) {
+__global__ void transferError(double* err,bool dyadic=false) {
     __shared__ Patch nodes[9];
-    __shared__ Pressure local[8];
+    __shared__ BpxVector local[8];
     int k=threadIdx.x,i=k%8,q=k/8;
     if(k<8) nodes[8].child[i]=i;
     nodes[q].vertex[i]=-1;
@@ -34,10 +34,14 @@ __global__ void transferError(double* err) {
         nodes[q].parent=0;
     }
     double x=sin(double(k+blockIdx.x*64)*.497);
+    // The second FP32 pass uses exactly representable dyadic inputs.
+    // The first compares sine data rounded to the storage precision.
+    if(dyadic) x=nearbyint(4096*x)/4096;
     local[q].v[i]=x;
     __syncthreads();
     unsigned mask=0xffu<<(threadIdx.x%32/8*8);
     Multilevel m{nodes,nullptr,nullptr,local,local,nullptr};
+    x=local[q].v[i];
     double load=0,project=0,coarse=0,child=0;
     for(int j=0;j<8;j++) {
         load+=vertexBasis(i,j)*local[q].v[j];
@@ -122,6 +126,13 @@ int main() {
     auto diff=err.download();
     auto maxError=*std::max_element(diff.begin(),diff.end());
     std::cout<<"BPX transfer max="<<maxError<<'\n';
+    if constexpr(std::is_same_v<BpxReal,float>) {
+        require(maxError<2.e-6,"rounded FP32 tensor BPX transfer");
+        transferError<<<16,64>>>(err.data(),true);
+        diff=err.download();
+        maxError=*std::max_element(diff.begin(),diff.end());
+        std::cout<<"dyadic transfer max="<<maxError<<'\n';
+    }
     require(maxError<2e-14,"tensor BPX transfer");
     Forest forest({6,3,1});
     gpu::DeviceArray<int> step(1);

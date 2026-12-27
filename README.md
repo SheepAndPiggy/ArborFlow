@@ -36,6 +36,8 @@ build/diffibm_les --help
 
 默认只构建三维八叉树主路径。旧二维对照需显式加 `-DDIFFIBM_BUILD_2D_REFERENCE=ON`。只需 C++/CUDA 即可求解。可选 Python 绑定用 PyTorch 或 CuPy。VTU 独立回读检查使用 ParaView 的 pvpython 和 NumPy。构建目录中的程序须在有 GPU 访问权限的主机上运行。
 
+需要缩减压力求解开销时，可单独配置 `-DDIFFIBM_FP32_BPX=ON`。[混合精度对照](docs/three/design.md#bpx-辅助向量的可选混合精度)列出了硬件、精度范围和实测时间。默认保持全双精度。
+
 ## 运行示例
 
 **动态椭球**。在单位周期盒内进行平移、绕 z 转动、升沉和保体积伸缩，沿途可跨周期接缝。命令给出 2200 步的轨迹、最终场和形状方向导数。若只需小规模自检，可直接运行不带参数的主程序。

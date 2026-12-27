@@ -65,13 +65,13 @@ __device__ void bpx(Multilevel m,double strength,int roots,cooperative_groups::g
     if(local && blockIdx.x==0) {
         // Replace two device-wide barriers by block barriers while
         // the other blocks work on the remaining vertex corrections.
-        __shared__ double restricted[maxCoarse][8],corrected[maxCoarse];
+        __shared__ BpxReal restricted[maxCoarse][8],corrected[maxCoarse];
         int start=base+threadIdx.x/8;
         for(int c=start;c<last;c+=threads/8)
             restricted[c-base][lane]=restrictChildren(m,c,lane,mask);
         __syncthreads();
         for(int c=start;c<last;c+=threads/8) {
-            double x=restricted[m.nodes[c].incident[lane]-base][lane];
+            BpxReal x=restricted[m.nodes[c].incident[lane]-base][lane];
             for(int j=4;j;j/=2) x+=__shfl_down_sync(mask,x,j,8);
             if(!lane) corrected[c-base]=strength*m.scale[c]*x;
         }
@@ -81,7 +81,7 @@ __device__ void bpx(Multilevel m,double strength,int roots,cooperative_groups::g
     }
     for(int c=first;c<m.levels->count;c+=stride) {
         if(local && c>=base && c<last) continue;
-        double x=0;
+        BpxReal x=0;
         int k=m.nodes[c].incident[lane];
         if(k>=0) x=m.restricted[k].v[lane];
         for(int j=4;j;j/=2) x+=__shfl_down_sync(mask,x,j,8);
