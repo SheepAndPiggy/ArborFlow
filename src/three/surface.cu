@@ -288,7 +288,9 @@ __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topolo
         return;
     }
     Tangent n;
-    auto d=distanceNormal(view,topology,ids,vertices,p,near,n,std::is_same_v<T,Dual>?adjacent:nullptr);
+    const int* contactFaces=nullptr;
+    if constexpr(std::is_same_v<T,Dual>) contactFaces=adjacent;
+    Dual d=distanceNormal(view,topology,ids,vertices,p,near,n,contactFaces);
     Dual confidence=1.,effective=d;
     if(regularized && fabs(d.v)>1.e-10) {
         auto branch=surface_detail::solidProjection(view,topology,ids,vertices,p,parents,d,n,near.distance);
