@@ -10,7 +10,11 @@ struct Block {
 struct Stencil {
     int first;
     unsigned dense;
-    double scale[6];
+    // j for a constant matching face, -2-j for a stored block,
+    // -1 for four transposed fine-side blocks. Any two faces of the
+    // same parity share an edge, so their constant values coincide.
+    int next[6];
+    double scale[2];
     __device__ int offset(int f) const {
         return first+2+__popc(dense & ((1u<<f)-1));
     }
@@ -56,17 +60,16 @@ __device__ inline double applyRow(Matrix a,const Pressure* x,int c,int i) {
     const auto& st=a.layout[c];
     double r=st.first<0 ? simpleDiagonal(st,i)*x[c].v[i] : row(a.data[st.first],i,x[c]);
     for(int dir=0;dir<6;dir++) {
-        const Face& face=a.grid.face(c,dir);
-        int j=face.neighbor[0];
-        if(st.scale[dir]>0) {
+        int j=st.next[dir];
+        if(j>=0) {
             int b=1<<(dir/2);
             double v=3*x[j].v[i]-(dir%2 ? 2*rt3 : -2*rt3)*x[j].v[i^b];
-            r+=st.scale[dir]*((i&b) ? v : -v);
-        } else if(face.piece!=4) {
-            r+=row(a.data[st.offset(dir)],i,x[j]);
+            r+=st.scale[dir&1]*((i&b) ? v : -v);
+        } else if(j!=-1) {
+            r+=row(a.data[st.offset(dir)],i,x[-2-j]);
         } else {
             for(int q=0;q<4;q++) {
-                int id=face.neighbor[q];
+                int id=a.grid.face(c,dir).neighbor[q];
                 r+=transposeRow(a.data[a.layout[id].offset(dir^1)],i,x[id]);
             }
         }

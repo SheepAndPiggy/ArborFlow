@@ -17,6 +17,7 @@ __global__ void classify(Grid grid,const double* w,Stencil* stencil,int* total,i
     int shape=0;
     bool quadrant=false;
     unsigned bits=0;
+    if(!i) stencil[c].scale[0]=stencil[c].scale[1]=0.;
     for(int f=0;f<6;f++) {
         int axis=f/2,l=2*(f%2);
         auto& face=grid.face(c,f);
@@ -43,7 +44,11 @@ __global__ void classify(Grid grid,const double* w,Stencil* stencil,int* total,i
             shape=3*shape+(face.piece<0 ? 0 : face.piece==4 ? 2 : 1);
         }
         if(!same && face.piece!=4) bits|=1u<<f;
-        if(i==0) stencil[c].scale[f]=same ? a*grid.cells[c].h : 0.;
+        if(i==0) {
+            if(same) stencil[c].scale[f&1]=a*grid.cells[c].h;
+            int j=face.neighbor[0];
+            stencil[c].next[f]=same ? j : face.piece==4 ? -1 : -2-j;
+        }
     }
     if(!i) {
         stencil[c].dense=bits;
@@ -98,11 +103,11 @@ __global__ void assemble(Matrix a,const double* w,Block* data) {
         if(u && v) d+=8*h*gram(w,c,axis,1,i,j);
         for(int side=0;side<2;side++) {
             int f=2*axis+side, s=2*side-1;
-            if(stencil.scale[f]>0) {
+            if(stencil.next[f]>=0) {
                 // Matching constant faces are diagonal in both tangential
                 // modes. The two lifts sum to [3,2s√3;2s√3,5] times hw.
                 if(((i^j)&~(1<<axis))==0)
-                    d+=stencil.scale[f]*(u!=v ? 2*s*rt3 : u ? 5. : 3.);
+                    d+=stencil.scale[f&1]*(u!=v ? 2*s*rt3 : u ? 5. : 3.);
                 continue;
             }
             auto face=a.grid.face(c,f);

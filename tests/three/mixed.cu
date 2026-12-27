@@ -133,7 +133,10 @@ int main() {
         worst=std::max(worst,std::abs(ap[c].v[i]-assembled[c].v[i]));
     }
     std::cout<<"Schur_max="<<worst<<" inverse_max="<<invError<<'\n';
-    for(int pass=0;pass<6;pass++) {
+    std::vector<Face> faces(6*n);
+    gpu::check(cudaMemcpy(faces.data(),g.faces,faces.size()*sizeof(Face),cudaMemcpyDeviceToHost),
+               "read pressure neighbours");
+    for(int pass=0;pass<10;pass++) {
         for(int k=0;k<27*n;k++) {
             w[k]=1.;
             if(pass==1 && k/27<100) w[k]=.5;
@@ -143,18 +146,40 @@ int main() {
             // cannot use the pure-phase formula. Test both contrasts.
             if(pass==4) w[k]=k%27==13 ? minimumMobility : 1.;
             if(pass==5) w[k]=k%27==13 ? 1. : minimumMobility;
+            // A 6-root level-3 octree has 48 half-steps per direction.
+            // Each of the two opposing planes is constant, but their
+            // values differ. Across the periodic seam even the two
+            // traces of the same plane have different mobilities.
+            if(pass>=6 && pass<=8) {
+                auto x=size[k/27].node(k%27);
+                w[k]=.25+std::lround(48.*x[pass-6])/128.;
+            }
+            if(pass==9) w[k]=1.e-10;
         }
         dw.upload(w);
         matrix.prepare(g,dw.data());
         gpu::check(cudaMemcpy(layout.data(),matrix.view().layout,n*sizeof(Stencil),cudaMemcpyDeviceToHost),
                    "read shared pressure rows");
         std::set<int> active;
-        int dense=0;
-        for(auto& l:layout) {
+        int dense=0,opposing=0;
+        for(int c=0;c<n;c++) {
+            auto& l=layout[c];
             require(l.first>=-1,"unresolved row owner");
+            for(int f=0;f<6;f++) {
+                auto a=faces[6*c+f];
+                int j=l.next[f];
+                if(a.piece==4) require(j==-1,"coarse pressure row");
+                else if(j>=0) {
+                    require(a.piece<0 && j==a.neighbor[0],"constant pressure face");
+                    auto scale=size[c].h*w[27*c+node(f/2,2*(f%2),0,0)];
+                    closeTo(l.scale[f%2],scale,0,"shared pressure scale");
+                } else require(j==-2-a.neighbor[0],"dense pressure block neighbour");
+                if(f%2==1 && j>=0 && l.next[f-1]>=0 && l.scale[0]!=l.scale[1]) ++opposing;
+            }
             if(l.first>=0) { dense++; active.insert(l.first); }
         }
-        if(pass>=4) require(dense==n && int(active.size())==n,"mixed centre mistaken for a pure phase");
+        if(pass>=6 && pass<=8) require(opposing>0,"missing distinct opposing scales");
+        if(pass>=4 && pass<=8) require(dense==n && int(active.size())==n,"mixed centre mistaken for a pure phase");
         if(pass==0 || pass==3) require(dense>int(active.size()),"expected repeated pure-phase block layouts");
         readBlocks();
         matrix.precondition(dp.data(),b.data());
