@@ -37,9 +37,7 @@ void run(const Run& r) {
     o.adaptEvery=0;
     o.stationaryBoundary=true;
     Forest forest(o.grid);
-    surface::SurfaceData shape;
-    shape.build(hill::walls(n*4,shift),{},false);
-    forest.update(shape.view());
+    hill::refine(forest,4*n,shift,o.grid.span());
     hill::FixedRate control;
     Flow flow(o,forest.mesh(),hill::initial,hill::boundary,std::ref(control));
     auto g=flow.grid();

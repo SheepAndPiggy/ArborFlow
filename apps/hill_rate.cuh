@@ -34,7 +34,7 @@ __global__ void rates(int n,const Point* z,const double* mask,const Point* u,dou
 }
 struct Drive { double increment,unitRate; };
 template<bool unit>
-__global__ void reduceRate(int n,const double* sums,Drive* drive) {
+__global__ void reduceRate(int n,const double* sums,Drive* drive,double desired) {
     double a=0.;
     for(int i=threadIdx.x;i<n;i+=threads) a+=sums[i];
     using Reduce=cub::BlockReduce<double,threads>;
@@ -42,7 +42,7 @@ __global__ void reduceRate(int n,const double* sums,Drive* drive) {
     double val=Reduce(tmp).Sum(a);
     if(!threadIdx.x) {
         if constexpr(unit) *drive={0.,val};
-        else drive->increment=(target-val)/drive->unitRate;
+        else drive->increment=(desired-val)/drive->unitRate;
     }
 }
 __global__ void adjust(int n,const Drive* drive,const double* mask,Point* dst) {
@@ -50,18 +50,20 @@ __global__ void adjust(int n,const Drive* drive,const double* mask,Point* dst) {
     if(k<n) dst[k].x+=mask[k]*drive->increment;
 }
 class FixedRate {
+    double desired=0.;
     gpu::DeviceArray<Point> z;
     gpu::DeviceArray<double> mask,sums;
     gpu::DeviceArray<Drive> state{1};
 
     template<bool unit> void reduce(const Point* candidate) {
         rates<unit><<<sums.size(),threads>>>(int(z.size()),z.data(),mask.data(),candidate,sums.data());
-        reduceRate<unit><<<1,threads>>>(int(sums.size()),sums.data(),state.data());
+        reduceRate<unit><<<1,threads>>>(int(sums.size()),sums.data(),state.data(),desired);
         gpu::check(cudaGetLastError(),"hill mass flux");
     }
 public:
     const Drive* drive() const { return state.data(); }
     void setup(Grid g,const Boundary<double>* wall) {
+        desired=target*g.span();
         int n=nodes*g.count;
         gpu::DeviceArray<double> w(n);
         z.resizeDiscard(n);
@@ -99,7 +101,7 @@ __global__ void through(Grid g,double shift,const Point* flux,Crest* out) {
         auto c=g.cells[i];
         if(c.lo.x!=0) continue;
         auto a=plane(flux,i,0,0);
-        double w=c.h*c.h/target;
+        double w=c.h*c.h/(target*g.span());
         v.total+=w*a.v[0];
         double lo=fmax(0.,(bed+shift+H-c.lo.y)/c.h),hi=fmin(1.,(top+shift-c.lo.y)/c.h);
         if(hi>lo) v.fluid+=w*(hi-lo)*(a.v[0]+rt3*(lo+hi-1.)*a.v[1]);

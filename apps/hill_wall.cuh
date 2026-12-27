@@ -13,10 +13,12 @@ struct Row {
     double rates[4];
     double cp,grad,curvature,cfBalance,cfCompact;
 };
-__global__ void observe(TraceData<double> data,TraceMotion motion,double shift,const Drive* drive,const Point* projected,Row* table) {
+__global__ void observe(TraceData<double> data,TraceMotion motion,double shift,const Drive* drive,
+                        const Point* projected,Row* table,int slices=1) {
     int i=(blockIdx.x*blockDim.x+threadIdx.x)/8;
-    if(i>=samples) return;
-    double x=double(i)/samples;
+    if(i>=samples*slices) return;
+    double z0=slices==1 ? .4375 : (i/samples+.5)*data.grid.span()/slices;
+    double x=double(i%samples)/samples;
     auto f=lower(x);
     double a=1./sqrt(1.+f.slope*f.slope);
     Point t{a,f.slope*a,0};
@@ -24,9 +26,9 @@ __global__ void observe(TraceData<double> data,TraceMotion motion,double shift,c
     Boundary<double> bot{},roof{};
     bot.normal={-f.slope*a,a,0};
     roof.normal={0,-1,0};
-    Point b{},u{},foot{x,f.height+shift,.4375};
+    Point b{},u{},foot{x,f.height+shift,z0};
     auto p=wall_trace::atFoot<true>(data,bot,foot,projected,motion,&b);
-    auto q=wall_trace::atFoot<true>(data,roof,Point{x,top+shift,.4375},projected,motion,&u);
+    auto q=wall_trace::atFoot<true>(data,roof,Point{x,top+shift,z0},projected,motion,&u);
     Row z{};
     z.x=x/H;
     z.height=(f.height-bed)/H;

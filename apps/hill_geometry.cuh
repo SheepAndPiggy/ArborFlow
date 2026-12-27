@@ -40,42 +40,37 @@ __host__ __device__ Profile lower(double x) {
     auto p=hill(252.*(x<.5 ? x : 1.-x));
     return {bed+p.height/252.,x<.5 ? p.slope : -p.slope};
 }
-// The input triangles serve only to select octree leaves. The distance,
-// normal, velocity and pressure use the analytical wall on the GPU.
-inline mesh::Geometry walls(int n,double shift) {
-    mesh::Geometry wall;
-    for(int j=0;j<=n;j++) {
-        double x=double(j)/n,y=lower(x).height+shift;
-        wall.positions.push_back({x,y,0});
-        wall.positions.push_back({x,y,1});
-        if(j) {
-            unsigned i=2*j-2;
-            wall.triangles.push_back({i,i+1,i+2});
-            wall.triangles.push_back({i+2,i+1,i+3});
-        }
-    }
-    unsigned a=wall.positions.size();
-    double roof=top+shift;
-    wall.positions.insert(wall.positions.end(),{{0,roof,0},{1,roof,0},{0,roof,1},{1,roof,1}});
-    wall.triangles.push_back({a,a+1,a+2});
-    wall.triangles.push_back({a+2,a+1,a+3});
-#if !__has_include(<ArborMesh3D.hpp>)
-    // Older triangle/box tests can miss a whole row on a shared face
-    // (e.g. y=1/3). Bracket just the refinement proxy in unit coordinates.
-    // Neither the physical wall nor the sample locations change.
-    unsigned count=wall.positions.size(),faces=wall.triangles.size();
-    for(unsigned j=0;j<count;j++) {
-        auto p=wall.positions[j];
-        wall.positions[j].y-=8*DBL_EPSILON;
-        p.y+=8*DBL_EPSILON;
-        wall.positions.push_back(p);
-    }
-    for(unsigned j=0;j<faces;j++) {
-        auto t=wall.triangles[j];
-        wall.triangles.push_back({t.v0+count,t.v1+count,t.v2+count});
-    }
+// The triangles select octree leaves. The continuous profile defines
+// all physical wall geometry and the BDIM kernel on the GPU.
+#if __has_include(<ArborMesh3D.hpp>)
+constexpr int proxyCopies=1;
+#else
+constexpr int proxyCopies=2;
 #endif
-    return wall;
+__global__ void tessellate(int panels,double shift,double span,surface::TriangleD* wall) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    int count=2*(panels+1);
+    if(i>=count*proxyCopies) return;
+    int face=(i%count)/2;
+    // Older triangle-box tests can miss an entire row on a shared
+    // face. Only bracket the refinement proxy, never the physical wall.
+    double offset=proxyCopies==2 ? (i>=count ? 8. : -8.)*DBL_EPSILON : 0.;
+    for(int j=0;j<3;j++) {
+        bool roof=face==panels;
+        double end=(j==2 || ((i&1)&&j==0)) ? 1. : 0.;
+        double x=roof ? end : (face+end)/panels;
+        auto p=wall[i].v[j];
+        p[0]=x;
+        p[1]=(roof ? top : lower(x).height)+shift+offset;
+        p[2]=(j==1 || ((i&1) && j==2)) ? span : 0.;
+    }
+}
+inline void refine(Forest& forest,int panels,double shift,double span) {
+    int count=2*(panels+1)*proxyCopies;
+    gpu::DeviceArray<surface::TriangleD> wall(count);
+    tessellate<<<blocks(count),threads>>>(panels,shift,span,wall.data());
+    gpu::check(cudaGetLastError(),"hill refinement surface");
+    forest.update(std::span<const surface::TriangleD>{wall.data(),wall.size()});
 }
 struct Closest {
     double x,y,s,z,squared;
@@ -172,6 +167,7 @@ __global__ void boundaryKernel(Grid g,const Frame* frame,double eps,Boundary<dou
 inline void boundary(Grid g,const Frame* frame,double eps,const int*,double,Boundary<double>* b) {
     boundaryKernel<<<blocks(g.locations),threads>>>(g,frame,eps,b);
 }
+template<bool turbulent=false>
 __global__ void inlet(Grid g,double shift,Point* u) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=g.count*nodes) return;
@@ -181,9 +177,17 @@ __global__ void inlet(Grid g,double shift,Point* u) {
     // Parabolic flux profile from a streamfunction of the normalized
     // height t. The initial state is independent of the reference data.
     double v=6*t*(1-t)*target/a;
-    u[k]=t<0.||t>1. ? Point{} : Point{v,(1-t)*v*p.slope,0};
+    double factor=1.,w=0.;
+    if constexpr(turbulent) {
+        // A span-dependent multiplier preserves the 2D solenoidal
+        // field. The additional span velocity is independent of z.
+        double z=2*pi*x.z/g.span();
+        factor=1.+.06*cos(3*z+.1)+.035*sin(5*z);
+        w=.05*v*sin(8*pi*x.x+2*t)+.025*v*cos(14*pi*x.x-3*t);
+    }
+    u[k]=t<0.||t>1. ? Point{} : Point{factor*v,factor*(1-t)*v*p.slope,w};
 }
 inline void initial(Grid g,const Options& o,Point* u) {
-    inlet<<<blocks(g.count*nodes),threads>>>(g,o.body.origin.y-bed,u);
+    inlet<false><<<blocks(g.count*nodes),threads>>>(g,o.body.origin.y-bed,u);
 }
 } // namespace hill
