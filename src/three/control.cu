@@ -8,6 +8,8 @@ namespace {
 using namespace diffibm::three;
 static_assert(sizeof(Point)==3*sizeof(double) && sizeof(Probe<double>)==5*sizeof(double));
 static_assert(sizeof(diffibm::Dual)==2*sizeof(double) && sizeof(Probe<diffibm::Dual>)==10*sizeof(double));
+static_assert(sizeof(SurfaceSite)==4*sizeof(double) && sizeof(SurfaceSample<double>)==13*sizeof(double));
+static_assert(sizeof(SurfaceSample<diffibm::Dual>)==26*sizeof(double));
 thread_local std::string lastError;
 struct Event {
     cudaEvent_t event{};
@@ -206,6 +208,27 @@ extern "C" int diffibm_surface_load(void* handle,double* total,double* faces,int
                                     reinterpret_cast<diffibm::Dual*>(faces));
     else packSurface<<<blocks,128>>>(env.flow->surfaceLoad(),total,faces);
     gpu::check(cudaGetLastError(),"pack surface observations");
+    env.done.join(nullptr,caller);
+    return 0;
+} catch(const std::exception& e) {
+    cudaStreamSynchronize(nullptr);
+    lastError=e.what();
+    return 1;
+}
+extern "C" int diffibm_sample_surface(void* handle,const double* sites,int count,
+                                      double* output,void* stream) try {
+    if(!diffibm_facet_count(handle) || count<=0 || sites==output)
+        throw std::invalid_argument("expected imported mesh and distinct surface probe buffers");
+    auto& env=*static_cast<Env*>(handle);
+    env.checkDevice();
+    env.checkPointer(sites);
+    env.checkPointer(output);
+    auto caller=static_cast<cudaStream_t>(stream);
+    auto points=reinterpret_cast<const SurfaceSite*>(sites);
+    env.ready.join(caller,nullptr);
+    if(env.dual)
+        env.dual->sampleSurface(points,count,reinterpret_cast<SurfaceSample<diffibm::Dual>*>(output));
+    else env.flow->sampleSurface(points,count,reinterpret_cast<SurfaceSample<double>*>(output));
     env.done.join(nullptr,caller);
     return 0;
 } catch(const std::exception& e) {

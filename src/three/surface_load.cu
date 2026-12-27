@@ -63,6 +63,42 @@ template<class T> struct Sum {
     }
 };
 
+// One common pressure and traction stencil for facet quadrature and
+// individual sensors. The ray starts on the material triangle, even
+// when the numerical wall has been displaced by the sigma layer.
+template<bool radial,class T>
+__device__ PressureTrace<T> oneSide(TraceData<T> a,const Vec<T>* u,TraceMotion motion,
+                                    Vec<T> x,Vec<T> n,double offset,T mean,Vec<T>& viscous) {
+    double h=1./a.resolution;
+    if(!visibleSite(a.sight,value(x),value(n),a.epsilon+offset+a.gap*h,h)) return {};
+    Boundary<T> b{};
+    b.normal=n;
+    return wall_trace::atFoot<true,radial>(a,b,x+n*offset,u,motion,&viscous,mean);
+}
+
+template<class T>
+__global__ void sensors(FacetMesh mesh,TraceData<T> a,const Vec<T>* u,TraceMotion motion,
+                        const SurfaceSite* sites,int count,SurfaceSample<T>* out) {
+    int i=blockIdx.x*groups+threadIdx.x/8;
+    if(i>=count) return;
+    if(!(threadIdx.x%8)) out[i]={};
+    auto s=sites[i];
+    if(a.status->failures || !(s.triangle>=0 && s.triangle<mesh.count && s.triangle==floor(s.triangle)
+         && s.b>=0 && s.c>=0 && s.b+s.c<=1 && (s.side==1 || (mesh.membrane && s.side==-1)))) return;
+    auto f=mesh.triangles[int(s.triangle)];
+    auto p=convert<T>(mesh.vertices[f.v0]);
+    auto e1=convert<T>(mesh.vertices[f.v1])-p,e2=convert<T>(mesh.vertices[f.v2])-p;
+    auto cp=cross(e1,e2);
+    if(!(value(dot(cp,cp))>0)) return;
+    auto n=cp*(s.side/root(dot(cp,cp)));
+    auto x=p+e1*s.b+e2*s.c;
+    double offset=mesh.membrane ? membraneOffset(a.epsilon) : 0.;
+    Vec<T> viscous{};
+    auto y=oneSide<false>(a,u,motion,x,n,offset,T(0),viscous);
+    if(!(threadIdx.x%8) && y.valid)
+        out[i]={y.pressure,tangentialPart(viscous,n),n,x,a.reference ? *a.reference : T(0.),T(1.),T(!motion.initial)};
+}
+
 // Use the posed area and normal, but fix the quadrature points in
 // material coordinates throughout the run, including its tangent.
 template<bool radial,class T>
@@ -101,16 +137,8 @@ __global__ void integrate(FacetMesh mesh,TraceData<T> a,const Vec<T>* u,TraceMot
             Vec<T> force{};
             bool valid=true;
             for(int side=0;side<1+int(mesh.membrane);side++) {
-                Boundary<T> b{};
-                b.normal=side ? -n : n;
                 Vec<T> viscous{};
-                double h=1./a.resolution;
-                if(!visibleSite(a.sight,value(x),value(b.normal),a.epsilon+offset+a.gap*h,h)) {
-                    valid=false;
-                    break;
-                }
-                auto site=x+b.normal*offset;
-                auto y=wall_trace::atFoot<true,radial>(a,b,site,u,motion,&viscous,mean);
+                auto y=oneSide<radial>(a,u,motion,x,side ? -n : n,offset,mean,viscous);
                 valid=valid && y.valid;
                 pressure=pressure+(side ? -y.pressure : y.pressure);
                 force=force+viscous;
@@ -188,6 +216,12 @@ SurfaceView<T> SurfaceQuadrature<T>::sample(FacetMesh mesh,TraceData<T> data,con
     combine<true,T><<<1,threads>>>(count,nullptr,partial_.data(),total_.data());
     gpu::check(cudaGetLastError(),"surface stress integral");
     return {mesh.count,faces_.data(),total_.data(),data.reference};
+}
+template<class T>
+void SurfaceQuadrature<T>::observe(FacetMesh mesh,TraceData<T> a,const Vec<T>* u,TraceMotion motion,
+                                    const SurfaceSite* sites,int count,SurfaceSample<T>* out) {
+    sensors<<<1+(count-1)/groups,threads>>>(mesh,a,u,motion,sites,count,out);
+    gpu::check(cudaGetLastError(),"single-sided material probes");
 }
 template class SurfaceQuadrature<double>;
 template class SurfaceQuadrature<Dual>;

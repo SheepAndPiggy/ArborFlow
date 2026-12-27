@@ -67,6 +67,18 @@ void gapTest(bool narrow) {
         bool valid=!narrow || j==0 || j==3;
         require(data[j].valid==valid && (valid || data[j].pressure==0),"site crossed a second sheet");
     }
+    SurfaceSite material[]={{0,.5,.5,-1},{0,.5,.5,1},{2,.5,.5,-1},{2,.5,.5,1}};
+    gpu::DeviceArray<SurfaceSite> addresses;
+    addresses.upload(material,4);
+    gpu::DeviceArray<SurfaceSample<double>> samples(4);
+    flow.sampleSurface(addresses.data(),4,samples.data());
+    auto list=samples.download();
+    for(int j=0;j<4;j++) {
+        require(list[j].valid==data[j].valid && list[j].shearValid==data[j].valid,
+                "material probe looked through another sheet");
+        if(!list[j].valid)
+            require(list[j].pressure==0 && list[j].shear.x==0,"blocked material values");
+    }
     if(!narrow) return;
     auto g=flow.grid();
     gpu::DeviceArray<WallSample<double>> shear(g.count*nodes);

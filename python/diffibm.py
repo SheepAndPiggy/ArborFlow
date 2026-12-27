@@ -46,6 +46,8 @@ def _library(path):
     lib.diffibm_facet_count.restype = integer
     lib.diffibm_surface_load.argtypes = [ptr, ptr, ptr, integer, ptr]
     lib.diffibm_surface_load.restype = integer
+    lib.diffibm_sample_surface.argtypes = [ptr, ptr, integer, ptr, ptr]
+    lib.diffibm_sample_surface.restype = integer
     lib.diffibm_health.argtypes = [ptr, ct.POINTER(_Health)]
     lib.diffibm_health.restype = integer
     lib.diffibm_destroy.argtypes = [ptr]
@@ -240,6 +242,35 @@ class FlowEnv:
                                               self._pointer(facets), count, stream):
                 raise RuntimeError(self._error())
             return total, facets
+
+    def sample_surface(self, sites):
+        """Sample either side of moving material points on the GPU.
+
+        Each FP64 input row is [triangle, b, c, side]. Use the original
+        zero-based triangle index, vertex weights (1-b-c,b,c) and side
+        +1 for the oriented normal. Only a membrane allows side -1.
+        Output rows [pressure, shear_xyz, normal_xyz, point_xyz, mean,
+        valid, shear_valid] use the same pressure gauge as surface_load.
+        Add mean to compare with the pressure gauge of observe(). The
+        point stays on the material triangle for either sheet treatment.
+        At initialization pressure times dt gives the pressure impulse
+        and shear_valid is zero. Invalid samples are zeroed.
+        Directional mode appends [value, tangent] to the output shape.
+        """
+        with self._lock, self._guard():
+            if not self._handle:
+                raise RuntimeError("closed environment")
+            if not self._lib.diffibm_facet_count(self._handle):
+                raise ValueError("sample_surface requires an imported triangle mesh")
+            self._check(sites)
+            if sites.ndim != 2 or sites.shape[1] != 4 or not 0 < sites.shape[0] < 2**31:
+                raise ValueError("expected nonempty [N,4] surface addresses")
+            n = sites.shape[0]
+            out, stream = self._output((n, 13, 2) if self._directional else (n, 13))
+            if self._lib.diffibm_sample_surface(self._handle, self._pointer(sites), n,
+                                                self._pointer(out), stream):
+                raise RuntimeError(self._error())
+            return out
 
     def report(self):
         """Synchronize to retrieve health scalars. Not required inside the rollout."""

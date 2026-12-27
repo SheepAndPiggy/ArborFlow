@@ -91,6 +91,36 @@ void manufactured() {
     std::cout<<"surface manufactured area="<<a.area.v<<" pressure_y="<<a.pressureForce.y.v
              <<" max="<<error<<" tangent_max="<<derivative<<'\n';
     require(error<1.e-11 && derivative<1.e-10,"manufactured stress integral");
+    SurfaceSite sites[]={{0,.2,.3,1},{0,.2,.3,-1},{1,.2,.3,1},{-.5,.2,.3,1},
+                         {0,.8,.3,1},{0,-.2,.3,1},{0,.2,.3,0},{0,.2,NAN,1}};
+    gpu::DeviceArray<SurfaceSite> query;
+    query.upload(sites,8);
+    gpu::DeviceArray<SurfaceSample<Dual>> samples(8);
+    Dual mean{1.12,.19};
+    gpu::DeviceArray<Dual> gauge;
+    gauge.upload(&mean,1);
+    data.reference=gauge.data();
+    // Nonuniform material displacement, a moving pressure gauge, and
+    // viscosity variation all contribute to the observed derivative.
+    rule.observe(mesh,data,u.data(),motion,query.data(),8,samples.data());
+    auto single=samples.download();
+    for(int i=0;i<8;i++) {
+        auto a=single[i];
+        require(a.valid.v==(i==0) && a.shearValid.v==a.valid.v,"invalid surface address accepted");
+        if(i) require(a.pressure.v==0 && a.pressure.d==0 && a.shear.x.v==0,
+                      "invalid material observation leaked data");
+    }
+    auto sample=single.front();
+    closeTo(sample.point.x.v,.40,1e-14,"material x");
+    closeTo(sample.point.z.v,.38,1e-14,"material z");
+    closeTo(sample.point.x.d,.042,1e-14,"material derivative");
+    closeTo(sample.normal.y.v,1.,1e-14,"material normal");
+    closeTo(sample.pressure.v,2.+3*.4-.38-mean.v,1e-12,"material pressure");
+    closeTo(sample.pressure.d,.17+3*.042-mean.d,1e-11,"material pressure derivative");
+    closeTo(sample.pressureMean.d,mean.d,1e-14,"material reference");
+    closeTo(sample.shear.x.v,nu*2.38,1e-12,"material shear x");
+    closeTo(sample.shear.y.v,0.,1e-12,"material shear y");
+    closeTo(sample.shear.z.d,.003*.60-.042*nu,1e-12,"material shear derivative");
     // A sheet samples both displaced sides. Equal shear rates cancel,
     // while the pressure difference comes only from the given slope.
     mesh.membrane=true;
@@ -102,6 +132,17 @@ void manufactured() {
     // symmetry still gives equal and opposite tractions.
     closeTo(a.viscousForce.x.v,0.,1.e-12,"membrane viscous balance");
     closeTo(a.viscousForce.z.v,0.,1.e-12,"membrane viscous balance");
+    data.shift=membraneOffset(data.epsilon);
+    rule.observe(mesh,data,u.data(),motion,query.data(),2,samples.data());
+    auto sheet=samples.download();
+    for(int side=0;side<2;side++) {
+        auto x=sheet[side];
+        double sign=side ? -1. : 1.;
+        require(x.valid.v && x.shearValid.v,"one membrane side lost");
+        closeTo(x.pressure.v,sample.pressure.v,1e-12,"pressure on midplane");
+        closeTo(x.shear.x.v,sign*sample.shear.x.v,1e-12,"shear sign");
+        closeTo(x.shear.z.d,sign*sample.shear.z.d,1e-11,"side derivative");
+    }
     support.fillBytes(0);
     data.support=support.data();
     a=read(rule.sample(mesh,data,u.data(),motion));

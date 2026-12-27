@@ -35,6 +35,22 @@ def check_surface(backend, result, low, high, h):
     print(backend, "surface", len(faces), "pressure/viscous/moment and facet derivative errors", errors)
 
 
+def check_material(backend, result, lo, hi, h):
+    raw = result[:, :, 0]
+    assert float(raw[:, 11:].min()) == 1.
+    assert float(abs(result[:, 11:, 1]).max()) == 0.
+    assert float(abs((raw[:, 1:4]*raw[:, 4:7]).sum(1)).max()) < 1.e-11
+    assert float(abs(raw[:, 10]-raw[0, 10]).max()) == 0.
+    assert float(lo[:, 11:].min()) == float(hi[:, 11:].min()) == 1.
+    fd = (hi-lo)/(2*h)
+    errors = []
+    for a, b in ((0, 1), (1, 4), (4, 7), (7, 10)):
+        error = float(abs(fd[:, a:b]-result[:, a:b, 1]).max()/abs(fd[:, a:b]).max())
+        assert error < 1.e-4, error
+        errors.append(error)
+    print(backend, "material pressure, shear, normal and position derivative errors", errors)
+
+
 def wing(backend, array, folder):
     # Deliberately vary both actuation channels and their joint direction.
     xyz = array([[.54,.608,.578],[.808,.528,.516]])
@@ -43,6 +59,8 @@ def wing(backend, array, folder):
                     surface=folder/"wing.vtu", bend_mode=folder/"bend.disp", bend=.85)
     controls = [(.02, .35, .5, 1.), (-.12, .16, -.3, .7), (.07, -.37, .2, -.9),
                 (.03, -.49, .1, -.6)]
+
+    sites = array([[i, .25, .4, 1] for i in (0, 1, 7, 19, 36, 59)])
 
     def rollout(env, delta=None):
         env.reset()
@@ -54,20 +72,21 @@ def wing(backend, array, folder):
         load = env.load()
         status = env.report()
         assert not status["failures"] and status["finite"] and status["changes"] > 0
-        return obs, load, status, wall
+        return obs, load, status, wall, env.sample_surface(sites)
 
     with FlowEnv(xyz, directional=True, **settings) as env:
-        obs, force, state, surface = rollout(env)
+        obs, force, state, surface, material = rollout(env)
         assert float(obs[:,4,0].min()) == float(force[4,0]) == 1
         assert abs(float(force[3,0])-.0064) < 1e-14
-        repeat, duplicate, _, other = rollout(env)
+        repeat, duplicate, _, other, _ = rollout(env)
         assert float(abs(obs-repeat).max()) < 1e-9
         assert float(abs(force-duplicate).max()) < 1e-9
         assert float(abs(surface[0]-other[0]).max()) < 1e-9
     with FlowEnv(xyz, **settings) as env:
         h = 1e-5
-        lo, low, x, left = rollout(env, -h)
-        hi, high, y, right = rollout(env, h)
+        lo, low, x, left, s1 = rollout(env, -h)
+        hi, high, y, right, s2 = rollout(env, h)
+        check_material(backend, material, s1, s2, h)
         check_surface(backend,surface,left,right,h)
         assert all(x[k] == y[k] == state[k] for k in ("leaves", "changes"))
         fd = (hi[:, :3]-lo[:, :3])/(2*h)
@@ -78,7 +97,7 @@ def wing(backend, array, folder):
         assert max(vel_err,force_err) < 1e-4
     with FlowEnv(xyz, wake_tol=.02, adapt_every=4, periodic_surface=True, **settings) as env:
         fixed = env.report()
-        out, f, adapted, _ = rollout(env, 0.)
+        out, f, adapted, _, _ = rollout(env, 0.)
         assert adapted["leaves"] > fixed["leaves"]
         assert float(f[4]) == float(out[:,4].min()) == 1
         print(backend, "adaptive wing", fixed["leaves"], adapted["leaves"])
@@ -90,6 +109,8 @@ def membrane(backend, array, shift):
                     speed=.4, heave=.015, spin=.83, dt=.0006, nu=.0000625,
                     background=.25, steps_per_action=10)
     xyz = array([[.535,.67,.52],[.72,.64,.57]])
+    sites = array([[i, .2, .3, side] for i in (0, 1) for side in (1, -1)])
+
     def sample(env, delta=None):
         env.reset()
         env.load()
@@ -100,14 +121,18 @@ def membrane(backend, array, shift):
         load = env.load()
         info = env.report()
         assert info["finite"] and not info["failures"] and info["changes"]>0
-        return out, load, info, wall
+        return out, load, info, wall, env.sample_surface(sites)
     with FlowEnv(xyz, directional=True, **settings) as env:
-        state, load, info, wall = sample(env)
+        state, load, info, wall, material = sample(env)
+        assert float(abs(material[0, 4:7]+material[1, 4:7]).max()) < 1e-13
+        assert float(abs(material[0, 7:10]-material[1, 7:10]).max()) < 1e-13
+        assert abs(float(material[0, 0, 0]-material[1, 0, 0])) > 1.e-6
         assert float(state[:,4,0].min()) == float(load[4,0]) == 1.
     with FlowEnv(xyz, **settings) as env:
         h = 1e-5
-        lo, low, a, left = sample(env, -h)
-        hi, high, b, right = sample(env, h)
+        lo, low, a, left, s1 = sample(env, -h)
+        hi, high, b, right, s2 = sample(env, h)
+        check_material(backend, material, s1, s2, h)
         check_surface(backend,wall,left,right,h)
         assert all(info[k]==a[k]==b[k] for k in ("leaves","changes"))
         fd = (hi[:,:3]-lo[:,:3])/(2*h)
@@ -117,12 +142,20 @@ def membrane(backend, array, shift):
         print(backend, "membrane", "shift", shift, info, "probe_relative", dv, "load_relative", df, flush=True)
         assert dv < 1e-4 and df < 1e-4
     with FlowEnv(xyz, **dict(settings,steps_per_action=1)) as env:
+        initial = env.sample_surface(sites)
+        assert float(initial[:, 11].min()) == 1. and float(initial[:, 12].max()) == 0.
+        assert float(abs(initial[0, 7:10]-array([.395, .49375, .398])).max()) < 1e-12
+        assert float(abs(env.sample_surface(array([[2.,.2,.3,1.]]))).max()) == 0.
         command = array([.03])
         env.step(command)
         total, faces = env.surface_load()
         assert float(total[11]) == float(faces[:,11].max()) == 0.
+        invalid = env.sample_surface(sites)
+        assert float(abs(invalid).max()) == 0.
         env.step(command)
         fresh, _ = surface_result(env,False)
+        assert float(env.sample_surface(sites)[:, 11:].min()) == 1.
+        assert float(abs(invalid).max()) == 0.
         assert float(fresh[11]) == 1. and float(total[11]) == 0.
 
     # A pressure-difference sensor drives the next spin increment. The

@@ -93,6 +93,21 @@ struct Load {
     std::uint64_t valid;
 };
 
+// Persistent material address on an input triangle (before BVH sorting).
+// Components use FP64 so one contiguous CUDA tensor suffices. The weights
+// at vertices A,B,C are (1-b-c,b,c). A closed solid allows only side +1.
+struct SurfaceSite {
+    double triangle,b,c,side;
+};
+// A single side, with the same fluid pressure reference as surfaceLoad().
+// point stays on the material triangle. At startup only the pressure
+// impulse divided by dt is available. Invalid samples are zero.
+template<class T> struct SurfaceSample {
+    T pressure;
+    Vec<T> shear,normal,point;
+    T pressureMean,valid,shearValid;
+};
+
 // Per original triangle. Pressure and viscous traction are area
 // averages. Moment is the integral about the current body pivot.
 // On a membrane these are the pressure difference and sum of tractions.
@@ -184,6 +199,9 @@ public:
     void wallPressure(PressureTrace<T>* deviceOutput) const;
     // User-supplied sites with prescribed pressure Neumann data.
     void sampleWallPressure(const PressureSite<T>* sites,int count,PressureTrace<T>* output) const;
+    // Fixed material sites on an imported mesh. Side +1 follows the
+    // triangle normal, -1 observes the reverse side of a membrane.
+    void sampleSurface(const SurfaceSite* sites,int count,SurfaceSample<T>* output) const;
     // Instantaneous fluid-on-body stress integral for a posed triangle
     // mesh. Device results are borrowed until the next observation or
     // state change. Check total->valid before use. At startup multiply

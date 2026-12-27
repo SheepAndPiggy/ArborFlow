@@ -31,6 +31,37 @@ with FlowEnv(xyz, steps_per_action=4) as env:
 - 底层通过 [C ABI](../../include/diffibm/three/control.h) 接受设备指针。采用 [PyTorch CUDA 流的生命周期规则](https://docs.pytorch.org/docs/main/notes/cuda.html) 和 [CuPy 的设备互操作规则](https://docs.cupy.dev/en/stable/user_guide/interoperability.html)。在调用方流和求解器默认流间记录、等待 CUDA 事件。探针由调用方持有且不能在运行中调整大小。返回的观测由调用方独立分配，后续推进不覆盖。单独调用 report 会同步并下载健康标量。生成器及压力布局仍有少量尺寸和状态同步，不在每步回传场变量。多实例不代表融合的向量化环境。
 - 同一实例支持 surface 参数加载 STL/VTU，相同的角速度增量会进入 GPU 顶点运动。传入物面时请按几何位置设置 pivot，并控制运动包络。若需要跨越周期缝，设置 periodic_surface=True 并满足[区域边距](periodic.md#适用范围)。
 
+## 随物体运动的单侧测点
+
+积分会把薄膜两侧的压力相减、黏性载荷相加。要分辨各侧，使用 `Solver::sampleSurface` 或 `FlowEnv.sample_surface`，直接访问任意数量的原始三角面。位置用材料坐标固定在三角形上，无须逐帧查找最近面，也不依赖 LBVH 排序。求解器用同一条物面法向重构压力和黏性应力，剔除后者的法向分量得到切应力。切向投影可对照 [SU2 的实现](https://github.com/su2code/SU2/blob/f2ebfbeda3a0a95a0ea42bb530d495ff732b698c/SU2_CFD/src/solvers/CNSSolver.cpp#L914-L917)。本接口保留有符号向量，法向从物体指向流体，应力为流体作用在壁面上的力。
+
+```python
+# 沿用 GPU 上的 xyz，板的第 0 个面按 (0,2,1) 排列
+sites = xyz.new_tensor([[0, .2, .3, 1], [0, .2, .3, -1]])
+with FlowEnv(xyz, surface="examples/plate.vtu", pivot=(.475,.49375,.5),
+             membrane=True, membrane_shift=True, probe_gap=2.5,
+             layers=3, speed=.4, heave=.015, spin=.83, background=.25) as env:
+    obs = env.step(xyz.new_tensor([.03]))
+    sensor = env.sample_surface(sites)
+    jump = sensor[0, 0]-sensor[1, 0]
+    valid = sensor[:, 11].prod()
+```
+
+输入为连续 FP64 设备数组 [N,4]。一行依次是从 0 开始的原始面序号、第二和第三顶点的权重 b、c 及侧别。第一顶点权重为 1−b−c，每项需非负。侧别 +1 沿原始面法向，仅膜片允许 −1。上例的初始材料位置为 (.395,.49375,.398)。共边和尖角处沿指定面采样，不跨面平均。输出 [N,13] 的列从零起编号。
+
+| 列 | 量 |
+|---|---|
+| 0 | [单侧壁压](pressure.md)，已减 μ₀ 加权流体平均压力 |
+| 1–3 | 切应力的三个世界坐标分量，分子黏性项 |
+| 4–6 | 面向采样侧的单位法向 |
+| 7–9 | 当前材料点位置。有效壁模式的实际采样面沿法向偏移 a，中面模式无偏移 |
+| 10 | 减去的平均压力。第 0 列加此值与固定探针同压力零点，二者的空间重构不同 |
+| 11、12 | 压力和剪切有效标志 |
+
+有形变时测点随三个顶点共同移动。方向模式输出 [N,13,2]，固定面号、重心权重和侧别，传播位置、朝向、应力和参考压力的导数。动作突变帧、遮挡、非法输入行或近壁支撑不足返回全零。启动瞬间仅有冲量除以 Δt，不能报告稳态压力或剪切。压力零点须和基准压力对齐。
+
+[解析应力测试](../../tests/three/surface_load.cu)同时扰动三角形宽度、压力参考和运动黏度，逐量核对单侧值和切线。[窄缝测试](../../tests/three/visibility.cu)分别核对内外侧有效性。[双库测试](../../tests/control_python.py)在非默认流上比较四段动作历史后的中央差分，取 h=1e−5。两种薄板处理和柔性翼六组结果中，压力、剪切、法向和位置的最大相对差分别为 9.41e−7、1.52e−7、8.45e−6 和 3.06e−8。测试网格的变化次数和末帧叶数与对应差分一致。该结果用于检验设备接口和采样导数。
+
 ## 短训练实验
 
 [train_spin.py](../../examples/train_spin.py) 参考 [Vanilla Policy Gradient](https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html)，用 REINFORCE 的余下回报和相同情景的无控制基线。策略参数只有一个增益，均值由探针 y 速度乘增益给出，使用一对正负高斯扰动，经 tanh 限制为 ±2。策略梯度只通过策略分布计算。每段回报为 −(v/0.02)²−0.01(ΔΩ/2)²，训练目标是抑制局部横向运动同时约束控制幅度。时间步长 0.0015，每 5 个子步改变一次动作，共 10 个动作。训练平移速度为 0.15，升沉幅度 ±0.022。留出速度 0.19，升沉幅度 ±0.015，两种正负工况互为镜像，不代表两个独立统计样本。

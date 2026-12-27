@@ -60,6 +60,11 @@ int diffibm_facet_count(void* handle);
 // pressure (jump on a sheet), viscous traction, normal, area, moment and
 // coverage. Append a dimension of 2 to both in directional mode.
 int diffibm_surface_load(void* handle,double* total,double* facets,int count,void* stream);
+// sites [N,4] contains input triangle, barycentric weights B and C,
+// side (+1 or -1). output [N,13] holds pressure, shear, normal, posed
+// position, removed pressure mean, pressure validity and shear validity.
+// Directional output has shape [N,13,2]. Site addresses remain fixed.
+int diffibm_sample_surface(void* handle,const double* sites,int count,double* output,void* stream);
 int diffibm_health(void* handle,DiffibmHealth* report);
 #ifdef __cplusplus
 }

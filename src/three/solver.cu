@@ -453,6 +453,13 @@ void Solver<T>::sampleWallPressure(const PressureSite<T>* sites,int count,Pressu
     }
     pressureAtSites(impl_->pressureData(),sites,count,out);
 }
+template<class T>
+void Solver<T>::sampleSurface(const SurfaceSite* sites,int count,SurfaceSample<T>* out) const {
+    auto& s=*impl_;
+    if(!s.surface || !s.cfg.immersed || count<=0 || !sites || !out)
+        throw std::invalid_argument("surface probes require an imported mesh and nonempty device buffers");
+    s.integration.observe(s.surface->facets(),s.pressureData(),s.u.data(),s.traceMotion(),sites,count,out);
+}
 template<class T> SurfaceView<T> Solver<T>::surfaceLoad(SurfaceRule rule) const {
     auto& s=*impl_;
     if(!s.surface) throw std::logic_error("surface quadrature requires an imported triangle mesh");

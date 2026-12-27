@@ -5,6 +5,8 @@
 namespace diffibm::three {
 template<class T> class SurfaceQuadrature {
 public:
+    void observe(FacetMesh mesh,TraceData<T> data,const Vec<T>* velocity,TraceMotion motion,
+                 const SurfaceSite* sites,int count,SurfaceSample<T>* output);
     SurfaceView<T> sample(FacetMesh mesh,TraceData<T> data,const Vec<T>* velocity,TraceMotion motion,
                           SurfaceRule rule=SurfaceRule::Distance);
 private:
