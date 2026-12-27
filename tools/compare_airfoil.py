@@ -61,6 +61,10 @@ def forces(pair, method, angle):
 
 
 def compare(candidate, reference, method, lo=0.0, hi=1.0):
+    return _errors(candidate, reference, method, lo, hi)[:3]
+
+
+def _errors(candidate, reference, method, lo, hi):
     a, b = candidate[0]["x"], reference[0]["x"]
     lo, hi = max(lo, a[0], b[0]), min(hi, a[-1], b[-1])
     if lo >= hi:
@@ -82,15 +86,19 @@ def compare(candidate, reference, method, lo=0.0, hi=1.0):
 
     p = curves(candidate, "tip_cp" if method == "tip_cf" else "cp")
     p0 = curves(reference, "cp")
+    jump, target = p[0] - p[1], p0[0] - p0[1]
+    root_length = np.sqrt(hi - lo)
     return (
         relative(p, p0),
         relative(curves(candidate, method), curves(reference, "cf")),
-        relative(p[0] - p[1], p0[0] - p0[1]),
+        relative(jump, target),
+        norm(jump - target) / root_length,
+        norm(target) / root_length,
     )
 
 
 def report(pair, ref, angle):
-    a, b = pair
+    a = pair[0]
     lo = max(a["x"][0], ref[0]["x"][0])
     hi = min(a["x"][-1], ref[0]["x"][-1])
     target = forces(ref, "cf", angle)
@@ -107,10 +115,11 @@ def report(pair, ref, angle):
             continue
         cp, cf, jump = compare(pair, ref, key)
         cd, cl = forces(pair, key, angle)
-        aft = compare(pair, ref, key, 0.9, 1.0)
+        aft = _errors(pair, ref, key, 0.9, 1.0)
         print(
             f"{key} cp_rel={cp:.7g} cf_rel={cf:.7g} jump_rel={jump:.7g} cd={cd:.7g} cl={cl:.7g} "
-            f"aft_cp_rel={aft[0]:.7g} aft_cf_rel={aft[1]:.7g}",
+            f"aft_cp_rel={aft[0]:.7g} aft_cf_rel={aft[1]:.7g} aft_jump_rel={aft[2]:.7g} "
+            f"aft_jump_error_rms={aft[3]:.7g} aft_jump_ref_rms={aft[4]:.7g}",
             signs(pair, key),
         )
 

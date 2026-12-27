@@ -96,10 +96,18 @@ python3 -B tools/compare_hill.py "$out/dg72.csv" "$out/fitted192/144.csv"
 | 72 | 384 | 0 | 1.26% | 24.07% | 5.62% | 5.96% | 0.45542 | 7.72425 |
 | 72 | 192 | 0.37 | 3.70% | 24.12% | 4.58% | 5.82% | 0.44623 | 7.70947 |
 | 96 | 288 | 0 | 1.28% | 13.92% | 2.89% | 2.64% | 0.44888 | 7.73089 |
+| 96 | 288 | 0.37 | 0.531% | 13.91% | 3.46% | 3.39% | 0.45672 | 7.74224 |
+| 144 | 640 | 0 | 0.334% | 5.38% | 1.47% | 1.39% | 0.46099 | 7.73607 |
+| 144 | 640 | 0.37 | 0.733% | 5.33% | 1.71% | 1.87% | 0.45205 | 7.73416 |
+| 192 | 1152 | 0 | 0.242% | 1.96% | 0.628% | 0.757% | 0.45312 | 7.73887 |
 
 在 n=72、相位 0 的算例把时间步减半后，两次计算的 C_p、半间距 C_f 剖面相对差为 0.16%、0.32%。把整条通道沿 y 平移 0.37Δ 后，与未平移算例相差 3.81%、4.59%。此时 C_p 相对贴体参考的平均有符号偏差由 −0.00069 变为 +0.01916。剔除这个常量后的差值 RMS 分别为 0.00699、0.00705。比较程序将这两个诊断量另列为 `mean_bias` 和 `centered_rms`，表中相对误差保持同一峰顶零点。相邻物面的法向、投影和壁压恢复对网格位置仍然敏感。
 
 n=96 的总输运流量为 1，真实开口流量为 0.999836。对 576 个站点的两个相邻输出时刻 t=143 和 144，C_p 与半间距 C_f 相对变化分别为 2.52e−6、3.79e−6。取整段剖面评估时，半间距恢复较好，分离位置则是原间距恢复略近。不要把该排序直接用于动态翼或 LES。
+
+n=144 时，相位 0 的原间距恢复给出分离 0.44512、再附 7.73701，移动到 0.37Δ 后为 0.45252、7.73455。不同相位的误差没有单调排序。n=192 时原间距恢复给出 0.45202、7.73907，稳态流向余额 −0.0384%，真实开口流量 0.99997655。此时相对 384×160 参照的零点差小于参照自身最后两档的变化，应继续单独检查参照。
+
+n=192 的活动背景有 658,272 叶和 51,168 个非共形粗面，RTX PRO 6000 Blackwell 上 165,888 步平均 100.63 ms/步。计时包括批末设备同步，不含建网、额外壁面诊断、导出和贴体计算。无压力失败，平均每次压力迭代数 7.83，末步 RT1 通量散度 7.46e−13 以内。
 
 ```bash
 build/diffibm_hill --roots 18 --level 3 --layers 2 --substeps 384 --steps 55296 \
@@ -108,6 +116,10 @@ build/diffibm_hill --roots 18 --level 3 --layers 2 --substeps 192 --steps 27648 
   --report-every 192 --epsilon-cells .5 --phase-y .37 --history "$out/dg72-phase.csv"
 build/diffibm_hill --roots 24 --level 3 --layers 2 --substeps 288 --steps 41472 \
   --report-every 288 --epsilon-cells .5 --history "$out/dg96.csv"
+build/diffibm_hill --roots 36 --level 3 --layers 2 --substeps 640 --steps 92160 \
+  --report-every 640 --epsilon-cells .5 --history "$out/dg144.csv"
+build/diffibm_hill --roots 48 --level 3 --layers 2 --substeps 1152 --steps 165888 \
+  --report-every 1152 --epsilon-cells .5 --history "$out/dg192.csv"
 python3 -B tests/reference_hill.py "$out/fitted384" --scale 4
-python3 -B tools/compare_hill.py "$out/dg96.csv" "$out/fitted384/144.csv"
+python3 -B tools/compare_hill.py "$out/dg192.csv" "$out/fitted384/144.csv"
 ```

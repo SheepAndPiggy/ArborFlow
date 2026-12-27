@@ -1,6 +1,7 @@
 #include "airfoil_wall.cuh"
 #include "number.hpp"
 #include <chrono>
+#include <climits>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -8,7 +9,7 @@
 using namespace diffibm::three;
 namespace {
 struct Run {
-    int roots=32,span=1,level=3,layers=3;
+    int roots=32,span=1,level=3,layers=3,stations=512;
     int substeps=1024,steps=256,every=256;
     double phase=.21,angle=6.,eps=.5,gap=1.;
     bool tip=false;
@@ -24,8 +25,10 @@ void run(const Run& r) {
          (r.eps+r.gap+2)/n<aero::nose && 2*r.eps/n<=.94*aero::chord &&
          .06*aero::chord+(fabs(r.phase)+r.eps+r.gap+2)/n<.5))
         throw std::invalid_argument("airfoil or wall probes too close to periodic images");
-    if(n*aero::chord*pi>=6*aero::samples)
-        throw std::invalid_argument("increase wall samples to resolve the pressure derivative");
+    if(r.stations<2 || r.stations>(INT_MAX-threads)/16)
+        throw std::invalid_argument("invalid number of wall stations");
+    if(n*aero::chord*pi>=6.*r.stations)
+        throw std::invalid_argument("increase --stations to resolve the pressure derivative");
     if(r.tip && (n<128 || r.eps!=.5 || r.gap!=1.))
         throw std::invalid_argument("tip fit needs >=32 cells/chord and default wall stencil");
     Options o;
@@ -46,7 +49,7 @@ void run(const Run& r) {
     Flow q(o,mesh.mesh(),nullptr,aero::band);
     auto g=q.grid();
     if(!g.mortarCount) throw std::runtime_error("expected a locally refined airfoil");
-    aero::Diagnostics diagnostics(q,o,r.tip);
+    aero::Diagnostics diagnostics(q,o,r.tip,r.stations);
 
     std::ofstream file;
     if(r.history) {
@@ -58,7 +61,7 @@ void run(const Run& r) {
     }
     std::cout<<std::setprecision(10)<<std::unitbuf<<"n="<<n<<" span="<<g.span()
         <<" chord/h="<<n*aero::chord<<" leaves="<<g.count<<" mortars="<<g.mortarCount
-        <<" dt="<<o.dt<<" eps="<<r.eps<<" gap="<<r.gap<<" phase="<<r.phase<<" angle_deg="<<r.angle<<'\n';
+        <<" dt="<<o.dt<<" eps="<<r.eps<<" gap="<<r.gap<<" stations="<<r.stations<<" phase="<<r.phase<<" angle_deg="<<r.angle<<'\n';
     using Clock=std::chrono::steady_clock;
     double seconds=0.;
     for(int s=0;s<r.steps;s+=r.every) {
@@ -97,8 +100,8 @@ void run(const Run& r) {
             std::cout<<names[j]<<" cx="<<rj.cx<<" cy="<<rj.cy<<" cd="<<rj.cd<<" cl="<<rj.cl;
             for(int side=0;side<2;side++) {
                 std::cout<<(side ? " lower=" : " upper=");
-                for(int k=0;k<aero::samples;k++) {
-                    auto a=crossings[(j*2+side)*aero::samples+k];
+                for(int k=0;k<r.stations;k++) {
+                    auto a=crossings[(j*2+side)*r.stations+k];
                     if(a.kind) std::cout<<(a.kind<0 ? "+-" : "-+")<<a.station<<',';
                 }
             }
@@ -123,7 +126,8 @@ int main(int argc,char**argv) try {
         if(flag=="--help") {
             std::cout<<"diffibm_airfoil [--roots N --span-roots Z --level L --layers K]\n"
                        "                [--substeps N --steps K --report-every R --history FILE]\n"
-                       "                [--angle DEG --phase-y P --epsilon-cells E --probe-gap G] [--tip-fit]\n"
+                       "                [--angle DEG --phase-y P --epsilon-cells E --probe-gap G] [--tip-fit] [--stations K]\n"
+                       "Use K cosine-spaced panels per side and K upstream samples (default 512).\n"
                        "With --tip-fit add a local Stokes fit to the wall diagnostics.\n"
                        "Periodic NACA 0012 array. Re_c=1000. N substeps per chord transit time.\n"
                        "The angle sets incident velocity. Span 0 selects the full cell.\n";
@@ -133,6 +137,7 @@ int main(int argc,char**argv) try {
         if(++i>=argc) throw std::invalid_argument("missing value");
         if(flag=="--history") r.history=argv[i];
         else if(flag=="--roots") r.roots=cli::number<int>(argv[i]);
+        else if(flag=="--stations") r.stations=cli::number<int>(argv[i]);
         else if(flag=="--span-roots") r.span=cli::number<int>(argv[i]);
         else if(flag=="--level") r.level=cli::number<int>(argv[i]);
         else if(flag=="--layers") r.layers=cli::number<int>(argv[i]);

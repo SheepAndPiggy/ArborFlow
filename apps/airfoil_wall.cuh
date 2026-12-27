@@ -7,7 +7,6 @@
 #include <math_constants.h>
 
 namespace aero {
-constexpr int samples=512;
 struct Row {
     double side,x,y,p,cf,dx,dy,normal,slip;
     double grad,k,balance,compact,ratios[4];
@@ -15,7 +14,7 @@ struct Row {
 };
 // Plane-mean pressure at the periodic upstream seam, using one span
 // section of the translationally invariant solution.
-__global__ void upstream(TraceData<double> data,double* ref) {
+__global__ void upstream(TraceData<double> data,double* ref,int samples) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=samples) return;
     bool ok=true;
@@ -23,7 +22,7 @@ __global__ void upstream(TraceData<double> data,double* ref) {
     double p=interpolate<double>(data.grid,data.resolution,data.pressure,x,data.support,ok);
     ref[i]=ok?p:CUDART_NAN;
 }
-__global__ void mean(double* ref) {
+__global__ void mean(double* ref,int samples) {
     int k=threadIdx.x;
     __shared__ double work[threads];
     double sum=0.;
@@ -42,14 +41,14 @@ __device__ Point evaluate(Grid g,const Point* flux,Point p) {
     unsigned c=octree::findLeaf(g.codes,g.count,morton::encode(unsigned(m*p.x),unsigned(m*p.y),unsigned(m*p.z)));
     return evaluateQ2(flux+nodes*c,(p-g.cells[c].lo)*(1./g.cells[c].h));
 }
-__device__ double site(double j) { return sin(.5*pi*(j/samples)); }
+__device__ double site(double j,int samples) { return sin(.5*pi*(j/samples)); }
 __global__ void observe(TraceData<double> data,TraceMotion motion,double center,
-                        const Point* projected,const Point* m,Row* wall) {
+                        const Point* projected,const Point* m,Row* wall,int samples) {
     int i=(blockIdx.x*blockDim.x+threadIdx.x)/8;
     if(i>=2*samples) return;
     int j=i%samples;
     double side=i<samples ? 1. : -1.;
-    double t=site(j+.5),a=site(j),b=site(j+1);
+    double t=site(j+.5,samples),a=site(j,samples),b=site(j+1,samples);
     auto f=curve(t);
     double norm=1./sqrt(4*t*t+f.d*f.d);
     Point tangent{2*t*norm,side*f.d*norm,0.};
@@ -78,7 +77,7 @@ __global__ void observe(TraceData<double> data,TraceMotion motion,double center,
 }
 // Fit pressure separately on each side in arclength. Do not wrap
 // the stencil around either the nose or the singular trailing edge.
-__global__ void constrain(int n,double reach,Row* wall) {
+__global__ void constrain(int n,double reach,Row* wall,int samples) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=2*samples)return;
     auto& z=wall[i];
@@ -104,7 +103,7 @@ __global__ void constrain(int n,double reach,Row* wall) {
 }
 // The singular series is only local. Transition back to the compact
 // momentum trace over the interval h < r < 2h. The apex is unsampled.
-__global__ void combine(const corner::Fit* fit,int n,double scale,Row* wall) {
+__global__ void combine(const corner::Fit* fit,int n,double scale,Row* wall,int samples) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=2*samples)return;
     auto& z=wall[i];
@@ -129,7 +128,7 @@ struct Result {
 // One block per shear estimate. The arc-length increments are in
 // chord units. Opposite outward normals change the sign of pressure.
 __global__ void integrate(const Row* wall,Point freestream,Result* output,double* x,
-                          WallCoefficients<double>* line) {
+                          WallCoefficients<double>* line,int samples) {
     Result r{};
     int m=blockIdx.x;
     for(int k=threadIdx.x;k<2*samples;k+=threads) {
@@ -155,7 +154,7 @@ __global__ void integrate(const Row* wall,Point freestream,Result* output,double
 
 class Diagnostics {
     Point incoming;
-    unsigned methods;
+    unsigned methods,samples;
     gpu::DeviceArray<corner::Site> sites;
     gpu::DeviceArray<Point> sample;
     gpu::DeviceArray<corner::Fit> fit;
@@ -172,7 +171,8 @@ class Diagnostics {
     TraceMotion motion{};
     double center;
 public:
-    Diagnostics(Flow& solver,const Options& o,bool tip):incoming(o.background),methods(tip?4:3) {
+    Diagnostics(Flow& solver,const Options& o,bool tip,unsigned stations)
+        :incoming(o.background),methods(tip?4:3),samples(stations) {
         int n=o.grid.roots<<(o.grid.level-1);
         center=o.body.origin.y;
         if(tip) {
@@ -194,18 +194,18 @@ public:
     }
     void read(Flow& q) {
         q.pressureField(p.data());
-        upstream<<<blocks(samples),threads>>>(data,ref.data());
-        mean<<<1,threads>>>(ref.data());
-        observe<<<blocks(16*samples),threads>>>(data,motion,center,q.projected(),q.transportFlux(),wall.data());
+        upstream<<<blocks(samples),threads>>>(data,ref.data(),samples);
+        mean<<<1,threads>>>(ref.data(),samples);
+        observe<<<blocks(16*samples),threads>>>(data,motion,center,q.projected(),q.transportFlux(),wall.data(),samples);
         contour::measure(data.grid,q.transportFlux(),center,partial.data(),flux.data());
-        constrain<<<blocks(2*samples),threads>>>(data.resolution,data.gap+data.epsilon*data.resolution,wall.data());
+        constrain<<<blocks(2*samples),threads>>>(data.resolution,data.gap+data.epsilon*data.resolution,wall.data(),samples);
         if(!fit.empty()) {
             double scale=.5*motion.nu.v*data.resolution;
             corner::collect<<<blocks(8*corner::points),threads>>>(data,sites.data(),q.projected(),scale,sample.data());
             corner::solve<<<1,64>>>(sites.data(),sample.data(),fit.data());
-            combine<<<blocks(2*samples),threads>>>(fit.data(),data.resolution,scale,wall.data());
+            combine<<<blocks(2*samples),threads>>>(fit.data(),data.resolution,scale,wall.data(),samples);
         }
-        integrate<<<methods,threads>>>(wall.data(),incoming,totals.data(),x.data(),line.data());
+        integrate<<<methods,threads>>>(wall.data(),incoming,totals.data(),x.data(),line.data(),samples);
         gpu::check(cudaGetLastError(),"airfoil wall measurements");
         for(unsigned i=0;i<2*methods;i++)
             frictionZeros(line.data()+i*samples,x.data(),samples,zeros.data()+i*samples);
