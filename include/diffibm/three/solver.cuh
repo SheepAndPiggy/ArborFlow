@@ -60,6 +60,9 @@ struct Options {
     // On layout updates, keep the numerical kernel and wall recovery
     // region of an imported surface at the finest level on both sides.
     bool wallBand=false;
+    // Transfer the weak divergence along with the DG velocity. The
+    // subsequent moving boundary and its pressure solve still apply.
+    bool commutingTransfer=false;
     double kernelCells() const { return membrane ? .5 : epsilonCells; }
 };
 

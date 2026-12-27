@@ -337,6 +337,10 @@ template<class T> struct Solver<T>::Impl {
             transfer(from,to,sources.data(),trial.data(),first.data());
             trial.swap(first);
         }
+        // flux now owns the pre-transfer base. Keep the explicit
+        // increment unchanged by shifting the trial by the same amount.
+        if(cfg.commutingTransfer)
+            matchDivergence(from,to,sources.data(),flux.data(),u.data(),includeTrial ? trial.data() : nullptr);
         std::swap(current,next);
         resize();
         ++changes;

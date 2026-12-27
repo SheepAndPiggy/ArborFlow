@@ -82,6 +82,7 @@ template<class T> void run(const Run& r) {
     check(a);
     std::cout<<std::setprecision(10)<<"case="<<r.problem<<" seed="<<r.seed<<" E0="<<a.energy.v
              <<" leaves0="<<a.leaves<<" setup_ms="<<setup<<'\n';
+    if(r.cfg.commutingTransfer) std::cout<<"commuting_transfer=1\n";
     if(r.cfg.membrane) {
         double eps=r.cfg.kernelCells()/(r.cfg.grid.roots<<(r.cfg.grid.level-1));
         std::cout<<"membrane epsilon="<<eps<<" numerical_halfwidth="<<membraneOffset(eps)
@@ -132,7 +133,7 @@ int main(int argc,char** argv) try {
     for(int i=1;i<argc;i++) {
         std::string_view k=argv[i];
         if(k=="--help") {
-            std::cout<<"diffibm_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K] [--wake-tol U] [--probe-gap H]\n"
+            std::cout<<"diffibm_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K] [--wake-tol U] [--commuting-transfer] [--probe-gap H]\n"
                        "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE] [--vtu FINAL.vtu] [--wall-vtu BODY.vtu]\n"
                        "  [--radius R] [--speed U] [--spin W] [--heave H] [--stretch A] [--background U]\n"
                        "  [--surface WALL.stl|WALL.vtu] [--periodic-surface] [--wall-band] [--membrane|--membrane-shift|--membrane-moment] [--pivot X Y Z] [--drive GX]\n"
@@ -140,6 +141,7 @@ int main(int argc,char** argv) try {
                        "  [--seed none|radius|speed|spin|heave|stretch|bend|nu|wale|drive] [--no-wall-reconstruction]\n";
             return 0;
         }
+        if(k=="--commuting-transfer") { o.commutingTransfer=true; continue; }
         if(k=="--wall-band") { o.wallBand=true; continue; }
         if(k=="--membrane") { o.membrane=true; continue; }
         if(k=="--membrane-shift") { o.membrane=o.membraneShift=true; continue; }

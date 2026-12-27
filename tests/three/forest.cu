@@ -101,6 +101,50 @@ void checkPressure(Grid old,Grid next,const Layout& a,const Layout& b,const Sour
     }
     std::cout<<"pressure remap max="<<worst<<'\n';
 }
+__global__ void testDivergence(Grid g,const Tangent* u,Pressure* p) {
+    int c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c<g.count) {
+        p[2*c]=divergence(g,u,c);
+        p[2*c+1]=divergence(g,u,c,true);
+    }
+}
+double commutator(Grid old, Grid next,const Layout& a,const Layout& b,const std::vector<Sources>& map,
+                  const Tangent* src,const Tangent* dst) {
+    gpu::DeviceArray<Pressure> before(2*old.count),after(2*next.count);
+    testDivergence<<<blocks(old.count),threads>>>(old,src,before.data());
+    testDivergence<<<blocks(next.count),threads>>>(next,dst,after.data());
+    auto d=before.download(),p=after.download();
+    double worst=0.;
+    for(int i=0;i<next.count;i++) {
+        const auto& target=b.cells[i];
+        auto range=map[i];
+        Pressure ref[2]{};
+        for(int j=range.begin;j<range.end;j++) {
+            bool split=a.cells[j].h>target.h;
+            const auto& child=split ? target : a.cells[j];
+            const auto& parent=split ? a.cells[j] : target;
+            double r=child.h/parent.h;
+            // A parent test restricted to the child. B is an integral.
+            for(int m=0;m<8;m++) for(int n=0;n<8;n++) {
+                if(n&~m) continue;
+                double w=split ? r*r*r : 1.;
+                for(int q=0;q<3;q++) if(m&(1<<q)) {
+                    double y=(child.lo[q]-parent.lo[q])/parent.h;
+                    w*=n&(1<<q) ? r : rt3*(2*y+r-1.);
+                }
+                for(int t=0;t<2;t++)
+                    ref[t].v[split ? n : m]+=w*d[2*j+t].v[split ? m : n];
+            }
+        }
+        for(int t=0;t<2;t++) for(int m=0;m<8;m++)
+            worst=std::max(worst,std::abs(ref[t].v[m]-p[2*i+t].v[m])/(target.h*target.h));
+    }
+    return worst;
+}
+Tangent stream(Point x) {
+    double a=x.x*(1-x.x),b=x.y*(1-x.y),c=x.z*(1-x.z);
+    return {{b*c,c},{c*a,a},{a*b,b}};
+}
 void checkTransfer(Grid old, Grid next) {
     Layout a(old), b(next);
     gpu::DeviceArray<Sources> map(next.count);
@@ -120,19 +164,28 @@ void checkTransfer(Grid old, Grid next) {
     std::uniform_real_distribution<double> random(-1,1);
     gpu::DeviceArray<Tangent> src,dst(27*next.count);
     double worst=0;
-    for(int trial=0;trial<2;trial++) {
+    for(int trial=0;trial<3;trial++) {
         std::vector<Tangent> data(27*old.count);
         for(int k=0;k<27*old.count;k++) {
             data[k]=polynomial(a.cells[k/27].node(k%27));
-            if(trial) for(int d=0;d<3;d++) data[k][d]={random(rng),random(rng)};
+            if(trial==2) data[k]=stream(a.cells[k/27].node(k%27));
+            if(trial==1) for(int d=0;d<3;d++) data[k][d]={random(rng),random(rng)};
         }
         src.upload(data);
         transfer(old,next,map.data(),src.data(),dst.data());
+        if(trial) {
+            double raw=commutator(old,next,a,b,ranges,src.data(),dst.data());
+            matchDivergence<Dual>(old,next,map.data(),src.data(),dst.data(),nullptr);
+            double fixed=commutator(old,next,a,b,ranges,src.data(),dst.data());
+            std::cout<<"commutator raw="<<raw<<" corrected="<<fixed<<'\n';
+            require(fixed<2.e-11 && (trial==2 || raw>1e-4),"transferred divergence");
+        }
         auto result=dst.download();
         auto before=integral(a,data), after=integral(b,result);
         for(int d=0;d<6;d++) closeTo(after[d],before[d],1e-11,"DG remap integral");
-        if(!trial) for(int k=0;k<27*next.count;k++) {
-            auto expected=polynomial(b.cells[k/27].node(k%27));
+        if(trial!=1) for(int k=0;k<27*next.count;k++) {
+            auto x=b.cells[k/27].node(k%27);
+            auto expected=trial==2 ? stream(x) : polynomial(x);
             for(int d=0;d<3;d++) {
                 double dv=std::abs(expected[d].v-result[k][d].v), dd=std::abs(expected[d].d-result[k][d].d);
                 require(dv<1e-11 && dd<1e-11,"pointwise remap");

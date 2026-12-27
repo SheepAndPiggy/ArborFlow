@@ -9,4 +9,8 @@ void transferHistory(Grid old,Grid next,const Sources* map,const Pressure* src,P
 void mapSources(Grid old, Grid next, Sources* map);
 template<class T>
 void transfer(Grid old, Grid next, const Sources* map, const Vec<T>* src, Vec<T>* dst);
+// Restore the old weak divergence on the new pressure space. Add
+// exactly the same base correction to an optional explicit stage.
+template<class T>
+void matchDivergence(Grid old,Grid next,const Sources* map,const Vec<T>* u,Vec<T>* raw,Vec<T>* trial);
 } // namespace diffibm::three

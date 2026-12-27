@@ -38,7 +38,7 @@ build/diffibm_les --help
 
 需要缩减压力求解开销时，可单独配置 `-DDIFFIBM_FP32_BPX=ON`。[混合精度对照](docs/three/design.md#bpx-辅助向量的可选混合精度)列出了硬件、精度范围和实测时间。默认保持全双精度。
 
-导入三角面还可通过 [--wall-band](docs/three/adaptation.md) 将真实几何距离带交给 ArborMesh 加密。与 `--wake-tol` 可同时使用。两项都不改变指定的最高层级。
+导入三角面还可通过 [--wall-band](docs/three/adaptation.md) 将真实几何距离带交给 ArborMesh 加密。与 `--wake-tol` 可同时使用。两项都不改变指定的最高层级。对换层处的瞬时壁压敏感时可用 [--commuting-transfer](docs/three/adaptation.md#换树时传递弱散度) 对比守散度转移与原 Q2 转移。
 
 ## 运行示例
 

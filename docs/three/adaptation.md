@@ -48,7 +48,7 @@ python3 tests/control_python.py torch "$output/flex" --wall-band
 
 ## 把换网格当步的波动和窗口平均分开
 
-用 `bench_3d_surface` 的 `--history` 在一次推进中逐步观测。与 `--wall-band` 同用时把 `--history` 放在最后。无此选项时仍只输出最后五个时间窗的积分对照。算例的平移、升沉、旋转、形变和黏性设置见[基准程序](../../tests/three/bench_surface.cu)。每步诊断包括额外的场观测，不作整步计时。
+用 `bench_3d_surface` 的 `--history` 在一次推进中逐步观测。同一算例可同时使用 `--wall-band`、`--commuting-transfer` 和 `--history`。无此选项时仍只输出最后五个时间窗的积分对照。算例的平移、升沉、旋转、形变和黏性设置见[基准程序](../../tests/three/bench_surface.cu)。每步诊断包括额外的场观测，不作整步计时。
 
 ```bash
 build/bench_3d_surface examples/plate.vtu --membrane-moment 8 4 2 1 625 --wall-band --history > plate.csv
@@ -64,3 +64,52 @@ build/bench_3d_surface build/flexible/wing.vtu build/flexible/bend.disp 8 4 2 1 
 在 bcb1cd7 的时间推进和 ArborMesh 8cac37c 上，上述两例的 625 步历史按与窗口法相同的区间重新积分。动量用步平均值，物面两项用梯形公式且包括窗口左端点。所有窗口、三个方向和三种力的最大绝对差为 3.18e−16。两例最大通量散度分别为 1.10e−12、1.93e−12。
 
 选择这一诊断的动机来自 [Olshanskii 与 von Wahl 关于时变区域瞬时压力的分析](https://arxiv.org/pdf/2412.17657#page=11)。换网格时，旧速度不一定满足新离散的散度约束，压力中可能出现以时间步倒数放大的分量。这里还同时存在物面运动、同侧模板和局部阶次变化。二阶差包含实际非定常响应，只适合在匹配时间步、运动及测点的试验中比较波动，不能替代有外部参照的压力和摩擦误差。
+
+## 换树时传递弱散度
+
+`--commuting-transfer` 在八叉树叶发生变化时启用，对应 `Options::commutingTransfer`、`FlowEnv(..., commuting_transfer=True)`。默认仍使用原 Q2 保守转移。选项同时作用于求解器内部运动网格和外部设备网格的 `regrid`。两种路径均保留后续的压力投影、物面运动和 BDIM 核。
+
+### 局部构造
+
+设 B 为[离散负散度](../../src/three/mixed.cuh)，含弱式的体积因子。普通 Q2 插值及 L² 限制守恒，但相邻单元的公共面可能由两侧均值变成细侧取值。于是旧速度的弱散度即使为零，转移后也可能非零。目标是新网格 B 作用在转移速度上，等于把旧弱散度按 Q1 限制或合并后的积分。只要输入散度非零就会一起传递。
+
+[Tóth 与 Roe，JCP 第 740 页](https://websites.umich.edu/~gtoth/Papers/Toth2002_amrct.pdf#page=5)在粗细面保留细侧通量并约束子单元散度。[Balsara 第 16 页](https://arxiv.org/pdf/astro-ph/0112150#page=16)研究了满足面数据的无散多项式重构。两篇处理的是磁场。[Ern 等的局部交换投影](https://arxiv.org/pdf/1908.08158#page=6)给出了 H(div) 投影与散度交换的数学表述。以下张量积构造针对本项目的 Q2 速度、Q1 压力和 2:1 非共形迹。
+
+在单位参考叶内，以 x 分量为例。F₀ 和 F₁ 是两个外端面的法向速度分量，统一按 +x 取正。等宽面取两侧 Q2 均值，粗细面取细侧的分片 Q2。Ū 是该分量沿 x 的单元线平均。定义
+
+    Rₓ = (1−x)(1−3x) F₀ + 6x(1−x) Ū + x(3x−2) F₁
+    f = ∂ₓ Rₓ
+
+端面多项式的线积分为零，中项在 x 方向积分为 Ū。f 沿 x 已是一次，另两方向可能分片。令 P 为单坐标整个区间的 L² 一次投影，I 为恒等，A 为从 0 积分至该坐标的算子。给另外两分量分别累加
+
+    ΔRᵧ = −Aᵧ (I−Pᵧ) (I+P_z) f / 2
+    ΔR_z = −A_z (I−P_z) (I+Pᵧ) f / 2
+
+修正的散度是 −(I−Pᵧ P_z) f。被积函数与常数和一次式正交，故两个修正的法向端值和线均值均为零。对其余两个分量循环后，各旧叶内新场的散度只保留 Q1 部分。在细叶上按本侧取分片端值，法向至多三次，横向至多二次，三点 GLL 对所需线平均和横向一阶矩精确。适用于跨多级加密，不用在各层再解压力。
+
+合并叶时，把原有各小面上的通量矩投回新面。邻居类型变化的保留叶也要修正。沿各法向把端点改变量的负四分之一加在中点，按 1:4:1 的积分权重保持线平均。粗侧的数值通量仍由细侧决定。GPU 上每个 warp 负责一个新叶，[局部修正](../../src/three/commuting.cu)同时加给当前基准和已经形成的预测值，故不改变两者之间的显式增量。线性修正也作用于给定网格序列内的方向导数。移动壁面的更新随后可能再次引入散度。
+
+### 检查与取舍
+
+[网格测试](../../tests/three/forest.cu)独立投影八个压力模态。三个变化方向中包含最多跨三级的加密与合并。用每个新叶面尺度 h² 归一，随机速度与切线的最大交换误差从 2.75 降到 1.49e−14 以内。六个动量积分及周期无散二次场同时检查。跨周期椭球推进 2,200 步，401 次网格变化。伸缩扰动 3e−7，逐步检查三次独立轨迹的 Morton 布局相同，末帧速度场与 40 步合力窗口历史的方向导数相对差为 1.64e−9、1.52e−8。
+
+在同一生成器 8cac37c 上用前节历史记录法，启用距离带、两层邻域和首点间距参数 1。薄板启用离散矩补偿，柔性翼每五步加密一次且涡量阈值为 0.08。625 步到 t=0.25，取 t≥0.06 的逐步样本。表中箭头左侧为 Q2，右侧为守散度转移。二阶差按有效时刻再求 RMS。
+
+| 物面与 n | 最大单点压力变化 | 压力二阶差 | 剪切二阶差 |
+|---|---:|---:|---:|
+| 薄板 64 | 0.07145 → 0.03806 | 1.98e−3 → 1.07e−3 | 1.05e−6 → 1.10e−6 |
+| 柔性翼 64 | 0.3436 → 0.04380 | 5.66e−3 → 3.05e−3 | 1.44e−6 → 1.54e−6 |
+| 柔性翼 128 | 0.1266 → 0.04503 | 2.85e−3 → 2.40e−3 | 6.57e−6 → 6.65e−6 |
+
+薄板有 66 次变化，两种算法的叶序列由相同几何决定。柔性翼的加密还取决于流场，末帧叶数 n=64 为 10,340 与 10,396，n=128 为 38,970 与 39,054。薄板动量法 Fy 相邻步最大变化从 8.30e−4 增至 1.23e−3。材料点压力波动减少的同时，剪切二阶差与某些合力峰值会增大，不能由此推断剪切更精确。若将薄板探针间距参数改为 2.5，最大单点压力变化从 0.2111 降至 0.01165，同一组中剪切二阶差仍增加。
+
+RTX 5070 Ti 上用 `bench_3d_flow` 对照三组运动椭球（含切线）和两组运动翼。每次预热三步，取五次推进的设备中位时间，正反顺序各测一次再取中位。相同分辨率的整步时间变化 −1.6% 到 +0.7%，压力迭代数也有变化。时间包含生成器、转移和推进，不含逐步诊断。不把该区间解释为单个内核的加速比。
+
+```bash
+build/test_3d_forest
+build/test_3d_advance --long 3e-7 --commuting-transfer
+build/bench_3d_surface examples/plate.vtu --membrane-moment 8 4 2 1 625 --wall-band --commuting-transfer --history > plate-transfer.csv
+build/bench_3d_flow wing 8 5 0 8 build/wing/wing.vtu --commuting-transfer
+python3 tests/wing_gradient.py build/diffibm_les build/flexible "$output/gradient-transfer" --wall-band --commuting-transfer
+python3 tests/control_python.py torch build/flexible --wall-band --commuting-transfer
+```

@@ -99,8 +99,12 @@ template<class T> void bench(Options cfg,std::string scene,int steps,const char*
 }
 int main(int argc,char** argv) {
     std::cout<<std::setprecision(10)<<std::unitbuf;
-    if(argc<6) throw std::invalid_argument("bench_3d_flow case roots level tangent steps [mesh.vtu]");
+    if(argc<6) throw std::invalid_argument("bench_3d_flow case roots level tangent steps [mesh.vtu] [--commuting-transfer]");
     Options cfg;
+    if(argc>6 && std::string(argv[argc-1])=="--commuting-transfer") {
+        cfg.commutingTransfer=true;
+        --argc;
+    }
     cfg.grid.roots=std::stoi(argv[2]);
     cfg.grid.level=std::stoi(argv[3]);
     cfg.dt=.0004;

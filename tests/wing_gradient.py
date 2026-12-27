@@ -18,6 +18,8 @@ def main(args):
                "--report-every", "1", "--bend", str(coefficient), "--history", str(path)]
         if args.wall_band:
             cmd.append("--wall-band")
+        if args.commuting_transfer:
+            cmd.append("--commuting-transfer")
         if tangent:
             cmd += ["--seed", "bend"]
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
@@ -50,4 +52,5 @@ if __name__ == "__main__":
     parser.add_argument("wing", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--wall-band", action="store_true")
+    parser.add_argument("--commuting-transfer", action="store_true")
     main(parser.parse_args())

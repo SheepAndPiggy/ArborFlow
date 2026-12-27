@@ -26,8 +26,7 @@ __global__ void errors(int n,const Tangent* u,const Point* minus,const Point* pl
     auto d=tangent(u[i]),err=(plus[i]-minus[i])*(.5/h)-d;
     out[i]={dot(err,err),dot(d,d)};
 }
-void derivative(bool stretch,bool wake=false,bool longMotion=false,double h=1e-6) {
-    Options cfg;
+void derivative(Options cfg,bool stretch,bool wake=false,bool longMotion=false,double h=1e-6) {
     int steps=longMotion ? 2200 : 24;
     if(longMotion) {
         // The public ellipsoid case. Cross a seam, using the documented
@@ -125,14 +124,19 @@ void derivative(bool stretch,bool wake=false,bool longMotion=false,double h=1e-6
 }
 int main(int argc,char** argv) try {
     std::cout<<std::unitbuf<<std::setprecision(12);
+    Options cfg;
+    if(argc>1 && std::string_view(argv[argc-1])=="--commuting-transfer") {
+        cfg.commutingTransfer=true;
+        --argc;
+    }
     if(argc!=1) {
-        require(argc==3 && std::string_view(argv[1])=="--long","usage: test_3d_advance [--long h]");
+        require(argc==3 && std::string_view(argv[1])=="--long","usage: test_3d_advance [--long h] [--commuting-transfer]");
         double h=std::stod(argv[2]);
         require(h>0 && std::isfinite(h),"positive perturbation required");
-        derivative(true,false,true,h);
+        derivative(cfg,true,false,true,h);
         return 0;
     }
-    Options cfg;
+    const Options base=cfg;
     cfg.grid={6,3,1};
     cfg.dt=.002;
     cfg.body.origin={.976,.511,.489};
@@ -163,9 +167,9 @@ int main(int argc,char** argv) try {
     closeTo(free.fluidMomentum.y.v,-.04*.01,1e-13,"uniform drive");
     closeTo(free.fluidMomentum.y.d,.01,1e-13,"drive tangent");
     closeTo(std::abs(free.force.y.v)+std::abs(free.force.y.d),0,1e-10,"spurious unbounded force");
-    derivative(true);
-    derivative(false);
-    derivative(true,true);
+    derivative(base,true);
+    derivative(base,false);
+    derivative(base,true,true);
 } catch(const std::exception& e) {
     std::cerr<<e.what()<<'\n';
     return 1;

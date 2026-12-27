@@ -44,7 +44,7 @@ if(DIFFIBM_BUILD_2D_REFERENCE)
 endif()
 
 add_library(diffibm3 STATIC
-    src/three/forest.cu src/three/window.cu src/three/transfer.cu src/three/wake.cu
+    src/three/forest.cu src/three/window.cu src/three/transfer.cu src/three/commuting.cu src/three/wake.cu
     src/three/mixed.cu src/three/schur.cu src/three/projection.cu src/three/bpx.cu
     src/three/mortar.cu src/three/momentum.cu
     src/three/ibm.cu src/three/membrane.cu src/three/wall.cu src/three/surface.cu src/three/visibility.cu
@@ -131,5 +131,6 @@ if(BUILD_TESTING)
     add_test(NAME octree_piston_moment COMMAND test_3d_piston 8 --moment)
     add_test(NAME octree_sheet_moment COMMAND test_3d_sheet --moment)
     add_test(NAME octree_bending_wake COMMAND test_3d_bending --wake)
+    add_test(NAME octree_commuting_transfer COMMAND test_3d_advance --commuting-transfer)
     target_include_directories(test_3d_traction PRIVATE apps)
 endif()

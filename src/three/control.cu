@@ -38,7 +38,8 @@ struct Env {
         o.wakeTolerance=wake;
         o.probeGap=gap;
         o.wallBand=(wallType&DIFFIBM_WALL_BAND)!=0;
-        wallType&=~DIFFIBM_WALL_BAND;
+        o.commutingTransfer=(wallType&DIFFIBM_COMMUTING_TRANSFER)!=0;
+        wallType&=~(DIFFIBM_WALL_BAND|DIFFIBM_COMMUTING_TRANSFER);
         if(wallType<DIFFIBM_SOLID || wallType>DIFFIBM_MOMENT_SHEET)
             throw std::invalid_argument("unknown immersed boundary type");
         o.membrane=wallType!=DIFFIBM_SOLID;

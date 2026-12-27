@@ -82,6 +82,8 @@ class FlowEnv:
     projection. It includes mid-surface recovery.
     wall_band=True keeps the recovery region of an imported wall at
     the finest requested level on each layout update.
+    commuting_transfer=True transfers the weak divergence with the
+    velocity whenever octree leaves split or merge.
     probe_gap is measured from the outer edge
     of the kernel in finest-cell widths. periodic_surface=True moves a
     compact triangle mesh across periodic seams with its pivot.
@@ -93,7 +95,7 @@ class FlowEnv:
                  pivot=(0.375, 0.5, 0.5), surface=None, library=None,
                  background=0., drive=0., bend_mode=None, bend=0., wake_tol=0.,
                  probe_gap=1., membrane=False, periodic_surface=False, membrane_shift=False,
-                 membrane_moment=False, wall_band=False):
+                 membrane_moment=False, wall_band=False, commuting_transfer=False):
         self._handle = None
         self._lock = Lock()
         if not isinstance(steps_per_action, int) or not 0 < steps_per_action < 2**31:
@@ -147,6 +149,8 @@ class FlowEnv:
             wall_type = 3 if membrane_moment else 2 if membrane_shift else int(bool(membrane))
             if wall_band:
                 wall_type |= 256  # DIFFIBM_WALL_BAND
+            if commuting_transfer:
+                wall_type |= 512  # DIFFIBM_COMMUTING_TRANSFER
             self._handle = self._lib.diffibm_create_interface(
                 ct.byref(cfg), ct.byref(scenario), wake_tol, probe_gap, wall_type, int(periodic_surface))
             if not self._handle:
