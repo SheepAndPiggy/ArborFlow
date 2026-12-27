@@ -106,7 +106,8 @@ void transferHistory(Grid old,Grid next,const Sources* map,const Pressure* src,P
     gpu::check(cudaGetLastError(),"pressure history transfer");
 }
 void mapSources(Grid old, Grid next, Sources* map) {
-    if(!old.count || !next.count || old.unitLevel!=next.unitLevel || old.roots!=next.roots)
+    if(!old.count || !next.count || old.unitLevel!=next.unitLevel || old.roots!=next.roots ||
+       old.zRoots()!=next.zRoots())
         throw std::invalid_argument("incompatible adaptive DG layouts");
     ranges<<<blocks(next.count),threads>>>(old,next,map);
     gpu::check(cudaGetLastError(),"Morton transfer ranges");

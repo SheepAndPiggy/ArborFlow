@@ -18,8 +18,9 @@ __device__ double inwardWeight(Grid g,const Boundary<T>* band,double epsilon,int
     Point p=cell.node(k%nodes)-n*(d+epsilon+.25*sqrt(3.)*cell.h);
     unsigned units=g.roots<<(g.unitLevel-1),id[3];
     for(int a=0;a<3;a++) {
-        p[a]-=floor(p[a]);
-        id[a]=min(unsigned(p[a]*units),units-1);
+        double length=a==2 ? g.span() : 1.;
+        p[a]-=floor(p[a]/length)*length;
+        id[a]=min(unsigned(p[a]*units),(g.axisRoots(a)<<(g.unitLevel-1))-1);
     }
     int c=octree::findLeaf(g.codes,g.count,morton::encode(id[0],id[1],id[2]));
     auto q=(p-g.cells[c].lo)*(2./g.cells[c].h);

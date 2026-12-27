@@ -67,10 +67,15 @@ template<class T> struct Stress {
     T gradDiv;
 };
 
-// Unit periodic domain. One root has level 1, each split produces 8 leaves.
+// Periodic unit box by default. One root has level 1. Each split
+// produces eight leaves. An external mesh can use fewer roots in z
+// with the same isotropic edge length and span = zRoots()/roots.
 struct GridOptions {
     int roots=8, level=3;
     unsigned layers=2;
+    int spanRoots=0; // 0 uses the full unit span
+    int zRoots() const { return spanRoots ? spanRoots : roots; }
+    double span() const { return double(zRoots())/roots; }
 };
 struct Body {
     Point origin{0.375,0.5,0.5};
@@ -112,6 +117,10 @@ struct Grid {
     // separate entries, including the normal jump of every trace.
     const int *representatives,*nextTrace;
     int locations;
+    unsigned spanRoots=0;
+    __host__ __device__ unsigned zRoots() const { return spanRoots ? spanRoots : roots; }
+    __host__ __device__ double span() const { return double(zRoots())/roots; }
+    __host__ __device__ unsigned axisRoots(int a) const { return a==2 ? zRoots() : roots; }
     __device__ int representative(int i) const { return representatives ? representatives[i] : i; }
     __device__ int next(int k) const { return nextTrace ? nextTrace[k] : -1; }
     __host__ __device__ const Face& face(int c, int f) const { return faces[6*c+f]; }

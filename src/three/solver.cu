@@ -25,6 +25,7 @@ bool atRest(const Body& b) {
 }
 void validate(const Options& o,bool custom,bool external) {
     if(o.grid.roots<2 || o.grid.roots>256 || o.grid.level<1 || o.grid.level>12 ||
+       o.grid.zRoots()<1 || o.grid.zRoots()>o.grid.roots ||
        !std::isfinite(o.wakeTolerance) || o.wakeTolerance<0 ||
        o.adaptEvery<0 || !std::isfinite(o.dt) || o.dt<=0 ||
        !finite(o.viscosity) || o.viscosity.v<0 || !finite(o.wale) || o.wale.v<0 ||
@@ -123,6 +124,8 @@ template<class T> struct Solver<T>::Impl {
          std::span<const double> spanMode={})
         : cfg(o),initial(init),custom(boundary),projection(o.pressure) {
         validate(cfg,custom || triangles,external || triangles);
+        if(cfg.grid.zRoots()!=cfg.grid.roots && (!external || (cfg.immersed && !custom)))
+            throw std::invalid_argument("a reduced span requires an external mesh and its own wall");
         if(cfg.wallBand && (!triangles || !cfg.wallReconstruction))
             throw std::invalid_argument("wall band requires an imported surface and wall recovery");
         if(o.periodicSurface && !triangles)
@@ -169,6 +172,7 @@ template<class T> struct Solver<T>::Impl {
     void checkMesh(const mesh3d::DeviceMesh3D& mesh) const {
         Topology::check(mesh);
         if(mesh.view.tree.grid.rootCount[0]!=unsigned(cfg.grid.roots) ||
+           mesh.view.tree.grid.rootCount[2]!=unsigned(cfg.grid.zRoots()) ||
            mesh.view.tree.grid.unitLevel < unsigned(cfg.grid.level))
             throw std::invalid_argument("external root count or Morton resolution is incompatible");
     }

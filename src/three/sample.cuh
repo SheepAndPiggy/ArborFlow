@@ -61,6 +61,7 @@ __device__ Field interpolate(Grid g,int resolution,const Field* u,Vec<T> x,
     }
     unsigned units=g.roots<<(g.unitLevel-1);
     unsigned step=units/resolution;
+    int spanCount=g.zRoots()==g.roots ? resolution : int(g.zRoots())*(resolution/int(g.roots));
     Field sum{};
     T total=0;
     for(int q=grouped ? threadIdx.x%8 : 0;q<8;q+=grouped ? 8 : 1) {
@@ -74,9 +75,10 @@ __device__ Field interpolate(Grid g,int resolution,const Field* u,Vec<T> x,
             point[a]=x[a];
             // Apply only the integer shift to a periodic image. The
             // physical location and its tangent otherwise stay unchanged.
-            if(unsigned(index)>=unsigned(resolution)) {
-                id[a]=(index%resolution+resolution)%resolution;
-                point[a]=x[a]+(id[a]-index)/resolution;
+            int count=a==2 ? spanCount : resolution;
+            if(unsigned(index)>=unsigned(count)) {
+                id[a]=(index%count+count)%count;
+                point[a]=x[a]+double(id[a]-index)/resolution;
             }
             w=w*(bit ? blend[a] : 1-blend[a]);
         }

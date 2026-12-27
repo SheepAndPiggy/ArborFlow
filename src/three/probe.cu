@@ -25,9 +25,10 @@ __global__ void sampleProbe(Grid g,int resolution,const Vec<T>* u,const T* suppo
     unsigned units=g.roots<<(g.unitLevel-1);
     unsigned coord[3];
     for(int a=0;a<3;a++) {
-        if(!(p[a]>=0 && p[a]<=1)) return;
-        if(p[a]==1) p[a]=0;
-        coord[a]=min(unsigned(p[a]*units),units-1);
+        double length=a==2 ? g.span() : 1.;
+        if(!(p[a]>=0 && p[a]<=length)) return;
+        if(p[a]==length) p[a]=0;
+        coord[a]=min(unsigned(p[a]*units),(g.axisRoots(a)<<(g.unitLevel-1))-1);
     }
     int c=octree::findLeaf(g.codes,g.count,morton::encode(coord[0],coord[1],coord[2]));
     if(support && value(support[c])<1e-8) return;

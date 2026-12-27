@@ -24,7 +24,7 @@ __global__ void integrate(Grid g,const Vec<T>* u,const Boundary<T>* custom,Point
     Integral a{};
     for(int k=blockIdx.x*blockDim.x+threadIdx.x;k<nodes*g.count;k+=gridDim.x*blockDim.x) {
         double h=g.cells[k/nodes].h,w=mass(k%nodes)*h*h*h;
-        // Remove the same unit-box background before both reductions.
+        // Remove the same background before both reductions.
         // A small force need not be obtained by differencing two O(1)
         // quadratures. Add the known integral back only for diagnostics.
         auto v=u[k]-Vec<T>{base.x,base.y,base.z};
@@ -59,7 +59,7 @@ __device__ void subtractBody(Integral& a,const Frame& f,const double* moments) {
 template<class T>
 __global__ void balance(int n,const Tangent* p,const Dual* solid,const Frame* frame,
                         const double* moments,Tangent drive,const int* step,double dt,
-                        const SolveStats* status,Point base,Tangent* centered,Load* last) {
+                        const SolveStats* status,Point base,double volume,Tangent* centered,Load* last) {
     Integral a{};
     for(int i=threadIdx.x;i<n;i+=threads) a=a+Integral{p[i],solid[i]};
     a=reduce(a);
@@ -68,11 +68,11 @@ __global__ void balance(int n,const Tangent* p,const Dual* solid,const Frame* fr
     Load next{};
     next.step=*step;
     next.initialized=1;
-    next.fluidVolume=scalar<T>(1-a.solid);
+    next.fluidVolume=scalar<T>(volume-a.solid);
     Tangent p0{};
     for(int j=0;j<3;j++) {
         p0[j]=scalar<T>(a.p[j]);
-        next.fluidMomentum[j]=p0[j]+base[j];
+        next.fluidMomentum[j]=p0[j]+base[j]*volume;
     }
     // Periodic outer faces cancel. Fluid-on-solid has the opposite
     // sign to the constraint in the fluid momentum equation.
@@ -80,7 +80,7 @@ __global__ void balance(int n,const Tangent* p,const Dual* solid,const Frame* fr
         next.interval=(*step-last->step)*dt;
         auto vf=(last->fluidVolume+next.fluidVolume)*0.5;
         auto force=drive*vf+(*centered-p0)*(1/next.interval);
-        next.valid=vf.v>0 && vf.v<=1+1e-12;
+        next.valid=vf.v>0 && vf.v<=volume+1e-12;
         for(int j=0;j<3;j++) {
             next.force[j]=scalar<T>(force[j]);
             next.valid&=isfinite(next.force[j].v) && isfinite(next.force[j].d);
@@ -104,7 +104,7 @@ const Load* Monitor<T>::sampleLoad(Grid g,const Vec<T>* projected,const Boundary
     const auto* solid=cfg.immersed && !cfg.membrane && !custom ? frame : nullptr;
     balance<T><<<1,threads>>>(n,partialMomentum_.data(),partialVolume_.data(),
                                solid,moments,cfg.drive,
-                               step,cfg.dt,status,cfg.background,centered_.data(),load_.data());
+                               step,cfg.dt,status,cfg.background,g.span(),centered_.data(),load_.data());
     gpu::check(cudaGetLastError(),"periodic momentum balance");
     return load_.data();
 }

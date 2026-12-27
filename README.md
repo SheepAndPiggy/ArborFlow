@@ -12,6 +12,8 @@
 - [diffibm_hill](docs/three/hill.md) 用 Re=100 周期山丘核对有向摩擦、壁压、分离与再附。提供两种切向动量约束恢复及独立贴体对照。
 - 湍流统计使用 [diffibm_channel](docs/three/channel.md)。策略训练和导数验证从 [FlowEnv](docs/three/control.md) 开始，支持设备上的观测、动作、奖励和随体压力传感器。
 
+外部周期网格可[指定展向根数](docs/three/periodic.md#指定外部网格的展向周期)。使用短段前应验证展向重复性，湍流算例要独立确定展长。
+
 ## 代码入口
 
 | 工作 | 主要位置 |

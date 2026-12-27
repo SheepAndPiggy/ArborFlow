@@ -46,7 +46,7 @@ struct Workspace {
 
 // Add the continuous-space correction sum_l P_l D_l^-1 P_l^T r.
 // All eight lanes of a cell traverse the hierarchy together.
-__device__ void bpx(Multilevel m,double strength,int roots,cooperative_groups::grid_group grid) {
+__device__ void bpx(Multilevel m,double strength,bool merged,cooperative_groups::grid_group grid) {
     int lane=threadIdx.x%8;
     int first=blockIdx.x*(threads/8)+threadIdx.x/8, stride=gridDim.x*(threads/8);
     unsigned mask=0xffu<<(threadIdx.x%32/8*8);
@@ -55,8 +55,8 @@ __device__ void bpx(Multilevel m,double strength,int roots,cooperative_groups::g
     int base=m.levels->begin[0],last=m.levels->end[0];
     // With one or more steps below the root layer this is a complete
     // periodic grid, stored as a contiguous range of internal nodes.
-    constexpr int maxCoarse=27; // 2^3 or 3^3, all eight incidences exist
-    bool local=roots>2 && !(roots&1) && last-base<=maxCoarse;
+    constexpr int maxCoarse=27; // All eight incidences exist, possibly repeated across z.
+    bool local=merged && last-base<=maxCoarse;
     for(int d=depth-1;d>=int(local);d--) {
         for(int c=m.levels->begin[d]+first;c<m.levels->end[d];c+=stride)
             m.restricted[c].v[lane]=restrictChildren(m,c,lane,mask);
@@ -121,7 +121,8 @@ __device__ Norms preconditioned(Matrix a, Workspace b, Multilevel m,double stren
         t.weak+=r*r/(h*h*h);
     }
     if(strength>0) {
-        bpx(m,strength,a.grid.roots,grid);
+        bpx(m,strength,a.grid.roots>2 && !(a.grid.roots&1) &&
+            (a.grid.zRoots()==1 || !(a.grid.zRoots()&1)),grid);
         for(int c=first;c<a.grid.count;c+=stride) {
             double x=extend(m,c,i,mask);
             double z=b.ap[c].v[i]+scale*hadamard(x,i,mask);
@@ -204,13 +205,13 @@ __global__ void __launch_bounds__(threads,residentBlocks) pcg(Matrix a,Workspace
         grid.sync();
     }
     // Fix the additive constant while the cooperative grid is resident.
-    // Only the first mode contributes to the unit-box pressure mean.
+    // Only the first mode contributes to the volume-weighted pressure mean.
     double integral=0;
     for(int c=blockIdx.x*threads+threadIdx.x;c<n;c+=gridDim.x*threads) {
         double h=a.grid.cells[c].h;
         integral+=b.solution[c].v[0]*h*h*h;
     }
-    double mean=gridSum(integral,b.sums+2*gridDim.x,grid);
+    double mean=gridSum(integral,b.sums+2*gridDim.x,grid)/a.grid.span();
     for(int c=blockIdx.x*threads+threadIdx.x;c<n;c+=gridDim.x*threads)
         b.solution[c].v[0]-=mean;
     if(!blockIdx.x && !threadIdx.x) {

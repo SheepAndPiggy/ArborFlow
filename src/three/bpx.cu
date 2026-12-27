@@ -4,12 +4,17 @@
 namespace diffibm::three {
 namespace {
 struct Layout {
-    unsigned units;
-    int up, shift;
+    unsigned units,span;
+    int up, shift, planar=0;
     __host__ explicit Layout(Grid g) {
         units=g.roots<<(g.unitLevel-1);
+        span=g.zRoots()<<(g.unitLevel-1);
         up=0;
-        for(unsigned n=g.roots;n>2 && n%2==0;n/=2) ++up;
+        for(unsigned n=g.roots,z=g.zRoots(); n>2 && n%2==0 && (z==1 || z%2==0); n/=2) {
+            if(z==1) planar+=(n/2)*(n/2);
+            else z/=2;
+            ++up;
+        }
         shift=int(g.unitLevel)-1+up;
     }
     __device__ int depth(Grid g,int c) const { return g.levels[c]-1+up; }
@@ -52,6 +57,7 @@ __global__ void connectivity(Grid g, Layout l, const Ranges* ranges,const int* s
     auto& p=nodes[id];
     auto code=g.codes[p.first];
     int d=p.depth;
+    unsigned h=1u<<(l.shift-d);
     if(d>0) {
         int c=octree::findLeaf(g.codes,g.count,code&~l.mask(d-1));
         int parent=slots[depths*c+d-1];
@@ -59,16 +65,18 @@ __global__ void connectivity(Grid g, Layout l, const Ranges* ranges,const int* s
         p.parent=parent;
         p.octant=q;
         nodes[parent].child[q]=id;
+        // Once only one periodic cell remains across the span, repeat
+        // the same four children. Its two z endpoints coincide.
+        if(h>=l.span) nodes[parent].child[q+4]=id;
     }
     unsigned x,y,z;
     morton::decode(code,x,y,z);
-    unsigned h=1u<<(l.shift-d);
     int adjacent[8];
     adjacent[0]=id;
     for(int q=1;q<8;q++) {
         auto key=morton::encode(q&1 ? (x ? x-h : l.units-h) : x,
                                 q&2 ? (y ? y-h : l.units-h) : y,
-                                q&4 ? (z ? z-h : l.units-h) : z);
+                                q&4 ? (z ? z-h : (h<l.span ? l.span-h : 0)) : z);
         int c=octree::findLeaf(g.codes,g.count,key);
         if(l.depth(g,c)<d) return;
         adjacent[q]=slots[depths*c+d];
@@ -103,6 +111,8 @@ __global__ void scaling(Layout l,const Patch* patch,const Ranges* levels,
     for(int j=0;j<8;j++) a+=mean[patch[k].incident[j]];
     // Each incident cube contributes h/3 times its mean mobility to
     // the trilinear hat's energy. Local block Jacobi controls DG jumps.
+    // Each planar restriction repeats its load twice. Using the
+    // virtual height h cancels exactly that factor in the hat scale.
     d[k]=3/(h*a);
 }
 }
@@ -110,7 +120,8 @@ void Hierarchy::build(Grid grid) {
     Layout l(grid);
     int n=grid.count;
     // A full 8-ary forest has at most floor(n/7) internal nodes.
-    int total=n+n/7;
+    // Any extra xy levels use four children per parent.
+    int total=n+n/7+l.planar;
     span_=l.shift;
     nodes_.resizeDiscard(total);
     nodes_.fillBytes(0xff);
@@ -128,7 +139,7 @@ void Hierarchy::build(Grid grid) {
     correction_.resizeDiscard(total);
 }
 void Hierarchy::weights(Grid g,const double* w) {
-    int n=g.count,total=n+n/7;
+    int n=g.count,total=int(nodes_.size());
     meanWeight<<<blocks(n),threads>>>(n,w,averages_.data());
     for(int d=span_-1;d>=0;d--)
         coarsen<<<blocks(total-n+1),threads>>>(d,nodes_.data(),levels_.data(),averages_.data());

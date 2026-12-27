@@ -30,7 +30,7 @@ private:
     gpu::DeviceArray<int> representatives_,nextTrace_;
     gpu::DeviceArray<std::uint8_t> selection_;
     int locations_=0;
-    unsigned unitLevel_=0, roots_=0;
+    unsigned unitLevel_=0, roots_=0, spanRoots_=0;
 };
 
 template<class T> struct Boundary;

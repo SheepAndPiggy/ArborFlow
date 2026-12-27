@@ -204,7 +204,7 @@ void setFrame(Body body, const int* step, double dt, Frame* frame, const Control
 Grid Topology::view() const {
     return {int(cells_.size()),cells_.data(),faces_.data(),codes_.data(),levels_.data(),flags_.data(),unitLevel_,roots_,
             mortars_.data(),mortarCount_,locations_ ? representatives_.data() : nullptr,
-            locations_ ? nextTrace_.data() : nullptr,locations_ ? locations_ : int(cells_.size())*nodes};
+            locations_ ? nextTrace_.data() : nullptr,locations_ ? locations_ : int(cells_.size())*nodes,spanRoots_};
 }
 void Topology::check(const mesh3d::DeviceMesh3D& mesh) {
     auto tree=mesh.view.tree;
@@ -215,9 +215,10 @@ void Topology::check(const mesh3d::DeviceMesh3D& mesh) {
     if(tree.count>unsigned(std::numeric_limits<int>::max()/81))
         throw std::length_error("too many DG cells");
     for(int a=0;a<3;a++) {
-        if(g.origin[a]!=0 || g.rootCount[a]!=g.rootCount[0] ||
-           g.rootSize[a]!=1./g.rootCount[0])
-            throw std::invalid_argument("expected cubic roots in the unit periodic box");
+        if(g.origin[a]!=0 || !g.rootCount[a] || g.rootCount[a]>g.rootCount[0] ||
+           (a!=2 && g.rootCount[a]!=g.rootCount[0]) ||
+           g.rootSize[a]!=(double(g.rootCount[a])/g.rootCount[0])/g.rootCount[a])
+            throw std::invalid_argument("expected cubic roots in a 1 x 1 x Lz periodic box");
     }
 }
 void Topology::assign(mesh3d::DeviceMesh3D mesh,bool indexGeometry,int maxLevel) {
@@ -226,6 +227,7 @@ void Topology::assign(mesh3d::DeviceMesh3D mesh,bool indexGeometry,int maxLevel)
     const auto& g=tree.grid;
     unitLevel_=g.unitLevel;
     roots_=g.rootCount[0];
+    spanRoots_=g.rootCount[2];
     cells_.resizeDiscard(tree.count);
     faces_.resizeDiscard(6*tree.count);
     codes_.resizeDiscard(tree.count);
@@ -264,7 +266,8 @@ void Topology::assign(mesh3d::DeviceMesh3D mesh,bool indexGeometry,int maxLevel)
     }
 }
 bool Topology::same(Tree tree) {
-    if(tree.count!=cells_.size() || tree.grid.unitLevel!=unitLevel_ || tree.grid.rootCount[0]!=roots_) return false;
+    if(tree.count!=cells_.size() || tree.grid.unitLevel!=unitLevel_ || tree.grid.rootCount[0]!=roots_ ||
+       tree.grid.rootCount[2]!=spanRoots_) return false;
     invalid_.fillBytes(0);
     changed<<<blocks(tree.count),threads>>>(tree,view(),invalid_.data());
     gpu::check(cudaGetLastError(),"compare octrees");
@@ -275,10 +278,12 @@ bool Topology::same(Tree tree) {
 }
 
 Forest::Forest(GridOptions options) : options_(options), divisions_(8) {
-    if(options.roots<2 || options.roots>256 || options.level<1 || options.level>12)
+    if(options.roots<2 || options.roots>256 || options.level<1 || options.level>12 ||
+       options.zRoots()<1 || options.zRoots()>options.roots)
         throw std::invalid_argument("invalid octree resolution");
     roots();
-    if(tree_.grid().rootCount[0]!=unsigned(options.roots) || options.level>int(tree_.grid().unitLevel))
+    if(tree_.grid().rootCount[0]!=unsigned(options.roots) ||
+       tree_.grid().rootCount[2]!=unsigned(options.zRoots()) || options.level>int(tree_.grid().unitLevel))
         throw std::invalid_argument("unrepresentable octree");
     int resolution=options.roots<<(options.level-1);
     while(divisions_<64 && divisions_*divisions_<resolution) divisions_*=2;
@@ -286,7 +291,7 @@ Forest::Forest(GridOptions options) : options_(options), divisions_(8) {
 void Forest::roots() {
     window_.clear();
     double h=std::nextafter(1./options_.roots,0.);
-    tree_.buildBaseGrid({{0,0,0},{1,1,1}},{h,h,h});
+    tree_.buildBaseGrid({{0,0,0},{1,1,options_.span()}},{h,h,h});
 }
 void Forest::update(const Frame* frame) {
     int n=8*6*2*divisions_*divisions_;
@@ -316,6 +321,8 @@ void Forest::protectWall(double radius) {
 #endif
 }
 void Forest::update(surface::LbvhView surface,const Frame* periodic) {
+    if(periodic && options_.zRoots()!=options_.roots)
+        throw std::invalid_argument("moving windows require a full unit box");
     if(periodic) surface=window_.center(surface,periodic,options_.roots);
     else window_.clear();
 #if __has_include(<Refinement3D.hpp>)

@@ -175,7 +175,9 @@ template<class T> class Solver {
 public:
     Solver(Options options,InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr);
     // External frames need matching roots. grid.level must cover the
-    // deepest leaf across the run, including any later regrid.
+    // deepest leaf across the run, including any later regrid. Only
+    // this constructor accepts a shorter z span, with an unmasked
+    // flow or a boundary callback using the actual span.
     Solver(Options options,const mesh3d::DeviceMesh3D& mesh,
            InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr,
            WallLauncher<T> traction={},WallProfile<T> profile={},SourceLauncher<T> source=nullptr);
