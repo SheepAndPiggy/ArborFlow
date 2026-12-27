@@ -44,6 +44,10 @@ private:
     gpu::DeviceArray<double> moments_{5}; // volume, first moments and integrated mode
     std::optional<octree::AdaptiveMotion3D> generator_;
     surface::SurfaceData reference_;
+    // Generator storage is valid only until the next pose or grid update.
+    surface::LbvhView borrowed_{};
+    const int* borrowedParents_=nullptr;
+    bool checkedOrder_=false,sharedOrder_=false;
     gpu::DeviceArray<mesh::Vec3d> initial_,posed_;
     gpu::DeviceArray<Tangent> differentiated_;
     gpu::DeviceArray<mesh::Triangle> topology_;

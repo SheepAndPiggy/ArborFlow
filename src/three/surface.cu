@@ -3,6 +3,7 @@
 #if !__has_include(<ArborMesh3D.hpp>)
 #include <Refit.cuh>
 #endif
+#include <thrust/equal.h>
 #include <thrust/execution_policy.h>
 #include <thrust/sort.h>
 #include <thrust/unique.h>
@@ -189,7 +190,7 @@ __device__ Dual distanceNormal(surface::LbvhView view,const mesh::Triangle* topo
     }
     auto dx=x-closest;
     if(nearest.distance<1e-13) {
-        auto a=load(view.pseudoNormals[i].n[feature]);
+        auto a=normalized(load(view.pseudoNormals[i].n[feature]));
         n={a.x,a.y,a.z};
         return dot(dx,n);
     }
@@ -347,14 +348,8 @@ MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall,
     posed_.resizeDiscard(initial_.size());
     differentiated_.resizeDiscard(initial_.size());
     int n=reference_.triangleCount();
-    triangles_.resizeDiscard(n);
-    normals_.resizeDiscard(n);
-    pseudo_.resizeDiscard(n);
-    vertexNormal_.resizeDiscard(initial_.size());
-    boxes_.resizeDiscard(2*n-1);
     parents_.resizeDiscard(2*n-1);
     parents_.fillBytes(0xff);
-    arrivals_.resizeDiscard(n-1);
     neighbor_.resizeDiscard(3*n);
     gpu::DeviceArray<Code> keys(3*n);
     gpu::DeviceArray<int> order(3*n),invalid(1);
@@ -388,6 +383,7 @@ MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall,
                                                : "expected a closed, consistently outward-oriented surface");
 }
 surface::LbvhView MovingSurface::bvh() const {
+    if(borrowed_.triangleCount) return borrowed_;
     auto view=reference_.view();
     view.triangles=triangles_.data();
     view.boxes=boxes_.data();
@@ -397,20 +393,51 @@ surface::LbvhView MovingSurface::bvh() const {
 }
 void MovingSurface::pose(const Frame* frame,bool adapt) {
     if(adapt && periodicRoots_) throw std::logic_error("periodic layout needs the centered forest");
-    if(!adapt) invalid_.fillBytes(0);
+    borrowed_={};
+    borrowedParents_=nullptr;
+    bool validate=!adapt;
+#if __has_include(<SurfaceNormals3D.hpp>)
+    // poseVertices checks the moving envelope even on steps without AMR.
+    if(generator_) validate=false;
+#endif
+    if(validate) invalid_.fillBytes(0);
     moveVertices<<<blocks(posed_.size()),threads>>>(posed_.size(),initial_.data(),pivot_,frame,
                                                     mode(),posed_.data(),differentiated_.data(),margin_,
-                                                    periodicRoots_,reach_,adapt ? nullptr : invalid_.data());
+                                                    periodicRoots_,reach_,validate ? invalid_.data() : nullptr);
     gpu::check(cudaGetLastError(),"deform surface vertices");
-    if(adapt) {
-        const octree::VertexFrame3D input{{posed_.data(),posed_.size()},{},octree::VertexMemory::Device};
-        generator_.value().updateVertices({&input,1});
-    } else if(invalid_.download()[0]) {
+    const octree::VertexFrame3D input{{posed_.data(),posed_.size()},{},octree::VertexMemory::Device};
+    if(adapt) generator_.value().updateVertices({&input,1});
+    if(validate && invalid_.download()[0]) {
         if(periodicRoots_) throw std::invalid_argument("surface and its kernel or refinement layers exceed the periodic window");
         throw std::invalid_argument("moving surface left the wall envelope");
     }
-    int n=triangles_.size();
+    int n=reference_.triangleCount();
     auto ids=reference_.sortedTriangleIds().data();
+#if __has_include(<SurfaceNormals3D.hpp>)
+    if(generator_) {
+        auto view=adapt ? generator_->surfaceView(true) : generator_->poseVertices({&input,1},true);
+        if(!checkedOrder_) {
+            // The connectivity and sorted-to-input permutations of both
+            // trees are fixed. The crease walk uses our own sorted IDs.
+            sharedOrder_=view.bvh.triangleCount==n && view.inputIds &&
+                         thrust::equal(thrust::device,ids,ids+n,view.inputIds);
+            checkedOrder_=true;
+        }
+        if(sharedOrder_) {
+            borrowed_=view.bvh;
+            borrowedParents_=view.parents;
+            return;
+        }
+    }
+#endif
+    // Periodic copies can extend outside the generator's unit envelope.
+    // They use an owned BVH in world coordinates, as do legacy generators.
+    triangles_.resizeDiscard(n);
+    normals_.resizeDiscard(n);
+    pseudo_.resizeDiscard(n);
+    vertexNormal_.resizeDiscard(initial_.size());
+    boxes_.resizeDiscard(2*n-1);
+    arrivals_.resizeDiscard(n-1);
     vertexNormal_.fillBytes(0);
     faceNormals<<<blocks(n),threads>>>(n,topology_.data(),ids,posed_.data(),triangles_.data(),
                                        normals_.data(),vertexNormal_.data());
@@ -422,7 +449,8 @@ void MovingSurface::pose(const Frame* frame,bool adapt) {
 template<class T>
 void MovingSurface::measure(Grid g,const Frame* frame,double eps,Boundary<T>* band) const {
     query<<<blocks(g.locations),threads>>>(g,bvh(),topology_.data(),reference_.sortedTriangleIds().data(),
-                                             differentiated_.data(),frame,eps,mode(),neighbor_.data(),parents_.data(),
+                                             differentiated_.data(),frame,eps,mode(),neighbor_.data(),
+                                             borrowedParents_ ? borrowedParents_ : parents_.data(),
                                              membrane_,periodicRoots_!=0,band);
     gpu::check(cudaGetLastError(),"query moving surface");
 }
