@@ -1,6 +1,7 @@
 #include <diffibm/three/solver.cuh>
 #include <diffibm/three/surface_input.hpp>
 #include "check.hpp"
+#include "surface_history.cuh"
 #include <DeviceArray.hpp>
 #include <iomanip>
 #include <iostream>
@@ -21,7 +22,7 @@ __global__ void accumulate(const SurfaceLoad<double>* load,double w,bool first,S
     mean->valid*=load->valid;
 }
 
-void compare(const char* file,const char* mode,GridOptions grid,double gap,int steps,bool band) {
+void compare(const char* file,const char* mode,GridOptions grid,double gap,int steps,bool band,bool history) {
     bool moment=std::string(mode)=="--membrane-moment";
     bool shift=moment || std::string(mode)=="--membrane-shift";
     bool sheet=shift || std::string(mode)=="-";
@@ -48,7 +49,8 @@ void compare(const char* file,const char* mode,GridOptions grid,double gap,int s
     o.wakeTolerance=sheet ? 0. : .08;
     Flow flow(o,input.wall,nullptr,input.mode);
     std::cout<<"# sheet="<<sheet<<" n="<<(o.grid.roots<<(o.grid.level-1))<<" layers="<<o.grid.layers
-             <<" shift="<<shift<<" moment="<<moment<<" band="<<band<<" gap="<<gap<<" dt="<<o.dt<<" steps="<<steps<<" interval="<<window<<'\n';
+             <<" shift="<<shift<<" moment="<<moment<<" band="<<band<<" gap="<<gap<<" dt="<<o.dt<<" steps="<<steps<<" interval="<<(history ? 1 : window)<<'\n';
+    if(history) return wall_history::run(flow,int(input.wall.triangles.size()),sheet,steps);
     std::cout<<"time,step,leaves,changes,fx,fy,fz,px,py,pz,vx,vy,vz,mx,my,mz,last_fx,last_fy,last_fz,delta,div\n";
     flow.advance(steps-5*window);
     flow.sampleLoad();
@@ -91,11 +93,13 @@ void compare(const char* file,const char* mode,GridOptions grid,double gap,int s
 
 int main(int argc,char** argv) try {
     std::cout<<std::unitbuf<<std::setprecision(14);
+    bool history=argc>=9 && std::string(argv[argc-1])=="--history";
+    if(history) --argc;
     bool band=argc==9 && std::string(argv[8])=="--wall-band";
     if(argc!=8 && !band)
-        throw std::invalid_argument("bench_3d_surface surface [mode|-|--membrane-shift|--membrane-moment] roots level layers gap steps [--wall-band]");
+        throw std::invalid_argument("bench_3d_surface surface [mode|-|--membrane-shift|--membrane-moment] roots level layers gap steps [--wall-band] [--history]");
     compare(argv[1],argv[2],{std::stoi(argv[3]),std::stoi(argv[4]),unsigned(std::stoul(argv[5]))},
-            std::stod(argv[6]),std::stoi(argv[7]),band);
+            std::stod(argv[6]),std::stoi(argv[7]),band,history);
 } catch(const std::exception& e) {
     std::cerr<<e.what()<<'\n';
     return 1;

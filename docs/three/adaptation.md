@@ -45,3 +45,22 @@ python3 tests/control_python.py torch "$output/flex" --wall-band
 ```
 
 最后两项假定已用 `examples/wing.py "$output/flex" --flexible` 生成输入，并按[控制接口](control.md)配置 Python 搜索路径和共享库。
+
+## 把换网格当步的波动和窗口平均分开
+
+用 `bench_3d_surface` 的 `--history` 在一次推进中逐步观测。与 `--wall-band` 同用时把 `--history` 放在最后。无此选项时仍只输出最后五个时间窗的积分对照。算例的平移、升沉、旋转、形变和黏性设置见[基准程序](../../tests/three/bench_surface.cu)。每步诊断包括额外的场观测，不作整步计时。
+
+```bash
+build/bench_3d_surface examples/plate.vtu --membrane-moment 8 4 2 1 625 --wall-band --history > plate.csv
+build/bench_3d_surface build/flexible/wing.vtu build/flexible/bend.disp 8 4 2 1 625 --wall-band --history > flex.csv
+```
+
+[设备端测量](../../tests/three/surface_history.cuh)将每个输入三角形等分为 m² 个相似三角形，m=ceil(√(2048/面数))，在每个形心保留材料坐标。实体只取外侧，中面取两侧。示例薄板共 4,096 点，柔性翼 4,352 点。每个时刻都检查每一侧壁压、剪切、总积分、周期载荷及投影有效性。设备端保留三帧样本和各步摘要，末尾一次读回整个摘要。
+
+- `p` 和 `tau` 分别为压力与剪切向量的面积加权 RMS，按当前三角面积归一。压力沿用物面观测的流体均压基准。
+- `dp` 和 `dtau` 先在同一材料点计算与上一步的差，再按当前面积求 RMS。`ddp` 和 `ddtau` 对相邻的两个差再做一次差分。`max_dp` 和 `max_dtau` 是全部材料点的一阶变化幅度峰值。前一至两步没有足够帧的量记 NaN。各项均未除以时间步，也没有以动压归一。剪切用世界坐标向量，包含法向随动的影响。
+- `fx,fy,fz` 是刚结束的时间步内的动量法平均力，`px,py,pz` 和 `vx,vy,vz` 是步末的压力及黏性积分。`changes` 与 `iterations` 是累计值。前后两步的 `changes` 不同才表示本步确有一次布局变化，叶总数相同也可能换网格。
+
+在 bcb1cd7 的时间推进和 ArborMesh 8cac37c 上，上述两例的 625 步历史按与窗口法相同的区间重新积分。动量用步平均值，物面两项用梯形公式且包括窗口左端点。所有窗口、三个方向和三种力的最大绝对差为 3.18e−16。两例最大通量散度分别为 1.10e−12、1.93e−12。
+
+选择这一诊断的动机来自 [Olshanskii 与 von Wahl 关于时变区域瞬时压力的分析](https://arxiv.org/pdf/2412.17657#page=11)。换网格时，旧速度不一定满足新离散的散度约束，压力中可能出现以时间步倒数放大的分量。这里还同时存在物面运动、同侧模板和局部阶次变化。二阶差包含实际非定常响应，只适合在匹配时间步、运动及测点的试验中比较波动，不能替代有外部参照的压力和摩擦误差。
