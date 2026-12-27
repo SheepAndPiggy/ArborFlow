@@ -13,6 +13,7 @@ struct Run {
     int substeps=192,duration=9,window=9,rate=4;
     double re=10595;
     const char* history=nullptr;
+    bool fit=false;
 };
 void run(const Run& r) {
     if(r.roots<2 || r.roots>256 || (r.roots&1) || r.level<2 || r.level>12 || r.layers<1 ||
@@ -42,14 +43,16 @@ void run(const Run& r) {
     if(!g.mortarCount) throw std::runtime_error("expected local refinement");
     drive.setup(g,q.boundary());
     hill::Window stats(q,o);
+    gpu::DeviceArray<hill::Layer> layers(r.fit ? hill::samples : 0);
     std::ofstream out,vel;
     if(r.history) {
         out.exceptions(std::ios::failbit|std::ios::badbit);
         vel.exceptions(std::ios::failbit|std::ios::badbit);
         out.open(r.history);
         vel.open(std::string(r.history)+".profiles");
-        out<<"t,x,y,slope,p,cp,cf,top,grad,bulk,open_bulk,grad_s,k,cf_balance,cf_compact,r0,r1,r2,r3\n"
-           <<std::setprecision(14);
+        out<<"t,x,y,slope,p,cp,cf,top,grad,bulk,open_bulk,grad_s,k,cf_balance,cf_compact,r0,r1,r2,r3";
+        if(r.fit)out<<",fit_roots,cf_fit,fit_source,fit_middle,observed_middle,fit_residual";
+        out<<'\n'<<std::setprecision(14);
         vel<<"t,x,y,u,v,w,uu,vv,ww,uv\n"<<std::setprecision(14);
     }
     using Clock=std::chrono::steady_clock;
@@ -63,7 +66,7 @@ void run(const Run& r) {
             q.advance(r.substeps/r.rate);
             stats.sample(q,drive.drive());
         }
-        stats.finish(q);
+        stats.finish(q,layers.data());
         gpu::check(cudaStreamSynchronize(nullptr),"hill statistics");
         seconds+=std::chrono::duration<double>(Clock::now()-start).count();
         auto h=q.report();
@@ -78,16 +81,27 @@ void run(const Run& r) {
         if(!h.finite || h.pressure.failures || h.fluxDivergence>1.e-7 ||
            !std::isfinite(bulk.total+bulk.fluid+grad) || std::abs(bulk.total-1.)>1.e-7)
             throw std::runtime_error("invalid LES state or crest flow rate");
-        for(auto z:stats.walls()) {
+        auto wall=stats.walls();
+        auto fits=layers.download();
+        int invalid=0;
+        for(int j=0;j<hill::samples;j++) {
+            const auto& z=wall[j];
             if(!std::isfinite(z.cp+z.cf+z.ctop+z.cfCompact+z.cfBalance))
                 throw std::runtime_error("invalid wall probe");
+            if(r.fit && fits[j].roots!=1)++invalid;
             if(!r.history) continue;
             out<<t<<','<<z.x<<','<<z.height<<','<<z.slope<<','<<z.p<<','<<z.cp<<','<<z.cf<<','<<z.ctop
                <<','<<grad<<','<<bulk.total<<','<<bulk.fluid<<','<<z.grad<<','<<z.curvature
                <<','<<z.cfBalance<<','<<z.cfCompact;
             for(double v:z.rates) out<<','<<v;
+            if(r.fit) {
+                const auto& a=fits[j];
+                out<<','<<a.roots<<','<<a.cf<<','<<a.source
+                   <<','<<a.middle<<','<<a.observed<<','<<a.residual;
+            }
             out<<'\n';
         }
+        if(r.fit)std::cout<<"wall_fit_invalid="<<invalid<<" total="<<hill::samples<<'\n';
         for(auto a:stats.stationsMean()) {
             if(!std::isfinite(a.u+a.v+a.w+a.uu+a.vv+a.ww+a.uv))
                 throw std::runtime_error("invalid velocity profile");
@@ -105,11 +119,13 @@ int main(int argc,char** argv) try {
         std::string_view flag=argv[i];
         if(flag=="--help") {
             std::cout<<"diffibm_hill_les [--roots R --level L --layers K --re Re]\n"
-                       "                 [--substeps N --duration D --window W --sample-rate F --history FILE]\n"
+                       "                 [--substeps N --duration D --window W --sample-rate F --history FILE] [--wall-fit]\n"
+                       "With --wall-fit check a signed two-height stress for each averaged window.\n"
                        "Time in H/Ub. F samples per unit time, N steps per unit time.\n"
                        "Write nonoverlapping window means to FILE and FILE.profiles.\n";
             return 0;
         }
+        if(flag=="--wall-fit") {r.fit=true;continue;}
         if(++i>=argc) throw std::invalid_argument("missing value");
         if(flag=="--history") r.history=argv[i];
         else if(flag=="--roots") r.roots=cli::number<int>(argv[i]);

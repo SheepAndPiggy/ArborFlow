@@ -37,6 +37,17 @@ def windows(path, size, required):
 
 def history(path):
     wall = windows(path, 576, "t x y slope cp cf top grad bulk open_bulk")
+    fitted = {"fit_roots", "cf_fit", "fit_source", "fit_middle", "observed_middle", "fit_residual"}
+    present = fitted.intersection(wall.dtype.names)
+    if present:
+        if present != fitted:
+            raise ValueError("incomplete wall fit diagnostics")
+        status = wall["fit_roots"]
+        if (status < -1).any() or (status != np.floor(status)).any():
+            raise ValueError("invalid wall fit root counts")
+        error = wall["fit_residual"][status == 1]
+        if (error < 0).any() or (error > 2e-14).any():
+            raise ValueError("unconverged wall fit")
     p = windows(str(path) + ".profiles", 8 * 96, "t x y u v w uu vv ww uv")
     if not np.array_equal(wall["t"][:, 0], p["t"][:, 0]):
         raise ValueError("inconsistent time histories")
@@ -54,7 +65,7 @@ def history(path):
 def central(p):
     # Pool equal-sized windows before subtracting. This retains the
     # covariance due to movement of the recirculation zone.
-    u, v, w, uu, vv, ww, uv = (p[k].mean(0) for k in "u v w uu vv ww uv".split())
+    u, v, w, uu, vv, ww, uv = (p[k].mean(0) for k in ["u", "v", "w", "uu", "vv", "ww", "uv"])
     moment = np.array([uu - u * u, vv - v * v, ww - w * w])
     if np.min(moment) < -1e-10 or np.max((uv - u * v) ** 2 - moment[0] * moment[1]) > 1e-10:
         raise ValueError("inconsistent velocity moments")
@@ -169,7 +180,7 @@ def report(wall, p, reference):
     cp0 = np.interp(x, x0, pressure, period=9.0)
     cf0 = np.interp(x, x0, stress, period=9.0)
     cp = wall["cp"].mean(0)
-    names = "U V uu vv ww uv".split()
+    names = ["U", "V", "uu", "vv", "ww", "uv"]
     e = profile_errors(p, columns)
     print("profiles_rel", " ".join(f"{k}={v:.5g}" for k, v in zip(names, e)))
     print(
@@ -178,7 +189,21 @@ def report(wall, p, reference):
         f"max_bulk_error={np.max(abs(wall['bulk'] - 1)):.5g} "
         f"open_bulk={wall['open_bulk'].mean():.6g} mean_drive={wall['grad'].mean():.6g}"
     )
-    for key in ("reference", "cf", "cf_balance", "cf_compact"):
+    fields = ["reference", "cf", "cf_balance", "cf_compact"]
+    if "fit_roots" in wall.dtype.names:
+        valid = wall["fit_roots"] == 1
+        print(f"wall_fit_valid={valid.sum()}/{valid.size} multiple={(wall['fit_roots'] > 1).sum()}")
+        if valid.all():
+            # The independent intermediate height is not used to select a root.
+            middle = wall["observed_middle"]
+            print(
+                f"middle_rel={rel(wall['fit_middle'], middle):.6g} "
+                f"max_residual={wall['fit_residual'].max():.6g}"
+            )
+            fields.append("cf_fit")
+        else:
+            print("Skipping cf_fit and middle error because some windows have invalid samples.")
+    for key in fields:
         if key != "reference" and key not in wall.dtype.names:
             continue
         f = cf0 if key == "reference" else wall[key].mean(0)
@@ -204,7 +229,7 @@ if __name__ == "__main__":
     dt = wall["t"][0, 0]
     if not np.isfinite(args.discard) or args.discard < 0 or args.discard >= len(wall) * dt:
         parser.error("discard leaves no complete samples")
-    k = int(round(args.discard / dt))
+    k = round(args.discard / dt)
     if k >= len(wall) or abs(k * dt - args.discard) > 1.0e-9:
         parser.error("discard must end at a window boundary")
     mid = (k + len(wall)) // 2

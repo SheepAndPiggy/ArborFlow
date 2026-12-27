@@ -1,5 +1,6 @@
 #pragma once
 #include "hill_wall.cuh"
+#include "three/wall_layer.cuh"
 
 namespace hill {
 inline void disturbed(Grid g,const Options& o,Point* u) {
@@ -63,6 +64,22 @@ __global__ void normalize(int count,int n,ProfileMean* velocity,Row* wall,Drive*
         a.uu*=r;a.vv*=r;a.ww*=r;a.uv*=r;
     }
 }
+// Input and output in Ub, H units. The intermediate height is
+// excluded from the fit and retained to assess the profile.
+struct Layer {
+    double cf,source,middle,observed,residual;
+    std::int64_t roots;
+};
+__global__ void fitLayer(const Row* wall,double nu,double h,Layer* out) {
+    int i=(blockIdx.x*blockDim.x+threadIdx.x)/32;
+    if(i>=samples)return;
+    const auto& r=wall[i];
+    auto fit=wall_layer::estimate<double>({nu,h,r.curvature,r.grad,
+                                         r.rates[0]*(.6*h/nu),r.rates[2]*(h/nu)});
+    if(threadIdx.x%32==0)
+        out[i]={2.*fit.shear,fit.acceleration,fit.middle,r.rates[1]*(.8*h/nu),fit.residual,fit.roots};
+}
+
 class Window {
     int n,count=0;
     double shift,dt;
@@ -97,10 +114,15 @@ public:
         profilesMean<<<blocks(profiles),threads>>>(n,sampled.data(),count,profile.data());
         gpu::check(cudaGetLastError(),"sample LES");
     }
-    void finish(Flow& q) {
+    void finish(Flow& q,Layer* layer=nullptr) {
         if(!count) throw std::logic_error("empty hill sample window");
         normalize<<<blocks(profiles),threads>>>(count,n,profile.data(),wall.data(),driver.data());
         correct<<<blocks(samples),threads>>>(wall.data(),n,trace.gap+trace.epsilon*n,driver.data(),dt);
+        if(layer) {
+            if(trace.gap!=1. || fabs(trace.epsilon*n-.5)>1.e-12)
+                throw std::invalid_argument("wall fit requires the default hill probes");
+            fitLayer<<<blocks(samples*32),threads>>>(wall.data(),motion.nu.v/H,2.5/(H*n),layer);
+        }
         through<<<1,threads>>>(trace.grid,shift,q.transportFlux(),bulk.data());
         gpu::check(cudaGetLastError(),"average LES");
         count=0;
