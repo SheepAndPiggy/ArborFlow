@@ -99,10 +99,13 @@ template<class T> void bench(Options cfg,std::string scene,int steps,const char*
 }
 int main(int argc,char** argv) {
     std::cout<<std::setprecision(10)<<std::unitbuf;
-    if(argc<6) throw std::invalid_argument("bench_3d_flow case roots level tangent steps [mesh.vtu] [--commuting-transfer]");
+    if(argc<6) throw std::invalid_argument("bench_3d_flow case roots level tangent steps [mesh.vtu] [--commuting-transfer] [--smooth-solid]");
     Options cfg;
-    if(argc>6 && std::string(argv[argc-1])=="--commuting-transfer") {
-        cfg.commutingTransfer=true;
+    while(argc>6) {
+        std::string flag=argv[argc-1];
+        if(flag=="--commuting-transfer") cfg.commutingTransfer=true;
+        else if(flag=="--smooth-solid") cfg.smoothSolid=true;
+        else break;
         --argc;
     }
     cfg.grid.roots=std::stoi(argv[2]);

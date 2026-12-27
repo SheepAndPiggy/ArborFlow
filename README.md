@@ -155,6 +155,7 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | --periodic-surface | 为导入的紧凑三角面启用[整根平移窗口](docs/three/periodic.md)，允许跨越周期缝 |
 | --membrane | 将 --surface 解释为零厚度中面，使用 BDIM-σ。实体翼型不要开启 |
 | --membrane-shift、--membrane-moment | 真实中面恢复、附加离散矩补偿。两者都启用薄膜模式并允许弯曲 |
+| --smooth-solid | 对闭合三角面启用[竞争投影与方向支撑修正](docs/three/shape.md#闭合薄实体的竞争投影)，用于薄实体中轴和变形棱边的形状导数，默认关闭 |
 | --smooth-upwind | 迎风波速在过零处取 [C² 局部延拓](docs/three/design.md#面通量过零时的切线)，默认关闭。主值和方向计算应选相同设置 |
 | --no-wall-reconstruction | 关闭切向及法向修正，便于在相同布局上对照，仍可输出流体侧剪切估计 |
 | --wall-vtu | GPU 上的实际三角面、法向、[表面应力和力矩](docs/three/pressure.md#物面-vtu)，原始面序。要求 --surface |

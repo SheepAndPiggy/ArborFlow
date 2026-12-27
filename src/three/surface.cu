@@ -1,5 +1,5 @@
 #include "surface.cuh"
-#include "surface_projection.cuh"
+#include "solid_projection.cuh"
 #include "kinematics.cuh"
 #if __has_include(<SurfaceProximity3D.cuh>)
 #include <SurfaceProximity3D.cuh>
@@ -252,7 +252,7 @@ __device__ surface::NearestResult findSurface(surface::LbvhView view,const unsig
 #endif
     return surface::nearestSurfacePoint(view,p);
 }
-template<class T>
+template<bool regularized,class T>
 __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topology,
                       const unsigned* ids,const Tangent* vertices,const Frame* state,double eps,
                       SpanMode mode,const int* adjacent,const int* parents,bool membrane,
@@ -289,7 +289,14 @@ __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topolo
     }
     Tangent n;
     auto d=distanceNormal(view,topology,ids,vertices,p,near,n,std::is_same_v<T,Dual>?adjacent:nullptr);
-    if(!membrane && d.v< -1e-10) n=solidNormal(view,topology,ids,vertices,p,near,parents,d,n);
+    Dual confidence=1.,effective=d;
+    if(regularized && fabs(d.v)>1.e-10) {
+        auto branch=surface_detail::solidProjection(view,topology,ids,vertices,p,parents,d,n,near.distance);
+        n=branch.normal;
+        effective=branch.depth;
+        confidence=branch.confidence;
+    } else if(!membrane && d.v< -1e-10)
+        n=solidNormal(view,topology,ids,vertices,p,near,parents,d,n);
     else if(mode.count && near.distance>1e-12) {
         surface_detail::BendProjection projection{view,topology,ids,vertices,adjacent,sheet};
         projection.apply(p,near,state->center.z.v+mode.z[0],state->center.z.v+mode.z[mode.count-1],d,n);
@@ -307,13 +314,19 @@ __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topolo
     b.gradient=convert<T>(gradient);
     b.strain=convert<T>(strain);
     b=membrane ? membraneMoments(b,scalar<T>(d),eps) : moments(b,scalar<T>(d),eps);
+    if(regularized && confidence.v<1.) {
+        auto adjusted=moments(b,scalar<T>(effective),eps);
+        b.mu0=adjusted.mu0;
+        b.mu1=adjusted.mu1*scalar<T>(confidence);
+        b.extension=b.extension*scalar<T>(confidence);
+    }
     for(int j=k;j>=0;j=g.next(j)) out[j]=b;
 }
 }
 
 MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall,
                              std::span<const double> spanMode,SurfaceDesign design)
-    : pivot_(o.body.origin),margin_(settings(o).envelope.min.x),membrane_(o.membrane) {
+    : pivot_(o.body.origin),margin_(settings(o).envelope.min.x),membrane_(o.membrane),smoothSolid_(o.smoothSolid) {
     if((!membrane_ && wall.triangles.size()<4) || wall.triangles.size()>size_t(INT_MAX)/3)
         throw std::invalid_argument("invalid triangle count");
     if(o.periodicSurface) {
@@ -459,7 +472,8 @@ void MovingSurface::measure(Grid g,const Frame* frame,double eps,Boundary<T>* ba
         hintCount_=0;
     }
 #endif
-    query<<<blocks(g.locations),threads>>>(g,bvh(),topology_.data(),reference_.sortedTriangleIds().data(),
+    auto kernel=smoothSolid_ ? query<true,T> : query<false,T>;
+    kernel<<<blocks(g.locations),threads>>>(g,bvh(),topology_.data(),reference_.sortedTriangleIds().data(),
                                              differentiated_.data(),frame,eps,mode(),neighbor_.data(),
                                              borrowedParents_ ? borrowedParents_ : parents_.data(),
                                              membrane_,periodicRoots_!=0,triangleHints_.data(),hintCount_,band,

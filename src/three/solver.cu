@@ -130,6 +130,8 @@ template<class T> struct Solver<T>::Impl {
             throw std::invalid_argument("wall band requires an imported surface and wall recovery");
         if(o.periodicSurface && !triangles)
             throw std::invalid_argument("periodic surface motion requires imported triangles");
+        if(cfg.smoothSolid && (!triangles || cfg.membrane))
+            throw std::invalid_argument("smooth solid projection requires an imported closed surface");
         if(cfg.membraneMoment && !cfg.membraneShift)
             throw std::invalid_argument("membrane moment matching needs mid-surface recovery");
         if(cfg.membraneShift && (!cfg.membrane || !cfg.wallReconstruction))

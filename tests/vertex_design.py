@@ -22,23 +22,24 @@ def check(args, xp, array):
     x, y, z = points.T
     vec = xp.zeros_like(points)
     probes = array([[0.54, 0.608, 0.578], [0.808, 0.528, 0.516]])
-    cfg = dict(
-        roots=8,
-        level=4,
-        layers=2,
-        dt=0.0004,
-        steps_per_action=4,
-        pivot=(0.45, 0.5, 0.5),
-        speed=0.0,
-        heave=0.005,
-        spin=0.8,
-        stretch=0.04,
-        background=0.25,
-        drive=0.01,
-        surface=file,
-        smooth_upwind=True,
-        nu=0.0000625,
-    )
+    cfg = {
+        "roots": 8,
+        "level": 4,
+        "layers": 2,
+        "dt": 0.0004,
+        "steps_per_action": 4,
+        "pivot": (0.45, 0.5, 0.5),
+        "speed": 0.0,
+        "heave": 0.005,
+        "spin": 0.8,
+        "stretch": 0.04,
+        "background": 0.25,
+        "drive": 0.01,
+        "surface": file,
+        "smooth_upwind": True,
+        "smooth_solid": args.smooth_solid,
+        "nu": 0.0000625,
+    }
     if bending:
         cfg.update(bend_mode=args.geometry / ("sheet.disp" if sheet else "bend.disp"), bend=0.85)
     if sheet:
@@ -62,17 +63,28 @@ def check(args, xp, array):
         # Modify camber and thickness. Let the rigid example change
         # the span as well. The cap-centre vertices move with the wing.
         u, s = (x - 0.35) / 0.4, (z - 0.5) / 0.16
-        vec[:, 0] = 0.008 * (u - 0.25) * (1.0 + 0.2 * s)
+        if args.aligned:
+            vec[:, 0] = 0.008 * u * (1 - u) * (1.0 + 0.2 * s)
+        else:
+            vec[:, 0] = 0.008 * (u - 0.25) * (1.0 + 0.2 * s)
         vec[:, 1] = 0.064 * u * (1 - u) * (1.0 - 0.45 * s * s) + 0.25 * (y - 0.5) * (1 - u)
         if not bending:
             vec[:, 2] = 0.019 * s
         panels = (0, 1, 7, 19, 36, 59, 80, 94, 110, 863, 2027, 3960)
         sites = array([[i, 0.25, 0.4, 1] for i in panels])
 
+    if args.smooth_solid:
+        for kind in ({}, {"surface": file, "membrane": True}):
+            try:
+                with FlowEnv(probes, smooth_solid=True, **kind):
+                    raise AssertionError("invalid smooth-solid geometry accepted")
+            except ValueError as exc:
+                assert "smooth_solid" in str(exc)
+
     for wrong in (
-        dict(vertex_offset=vec[:, :2]),
-        dict(vertex_direction=vec),
-        dict(vertex_offset=vec[:-1]),
+        {"vertex_offset": vec[:, :2]},
+        {"vertex_direction": vec},
+        {"vertex_offset": vec[:-1]},
     ):
         try:
             with FlowEnv(probes, **cfg, **wrong):
@@ -156,7 +168,7 @@ def check(args, xp, array):
                 assert max(float(abs(data[k] - replay[k]).max()) for k in data) < 1.0e-8
             return data, stats
 
-    p = 0.115
+    p = 0.0 if args.aligned else 0.115
     exact, counts = run(p, True)
     print(args.case, "vertices", len(vec), "initial, final", counts[0], counts[-1])
     for h in args.increments:
@@ -177,9 +189,13 @@ if __name__ == "__main__":
     parser.add_argument("backend", choices=("torch", "cupy"))
     parser.add_argument("geometry", type=Path)
     parser.add_argument("--case", choices=("rigid", "wing", "sheet"), default="wing")
+    parser.add_argument("--smooth-solid", action="store_true")
+    parser.add_argument("--aligned", action="store_true", help="keep the original leading and trailing edges")
     parser.add_argument("--actions", type=int, default=4)
     parser.add_argument("--increments", type=float, nargs="+", default=[3.0e-6, 1.0e-6])
     args = parser.parse_args()
+    if args.case == "sheet" and (args.aligned or args.smooth_solid):
+        parser.error("aligned and smooth-solid are for the closed wing")
     if args.actions < 1 or not all(math.isfinite(v) and v > 0 for v in args.increments):
         parser.error("positive action count and finite difference increments required")
     if args.backend == "torch":

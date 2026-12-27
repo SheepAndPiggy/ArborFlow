@@ -1,6 +1,7 @@
 #include "three/surface.cuh"
 #include "check.hpp"
 #include <algorithm>
+#include <array>
 #include <iomanip>
 using namespace diffibm::three;
 namespace {
@@ -68,6 +69,56 @@ void checkContact(const mesh::Geometry& wall,bool vertex) {
     closeTo(b.normal.y.d,c,1.e-13,"contact normal y tangent");
     closeTo(b.normal.z.d,0.,1.e-13,"contact normal z tangent");
 }
+// A closed slab with two competing opposite faces. Away from its
+// edges the two relevant distances and normals are known exactly.
+void checkMedial() {
+    constexpr double width=.014,eps=1./32;
+    auto wall=box();
+    for(auto& p:wall.positions)p.y=origin.y+std::copysign(width,p.y-origin.y);
+    Options cfg;
+    cfg.smoothSolid=true;
+    cfg.body.origin=origin;
+    cfg.body.speed=cfg.body.spin=cfg.body.heave=cfg.body.stretch=0.;
+    gpu::DeviceArray<Point> seed;
+    seed.upload(std::vector<Point>(wall.positions.size(),{0.,1.,0.}));
+    MovingSurface model(cfg,wall,{},SurfaceDesign{{},{seed.data(),seed.size()}});
+    gpu::DeviceArray<int> step(1);
+    step.fillBytes(0);
+    gpu::DeviceArray<Frame> frame(1);
+    setFrame(cfg.body,step.data(),cfg.dt,frame.data());
+    model.pose(frame.data(),false);
+    auto moments=[](double y) {
+        double d=-width+fabs(y),b=-width-fabs(y);
+        double w=std::pow(d/b,1024);
+        double t=std::min(1.,(b-d)*32./d);
+        double c=t*t*t*(10.-15.*t+6.*t*t);
+        double s=(d+(b-d)*w/(1.+w)*(1.-c))/eps;
+        double f=.5*(1.+s+sin(pi*s)/pi);
+        double g=eps*c*(.25*(1.-s*s)-(s*sin(pi*s)+(1.+cos(pi*s))/pi)/(2.*pi));
+        return std::array<double,3>{f,g,c};
+    };
+    gpu::DeviceArray<Boundary<diffibm::Dual>> field(nodes);
+    gpu::DeviceArray<Cell> cell(1);
+    Grid g{};
+    g.count=1;g.locations=nodes;g.cells=cell.data();
+    for(double y:{-.0003,-.00008,0.,.00008,.0003}) {
+        Cell p{{origin.x+.026,origin.y+y,origin.z-.031},.0001};
+        cell.upload(&p,1);
+        model.measure(g,frame.data(),eps,field.data());
+        auto b=field.download()[0];
+        closeTo(b.distance.v,-width+fabs(y),1.e-13,"exact slab distance");
+        auto ref=moments(y);
+        constexpr double h=1.e-9;
+        auto lo=moments(y+h),hi=moments(y-h);
+        diffibm::Dual values[]={b.mu0,b.mu1,b.extension};
+        for(int k=0;k<3;k++) {
+            closeTo(values[k].v,ref[k],1.e-11,"medial support");
+            double derivative=(hi[k]-lo[k])/(2*h);
+            closeTo(values[k].d,derivative,2.e-6*(1.+fabs(derivative)),"medial tangent");
+        }
+        if(y!=0.)closeTo(b.normal.y.v,std::copysign(1.,y),1.e-12,"slab side");
+    }
+}
 void checkReuse(const mesh::Geometry& wall) {
     Options o;
     o.body.origin=origin;
@@ -123,6 +174,7 @@ int main() {
     checkReuse(wall);
     checkContact(wall,false);
     checkContact(wall,true);
+    checkMedial();
     MovingSurface generator(cfg,wall);
     auto shifted=cfg;
     shifted.body.origin.x-=.03;

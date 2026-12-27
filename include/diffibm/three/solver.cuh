@@ -74,6 +74,9 @@ struct Options {
     // C2 continuation of |mass flux| within 0.5% of the two-sided
     // RMS speed. Use the same option for primal and tangent rollouts.
     bool smoothUpwind=false;
+    // Regularize competing background projections of an imported
+    // closed solid. Use the same setting in primal and design runs.
+    bool smoothSolid=false;
     double kernelCells() const { return membrane ? .5 : epsilonCells; }
 };
 

@@ -42,7 +42,7 @@ void* diffibm_create_periodic(const DiffibmConfig* config,const DiffibmCase* sce
 enum DiffibmInterface { DIFFIBM_SOLID, DIFFIBM_SHEET, DIFFIBM_MID_SURFACE, DIFFIBM_MOMENT_SHEET };
 // Optional flags ORed into wall_type for the interface and design constructors.
 enum DiffibmWallFlag { DIFFIBM_WALL_BAND = 256, DIFFIBM_COMMUTING_TRANSFER = 512,
-                       DIFFIBM_SMOOTH_UPWIND = 1024 };
+                       DIFFIBM_SMOOTH_UPWIND = 1024, DIFFIBM_SMOOTH_SOLID = 2048 };
 void* diffibm_create_interface(const DiffibmConfig* config,const DiffibmCase* scenario,
                               double wake_tolerance,double probe_gap,int wall_type,int periodic_surface);
 // Static shape in the original material frame. Optional [vertices,3]

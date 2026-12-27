@@ -95,6 +95,9 @@ class FlowEnv:
     the finest requested level on each layout update.
     commuting_transfer=True transfers the weak divergence with the
     velocity whenever octree leaves split or merge.
+    smooth_solid=True regularizes the kernel and ghost ray where several
+    triangles compete. Only for a closed imported solid. The actual
+    material surface and the refinement triangles remain unchanged.
     smooth_upwind=True uses the C2 flux through reversals for both
     the primal and the directional solver.
     probe_gap is measured from the outer edge
@@ -109,7 +112,7 @@ class FlowEnv:
                  background=0., drive=0., bend_mode=None, bend=0., wake_tol=0.,
                  probe_gap=1., membrane=False, periodic_surface=False, membrane_shift=False,
                  membrane_moment=False, wall_band=False, commuting_transfer=False, smooth_upwind=False,
-                 vertex_offset=None, vertex_direction=None):
+                 vertex_offset=None, vertex_direction=None, smooth_solid=False):
         self._handle = None
         self._lock = Lock()
         if not isinstance(steps_per_action, int) or not 0 < steps_per_action < 2**31:
@@ -127,6 +130,8 @@ class FlowEnv:
             raise ValueError("membrane requires a mid-surface without stretch")
         if membrane and bend_mode is not None and not (membrane_shift or membrane_moment):
             raise ValueError("membrane bending requires membrane_shift or membrane_moment")
+        if smooth_solid and (surface is None or membrane):
+            raise ValueError("smooth_solid requires an imported closed surface")
         if wall_band and surface is None:
             raise ValueError("wall_band requires an imported surface")
         if periodic_surface and surface is None:
@@ -183,6 +188,8 @@ class FlowEnv:
                 wall_type |= 512  # DIFFIBM_COMMUTING_TRANSFER
             if smooth_upwind:
                 wall_type |= 1024  # DIFFIBM_SMOOTH_UPWIND
+            if smooth_solid:
+                wall_type |= 2048  # DIFFIBM_SMOOTH_SOLID
             args = (ct.byref(cfg), ct.byref(scenario), wake_tol, probe_gap, wall_type,
                     int(periodic_surface))
             if vertices:

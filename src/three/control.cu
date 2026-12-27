@@ -40,7 +40,8 @@ struct Env {
         o.wallBand=(wallType&DIFFIBM_WALL_BAND)!=0;
         o.commutingTransfer=(wallType&DIFFIBM_COMMUTING_TRANSFER)!=0;
         o.smoothUpwind=(wallType&DIFFIBM_SMOOTH_UPWIND)!=0;
-        wallType&=~(DIFFIBM_WALL_BAND|DIFFIBM_COMMUTING_TRANSFER|DIFFIBM_SMOOTH_UPWIND);
+        o.smoothSolid=(wallType&DIFFIBM_SMOOTH_SOLID)!=0;
+        wallType&=~(DIFFIBM_WALL_BAND|DIFFIBM_COMMUTING_TRANSFER|DIFFIBM_SMOOTH_UPWIND|DIFFIBM_SMOOTH_SOLID);
         if(wallType<DIFFIBM_SOLID || wallType>DIFFIBM_MOMENT_SHEET)
             throw std::invalid_argument("unknown immersed boundary type");
         o.membrane=wallType!=DIFFIBM_SOLID;

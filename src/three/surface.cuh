@@ -40,7 +40,7 @@ private:
     double margin_;
     int periodicRoots_=0;
     double reach_=0;
-    bool membrane_;
+    bool membrane_,smoothSolid_;
     gpu::DeviceArray<int> triangleHints_;
     int hintCount_=0;
     gpu::DeviceArray<unsigned> invalid_{1};

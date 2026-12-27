@@ -63,11 +63,11 @@ __device__ __noinline__ Point contactDerivative(int first,int feature,const mesh
 __device__ inline Dual distanceNormal(surface::LbvhView view,const mesh::Triangle* topology,
                                const unsigned* ids,const Tangent* p,const double* point,
                                const surface::NearestResult& nearest,Tangent& n,
-                               const int* adjacent=nullptr) {
+                               const int* adjacent=nullptr,int feature=-1) {
     int i=nearest.triangle;
     auto t=topology[ids[i]];
     double q[3];
-    int feature=surface::closestPointOnTriangle(view.triangles[i],point,q);
+    if(feature<0)feature=surface::closestPointOnTriangle(view.triangles[i],point,q);
     Tangent x{point[0],point[1],point[2]};
     if(feature==surface::FeatureFace) {
         auto u=p[t.v1]-p[t.v0],v=p[t.v2]-p[t.v0];
