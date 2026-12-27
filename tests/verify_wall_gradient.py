@@ -28,6 +28,20 @@ def check(base, lower, upper, h):
     def field(grid, name):
         return vtk_to_numpy(grid.GetPointData().GetArray(name))
 
+    if a.GetPointData().HasArray("bdim_sheet_weight"):
+        name = "bdim_sheet_weight"
+        weights = field(a, name)
+        distance = field(a, "band_distance")
+        h_cell = 2*a.GetFieldData().GetArray("bdim_epsilon").GetTuple1(0)
+        exterior = (distance > 0) & (distance < h_cell)
+        assert np.isfinite(weights).all() and weights.min() >= 1.
+        assert (weights[exterior] > 1.).any() and np.all(weights[~exterior] == 1.)
+        derivative = field(a, "d_"+name)
+        numerical = (field(c, name)-field(b, name))/(2*h)
+        relative = np.linalg.norm(derivative-numerical)/np.linalg.norm(numerical)
+        print(base.name, name, "max", weights.max(), "derivative relative", relative)
+        assert np.isfinite(relative) and relative < 1.e-4
+
     for name, valid in (("p_wall_estimate", "p_wall_valid"), ("wall_shear", "shear_valid")):
         ok = field(a, valid) == 1
         assert ok.any()

@@ -9,7 +9,7 @@ namespace diffibm::three {
 namespace {
 enum Field {
     Position,Velocity,Projected,MassFlux,ModifiedPressure,Eddy,Vorticity,QCriterion,
-    Fluid,Distance,Shear,Foot,Valid,VelocityTangent,PressureTangent,MaskTangent,ShearTangent,
+    Fluid,SheetWeight,SheetWeightDerivative,Distance,Shear,Foot,Valid,VelocityTangent,PressureTangent,MaskTangent,ShearTangent,
     WallP,WallPDerivative,WallGradient,WallPValid,
     Recovered,RecoveredTangent,WallYPlus,SpacingPlus,InwardMu,Level,Cut,Connectivity,Offsets,Types
 };
@@ -67,6 +67,8 @@ __global__ void pack(Snapshot<T> s,Field field,int begin,int n,double* data) {
     case RecoveredTangent: data[i]=tangent(s.reconstructed[k]); return;
     case Eddy: data[i]=value(s.stress[k].eddy); return;
     case Fluid: data[i]=value(s.wall[k].mu0); return;
+    case SheetWeight: data[i]=value(s.sheetScale[k]); return;
+    case SheetWeightDerivative: data[i]=tangent(s.sheetScale[k]); return;
     case Distance: data[i]=value(s.wall[k].distance); return;
     case MaskTangent: data[i]=tangent(s.wall[k].mu0); return;
     case Shear: v=value(s.samples[k].shear); break;
@@ -167,6 +169,7 @@ void writeSnapshot(const char* path,Snapshot<T> s) {
     add({QCriterion,"Q"});
     if(s.wall) {
         add({Fluid,"mu0"});
+        if(s.sheetScale) add({SheetWeight,"bdim_sheet_weight"});
         add({Distance,"band_distance"});
         add({InwardMu,"inward_mu0"});
         add({Shear,"wall_shear","Float64",3});
@@ -186,6 +189,7 @@ void writeSnapshot(const char* path,Snapshot<T> s) {
         add({RecoveredTangent,"d_p_modified_q2"});
         if(s.wall) {
             add({MaskTangent,"d_mu0"});
+            if(s.sheetScale) add({SheetWeightDerivative,"d_bdim_sheet_weight"});
             add({WallPDerivative,"d_p_wall_estimate"});
             add({ShearTangent,"d_wall_shear","Float64",3});
         }

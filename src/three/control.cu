@@ -37,10 +37,11 @@ struct Env {
         o.adaptEvery=cfg.adapt_every;
         o.wakeTolerance=wake;
         o.probeGap=gap;
-        if(wallType<DIFFIBM_SOLID || wallType>DIFFIBM_MID_SURFACE)
+        if(wallType<DIFFIBM_SOLID || wallType>DIFFIBM_MOMENT_SHEET)
             throw std::invalid_argument("unknown immersed boundary type");
         o.membrane=wallType!=DIFFIBM_SOLID;
-        o.membraneShift=wallType==DIFFIBM_MID_SURFACE;
+        o.membraneMoment=wallType==DIFFIBM_MOMENT_SHEET;
+        o.membraneShift=wallType==DIFFIBM_MID_SURFACE || o.membraneMoment;
         o.periodicSurface=periodic;
         o.dt=cfg.dt;
         o.viscosity=cfg.nu;

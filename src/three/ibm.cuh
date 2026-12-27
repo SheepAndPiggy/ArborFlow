@@ -33,7 +33,7 @@ void measure(Grid g,const Frame* frame,double epsilon,Boundary<T>* b);
 template<class T>
 void mobility(Grid g,const Boundary<T>* b,T* fluid,double* w,double* dw,double floor=minimumMobility);
 template<class T>
-void immerse(Grid g,const Boundary<T>* b,const Vec<T>* freeFlow,Vec<T>* immersed);
+void immerse(Grid g,const Boundary<T>* b,const Vec<T>* freeFlow,Vec<T>* immersed,const T* scale=nullptr);
 template<class T>
 void fluidSupport(Grid g,double epsilon,const Boundary<T>* band,T* support);
 template<class T>

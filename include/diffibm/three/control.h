@@ -38,7 +38,7 @@ void* diffibm_create_periodic(const DiffibmConfig* config,const DiffibmCase* sce
                              double wake_tolerance,double probe_gap,int membrane,int periodic_surface);
 // Select a resolved solid, effective numerical sheet or physical mid-surface.
 // Legacy entry points keep treating every nonzero membrane flag identically.
-enum DiffibmInterface { DIFFIBM_SOLID, DIFFIBM_SHEET, DIFFIBM_MID_SURFACE };
+enum DiffibmInterface { DIFFIBM_SOLID, DIFFIBM_SHEET, DIFFIBM_MID_SURFACE, DIFFIBM_MOMENT_SHEET };
 void* diffibm_create_interface(const DiffibmConfig* config,const DiffibmCase* scenario,
                               double wake_tolerance,double probe_gap,int wall_type,int periodic_surface);
 void diffibm_destroy(void* handle);

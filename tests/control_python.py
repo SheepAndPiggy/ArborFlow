@@ -144,9 +144,10 @@ def wing(backend, array, folder):
         print(backend, "adaptive wing", fixed["leaves"], adapted["leaves"])
 
 
-def membrane(backend, array, shift):
+def membrane(backend, array, shift, moment=False):
     settings = dict(surface=Path(__file__).resolve().parents[1]/"examples"/"plate.vtu",
-                    membrane=True, membrane_shift=shift, probe_gap=2.5, layers=3, pivot=(.475,.49375,.5),
+                    membrane=True, membrane_shift=shift, membrane_moment=moment,
+                    probe_gap=2.5, layers=3, pivot=(.475,.49375,.5),
                     speed=.4, heave=.015, spin=.83, dt=.0006, nu=.0000625,
                     background=.25, steps_per_action=10)
     xyz = array([[.535,.67,.52],[.72,.64,.57]])
@@ -197,7 +198,7 @@ def membrane(backend, array, shift):
         ld = (high[:3]-low[:3])/(2*h)
         dv = float(abs(fd-state[:,:3,1]).max()/abs(fd).max())
         df = float(abs(ld-load[:3,1]).max()/abs(ld).max())
-        print(backend, "membrane", "shift", shift, info, "probe_relative", dv, "load_relative", df, flush=True)
+        print(backend, "membrane", "shift", shift, "moment", moment, info, "probe_relative", dv, "load_relative", df, flush=True)
         assert dv < 1e-4 and df < 1e-4
     with FlowEnv(xyz, **dict(settings,steps_per_action=1)) as env:
         initial = env.sample_surface(sites)
@@ -264,6 +265,7 @@ def run(backend):
     with context:
         membrane(backend, array, False)
         membrane(backend, array, True)
+        membrane(backend, array, False, True)
         if len(sys.argv)>2:
             wing(backend, array, Path(sys.argv[2]))
         xyz = array([[.65, .52, .505], [.38, .5, .5], [2, .25, .25]])

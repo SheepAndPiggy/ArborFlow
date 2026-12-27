@@ -53,6 +53,10 @@ struct Options {
     // Wrap an imported compact body with its pivot, preserving a complete
     // uncut triangle mesh for distance queries and stress integration.
     bool periodicSurface=false;
+    // Optional mass flux correction for the displaced BDIM-sigma layer.
+    // Requires membraneShift. Fit a linear no-slip profile in a viscous
+    // fluid and a constant profile in the inviscid limit.
+    bool membraneMoment=false;
     double kernelCells() const { return membrane ? .5 : epsilonCells; }
 };
 
@@ -182,6 +186,8 @@ public:
     void reset();
     void regrid(const mesh3d::DeviceMesh3D& mesh);
     Grid grid() const;
+    // Weakly solenoidal mixture used for momentum balance and RT1 flux.
+    // With membraneMoment this includes the fitted exterior mass weight.
     const Vec<T>* projected() const;
     const Vec<T>* velocity() const;
     const Vec<T>* transportFlux() const;

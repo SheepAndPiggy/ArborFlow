@@ -106,13 +106,14 @@ double checkPressure(Flow& solver,Point normal,double dt,double eps,double spaci
 // The exact velocity everywhere after the impulsive start is the unit
 // normal. Use the same geometric refinement for the two pressure tests.
 template<int X,int Z,bool membrane>
-Errors trial(int roots,double phase,bool shift=false) {
+Errors trial(int roots,double phase,bool shift=false,bool moment=false) {
     constexpr double width=.5;
     Options cfg;
     cfg.grid={roots,3,2};
     double h=1./(roots*4);
     cfg.membrane=membrane;
     cfg.membraneShift=shift;
+    cfg.membraneMoment=moment;
     cfg.probeGap=2.5;
     cfg.viscosity=cfg.wale=0;
     cfg.body.stretch=cfg.body.heave=cfg.body.spin=0;
@@ -154,7 +155,7 @@ Errors trial(int roots,double phase,bool shift=false) {
     }
     require(a.volume>0,"no exterior fluid in piston test");
     std::cout<<"sigma="<<membrane<<" plane="<<X<<1<<Z<<" n="<<4*roots<<" width="<<width<<" phase="<<phase<<" eps="<<cfg.kernelCells()
-             <<" shift="<<shift<<" half="<<(membrane ? membraneOffset(.5) : width/2)<<" leaves="<<g.count<<" minMu="<<a.minMu
+             <<" shift="<<shift<<" moment="<<moment<<" half="<<(membrane ? membraneOffset(.5) : width/2)<<" leaves="<<g.count<<" minMu="<<a.minMu
              <<" normal="<<a.normal<<" core="<<a.core/h/length<<" mean="<<a.mean<<" flux_error="<<a.flux
              <<" exterior="<<a.fluid/a.volume<<" exterior_max="<<a.outer
              <<" weak="<<r.weakDivergence<<" it="<<r.pressure.iterations;
@@ -171,15 +172,16 @@ Errors trial(int roots,double phase,bool shift=false) {
 int main(int argc,char** argv) try {
     std::cout<<std::unitbuf<<std::setprecision(11);
     int roots=argc>1 ? std::stoi(argv[1]) : 8;
-    bool shift=argc==3 && std::string(argv[2])=="--shift";
-    require((argc<=2 || shift) && roots>=8 && roots<=32,"usage: test_3d_piston [roots 8..32] [--shift]");
+    bool moment=argc==3 && std::string(argv[2])=="--moment";
+    bool shift=moment || (argc==3 && std::string(argv[2])=="--shift");
+    require((argc<=2 || shift) && roots>=8 && roots<=32,"usage: test_3d_piston [roots 8..32] [--shift|--moment]");
     auto thin=trial<0,0,false>(roots,.25);
     require(thin.flux>.1,"insensitive thin-wall control");
     for(double phase:{0.,.125,.25,.375,.5}) {
-        trial<0,0,true>(roots,phase,shift);
-        trial<1,0,true>(roots,phase,shift);
-        trial<1,1,true>(roots,phase,shift);
-        trial<2,0,true>(roots,phase,shift);
+        trial<0,0,true>(roots,phase,shift,moment);
+        trial<1,0,true>(roots,phase,shift,moment);
+        trial<1,1,true>(roots,phase,shift,moment);
+        trial<2,0,true>(roots,phase,shift,moment);
     }
 } catch(const std::exception& e) {
     std::cerr<<e.what()<<'\n';

@@ -1,6 +1,7 @@
 #include <diffibm/three/solver.cuh>
 #include "forest.cuh"
 #include "ibm.cuh"
+#include "membrane.cuh"
 #include "projection.cuh"
 #include "pressure_trace.cuh"
 #include "report.cuh"
@@ -108,7 +109,7 @@ template<class T> struct Solver<T>::Impl {
     gpu::DeviceArray<Vec<T>> u,trial,first,flux,physical;
     gpu::DeviceArray<Boundary<T>> band;
     gpu::DeviceArray<double> weight,dweight;
-    gpu::DeviceArray<T> fluid,support,pressureScratch;
+    gpu::DeviceArray<T> fluid,support,pressureScratch,sheetScale;
     gpu::DeviceArray<unsigned char> visible;
     gpu::DeviceArray<PressureMoment<T>> pressureMoments;
     SurfaceQuadrature<T> integration;
@@ -124,6 +125,8 @@ template<class T> struct Solver<T>::Impl {
         validate(cfg,custom || triangles,external || triangles);
         if(o.periodicSurface && !triangles)
             throw std::invalid_argument("periodic surface motion requires imported triangles");
+        if(cfg.membraneMoment && !cfg.membraneShift)
+            throw std::invalid_argument("membrane moment matching needs mid-surface recovery");
         if(cfg.membraneShift && (!cfg.membrane || !cfg.wallReconstruction))
             throw std::invalid_argument("mid-surface recovery requires a reconstructed membrane");
         if(cfg.membrane && ((!triangles && !custom) || !spanMode.empty() ||
@@ -163,6 +166,9 @@ template<class T> struct Solver<T>::Impl {
     int size() const { return nodes*current.view().count; }
     double shift() const { return cfg.membraneShift ? membraneOffset(epsilon) : 0.; }
     bool corrected() const { return cfg.immersed && cfg.wallReconstruction; }
+    // Between steps the first-stage workspace holds the projection
+    // before ghost recovery, with the exterior mass weight removed.
+    const Vec<T>* unweighted() const { return cfg.membraneMoment ? first.data() : u.data(); }
     const Vec<T>* velocity() const { return corrected() ? physical.data() : u.data(); }
 
     void resize() {
@@ -178,6 +184,7 @@ template<class T> struct Solver<T>::Impl {
             band.resizeDiscard(n);
             support.resizeDiscard(n/nodes);
             fluid.resizeDiscard(n);
+            if(cfg.membraneMoment) sheetScale.resizeDiscard(n);
         }
     }
 
@@ -202,10 +209,12 @@ template<class T> struct Solver<T>::Impl {
 #endif
         }
         mobility(g,band.data(),fluid.data(),weight.data(),dweight.data(),solidMobility);
+        if(cfg.membraneMoment)
+            sheet::prepare(g,band.data(),epsilon,cfg.viscosity.v>0,sheetScale.data(),weight.data(),dweight.data());
         projection.prepare(g,weight.data(),dweight.data(),topology,map);
     }
     void constrain(gpu::DeviceArray<Vec<T>>& dst,Stage stage=Stage::Independent) {
-        if(cfg.immersed) immerse(current.view(),band.data(),trial.data(),dst.data());
+        if(cfg.immersed) immerse(current.view(),band.data(),trial.data(),dst.data(),sheetScale.data());
         else dst.swap(trial);
         if(traction && stage!=Stage::Independent) {
             bool predictor=stage==Stage::Predictor;
@@ -219,6 +228,13 @@ template<class T> struct Solver<T>::Impl {
     void reconstruct(const Vec<T>* projected) {
         auto g=current.view();
         reconstructFlux(g,projected,flux.data());
+        if(cfg.membraneMoment) {
+            // After the predictor, trial is dead until evaluate(). At
+            // every completed state the first stage is free instead.
+            auto dst=projected==first.data() ? trial.data() : first.data();
+            sheet::recoverProjection(size(),band.data(),sheetScale.data(),projected,dst);
+            projected=dst;
+        }
         if(profile) {
             gpu::check(cudaMemcpyAsync(physical.data(),projected,size()*sizeof(Vec<T>),cudaMemcpyDeviceToDevice),
                        "initialize custom wall profile");
@@ -245,7 +261,7 @@ template<class T> struct Solver<T>::Impl {
             gpu::check(cudaMemsetAsync(out,0,size()*sizeof(*out)),"invalidate auxiliary pressure");
             return;
         }
-        pressureAtFeet(data,band.data(),u.data(),traceMotion(),out);
+        pressureAtFeet(data,band.data(),unweighted(),traceMotion(),out);
     }
     void updateGeometry(bool adapt) {
         // For a coupled surface/flow layout, feed the posed LBVH to
@@ -345,9 +361,10 @@ template<class T> struct Solver<T>::Impl {
         // convolving the old wall profile twice. Keep the projected
         // normal component and the RT1 advector.
         evaluate(velocity());
+        auto normalBase=corrected() ? unweighted() : nullptr;
         if(corrected()) u.swap(physical);
         predict<<<blocks(size()),threads>>>(size(),u.data(),cfg.dt,cfg.drive,trial.data(),
-                                           corrected() ? physical.data() : nullptr,band.data());
+                                           normalBase,band.data());
         tick<<<1,1>>>(step.data(),control.data(),spinOffset,bendSpeed,cfg.dt);
         ++scheduled;
         // Receiving an action opts out until reset, even if its device
@@ -428,7 +445,7 @@ template<class T> void Solver<T>::pressureField(T* out) const {
 template<class T> void Solver<T>::wallShear(WallSample<T>* out) const {
     if(!boundary()) throw std::logic_error("shear requires an immersed wall");
     shear(grid(),impl_->epsilon,impl_->resolution,boundary(),impl_->support.data(),
-          projected(),select<T>(impl_->cfg.viscosity),out,impl_->cfg.probeGap,impl_->shift(),impl_->visible.data());
+          impl_->unweighted(),select<T>(impl_->cfg.viscosity),out,impl_->cfg.probeGap,impl_->shift(),impl_->visible.data());
 }
 template<class T>
 void Solver<T>::sample(const Point* coordinates,int count,Probe<T>* output) const {
@@ -458,12 +475,12 @@ void Solver<T>::sampleSurface(const SurfaceSite* sites,int count,SurfaceSample<T
     auto& s=*impl_;
     if(!s.surface || !s.cfg.immersed || count<=0 || !sites || !out)
         throw std::invalid_argument("surface probes require an imported mesh and nonempty device buffers");
-    s.integration.observe(s.surface->facets(),s.pressureData(),s.u.data(),s.traceMotion(),sites,count,out);
+    s.integration.observe(s.surface->facets(),s.pressureData(),s.unweighted(),s.traceMotion(),sites,count,out);
 }
 template<class T> SurfaceView<T> Solver<T>::surfaceLoad(SurfaceRule rule) const {
     auto& s=*impl_;
     if(!s.surface) throw std::logic_error("surface quadrature requires an imported triangle mesh");
-    return s.integration.sample(s.surface->facets(),s.pressureData(),s.u.data(),s.traceMotion(),rule);
+    return s.integration.sample(s.surface->facets(),s.pressureData(),s.unweighted(),s.traceMotion(),rule);
 }
 template<class T> const Stress<T>* Solver<T>::stressField() const {
     auto& s=*impl_;
@@ -506,7 +523,7 @@ template<class T> void Solver<T>::writeVtu(const char* path) {
         s.projection.derivative(),data.pressure,data.reference,stress,boundary(),samples.data(),traces.data(),
         s.cfg.dt,s.scheduled*s.cfg.dt,s.cfg.viscosity.v,s.epsilon,
         s.cfg.membrane ? membraneOffset(s.epsilon) : 0.,s.solidMobility,
-        1./s.resolution,s.cfg.probeGap,s.shift()});
+        1./s.resolution,s.cfg.probeGap,s.shift(),s.sheetScale.data()});
 }
 template<class T> void Solver<T>::writeSurfaceVtu(const char* path) const {
     if(!path || !*path || !impl_->surface)

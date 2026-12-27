@@ -118,15 +118,20 @@ __device__ Vec<T> centered(Grid g,int k,int a,const Vec<T>* field) {
     return (outside(g,c,f,1,t,field)-field[k+(1-i)*step])*((i-1)/d);
 }
 template<class T>
-__global__ void blend(Grid g,const Boundary<T>* band,const Vec<T>* freeFlow,Vec<T>* out) {
+__global__ void blend(Grid g,const Boundary<T>* band,const Vec<T>* freeFlow,Vec<T>* out,const T* scale) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=g.count*nodes) return;
     const auto& b=band[k];
-    if(value(b.mu0)==1 && tangent(b.mu0)==0) { out[k]=freeFlow[k]; return; }
     if(value(b.mu0)==0 && tangent(b.mu0)==0) { out[k]=b.wall; return; }
-    auto dn=-b.gradient;
-    for(int a=0;a<3;a++) dn=dn+centered(g,k,a,freeFlow)*b.normal[a];
-    out[k]=b.wall+(freeFlow[k]-b.wall)*b.mu0+dn*b.mu1;
+    auto v=freeFlow[k];
+    if(value(b.mu0)!=1 || tangent(b.mu0)!=0) {
+        auto dn=-b.gradient;
+        for(int a=0;a<3;a++) dn=dn+centered(g,k,a,freeFlow)*b.normal[a];
+        v=b.wall+(v-b.wall)*b.mu0+dn*b.mu1;
+    }
+    if(scale && (value(scale[k])!=1 || tangent(scale[k])!=0))
+        v=b.wall+(v-b.wall)*scale[k];
+    out[k]=v;
 }
 }
 template<class T> void measure(Grid g,const Frame* frame,double epsilon,Boundary<T>* b) {
@@ -137,14 +142,14 @@ template<class T> void mobility(Grid g,const Boundary<T>* b,T* fluid,double* w,d
     coefficients<<<blocks(g.count*nodes),threads>>>(g.count*nodes,b,fluid,w,dw,floor);
     gpu::check(cudaGetLastError(),"3D pressure mobility");
 }
-template<class T> void immerse(Grid g,const Boundary<T>* b,const Vec<T>* freeFlow,Vec<T>* immersed) {
-    blend<<<blocks(g.count*nodes),threads>>>(g,b,freeFlow,immersed);
+template<class T> void immerse(Grid g,const Boundary<T>* b,const Vec<T>* freeFlow,Vec<T>* immersed,const T* scale) {
+    blend<<<blocks(g.count*nodes),threads>>>(g,b,freeFlow,immersed,scale);
     gpu::check(cudaGetLastError(),"3D BDIM");
 }
 #define INSTANTIATE(T) \
 template void measure(Grid,const Frame*,double,Boundary<T>*); \
 template void mobility(Grid,const Boundary<T>*,T*,double*,double*,double); \
-template void immerse(Grid,const Boundary<T>*,const Vec<T>*,Vec<T>*);
+template void immerse(Grid,const Boundary<T>*,const Vec<T>*,Vec<T>*,const T*);
 INSTANTIATE(double)
 INSTANTIATE(Dual)
 #undef INSTANTIATE

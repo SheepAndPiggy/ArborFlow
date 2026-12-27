@@ -106,7 +106,8 @@ Error trial(int mode,int roots,int level,double radius,double theta,double phase
     o.grid={roots,level,layers};
     o.body.origin=disk.x;
     o.membrane=true;
-    o.membraneShift=mode==1;
+    o.membraneShift=mode>=1;
+    o.membraneMoment=mode==2;
     o.probeGap=2.5;
     o.body.speed=disk.c;
     o.body.heave=disk.s/(2*pi);
@@ -169,6 +170,10 @@ int main(int argc,char** argv) try {
                 fine.impulse<coarse.impulse && fine.normal<.005,"disk refinement or motion");
         require(fine.momentum<.60 && fine.pressure<.45 && fine.quadrature<.002,
                 "disk impulse or inconsistent pressure quadrature");
+        auto matched=trial(2,8,6,.0625,.45,.17,128,3);
+        require(matched.momentum<.6*fine.momentum && matched.impulse<.6*fine.impulse &&
+                matched.pressure<.65*fine.pressure && matched.normal<.005 && matched.quadrature<.002,
+                "membrane pressure moment or leakage");
         return 0;
     }
     int mode=std::stoi(argv[1]);
@@ -179,7 +184,7 @@ int main(int argc,char** argv) try {
     double phase=argc>6 ? std::stod(argv[6]) : .17;
     int edges=argc>7 ? std::stoi(argv[7]) : 128;
     int layers=argc>8 ? std::stoi(argv[8]) : 3;
-    require(argc<=10 && mode>=0 && mode<=1 && level>=2 && level<=10 && roots>=4 && roots<=128 && radius>0 &&
+    require(argc<=10 && mode>=0 && mode<=2 && level>=2 && level<=10 && roots>=4 && roots<=128 && radius>0 &&
             radius<.4 && std::isfinite(theta) && fabs(phase)<2 && edges>=96 && edges<=1024 && layers>0,
             "expected mode roots level radius angle phase edges layers [profile]");
     trial(mode,roots,level,radius,theta,phase,edges,layers,argc==10 ? argv[9] : nullptr);

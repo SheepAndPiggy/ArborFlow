@@ -78,6 +78,8 @@ class FlowEnv:
     For a zero-thickness rigid mid-surface set membrane=True, provide
     surface, and omit stretch. Add membrane_shift=True to anchor the
     reconstruction at the physical sheet instead of the two offset faces.
+    membrane_moment=True also compensates the effective thickness in the
+    projection. It includes mid-surface recovery.
     probe_gap is measured from the outer edge
     of the kernel in finest-cell widths. periodic_surface=True moves a
     compact triangle mesh across periodic seams with its pivot.
@@ -88,7 +90,8 @@ class FlowEnv:
                  radius=0.125, speed=0.45, heave=0.035, spin=1., stretch=None,
                  pivot=(0.375, 0.5, 0.5), surface=None, library=None,
                  background=0., drive=0., bend_mode=None, bend=0., wake_tol=0.,
-                 probe_gap=1., membrane=False, periodic_surface=False, membrane_shift=False):
+                 probe_gap=1., membrane=False, periodic_surface=False, membrane_shift=False,
+                 membrane_moment=False):
         self._handle = None
         self._lock = Lock()
         if not isinstance(steps_per_action, int) or not 0 < steps_per_action < 2**31:
@@ -98,8 +101,8 @@ class FlowEnv:
         for arg in (roots, level, layers, adapt_every):
             if not isinstance(arg, int) or not 0 <= arg < 2**31:
                 raise ValueError("invalid grid or update parameter")
-        if membrane_shift and not membrane:
-            raise ValueError("membrane_shift requires membrane=True")
+        if (membrane_shift or membrane_moment) and not membrane:
+            raise ValueError("sheet recovery requires membrane=True")
         if stretch is None:
             stretch = 0. if membrane else .1
         if membrane and (surface is None or stretch != 0 or bend_mode is not None):
@@ -137,7 +140,7 @@ class FlowEnv:
         scenario = _Case(background, drive, bend,
                          None if bend_mode is None else os.fsencode(bend_mode))
         with self._guard():
-            wall_type = 2 if membrane_shift else int(bool(membrane))
+            wall_type = 3 if membrane_moment else 2 if membrane_shift else int(bool(membrane))
             self._handle = self._lib.diffibm_create_interface(
                 ct.byref(cfg), ct.byref(scenario), wake_tol, probe_gap, wall_type, int(periodic_surface))
             if not self._handle:

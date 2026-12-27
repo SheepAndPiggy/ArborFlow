@@ -7,6 +7,7 @@
 #include <cmath>
 #include <iomanip>
 #include <vector>
+#include <string_view>
 
 using namespace diffibm::three;
 using diffibm::Dual;
@@ -199,7 +200,8 @@ std::vector<Sample> run(int n,int steps,double phase,Dual heave,int mode,double 
     cfg.viscosity=nu;
     cfg.wale=0;
     cfg.membrane=true;
-    cfg.membraneShift=mode==2;
+    cfg.membraneShift=mode>=2;
+    cfg.membraneMoment=mode==3;
     cfg.dt=end/steps;
     cfg.probeGap=2.5;
     // Use a real refined ArborMesh tree. Hold the layout fixed during the
@@ -281,6 +283,8 @@ std::vector<Sample> run(int n,int steps,double phase,Dual heave,int mode,double 
     if constexpr(std::is_same_v<T,Dual>) {
         require(roots[0]==2 && roots[1]==2 && std::max(zeroMax[0],zeroMax[1])<.005 &&
                 flux<1.e-7,"sheet signed roots and impermeability");
+        if(cfg.membraneMoment)
+            require(sqrt(dp)<.015 && sqrt(tau[0])<.02 && sqrt(tau[1])<.02,"membrane moment accuracy");
         require(sqrt(dp)<.05 && sqrt(ddp)<.15,"physical pressure jump and sensitivity");
         for(int k=0;k<2;k++) require(sqrt(tau[k])<.065 && sqrt(pres[k])<.07,"sheet traction");
     }
@@ -289,16 +293,17 @@ std::vector<Sample> run(int n,int steps,double phase,Dual heave,int mode,double 
 }
 
 int main(int argc,char** argv) try {
-    int n=argc>1 ? std::stoi(argv[1]) : 32;
+    bool moment=argc==2 && std::string_view(argv[1])=="--moment";
+    int n=argc>1 && !moment ? std::stoi(argv[1]) : 32;
     require(n>=24 && n<=1024 && n%4==0,"sheet resolution");
     int steps=argc>2 ? std::stoi(argv[2]) : (n/4)*(n/4);
     double phase=argc>3 ? std::stod(argv[3]) : .17;
     double a=argc>4 ? std::stod(argv[4]) : .0125;
     require(steps>0 && std::isfinite(a) && std::abs(phase)<=1,
             "sheet parameters");
-    int mode=argc>5 ? std::stoi(argv[5]) : 2;
-    require(mode>=0 && mode<=2,"invalid recovery mode");
-    if(argc>1) {
+    int mode=argc>5 ? std::stoi(argv[5]) : moment ? 3 : 2;
+    require(mode>=0 && mode<=3,"invalid recovery mode");
+    if(argc>1 && !moment) {
         run<double>(n,steps,phase,a,mode);
         return 0;
     }

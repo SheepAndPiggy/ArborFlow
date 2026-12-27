@@ -22,13 +22,15 @@ __global__ void accumulate(const SurfaceLoad<double>* load,double w,bool first,S
 }
 
 void compare(const char* file,const char* mode,GridOptions grid,double gap,int steps) {
-    bool shift=std::string(mode)=="--membrane-shift";
+    bool moment=std::string(mode)=="--membrane-moment";
+    bool shift=moment || std::string(mode)=="--membrane-shift";
     bool sheet=shift || std::string(mode)=="-";
     auto input=readSurface(file,sheet ? nullptr : mode);
     Options o;
     o.grid=grid;
     o.membrane=sheet;
     o.membraneShift=shift;
+    o.membraneMoment=moment;
     o.probeGap=gap;
     require(steps>=625 && steps%625==0,"use a multiple of 625 steps");
     int window=steps/25;
@@ -45,7 +47,7 @@ void compare(const char* file,const char* mode,GridOptions grid,double gap,int s
     o.wakeTolerance=sheet ? 0. : .08;
     Flow flow(o,input.wall,nullptr,input.mode);
     std::cout<<"# sheet="<<sheet<<" n="<<(o.grid.roots<<(o.grid.level-1))<<" layers="<<o.grid.layers
-             <<" shift="<<shift<<" gap="<<gap<<" dt="<<o.dt<<" steps="<<steps<<" interval="<<window<<'\n';
+             <<" shift="<<shift<<" moment="<<moment<<" gap="<<gap<<" dt="<<o.dt<<" steps="<<steps<<" interval="<<window<<'\n';
     std::cout<<"time,step,leaves,changes,fx,fy,fz,px,py,pz,vx,vy,vz,mx,my,mz,last_fx,last_fy,last_fz,delta,div\n";
     flow.advance(steps-5*window);
     flow.sampleLoad();
@@ -88,7 +90,7 @@ void compare(const char* file,const char* mode,GridOptions grid,double gap,int s
 
 int main(int argc,char** argv) try {
     std::cout<<std::unitbuf<<std::setprecision(14);
-    if(argc!=8) throw std::invalid_argument("bench_3d_surface surface [mode|-|--membrane-shift] roots level layers gap steps");
+    if(argc!=8) throw std::invalid_argument("bench_3d_surface surface [mode|-|--membrane-shift|--membrane-moment] roots level layers gap steps");
     compare(argv[1],argv[2],{std::stoi(argv[3]),std::stoi(argv[4]),unsigned(std::stoul(argv[5]))},
             std::stod(argv[6]),std::stoi(argv[7]));
 } catch(const std::exception& e) {
