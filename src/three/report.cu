@@ -71,7 +71,7 @@ __global__ void fluidCells(int count,const Boundary<T>* band,std::uint8_t* whole
 // side owns the quadrature and evaluates the opposite coarse trace.
 template<class T>
 __device__ void faceIntegrals(Grid g,int c,const Vec<T>* v,const Vec<T>* flow,
-                           const Stress<T>* stress,double nu,const std::uint8_t* whole,Sums& a) {
+                           const Stress<T>* stress,double nu,const std::uint8_t* whole,Sums& a,bool smooth) {
     double h=g.cells[c].h;
     for(int f=0;f<6;f++) {
         const auto& side=g.face(c,f);
@@ -97,9 +97,10 @@ __device__ void faceIntegrals(Grid g,int c,const Vec<T>* v,const Vec<T>* flow,
             a.normalMeanL1+=area*.5*fabs(u[f/2]+other[f/2]);
             if(whole) continue; // the unmasked energy identity is inapplicable
             double jump=area*dot(du,du),m=value(flow[k][f/2]);
-            a.upwind+=jump*.5*sqrt(m*m+1e-28);
+            double normal=normalPenalty(u,other);
+            a.upwind+=jump*.5*upwindSpeed(m,normal,smooth);
             a.jump+=jump*6/h*(nu+.5*(value(stress[k].eddy)+eddy));
-            a.normal+=area*du[f/2]*du[f/2]*normalPenalty(u,other);
+            a.normal+=area*du[f/2]*du[f/2]*normal;
         }
     }
 }
@@ -107,7 +108,7 @@ __device__ void faceIntegrals(Grid g,int c,const Vec<T>* v,const Vec<T>* flow,
 template<class T>
 __global__ void accumulate(Grid g,const Vec<T>* u,const Vec<T>* w,const Vec<T>* flux,
                            const Vec<T>* rate,const Stress<T>* stress,const Boundary<T>* band,
-                           const std::uint8_t* whole,double dt,double nu,Sums* out) {
+                           const std::uint8_t* whole,double dt,double nu,Sums* out,bool smooth) {
     Sums a{};
     a.minH=1;
     int c=blockIdx.x*blockDim.x+threadIdx.x;
@@ -117,7 +118,7 @@ __global__ void accumulate(Grid g,const Vec<T>* u,const Vec<T>* w,const Vec<T>* 
         bool fluid=!whole || whole[c];
         if(fluid) {
             a.wholeFluidVolume=volume;
-            faceIntegrals(g,c,w,flux,stress,nu,whole,a);
+            faceIntegrals(g,c,w,flux,stress,nu,whole,a,smooth);
         }
         auto b=divergence(g,u,c);
         for(double r:b.v) a.weak+=r*r/volume;
@@ -232,7 +233,8 @@ __global__ void finish(Grid g,const Sums* partial,int n,const int* step,double d
 template<class T>
 const Report* Monitor<T>::collect(Grid g,const Vec<T>* u,const Vec<T>* w,const Vec<T>* massFlux,
                                  const Vec<T>* rate,const Stress<T>* stress,const Boundary<T>* band,
-                                 double dt,double viscosity,const int* step,int changes,const SolveStats* status) {
+                                 double dt,double viscosity,const int* step,int changes,const SolveStats* status,
+                                 bool smooth) {
     int n=blocks(g.count);
     intermediate_.resizeDiscard(n);
     if(band) {
@@ -240,7 +242,7 @@ const Report* Monitor<T>::collect(Grid g,const Vec<T>* u,const Vec<T>* w,const V
         fluidCells<<<n,threads>>>(g.count,band,whole_.data());
     }
     accumulate<<<n,threads>>>(g,u,w,massFlux,rate,stress,band,band ? whole_.data() : nullptr,
-                               dt,viscosity,intermediate_.data());
+                               dt,viscosity,intermediate_.data(),smooth);
     finish<<<1,threads>>>(g,intermediate_.data(),n,step,dt,changes,status,!band,result_.data());
     gpu::check(cudaGetLastError(),"3D diagnostics");
     return result_.data();

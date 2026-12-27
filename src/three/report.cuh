@@ -19,7 +19,8 @@ public:
                            const int* step,const SolveStats* status);
     const Report* collect(Grid g,const Vec<T>* u,const Vec<T>* w,const Vec<T>* massFlux,
                           const Vec<T>* rate,const Stress<T>* stress,const Boundary<T>* band,
-                          double dt,double viscosity,const int* step,int changes,const SolveStats* status);
+                          double dt,double viscosity,const int* step,int changes,const SolveStats* status,
+                          bool smooth=false);
 private:
     gpu::DeviceArray<Sums> intermediate_;
     gpu::DeviceArray<std::uint8_t> whole_;

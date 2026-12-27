@@ -70,7 +70,7 @@ template<class T> struct Interface {
 
 template<class T>
 __global__ void rates(Grid grid,const Vec<T>* velocity,const Vec<T>* flow,
-                      const Stress<T>* stress,T viscosity,Vec<T>* lifts) {
+                      const Stress<T>* stress,T viscosity,Vec<T>* lifts,bool smooth) {
     extern __shared__ double storage[];
     auto& s=*reinterpret_cast<Interface<T>*>(storage);
     int id=blockIdx.x,k=threadIdx.x;
@@ -124,10 +124,11 @@ __global__ void rates(Grid grid,const Vec<T>* velocity,const Vec<T>* flow,
         }
         T penalty=(viscosity+0.5*(coarseNu+stress[fine].eddy))*(12/grid.cells[c].h);
         T m=s.normal[k];
-        T damping=0.5*safeSqrt(m*m+1e-28)+penalty;
         auto jump=out[9+k];
+        T normal=normalPenalty(s.fine[k]+jump,s.fine[k]);
+        T damping=0.5*upwindSpeed(m,normal,smooth)+penalty;
         auto common=(traction+stress[fine].tau.column(axis))*(0.5*sign)-jump*damping;
-        common[axis]=common[axis]-jump[axis]*normalPenalty(s.fine[k]+jump,s.fine[k]);
+        common[axis]=common[axis]-jump[axis]*normal;
         s.exchange[k]=common-s.fine[k]*(0.5*sign*m);
     }
     __syncthreads();
@@ -152,13 +153,13 @@ void mortarJumps(Grid g,const Vec<T>* u,Vec<T>* lifts) {
 }
 template<class T>
 void mortarRates(Grid g,const Vec<T>* u,const Vec<T>* flow,const Stress<T>* stress,
-                 T viscosity,Vec<T>* lifts) {
+                 T viscosity,Vec<T>* lifts,bool smooth) {
     if(!g.mortarCount) return;
-    rates<<<g.mortarCount,64,sizeof(Interface<T>)>>>(g,u,flow,stress,viscosity,lifts);
+    rates<<<g.mortarCount,64,sizeof(Interface<T>)>>>(g,u,flow,stress,viscosity,lifts,smooth);
     gpu::check(cudaGetLastError(),"mortar common flux");
 }
 template void mortarJumps(Grid,const Point*,Point*);
 template void mortarJumps(Grid,const Tangent*,Tangent*);
-template void mortarRates(Grid,const Point*,const Point*,const Stress<double>*,double,Point*);
-template void mortarRates(Grid,const Tangent*,const Tangent*,const Stress<Dual>*,Dual,Tangent*);
+template void mortarRates(Grid,const Point*,const Point*,const Stress<double>*,double,Point*,bool);
+template void mortarRates(Grid,const Tangent*,const Tangent*,const Stress<Dual>*,Dual,Tangent*,bool);
 } // namespace diffibm::three

@@ -42,7 +42,7 @@ __global__ void stresses(Grid grid,const Vec<T>* u,const Vec<T>* lifts,
 // molecular and SGS stress. The BR1 gradient has the adjoint face lift.
 template<class T>
 __global__ void residual(Grid g,const Vec<T>* u,const Vec<T>* flow,const Stress<T>* stress,
-                         T nu,const Vec<T>* lifts,Vec<T>* rate) {
+                         T nu,const Vec<T>* lifts,Vec<T>* rate,bool smooth) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=g.count*nodes) return;
     int c=k/nodes,l=k%nodes;
@@ -74,8 +74,9 @@ __global__ void residual(Grid g,const Vec<T>* u,const Vec<T>* flow,const Stress<
             auto jump=u[k]-u[p];
             auto delta=stress[p].tau.column(a)-stress[k].tau.column(a);
             T penalty=(nu+0.5*(stress[k].eddy+stress[p].eddy))*(6/h);
-            sat=(delta+jump*m)*(0.5*(i-1))-jump*(0.5*safeSqrt(m*m+1e-28)+penalty);
-            sat[a]=sat[a]-jump[a]*normalPenalty(u[k],u[p]);
+            T normal=normalPenalty(u[k],u[p]);
+            sat=(delta+jump*m)*(0.5*(i-1))-jump*(0.5*upwindSpeed(m,normal,smooth)+penalty);
+            sat[a]=sat[a]-jump[a]*normal;
         } else {
             sat=lifts[liftId(face,t)];
         }
@@ -97,10 +98,10 @@ const Stress<T>* Momentum<T>::evaluateStress(Grid g,const Vec<T>* u,const T* flu
 
 template<class T>
 void Momentum<T>::evaluate(Grid g,const Vec<T>* u,const Vec<T>* flow,const T* fluid,
-                           T viscosity,T cw,Vec<T>* rate) {
+                           T viscosity,T cw,Vec<T>* rate,bool smooth) {
     evaluateStress(g,u,fluid,viscosity,cw);
-    mortarRates(g,u,flow,stress_.data(),viscosity,lifts_.data());
-    residual<<<blocks(nodes*g.count),threads>>>(g,u,flow,stress_.data(),viscosity,lifts_.data(),rate);
+    mortarRates(g,u,flow,stress_.data(),viscosity,lifts_.data(),smooth);
+    residual<<<blocks(nodes*g.count),threads>>>(g,u,flow,stress_.data(),viscosity,lifts_.data(),rate,smooth);
     gpu::check(cudaGetLastError(),"octree momentum");
 }
 template class Momentum<double>;

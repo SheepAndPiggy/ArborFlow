@@ -28,6 +28,32 @@ __global__ void probes(diffibm::Dual* out) {
     }
 }
 
+// Independent scalar reference, written as an increment over |m|.
+double smoothSpeed(double m,double speed) {
+    double w=.005*speed;
+    double a=std::abs(m);
+    if(a>=w) return a;
+    double r=a/w;
+    return a+w*std::pow(1-r,3)*(3+r)/8;
+}
+__global__ void speeds(diffibm::Dual* out) {
+    int i=threadIdx.x;
+    double m=i ? .005*(i-17)/8. : -6.22981627e-6;
+    out[i]=upwindSpeed(diffibm::Dual(m,-2.60692686),diffibm::Dual(.25,.1),true);
+}
+void reversal() {
+    gpu::DeviceArray<diffibm::Dual> data(34);
+    speeds<<<1,34>>>(data.data());
+    auto a=data.download();
+    for(int i=0;i<34;i++) {
+        double m=i ? .005*(i-17)/8. : -6.22981627e-6;
+        closeTo(a[i].v,smoothSpeed(m,1.),1.e-16,"upwind continuation");
+        require(a[i].v>=std::abs(m) && a[i].v<=std::abs(m)+.001875,"upwind dissipation bound");
+        double h=i ? 1.e-8 : 1.e-5;
+        auto f=[&](double x) {return smoothSpeed(m-2.60692686*x,1.+.4*x);};
+        closeTo(a[i].d,(f(h)-f(-h))/(2*h),i ? 1.e-8 : 1.e-6,"speed tangent");
+    }
+}
 void model() {
     gpu::DeviceArray<diffibm::Dual> values(5);
     probes<<<1,1>>>(values.data());
@@ -131,9 +157,48 @@ void compareForms(Grid g,const std::vector<Point>& v) {
     std::cout<<"direct_form_error="<<worst<<'\n';
 }
 
+// Check a full residual whose common transport trace crosses zero.
+// Both the advecting field and the speed used for smoothing vary.
+void rateDerivative(Grid g,const std::vector<Point>& v) {
+    using diffibm::Dual;
+    int n=g.count*nodes;
+    std::vector<Tangent> velocity(n),flux(n);
+    for(int k=0;k<n;k++) for(int a=0;a<3;a++) {
+        velocity[k][a]={v[k][a],v[n-1-k][a]};
+        flux[k][a]={1.e-8*v[k][a],v[(k+131)%n][a]};
+    }
+    gpu::DeviceArray<Tangent> u,m,y(n);
+    u.upload(velocity);m.upload(flux);
+    Momentum<Dual> op;
+    op.evaluate(g,u.data(),m.data(),nullptr,.001,.5,y.data(),true);
+    auto ad=y.download();
+    auto step=[&](double h) {
+        std::vector<Point> state(n),transport(n);
+        for(int k=0;k<n;k++) for(int a=0;a<3;a++) {
+            auto x=velocity[k][a],w=flux[k][a];
+            state[k][a]=x.v+h*x.d;
+            transport[k][a]=w.v+h*w.d;
+        }
+        gpu::DeviceArray<Point> w,f,r(n);
+        w.upload(state);f.upload(transport);
+        Momentum<double> primal;
+        primal.evaluate(g,w.data(),f.data(),nullptr,.001,.5,r.data(),true);
+        return r.download();
+    };
+    constexpr double h=1.e-6;
+    auto lo=step(-h),hi=step(h);
+    double err=0.,ref=0.;
+    for(int k=0;k<n;k++) for(int a=0;a<3;a++) {
+        double d=(hi[k][a]-lo[k][a])/(2*h);
+        err+=std::pow(ad[k][a].d-d,2);ref+=d*d;
+    }
+    std::cout<<"reversal_derivative="<<sqrt(err/ref)<<'\n';
+    require(sqrt(err/ref)<1.e-8,"full flux reversal derivative");
+}
+
 FaceIntegrals faceReference(Grid g,const std::vector<Point>& u,const std::vector<Point>& flow,
                             const std::vector<Stress<double>>& stress,double nu,
-                            const std::vector<bool>& whole={}) {
+                            const std::vector<bool>& whole={},bool smooth=false) {
     auto faces=fetch(g.faces,6*g.count);
     auto cells=fetch(g.cells,g.count);
     FaceIntegrals result;
@@ -159,6 +224,7 @@ FaceIntegrals faceReference(Grid g,const std::vector<Point>& u,const std::vector
             double alpha=0.5*sqrt(flow[k][f/2]*flow[k][f/2]+1e-28);
             double penalty=6/h*(nu+0.5*(stress[k].eddy+mu));
             double c=stabilization*sqrt(0.5*(square(other)+square(u[k]))+1e-24);
+            if(smooth) alpha=.5*smoothSpeed(flow[k][f/2],c/stabilization);
             double area=weight(t%3)*weight(t/3)*h*h;
             result.mean+=area*std::abs(.5*(other[f/2]+u[k][f/2]));
             for(int d=0;d<3;d++) other[d]-=u[k][d];
@@ -172,6 +238,7 @@ FaceIntegrals faceReference(Grid g,const std::vector<Point>& u,const std::vector
 int main() {
     std::cout<<std::setprecision(12)<<std::unitbuf;
     model();
+    reversal();
     Forest forest({6,3,1});
     gpu::DeviceArray<int> step(1);
     step.fillBytes(0);
@@ -188,6 +255,7 @@ int main() {
     std::vector<Point> u(count);
     for(auto& x:u) x={random(),random(),random()};
     compareForms(g,u);
+    rateDerivative(g,u);
     gpu::DeviceArray<Point> field,rt(count),result(count);
     field.upload(u);
     gpu::DeviceArray<double> w;
@@ -206,9 +274,9 @@ int main() {
     std::cout<<"leaves="<<g.count<<" mortars="<<g.mortarCount<<" uniform_max="<<freeStream<<'\n';
     require(g.mortarCount>0 && freeStream<1e-8,"constant transport on nonconforming mesh");
     field.upload(u);
-    for(double cw:{0.,0.5}) {
+    for(bool smooth:{false,true}) for(double cw:{0.,0.5}) {
         double nu=cw>0 ? 0.001 : 0;
-        momentum.evaluate(g,field.data(),rt.data(),nullptr,nu,cw,result.data());
+        momentum.evaluate(g,field.data(),rt.data(),nullptr,nu,cw,result.data(),smooth);
         auto rate=result.download();
         auto stress=fetch(momentum.stress(),count);
         long double power=0,sgs=0,visc=0,divLoss=0;
@@ -238,12 +306,12 @@ int main() {
             sgs+=2*a*stress[k].eddy*stress[k].strain2;
             visc+=2*a*nu*stress[k].strain2;
         }
-        auto all=faceReference(g,u,flow,stress,nu);
+        auto all=faceReference(g,u,flow,stress,nu,{},smooth);
         double faces=all.power;
         double defect=power+faces+sgs+visc+divLoss;
         Monitor<double> monitor;
         auto device=monitor.collect(g,field.data(),field.data(),rt.data(),result.data(),
-            momentum.stress(),nullptr,.001,nu,step.data(),0,solver.stats());
+            momentum.stress(),nullptr,.001,nu,step.data(),0,solver.stats(),smooth);
         auto stats=fetch(device,1)[0];
         require(stats.budgetValid && stats.finite,"unmasked DG budget must be available");
         auto verify=[&](const Report& r,FaceIntegrals f,int part) {
@@ -265,15 +333,15 @@ int main() {
         gpu::DeviceArray<Boundary<double>> band;
         band.upload(mask);
         device=monitor.collect(g,field.data(),field.data(),rt.data(),result.data(),
-            momentum.stress(),band.data(),.001,nu,step.data(),0,solver.stats());
+            momentum.stress(),band.data(),.001,nu,step.data(),0,solver.stats(),smooth);
         auto partial=fetch(device,1)[0];
         require(!partial.budgetValid && partial.finite,"masked diagnostics");
-        verify(partial,faceReference(g,u,flow,stress,nu,whole),1);
+        verify(partial,faceReference(g,u,flow,stress,nu,whole,smooth),1);
         closeTo((stats.upwindLoss+stats.jumpLoss+stats.normalLoss-faces)/(1+faces),0,1e-11,
                 "GPU surface loss");
         closeTo((stats.gradDivLoss-divLoss)/(1+divLoss),0,1e-11,"GPU grad-div loss");
         closeTo(stats.budgetError/(1+std::abs(power)),0,1e-11,"GPU budget closure");
-        std::cout<<"cw="<<cw<<" net_momentum="<<sqrt(square(mean))<<" dE="<<power
+        std::cout<<"smooth="<<smooth<<" cw="<<cw<<" net_momentum="<<sqrt(square(mean))<<" dE="<<power
                  <<" face_loss="<<faces<<" SGS="<<sgs<<" molecular="<<visc
                  <<" grad_div="<<divLoss<<" budget="<<defect<<'\n';
         require(sqrt(square(mean))<1e-10 && power<0,"momentum conservation or dissipation");

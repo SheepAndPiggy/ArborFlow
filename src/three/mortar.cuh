@@ -25,5 +25,5 @@ void mortarJumps(Grid g,const Vec<T>* u,Vec<T>* lifts);
 // them in-place with the strong-form face corrections.
 template<class T>
 void mortarRates(Grid g,const Vec<T>* u,const Vec<T>* flow,const Stress<T>* stress,
-                 T viscosity,Vec<T>* lifts);
+                 T viscosity,Vec<T>* lifts,bool smooth=false);
 } // namespace diffibm::three

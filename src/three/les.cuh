@@ -43,4 +43,15 @@ __device__ T normalPenalty(Vec<T> a,Vec<T> b) {
     return stabilization*safeSqrt(0.5*(dot(a,a)+dot(b,b))+1e-24);
 }
 
+// Even C2 continuation of |m| at a flow reversal. Use the same
+// velocity scale as the normal jump penalty on the common trace.
+template<class T>
+__device__ T upwindSpeed(T m,T penalty,bool smooth) {
+    if(!smooth) return safeSqrt(m*m+1e-28);
+    T width=penalty*(.005/stabilization);
+    if(fabs(value(m))>=value(width)) return value(m)<0 ? -m : m;
+    T x=m/width;
+    T q=x*x;
+    return width*((3.+q*(6.-q))*.125);
+}
 } // namespace diffibm::three
