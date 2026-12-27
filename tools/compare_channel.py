@@ -1,7 +1,7 @@
-"""Compare DiffIBM channel windows with Lee-Moser 2015 at Re_tau=182.088.
+"""Compare DiffIBM channel windows with Lee-Moser 2015 at nominal Re_tau=180 or 550.
 
 Download both files from the UT Austin turbulence database.
-https://turbulence.oden.utexas.edu/channel2015/content/Data_2015_0180.html
+https://turbulence.oden.utexas.edu/channel2015/content/README_2015_data.html
 """
 import argparse
 import csv
@@ -11,18 +11,25 @@ from bisect import bisect_left
 from itertools import groupby
 from pathlib import Path
 
+RE_TAU = {180: 182.088, 550: 543.496}
 HASHES = {
-    "mean": "a020248f04de754fa85ec6e22a94e0e57cfcb920fede39147dcb8aee420f2a65",
-    "vel_fluc": "b27326b6e8638f741287f32f366b6f583c4ecb887578a36f3e27be36e9efacdf",
+    180: {
+        "mean": "a020248f04de754fa85ec6e22a94e0e57cfcb920fede39147dcb8aee420f2a65",
+        "vel_fluc": "b27326b6e8638f741287f32f366b6f583c4ecb887578a36f3e27be36e9efacdf",
+    },
+    550: {
+        "mean": "66ba256da33ac7401013d4c25d91d27bfecba4760c8a7cb43096c58572910e21",
+        "vel_fluc": "5f5aa9f476525388897235794b1e8eaac3e67dce868392ee6e01a48d651f2d12",
+    },
 }
 FIELDS = ("u", "urms", "vrms", "wrms", "-uv")
 
 
-def reference(directory):
+def reference(directory, nominal=180):
     def read(name):
-        path = directory / f"LM_Channel_0180_{name}_prof.dat"
+        path = directory / f"LM_Channel_{nominal:04d}_{name}_prof.dat"
         raw = path.read_bytes()
-        if hashlib.sha256(raw).hexdigest() != HASHES[name]:
+        if hashlib.sha256(raw).hexdigest() != HASHES[nominal][name]:
             raise ValueError(f"Unexpected Lee-Moser reference file {path}")
         return [list(map(float, line.split())) for line in raw.decode().splitlines()
                 if line.strip() and not line.startswith("%")]
@@ -96,8 +103,12 @@ def stress_profile(data, sol):
     return result
 
 
-def compare(path, dns, start, end, output=None):
+def compare(path, dns, start, end, output=None, *, nominal=180):
     data = windows(path, start, end)
+    ret = RE_TAU[nominal]
+    if any(abs(row["y_plus"] - ret*row["y_delta"]) > 1.e-8
+           for _, _, rows in data for row in rows):
+        raise ValueError(f"history does not match reference Re_tau={ret}")
     sol = profile(data)
     ref = [interpolate(dns, p[0]) for p in sol]
     err = []
@@ -139,7 +150,7 @@ def compare(path, dns, start, end, output=None):
         with output.open("w") as f:
             writer = csv.writer(f, lineterminator="\n")
             writer.writerow(["y_delta", "y_plus", *FIELDS, *("dns_"+k for k in FIELDS), *names])
-            writer.writerows((s[0], s[0]*182.088, *s[1:], *r, *q) for s, r, q in zip(sol, ref, extra))
+            writer.writerows((s[0], s[0]*ret, *s[1:], *r, *q) for s, r, q in zip(sol, ref, extra))
 
 
 if __name__ == "__main__":
@@ -149,5 +160,7 @@ if __name__ == "__main__":
     parser.add_argument("--start", type=float, default=0, help="discard before this t*u_tau/delta")
     parser.add_argument("--end", type=float, default=math.inf)
     parser.add_argument("--profile", type=Path)
+    parser.add_argument("--nominal", type=int, choices=sorted(RE_TAU), default=180)
     args = parser.parse_args()
-    compare(args.history, reference(args.dns), args.start, args.end, args.profile)
+    compare(args.history, reference(args.dns, args.nominal), args.start, args.end,
+            args.profile, nominal=args.nominal)

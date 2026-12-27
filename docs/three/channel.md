@@ -140,3 +140,30 @@ build/diffibm_channel --wall-gradient --probe-gap 1 --roots 16 --level 3 --layer
 python3 tools/compare_channel.py DNS output/ch64-gradient.csv --start 4 --end 8 --profile output/gradient.csv
 python3 tools/validation_plots.py stress --dns DNS
 ```
+
+## 同程序的 96 档对照和更高雷诺数入口
+
+在两块空闲 RTX PRO 6000 Blackwell Server Edition 上分别运行相同的本地编译程序，sm_120 机器码、FP64。程序对应 21f764e 的求解源和生成器 1196ddd。两组均为 n=96、175,104 叶、11,520 个非共形面、48,000 步，间距 1。两次压力求解失败计数均为零，取 4≤tₒ≤8、40 个完整窗口、800 次采样。对照同一份 [Lee–Moser 180 数据](https://turbulence.oden.utexas.edu/channel2015/content/README_2015_data.html)。不同 GPU、编译器和归约次序可能导致湍流历史分离，前后半窗也分别复查。
+
+| 处理 | U⁺(3.7935) | U | u′ RMS | v′ RMS | w′ RMS | −〈u′v′〉 | 总剪切 | d≥2h 总剪切 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 平均冲量 | 3.522 | 2.11% | 12.86% | 13.36% | 19.22% | 9.26% | 6.67% | 5.74% |
+| 增加平均梯度 | 3.741 | 2.35% | 10.63% | 12.67% | 18.95% | 8.26% | 4.28% | 2.82% |
+
+首点的 DNS 插值为 U⁺=3.712，展向脉动 RMS 为 0.512。两次 LES 此处的展向脉动分别是 1.094 和 1.086。平均梯度改进了首点均速和总应力，不能据此认定已准确解析局部脉动。两半窗的雷诺剪切相对误差，平均冲量为 9.42% 与 9.38%，增加平均梯度后为 8.65% 与 8.50%。平均阻力比 1.041 与 1.038。
+
+```bash
+build/diffibm_channel --wall-gradient --probe-gap 1 --roots 24 --level 3 --layers 3 \
+  --dt .0008333333333333333 --steps 48000 --sample-every 30 --report-every 600 --history ch96.csv
+python3 tools/compare_channel.py DNS ch96.csv --start 4 --end 8
+```
+
+替换为 --wall-model 可复算平均冲量对照。压力梯度固定，--re-tau 改变分子黏度。初值仍为六次幂剖面，仅对中心速度估计加上 ln(Reτ/182.088)/0.41，保留原有确定性扰动。参考 [ExaDG 通道初值量级](https://github.com/exadg/exadg/blob/c72fc5e292b06781d8277b6eddef71ffe45cbeeb/applications/incompressible_navier_stokes/turbulent_channel/application.h#L40-L60)，不从待比较的 DNS 读入初场。
+
+更高雷诺数对照使用官方 0550 档[均速](https://turbulence.oden.utexas.edu/channel2015/data/LM_Channel_0550_mean_prof.dat)与[协方差](https://turbulence.oden.utexas.edu/channel2015/data/LM_Channel_0550_vel_fluc_prof.dat)。两个数据文件的实际摩阻雷诺数为 543.496，脚本同时核对文件哈希和历史中每个选取平面的 y⁺。切勿将启动阶段与充分发展 DNS 之间的差值作为统计误差。
+
+```bash
+build/diffibm_channel --wall-gradient --re-tau 543.496 --probe-gap 1 --roots 32 --level 3 --layers 3 \
+  --dt .0005 --steps 120000 --sample-every 50 --report-every 1000 --history ch550.csv
+python3 tools/compare_channel.py DNS ch550.csv --nominal 550 --start 4 --end 12
+```

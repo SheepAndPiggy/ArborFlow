@@ -13,15 +13,15 @@
 using namespace diffibm::three;
 using channel_model::Treatment;
 namespace {
-// Scale the Lee-Moser nominal 180 case to a unit box. Keep the measured
-// friction Reynolds number. Our periodic directions are shorter (4 delta).
-constexpr double half=.25,ut=.05,ret=182.088,nu=ut*half/ret;
+// Change Re_tau through nu only. Fixed driving keeps u_tau and the
+// outer time independent of the Reynolds number.
+constexpr double half=.25,ut=.05,referenceRe=182.088;
 constexpr double drive=ut*ut/half;
 // A disturbed sixth-power profile, inspired by ExaDG. Use periodic
 // Fourier modes in place of rank-dependent random perturbations.
 // The wall-normal disturbance is paired with a spanwise derivative of
 // a streamfunction. The other two perturbations have zero divergence.
-__global__ void inflow(Grid g,Point* u) {
+__global__ void inflow(Grid g,double centre,Point* u) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=g.count*nodes) return;
     auto p=g.cells[k/nodes].node(k%nodes);
@@ -29,7 +29,7 @@ __global__ void inflow(Grid g,Point* u) {
     double b=1-y*y*y*y*y*y;
     double a=1-y*y;
     if(fabs(y)>1.3) { u[k]={}; return; }
-    Point v{b*(18.3+2*sin(6*z)+sin(3*z+.55)+.5*cos(9*z+.27)),0,
+    Point v{b*(centre+2*sin(6*z)+sin(3*z+.55)+.5*cos(9*z+.27)),0,
             b*(1.8*sin(3*x)+.55*cos(4*x+.43))};
     for(int j=0;j<6;j++) {
         double phase=(j%4+1)*x+(j+2)*z+2.3*j;
@@ -40,13 +40,16 @@ __global__ void inflow(Grid g,Point* u) {
     }
     u[k]=v*ut;
 }
-void initial(Grid g,const Options&,Point* u) {
-    inflow<<<blocks(g.count*nodes),threads>>>(g,u);
+void initial(Grid g,const Options& options,Point* u) {
+    // A log-law increment just for the start-up estimate, not a wall
+    // boundary condition. Do not initialize from the DNS being tested.
+    double centre=18.3+std::log(ut*half/options.viscosity.v/referenceRe)/.41;
+    inflow<<<blocks(g.count*nodes),threads>>>(g,centre,u);
 }
 
 struct Run {
     int roots=8,level=3,layers=2,steps=40,sample=5,report=20;
-    double dt=.001,probeGap=2;
+    double dt=.001,probeGap=2,ret=referenceRe;
     const char* history=nullptr;
     bool cache=true;
     Treatment wall=Treatment::None;
@@ -59,6 +62,8 @@ void run(const Run& r) {
         throw std::invalid_argument("the channel stress model requires stationary wall metadata");
     int n=r.roots<<(r.level-1);
     if(n<24 || n%4) throw std::invalid_argument("require finest resolution >=24 and divisible by 4");
+    if(!(r.ret>0) || !std::isfinite(r.ret)) throw std::invalid_argument("invalid friction Reynolds number");
+    double ret=r.ret,nu=ut*half/ret;
     Options o;
     o.grid={r.roots,r.level,unsigned(r.layers)};
     o.dt=r.dt;
@@ -147,7 +152,7 @@ int main(int argc,char** argv) try {
         std::string_view k=argv[i];
         if(k=="--help") {
             std::cout<<"diffibm_channel [--roots N --level L --layers K --dt DT --steps K]\n"
-                       "  [--sample-every S --report-every R --history FILE --no-cache]\n"
+                       "  [--sample-every S --report-every R --re-tau RE --history FILE --no-cache]\n"
                        "  [--wall-model|--wall-profile|--wall-gradient] [--probe-gap H]\n"
                        "  The default probe gap is 1 with --wall-gradient and 2 otherwise.\n";
             return 0;
@@ -166,6 +171,7 @@ int main(int argc,char** argv) try {
         if(k=="--no-cache") { r.cache=false; continue; }
         if(++i==argc) throw std::invalid_argument("missing argument");
         if(k=="--history") r.history=argv[i];
+        else if(k=="--re-tau") r.ret=cli::number<double>(argv[i]);
         else if(k=="--dt") r.dt=cli::number<double>(argv[i]);
         else if(k=="--probe-gap") { r.probeGap=cli::number<double>(argv[i]); gapSet=true; }
         else if(k=="--roots") r.roots=cli::number<int>(argv[i]);
