@@ -47,11 +47,18 @@ add_library(diffibm3 STATIC
     src/three/forest.cu src/three/window.cu src/three/transfer.cu src/three/wake.cu
     src/three/mixed.cu src/three/schur.cu src/three/projection.cu src/three/bpx.cu
     src/three/mortar.cu src/three/momentum.cu
-    src/three/ibm.cu src/three/wall.cu src/three/surface.cu
+    src/three/ibm.cu src/three/wall.cu src/three/surface.cu src/three/visibility.cu
     src/three/solver.cu src/three/pressure_field.cu src/three/pressure_trace.cu src/three/report.cu
     src/three/load.cu src/three/surface_load.cu src/three/probe.cu src/three/vtu.cu
     src/three/surface_vtu.cu)
-target_include_directories(diffibm3 PUBLIC include PRIVATE src "${ARBOR}/src/3D")
+target_include_directories(diffibm3 PUBLIC include PRIVATE src)
+if(NOT EXISTS "${ARBOR}/include/ArborMesh3D.hpp")
+    # Older generators have no public face-indexing or refit entry point.
+    target_include_directories(diffibm3 PRIVATE "${ARBOR}/src/3D")
+endif()
+if(NOT EXISTS "${ARBOR}/include/SurfaceQueries3D.cuh")
+    message(STATUS "ArborMesh before 991b259: legacy wall probes without triangle visibility")
+endif()
 target_link_libraries(diffibm3 PUBLIC arbormesh)
 target_compile_options(diffibm3 PRIVATE -Xcompiler=-Wall,-Wextra -lineinfo)
 add_executable(diffibm_les apps/les.cu)
@@ -88,6 +95,12 @@ if(BUILD_TESTING)
         target_link_libraries(test_3d_${name} PRIVATE diffibm3)
         add_test(NAME octree_${name} COMMAND test_3d_${name})
     endforeach()
+    if(EXISTS "${ARBOR}/include/SurfaceQueries3D.cuh")
+        add_executable(test_3d_visibility tests/three/visibility.cu)
+        target_include_directories(test_3d_visibility PRIVATE src tests)
+        target_link_libraries(test_3d_visibility PRIVATE diffibm3)
+        add_test(NAME octree_visibility COMMAND test_3d_visibility)
+    endif()
     add_test(NAME octree_piston_shift COMMAND test_3d_piston 8 --shift)
     add_test(NAME octree_bending_wake COMMAND test_3d_bending --wake)
     target_include_directories(test_3d_traction PRIVATE apps)

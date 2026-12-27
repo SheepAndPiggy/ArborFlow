@@ -1,5 +1,6 @@
 #pragma once
 #include "bend.cuh"
+#include "visibility.cuh"
 #include <diffibm/three/solver.cuh>
 #include <DeviceArray.hpp>
 
@@ -12,6 +13,7 @@ template<class T> struct TraceData {
     const SolveStats* status;
     const T* reference=nullptr;
     double shift=0; // offset from the physical to the numerical wall
+    Visibility sight{};
 };
 template<class T> struct PressureMoment {
     T integral,volume;

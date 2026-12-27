@@ -10,7 +10,7 @@ GROUPS = {
     "pressure_setup": {"assemble", "invert", "classify", "resolve", "countAncestors", "prefix",
                        "identify", "connectivity", "meanWeight", "coarsen", "scaling"},
     "boundary": {"geometry", "blend", "coefficients", "supportWeights",
-                 "correction", "query", "moveVertices", "faceNormals", "pseudonormals"},
+                 "correction", "query", "scan", "donors", "moveVertices", "faceNormals", "pseudonormals"},
     "transfer": {"change", "ranges", "changed", "importGrid", "fineMortars", "remap", "indexPoints"},
 }
 

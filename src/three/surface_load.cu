@@ -104,6 +104,11 @@ __global__ void integrate(FacetMesh mesh,TraceData<T> a,const Vec<T>* u,TraceMot
                 Boundary<T> b{};
                 b.normal=side ? -n : n;
                 Vec<T> viscous{};
+                double h=1./a.resolution;
+                if(!visibleSite(a.sight,value(x),value(b.normal),a.epsilon+offset+a.gap*h,h)) {
+                    valid=false;
+                    break;
+                }
                 auto site=x+b.normal*offset;
                 auto y=wall_trace::atFoot<true,radial>(a,b,site,u,motion,&viscous,mean);
                 valid=valid && y.valid;

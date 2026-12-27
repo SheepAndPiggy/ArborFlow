@@ -25,7 +25,7 @@
 
 ## 编译和自检
 
-需要支持 CUDA cooperative launch 的 NVIDIA 显卡、CUDA Toolkit ≥ 12.3（CUB 原位选择）、CMake ≥ 3.24、C++20 编译器和相邻的 MeshRefineCUDA 源码。生成器应含 IbmMotion3D::updateVertices 和 VertexMemory::Device。三维顶点路径从生成器 ea9b846 起进行配对测试，另在 1196ddd 工作区复测。可用 -DARBOR=/path/to/MeshRefineCUDA 改变源码位置。默认使用本机 GPU 架构。RTX 5070 Ti 可显式指定 -DCMAKE_CUDA_ARCHITECTURES=120。
+需要支持 CUDA cooperative launch 的 NVIDIA 显卡、CUDA Toolkit ≥ 12.3（CUB 原位选择）、CMake ≥ 3.24、C++20 编译器和相邻的 MeshRefineCUDA 源码。生成器应含 IbmMotion3D::updateVertices 和 VertexMemory::Device。建议使用生成器 991b259 或更新版，提供三角面[可见性检查](docs/three/sheet.md#不能跨过另一张物面取数)。ea9b846 和 1196ddd 的兼容构建没有这项检查。可用 -DARBOR=/path/to/MeshRefineCUDA 改变源码位置。默认使用本机 GPU 架构。RTX 5070 Ti 可显式指定 -DCMAKE_CUDA_ARCHITECTURES=120。
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release

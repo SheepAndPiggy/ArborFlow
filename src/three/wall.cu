@@ -35,12 +35,15 @@ __device__ Vec<T> probe(Grid g,const Boundary<T>* band,const T* support,int k,co
 constexpr int groups=threads/8;
 template<class T>
 __global__ void correction(Grid g,double eps,int resolution,const Boundary<T>* band,
-                           const T* support,const Vec<T>* projected,Vec<T>* out,double gap,double shift) {
+                           const T* support,const Vec<T>* projected,Vec<T>* out,double gap,double shift,
+                           const unsigned char* visible) {
     int i=blockIdx.x*groups+threadIdx.x/8;
     if(i>=g.locations) return;
     int k=g.representative(i);
     if(threadIdx.x%8==0) for(int j=k;j>=0;j=g.next(j)) out[j]=projected[j];
     const auto& b=band[k];
+    int count=visible ? visible[i] : 3;
+    if(!count) return;
     T d=b.distance;
     if(value(d)>=2*eps || (value(d)<0 && value(b.extension)==0)) return;
     auto x=g.cells[k/27].node(k%27);
@@ -62,10 +65,12 @@ __global__ void correction(Grid g,double eps,int resolution,const Boundary<T>* b
         T current=dot(projected[j]-b.wall,b.normal);
         out[j]=projected[j]+b.normal*((vn-current)*blend);
     }
-    if(value(d)>=eps) return;
+    if(value(d)>=eps || count<2) return;
     auto m=probe(g,band,support,k,projected,x,resolution,r+h,shift,valid);
     if(!valid) return;
-    auto z=probe(g,band,support,k,projected,x,resolution,r+2*h,shift,valid);
+    Vec<T> z{};
+    if(count==3) z=probe(g,band,support,k,projected,x,resolution,r+2*h,shift,valid);
+    else valid=false;
     if(threadIdx.x%8) return;
     auto second=valid ? (z-m*2.+l)*0.5 : Vec<T>{};
     auto t=(d-r)/h;
@@ -90,13 +95,14 @@ __global__ void correction(Grid g,double eps,int resolution,const Boundary<T>* b
 
 template<class T>
 __global__ void traction(Grid g,double eps,int resolution,const Boundary<T>* band,
-                         const T* support,const Vec<T>* projected,T nu,WallSample<T>* out,double gap,double shift) {
+                         const T* support,const Vec<T>* projected,T nu,WallSample<T>* out,double gap,double shift,
+                         const unsigned char* visible) {
     int idx=blockIdx.x*groups+threadIdx.x/8;
     if(idx>=g.locations) return;
     int k=g.representative(idx);
     if(threadIdx.x%8==0) for(int j=k;j>=0;j=g.next(j)) out[j]={};
     const auto& b=band[k];
-    if(fabs(value(b.distance))>=eps) return;
+    if(fabs(value(b.distance))>=eps || (visible && visible[idx]<3)) return;
     double h=1./resolution, r=eps+gap*h;
     auto x=g.cells[k/27].node(k%27);
     bool valid=true;
@@ -118,20 +124,22 @@ void fluidSupport(Grid g,double epsilon,const Boundary<T>* band,T* support) {
 }
 template<class T>
 void recover(Grid g,double epsilon,int resolution,const Boundary<T>* band,
-             const T* support,const Vec<T>* projected,Vec<T>* physical,double gap,double shift) {
-    correction<<<(g.locations+groups-1)/groups,threads>>>(g,epsilon,resolution,band,support,projected,physical,gap,shift);
+             const T* support,const Vec<T>* projected,Vec<T>* physical,double gap,double shift,
+             const unsigned char* visible) {
+    correction<<<(g.locations+groups-1)/groups,threads>>>(g,epsilon,resolution,band,support,projected,physical,gap,shift,visible);
     gpu::check(cudaGetLastError(),"3D tangential velocity reconstruction");
 }
 template<class T>
 void shear(Grid g,double epsilon,int resolution,const Boundary<T>* band,
-           const T* support,const Vec<T>* projected,T viscosity,WallSample<T>* out,double gap,double shift) {
-    traction<<<(g.locations+groups-1)/groups,threads>>>(g,epsilon,resolution,band,support,projected,viscosity,out,gap,shift);
+           const T* support,const Vec<T>* projected,T viscosity,WallSample<T>* out,double gap,double shift,
+           const unsigned char* visible) {
+    traction<<<(g.locations+groups-1)/groups,threads>>>(g,epsilon,resolution,band,support,projected,viscosity,out,gap,shift,visible);
     gpu::check(cudaGetLastError(),"3D fluid-side wall shear");
 }
 #define INSTANTIATE(T) \
 template void fluidSupport(Grid,double,const Boundary<T>*,T*); \
-template void recover(Grid,double,int,const Boundary<T>*,const T*,const Vec<T>*,Vec<T>*,double,double); \
-template void shear(Grid,double,int,const Boundary<T>*,const T*,const Vec<T>*,T,WallSample<T>*,double,double);
+template void recover(Grid,double,int,const Boundary<T>*,const T*,const Vec<T>*,Vec<T>*,double,double,const unsigned char*); \
+template void shear(Grid,double,int,const Boundary<T>*,const T*,const Vec<T>*,T,WallSample<T>*,double,double,const unsigned char*);
 INSTANTIATE(double)
 INSTANTIATE(Dual)
 #undef INSTANTIATE

@@ -1,6 +1,8 @@
 #include "surface.cuh"
 #include "kinematics.cuh"
+#if !__has_include(<ArborMesh3D.hpp>)
 #include <Refit.cuh>
+#endif
 #include <thrust/execution_policy.h>
 #include <thrust/sort.h>
 #include <thrust/unique.h>
@@ -14,8 +16,14 @@ octree::MotionGrid3D settings(const Options& o) {
     double h=std::nextafter(1./o.grid.roots,0.);
     double e=o.kernelCells()/(o.grid.roots<<(o.grid.level-1));
     if(o.membrane) e+=membraneOffset(e);
-    return {{{0,0,0},{1,1,1}},{h,h,h},{0,0,0},octree::Level(o.grid.level),
-            {{e,e,e},{1-e,1-e,1-e}},o.grid.layers};
+    octree::MotionGrid3D cfg{{{0,0,0},{1,1,1}},{h,h,h},{0,0,0},octree::Level(o.grid.level),
+                             {{e,e,e},{1-e,1-e,1-e}},o.grid.layers};
+#if __has_include(<ArborMesh3D.hpp>)
+    // DiffIBM uses the full IBM partition and recomputes its own signed
+    // distance. No seed or connected component labels are needed.
+    cfg.classifyZones=false;
+#endif
+    return cfg;
 }
 __device__ Point coordinates(mesh::Vec3d v) { return {v.x,v.y,v.z}; }
 __device__ Point normalized(Point v) { return v*(1./sqrt(dot(v,v))); }

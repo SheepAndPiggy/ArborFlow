@@ -1,7 +1,11 @@
 #include "forest.cuh"
 #include <cub/device/device_select.cuh>
+#if __has_include(<ArborMesh3D.hpp>)
+#include <ArborMesh3D.hpp>
+#else
 #include <LocalPartition.cuh>
 #include <Refit.cuh>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cfloat>
@@ -320,11 +324,15 @@ void Forest::balanceSeams() {
 }
 mesh3d::DeviceMesh3D Forest::mesh() {
     auto tree=leaves();
+#if __has_include(<ArborMesh3D.hpp>)
+    return mesh3d::ibmMesh(tree,neighbors_);
+#else
     octree::LocalPartition::indexFaces(tree,neighbors_);
     mesh3d::DeviceMesh3D mesh;
     mesh.view.tree=tree;
     mesh.view.backgroundCount=tree.count;
     mesh.neighbors=neighbors_.data();
     return mesh;
+#endif
 }
 } // namespace diffibm::three

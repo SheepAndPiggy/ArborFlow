@@ -38,8 +38,10 @@ template<class T>
 void fluidSupport(Grid g,double epsilon,const Boundary<T>* band,T* support);
 template<class T>
 void recover(Grid g,double epsilon,int resolution,const Boundary<T>* band,
-             const T* support,const Vec<T>* projected,Vec<T>* physical,double gap=1,double shift=0);
+             const T* support,const Vec<T>* projected,Vec<T>* physical,double gap=1,double shift=0,
+             const unsigned char* visible=nullptr);
 template<class T>
 void shear(Grid g,double epsilon,int resolution,const Boundary<T>* band,
-           const T* support,const Vec<T>* projected,T viscosity,WallSample<T>* out,double gap=1,double shift=0);
+           const T* support,const Vec<T>* projected,T viscosity,WallSample<T>* out,double gap=1,double shift=0,
+           const unsigned char* visible=nullptr);
 } // namespace diffibm::three

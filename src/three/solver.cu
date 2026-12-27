@@ -109,6 +109,7 @@ template<class T> struct Solver<T>::Impl {
     gpu::DeviceArray<Boundary<T>> band;
     gpu::DeviceArray<double> weight,dweight;
     gpu::DeviceArray<T> fluid,support,pressureScratch;
+    gpu::DeviceArray<unsigned char> visible;
     gpu::DeviceArray<PressureMoment<T>> pressureMoments;
     SurfaceQuadrature<T> integration;
     bool remapPressure=false,staticGeometry=false;
@@ -180,6 +181,10 @@ template<class T> struct Solver<T>::Impl {
         }
     }
 
+    Visibility visibility() const {
+        if(!surface) return {};
+        return {surface->bvh(),cfg.membrane ? membraneOffset(epsilon) : 0.,visible.data()};
+    }
     void prepare(bool topology,const Sources* map=nullptr) {
         if(!topology && (!cfg.immersed || cfg.stationaryBoundary)) return;
         auto g=current.view();
@@ -189,6 +194,12 @@ template<class T> struct Solver<T>::Impl {
             else measure(g,frame.data(),epsilon,band.data());
             if(!topology && cfg.fixedMask) return;
             fluidSupport(g,epsilon,band.data(),support.data());
+#if __has_include(<SurfaceQueries3D.cuh>)
+            if(surface) {
+                visible.resizeDiscard(g.locations);
+                checkVisibility(g,epsilon,resolution,cfg.probeGap,visibility(),band.data(),support.data(),visible.data());
+            }
+#endif
         }
         mobility(g,band.data(),fluid.data(),weight.data(),dweight.data(),solidMobility);
         projection.prepare(g,weight.data(),dweight.data(),topology,map);
@@ -213,7 +224,7 @@ template<class T> struct Solver<T>::Impl {
                        "initialize custom wall profile");
             profile(cfg,g,band.data(),projected,physical.data());
         } else if(corrected()) recover(g,epsilon,resolution,band.data(),support.data(),projected,
-                                     physical.data(),cfg.probeGap,shift());
+                                     physical.data(),cfg.probeGap,shift(),visible.data());
     }
     TraceData<T> pressureData() {
         pressureScratch.resizeDiscard(size_t(size())+1);
@@ -222,7 +233,7 @@ template<class T> struct Solver<T>::Impl {
         if(reference)
             fluidPressureReference(current.view(),band.data(),pressureScratch.data(),pressureMoments,reference);
         return {current.view(),resolution,epsilon,cfg.probeGap,pressureScratch.data(),
-                support.data(),projection.stats(),reference,shift()};
+                support.data(),projection.stats(),reference,shift(),visibility()};
     }
     TraceMotion traceMotion() const {
         return {frame.data(),surface ? surface->mode() : SpanMode{},
@@ -417,7 +428,7 @@ template<class T> void Solver<T>::pressureField(T* out) const {
 template<class T> void Solver<T>::wallShear(WallSample<T>* out) const {
     if(!boundary()) throw std::logic_error("shear requires an immersed wall");
     shear(grid(),impl_->epsilon,impl_->resolution,boundary(),impl_->support.data(),
-          projected(),select<T>(impl_->cfg.viscosity),out,impl_->cfg.probeGap,impl_->shift());
+          projected(),select<T>(impl_->cfg.viscosity),out,impl_->cfg.probeGap,impl_->shift(),impl_->visible.data());
 }
 template<class T>
 void Solver<T>::sample(const Point* coordinates,int count,Probe<T>* output) const {

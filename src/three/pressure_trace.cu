@@ -35,7 +35,12 @@ template<class T>
 __global__ void sites(TraceData<T> data,const PressureSite<T>* points,int count,PressureTrace<T>* out) {
     int i=blockIdx.x*groups+threadIdx.x/8;
     if(i>=count) return;
-    auto v=data.status->failures ? PressureTrace<T>{} : wall_trace::trace(data,points[i]);
+    double h=1./data.resolution;
+    auto n=value(points[i].normal);
+    auto x=value(points[i].point)-n*(data.sight.halfWidth-data.shift);
+    bool ok=!data.status->failures && visibleSite(data.sight,x,n,
+                                                 data.epsilon+data.gap*h+data.sight.halfWidth,h);
+    auto v=ok ? wall_trace::trace(data,points[i]) : PressureTrace<T>{};
     if(threadIdx.x%8==0) out[i]=v;
 }
 
@@ -47,7 +52,8 @@ __global__ void feet(TraceData<T> a,const Boundary<T>* band,const Vec<T>* u,
     auto g=a.grid;
     int k=g.representative(i);
     PressureTrace<T> result{};
-    if(!a.status->failures && fabs(value(band[k].distance))<a.epsilon) {
+    if(!a.status->failures && fabs(value(band[k].distance))<a.epsilon &&
+       (!a.sight.counts || a.sight.counts[i]==3)) {
         auto x=g.cells[k/nodes].node(k%nodes);
         result=wall_trace::atFoot(a,band[k],{x.x,x.y,x.z},u,motion);
     }

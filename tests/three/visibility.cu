@@ -1,0 +1,135 @@
+#include "three/visibility.cuh"
+#include "three/basis.cuh"
+#include "facet_check.cuh"
+#include <array>
+#include <vector>
+
+using namespace diffibm::three;
+
+namespace {
+constexpr double h=1./64;
+constexpr Point pivot{.5,.5,.5};
+
+mesh::Geometry plates(double width) {
+    mesh::Geometry wall;
+    for(double y:{.5-.5*width,.5+.5*width}) {
+        unsigned i=wall.positions.size();
+        for(int v=0;v<4;v++) wall.positions.push_back({.3+.4*(v%2),y,.33+.34*(v/2)});
+        wall.triangles.push_back({i,i+2,i+1});
+        wall.triangles.push_back({i+1,i+2,i+3});
+    }
+    return wall;
+}
+
+// The gap contains real velocity nodes. Far probes on the two inward
+// normals hit the opposite wall and could otherwise sample the far stream.
+__global__ void verify(Grid g,const Boundary<double>* b,const WallSample<double>* tau,
+                       const PressureTrace<double>* p,const Point* u,const Point* w,int* counts) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=g.count*nodes || fabs(b[k].distance)>=h/2) return;
+    auto x=g.cells[k/nodes].node(k%nodes);
+    if(fabs(x.x-.5)>.1 || fabs(x.z-.5)>.08) return;
+    if(fabs(x.y-.5)<h) {
+        atomicAdd(counts,1);
+        if(tau[k].valid || p[k].valid || p[k].pressure!=0 || dot(u[k]-w[k],u[k]-w[k])>1.e-28)
+            atomicAdd(counts+2,1);
+    } else {
+        atomicAdd(counts+1,1);
+        if(!tau[k].valid || !p[k].valid) atomicAdd(counts+2,1);
+    }
+}
+
+void gapTest(bool narrow) {
+    double width=narrow ? 3*h : .32;
+    Options o;
+    o.grid={8,4,3};
+    o.membrane=o.membraneShift=true;
+    o.body.origin=pivot;
+    o.body.speed=o.body.heave=o.body.spin=o.body.stretch=0;
+    o.probeGap=5;
+    o.background.x=.25;
+    Flow flow(o,plates(width));
+    flow.advance(2);
+    auto total=readIntegral(flow);
+    require(total.valid==!narrow && total.coverage==double(!narrow),"wrong two-sided coverage");
+    if(narrow) for(int a=0;a<3;a++)
+        require(total.pressureForce[a]==0 && total.viscousForce[a]==0 && total.moment[a]==0,
+                "partial load reported as valid");
+    std::vector<PressureSite<double>> query;
+    for(int side:{-1,1}) for(int sign:{-1,1})
+        query.push_back({{.5,.5+side*width/2,.5},{0.,double(sign),0.},0.});
+    gpu::DeviceArray<PressureSite<double>> sites;
+    sites.upload(query);
+    gpu::DeviceArray<PressureTrace<double>> result(query.size());
+    flow.sampleWallPressure(sites.data(),int(query.size()),result.data());
+    auto data=result.download();
+    for(int j=0;j<4;j++) {
+        bool valid=!narrow || j==0 || j==3;
+        require(data[j].valid==valid && (valid || data[j].pressure==0),"site crossed a second sheet");
+    }
+    if(!narrow) return;
+    auto g=flow.grid();
+    gpu::DeviceArray<WallSample<double>> shear(g.count*nodes);
+    gpu::DeviceArray<PressureTrace<double>> p(g.count*nodes);
+    gpu::DeviceArray<int> counts(3);
+    counts.fillBytes(0);
+    flow.wallShear(shear.data());
+    flow.wallPressure(p.data());
+    verify<<<blocks(g.count*nodes),threads>>>(g,flow.boundary(),shear.data(),p.data(),
+                                             flow.projected(),flow.velocity(),counts.data());
+    auto hits=counts.download();
+    std::cout<<"blocked="<<hits[0]<<" exterior="<<hits[1]<<" wrong="<<hits[2]<<'\n';
+    require(hits[0]>0 && hits[1]>0 && !hits[2],"incorrect near-wall probe masks");
+}
+
+__global__ void rays(Visibility view,int* out) {
+    int i=threadIdx.x;
+    // Start on a sheet, aim at the other, exactly through its shared edge.
+    // The sheet pair straddles the y-periodic seam in world coordinates.
+    Point p{.5,.98,.5};
+    out[i]=visibleProbes(view,p,{0,1,0},(.5+i)*h,h);
+}
+void periodic() {
+    auto m=plates(3*h);
+    for(auto& x:m.positions) x.y+=.98-(.5-1.5*h)-1.;
+    surface::SurfaceData wall;
+    wall.build(m,{},false);
+    gpu::DeviceArray<int> found(4);
+    rays<<<1,4>>>({wall.view()},found.data());
+    auto a=found.download();
+    require(a[0]==3 && a[1]==2 && a[2]==1 && a[3]==0,"periodic visible prefix");
+
+    // All 27 GLL points look pure, but a very small facet is hidden
+    // between them on a coarse leaf (or just past the periodic seam).
+    mesh::Geometry patch;
+    patch.positions={{.021,.035,.02},{.022,.035,.02},{.021,.035,.021}};
+    patch.triangles={{0,1,2}};
+    surface::SurfaceData obstacle;
+    obstacle.build(patch,{},false);
+    gpu::DeviceArray<Cell> cells;
+    cells.upload(std::vector<Cell>{{{0,0,0},.125},{{.25,0,0},.125}});
+    gpu::DeviceArray<Boundary<double>> band;
+    std::vector<Boundary<double>> pure(2*nodes);
+    for(auto& v:pure) v.distance=2*h;
+    band.upload(pure);
+    gpu::DeviceArray<double> support;
+    support.upload(std::vector<double>{1,1});
+    gpu::DeviceArray<unsigned char> counts(2*nodes);
+    Grid g{};
+    g.cells=cells.data();
+    g.count=2;
+    g.locations=2*nodes;
+    checkVisibility(g,h,64,1,{obstacle.view()},band.data(),support.data(),counts.data());
+    auto valid=support.download();
+    require(valid[0]==0 && valid[1]==1,"hidden geometry in coarse polynomial support");
+}
+}
+
+int main() try {
+    periodic();
+    gapTest(true);
+    gapTest(false);
+} catch(const std::exception& e) {
+    std::cerr<<e.what()<<'\n';
+    return 1;
+}
