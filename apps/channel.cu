@@ -21,7 +21,8 @@ constexpr double drive=ut*ut/half;
 // Fourier modes in place of rank-dependent random perturbations.
 // The wall-normal disturbance is paired with a spanwise derivative of
 // a streamfunction. The other two perturbations have zero divergence.
-__global__ void inflow(Grid g,double centre,Point* u) {
+template<bool logStart>
+__global__ void inflow(Grid g,double centre,double ret,Point* u) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=g.count*nodes) return;
     auto p=g.cells[k/nodes].node(k%nodes);
@@ -29,7 +30,13 @@ __global__ void inflow(Grid g,double centre,Point* u) {
     double b=1-y*y*y*y*y*y;
     double a=1-y*y;
     if(fabs(y)>1.3) { u[k]={}; return; }
-    Point v{b*(centre+2*sin(6*z)+sin(3*z+.55)+.5*cos(9*z+.27)),0,
+    double mean=b*(centre+2*sin(6*z)+sin(3*z+.55)+.5*cos(9*z+.27));
+    if constexpr(logStart) {
+        double d=1-fabs(y);
+        mean=copysign(channel_model::velocityPlus(ret*fabs(d)),d)
+            +b*(2*sin(6*z)+sin(3*z+.55)+.5*cos(9*z+.27));
+    }
+    Point v{mean,0,
             b*(1.8*sin(3*x)+.55*cos(4*x+.43))};
     for(int j=0;j<6;j++) {
         double phase=(j%4+1)*x+(j+2)*z+2.3*j;
@@ -40,18 +47,19 @@ __global__ void inflow(Grid g,double centre,Point* u) {
     }
     u[k]=v*ut;
 }
+template<bool logStart>
 void initial(Grid g,const Options& options,Point* u) {
     // A log-law increment just for the start-up estimate, not a wall
     // boundary condition. Do not initialize from the DNS being tested.
     double centre=18.3+std::log(ut*half/options.viscosity.v/referenceRe)/.41;
-    inflow<<<blocks(g.count*nodes),threads>>>(g,centre,u);
+    inflow<logStart><<<blocks(g.count*nodes),threads>>>(g,centre,ut*half/options.viscosity.v,u);
 }
 
 struct Run {
     int roots=8,level=3,layers=2,steps=40,sample=5,report=20;
     double dt=.001,probeGap=2,ret=referenceRe;
     const char* history=nullptr;
-    bool cache=true;
+    bool cache=true,logStart=false;
     Treatment wall=Treatment::None;
 };
 void run(const Run& r) {
@@ -79,12 +87,14 @@ void run(const Run& r) {
     channel_model::PlaneStress<double> model;
     WallLauncher<double> closure;
     if(r.wall!=Treatment::None) closure=std::ref(model);
-    Flow flow(o,forest.mesh(),initial,stationaryPlates<double>,closure,model.reconstruction(r.wall));
+    Flow flow(o,forest.mesh(),r.logStart ? initial<true> : initial<false>,
+              stationaryPlates<double>,closure,model.reconstruction(r.wall));
     if(r.wall==Treatment::Stress) model.setup(flow.grid(),n);
     auto g=flow.grid();
     if(!g.mortarCount) throw std::runtime_error("expected a locally refined mesh");
     int bins=n/2+1;
     gpu::DeviceArray<channel_model::Moments> sums(bins);
+    gpu::DeviceArray<channel_model::Peak> peaks(std::min(blocks(g.count*nodes),512)+1);
     std::ofstream file;
     if(r.history) {
         file.exceptions(std::ios::badbit | std::ios::failbit);
@@ -98,7 +108,7 @@ void run(const Run& r) {
              <<" first_y_plus="<<ret/(2*n*half)<<" leaves="<<g.count<<" mortars="<<g.mortarCount
              <<" probe_gap="<<r.probeGap<<" cache="<<r.cache<<" wall_model="<<(r.wall!=Treatment::None)
              <<" profile="<<(r.wall==Treatment::Profile)<<" gradient="<<(r.wall==Treatment::Gradient)
-             <<" dt="<<r.dt<<'\n';
+             <<" spalding_start="<<r.logStart<<" dt="<<r.dt<<'\n';
     using Clock=std::chrono::steady_clock;
     auto start=Clock::now();
     for(int window=0;window<r.steps/r.report;window++) {
@@ -113,14 +123,20 @@ void run(const Run& r) {
         Load load;
         gpu::check(cudaMemcpy(&load,flow.sampleLoad(),sizeof(load),cudaMemcpyDeviceToHost),"channel load");
         auto a=flow.report();
+        auto high=channel_model::peak(g,flow.velocity(),flow.projected(),flow.transportFlux(),n,peaks);
         auto profile=sums.download();
         double drag=load.force.x.v/(2*ut*ut),bulk=load.fluidMomentum.x.v/(2*half*ut);
         auto elapsed=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
         double outer=a.time*ut/half;
         std::cout<<"step="<<a.step<<" t_outer="<<outer<<" bulk_plus="<<bulk<<" centre="<<profile.back().u
                  <<" load_ratio="<<drag<<" sgs="<<a.subgridLoss<<" max="<<a.maxSpeed
+                 <<" peak_dh="<<high.dh<<" peak_trace="<<high.layer
+                 <<" ghost="<<sqrt(high.ghost)<<" first="<<sqrt(high.first)<<" outer="<<sqrt(high.outer)
+                 <<" at_peak_U="<<sqrt(high.projection)<<" at_peak_M="<<sqrt(high.flux)
                  <<" fluid_cells_volume="<<a.wholeFluidVolume<<" CFL="<<a.courant<<" flux_div="<<a.fluxDivergence<<" failures="<<a.pressure.failures
                  <<" it="<<double(a.pressure.iterations)/a.pressure.calls<<" ms="<<elapsed/a.step<<'\n';
+        if(!(std::abs(std::sqrt(high.maximum)-a.maxSpeed)<1.e-10))
+            throw std::runtime_error("inconsistent velocity peak or nonfinite field");
         if(!load.valid || !a.finite || a.pressure.failures || a.fluxDivergence>1e-7 ||
            a.maxSpeed>4 || a.subgridLoss<=0) throw std::runtime_error("invalid channel trajectory");
         if(std::abs(a.wholeFluidVolume-2*half)>1.e-10)
@@ -152,7 +168,7 @@ int main(int argc,char** argv) try {
         std::string_view k=argv[i];
         if(k=="--help") {
             std::cout<<"diffibm_channel [--roots N --level L --layers K --dt DT --steps K]\n"
-                       "  [--sample-every S --report-every R --re-tau RE --history FILE --no-cache]\n"
+                       "  [--sample-every S --report-every R --re-tau RE --spalding-initial --history FILE --no-cache]\n"
                        "  [--wall-model|--wall-profile|--wall-gradient] [--probe-gap H]\n"
                        "  The default probe gap is 1 with --wall-gradient and 2 otherwise.\n";
             return 0;
@@ -169,6 +185,7 @@ int main(int argc,char** argv) try {
             continue;
         }
         if(k=="--no-cache") { r.cache=false; continue; }
+        if(k=="--spalding-initial") { r.logStart=true; continue; }
         if(++i==argc) throw std::invalid_argument("missing argument");
         if(k=="--history") r.history=argv[i];
         else if(k=="--re-tau") r.ret=cli::number<double>(argv[i]);

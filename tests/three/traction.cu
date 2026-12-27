@@ -102,6 +102,19 @@ void stressProfile(const mesh3d::DeviceMesh3D& mesh) {
         channel_model::planes<<<blocks(g.count),threads>>>(g,u.data(),s,n,ut,nu,sums.data());
         channel_model::normalize<<<blocks(bins),threads>>>(bins,sums.data());
         auto rows=sums.download();
+        if(split) {
+            // The artificial solid spike should trip the global guard
+            // without being mistaken for a peak in the fluid.
+            gpu::DeviceArray<channel_model::Peak> partial(18);
+            auto peak=channel_model::peak(g,u.data(),u.data(),u.data(),n,partial);
+            require(peak.layer<0 && peak.index>=0 && peak.index<g.count*nodes,"ghost peak index");
+            closeTo(peak.maximum,99.*99,0,"global peak");
+            closeTo(peak.ghost,peak.maximum,0,"ghost peak");
+            closeTo(peak.outer,1.,0,"outer peak");
+            closeTo(sqrt(peak.first),1-std::pow(1.-4./n,2),1.e-14,"first fluid layer");
+            closeTo(peak.projection,peak.maximum,0,"peak projection");
+            closeTo(peak.flux,peak.maximum,0,"peak mass transport");
+        }
         for(int i=0;i<bins;i++) {
             double ref=1.-double(i)/(bins-1);
             closeTo(rows[i].area,i==bins-1 ? 1. : 2.,1.e-10,"folded plane area");

@@ -1,8 +1,60 @@
 #pragma once
 #include "three/basis.cuh"
+#include <cub/block/block_reduce.cuh>
 
 namespace channel_model {
 using namespace diffibm::three;
+
+// Resolve the reported peak of W by side of the wall and retain U and M
+// at that very location. A ghost spike need not appear in the fluid.
+struct Peak {
+    double maximum,ghost,first,outer,projection,flux,dh;
+    int layer,index;
+    __device__ Peak operator+(const Peak& b) const {
+        auto a=maximum>b.maximum || (maximum==b.maximum && index<b.index) ? *this : b;
+        a.ghost=fmax(ghost,b.ghost);
+        a.first=fmax(first,b.first);
+        a.outer=fmax(outer,b.outer);
+        return a;
+    }
+};
+template<bool finish>
+__global__ void findPeak(Grid g,const Point* w,const Point* u,const Point* m,int n,Peak* rows,int count) {
+    using Sum=cub::BlockReduce<Peak,threads>;
+    __shared__ typename Sum::TempStorage storage;
+    Peak top{};
+    for(int k=blockIdx.x*threads+threadIdx.x;k<count;k+=gridDim.x*threads) {
+        if constexpr(finish) top=top+rows[k];
+        else {
+            auto cell=g.cells[k/nodes];
+            double d=(.25-fabs(cell.node(k%nodes).y-.5))*n;
+            int layer=__double2int_rn((.25-fabs(cell.lo.y+.5*cell.h-.5))*2*n);
+            double v=dot(w[k],w[k]);
+            if(layer<0) top.ghost=fmax(top.ghost,v);
+            else if(layer==1) top.first=fmax(top.first,v);
+            else top.outer=fmax(top.outer,v);
+            if(v>top.maximum) {
+                top.maximum=v;
+                top.projection=dot(u[k],u[k]);
+                top.flux=dot(m[k],m[k]);
+                top.dh=d;
+                top.layer=layer;
+                top.index=k;
+            }
+        }
+    }
+    auto result=Sum(storage).Sum(top);
+    if(!threadIdx.x) rows[finish ? count : blockIdx.x]=result;
+}
+
+inline Peak peak(Grid g,const Point* w,const Point* u,const Point* m,int n,gpu::DeviceArray<Peak>& rows) {
+    int count=int(rows.size())-1;
+    findPeak<false><<<count,threads>>>(g,w,u,m,n,rows.data(),g.count*nodes);
+    findPeak<true><<<1,threads>>>(g,w,u,m,n,rows.data(),count);
+    Peak result{};
+    gpu::check(cudaMemcpy(&result,rows.data()+count,sizeof(result),cudaMemcpyDeviceToHost),"channel peak");
+    return result;
+}
 
 struct Moments {
     double area,u,v,w,uu,vv,ww,uv,viscous,sgs;
