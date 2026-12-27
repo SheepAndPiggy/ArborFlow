@@ -39,11 +39,12 @@ __global__ void verify(Grid g,const Boundary<double>* b,const WallSample<double>
     }
 }
 
-void gapTest(bool narrow) {
+void gapTest(bool narrow,bool band=false) {
     double width=narrow ? 3*h : .32;
     Options o;
     o.grid={8,4,3};
     o.membrane=o.membraneShift=true;
+    o.wallBand=band;
     o.body.origin=pivot;
     o.body.speed=o.body.heave=o.body.spin=o.body.stretch=0;
     o.probeGap=5;
@@ -144,6 +145,9 @@ int main() try {
     periodic();
     gapTest(true);
     gapTest(false);
+#ifdef DIFFIBM_CHECK_BAND
+    gapTest(true,true);
+#endif
 } catch(const std::exception& e) {
     std::cerr<<e.what()<<'\n';
     return 1;

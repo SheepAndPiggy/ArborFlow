@@ -305,10 +305,29 @@ void Forest::update(const Frame* frame) {
     surface::refitTriangles(bvh,parents_.data(),arrivals_.data(),boxes_.data());
     update(bvh);
 }
+void Forest::protectWall(double radius) {
+#ifdef DIFFIBM_DISTANCE_BAND
+    octree::DistanceBand3D band{radius,radius,unsigned(options_.level)};
+    requests_.setBands({&band,1});
+    protecting_=true;
+#else
+    (void)radius;
+    throw std::invalid_argument("wall band requires ArborMesh with DistanceBand3D");
+#endif
+}
 void Forest::update(surface::LbvhView surface,const Frame* periodic) {
     if(periodic) surface=window_.center(surface,periodic,options_.roots);
     else window_.clear();
-    adaptive_.update(tree_,surface,options_.level,options_.layers);
+#if __has_include(<Refinement3D.hpp>)
+    if(wakeQueued_ || protecting_) {
+        adaptive_.update(tree_,surface,options_.level,options_.layers,requests_);
+        if(wakeQueued_) {
+            requests_.clearLeafTargets();
+            wakeQueued_=false;
+        }
+    } else
+#endif
+        adaptive_.update(tree_,surface,options_.level,options_.layers);
     balanceSeams();
 }
 void Forest::balanceSeams() {

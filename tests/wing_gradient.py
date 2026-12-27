@@ -16,6 +16,8 @@ def main(args):
                "--spin", ".8", "--stretch", ".04", "--nu", ".0000625", "--background", ".25",
                "--roots", "8", "--level", "5", "--layers", "2", "--dt", ".0004", "--steps", "30",
                "--report-every", "1", "--bend", str(coefficient), "--history", str(path)]
+        if args.wall_band:
+            cmd.append("--wall-band")
         if tangent:
             cmd += ["--seed", "bend"]
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
@@ -47,4 +49,5 @@ if __name__ == "__main__":
     parser.add_argument("executable", type=Path)
     parser.add_argument("wing", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--wall-band", action="store_true")
     main(parser.parse_args())

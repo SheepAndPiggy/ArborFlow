@@ -80,6 +80,8 @@ class FlowEnv:
     reconstruction at the physical sheet instead of the two offset faces.
     membrane_moment=True also compensates the effective thickness in the
     projection. It includes mid-surface recovery.
+    wall_band=True keeps the recovery region of an imported wall at
+    the finest requested level on each layout update.
     probe_gap is measured from the outer edge
     of the kernel in finest-cell widths. periodic_surface=True moves a
     compact triangle mesh across periodic seams with its pivot.
@@ -91,7 +93,7 @@ class FlowEnv:
                  pivot=(0.375, 0.5, 0.5), surface=None, library=None,
                  background=0., drive=0., bend_mode=None, bend=0., wake_tol=0.,
                  probe_gap=1., membrane=False, periodic_surface=False, membrane_shift=False,
-                 membrane_moment=False):
+                 membrane_moment=False, wall_band=False):
         self._handle = None
         self._lock = Lock()
         if not isinstance(steps_per_action, int) or not 0 < steps_per_action < 2**31:
@@ -107,6 +109,8 @@ class FlowEnv:
             stretch = 0. if membrane else .1
         if membrane and (surface is None or stretch != 0 or bend_mode is not None):
             raise ValueError("membrane requires a rigid mid-surface without stretch or bending")
+        if wall_band and surface is None:
+            raise ValueError("wall_band requires an imported surface")
         if periodic_surface and surface is None:
             raise ValueError("periodic_surface requires an imported surface")
         self._steps = steps_per_action
@@ -141,6 +145,8 @@ class FlowEnv:
                          None if bend_mode is None else os.fsencode(bend_mode))
         with self._guard():
             wall_type = 3 if membrane_moment else 2 if membrane_shift else int(bool(membrane))
+            if wall_band:
+                wall_type |= 256  # DIFFIBM_WALL_BAND
             self._handle = self._lib.diffibm_create_interface(
                 ct.byref(cfg), ct.byref(scenario), wake_tol, probe_gap, wall_type, int(periodic_surface))
             if not self._handle:

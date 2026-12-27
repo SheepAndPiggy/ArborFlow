@@ -2,6 +2,9 @@
 #include "basis.cuh"
 #include "window.cuh"
 #include <AdaptiveLayout3D.hpp>
+#if __has_include(<Refinement3D.hpp>)
+#include <Refinement3D.hpp>
+#endif
 #include <DeviceMesh3D.hpp>
 #include <stdexcept>
 
@@ -39,8 +42,13 @@ public:
     void update(const Frame* frame);
     void update(surface::LbvhView surface,const Frame* periodic=nullptr);
     void roots();
+    void protectWall(double radius);
     template<class T>
     bool refineWake(Grid old,const Vec<T>* u,const Boundary<T>* band,double tolerance);
+#if __has_include(<Refinement3D.hpp>)
+    template<class T>
+    void queueWake(Grid old,const Vec<T>* u,const Boundary<T>* band,double tolerance);
+#endif
     octree::OcTreeDeviceView leaves() { return window_.world(tree_.deviceView()); }
     mesh3d::DeviceMesh3D mesh();
 private:
@@ -48,6 +56,10 @@ private:
     GridOptions options_;
     octree::OcTreeData tree_;
     octree::AdaptiveLayout3D adaptive_;
+#if __has_include(<Refinement3D.hpp>)
+    octree::Refinement3D requests_;
+    bool wakeQueued_=false,protecting_=false;
+#endif
     PeriodicWindow window_;
     gpu::DeviceArray<unsigned> neighbors_;
     gpu::DeviceArray<unsigned> marks_;

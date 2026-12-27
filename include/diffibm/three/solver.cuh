@@ -57,6 +57,9 @@ struct Options {
     // Requires membraneShift. Fit a linear no-slip profile in a viscous
     // fluid and a constant profile in the inviscid limit.
     bool membraneMoment=false;
+    // On layout updates, keep the numerical kernel and wall recovery
+    // region of an imported surface at the finest level on both sides.
+    bool wallBand=false;
     double kernelCells() const { return membrane ? .5 : epsilonCells; }
 };
 

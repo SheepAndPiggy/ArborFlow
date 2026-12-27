@@ -96,11 +96,12 @@ __global__ void compare(Grid a,Grid b,const Tangent* u,const Tangent* v,
     maximum(errors+1,t);
     maximum(errors+2,m);
 }
-void run(int roots,int steps,bool membrane,bool wake,bool moment=false) {
+void run(int roots,int steps,bool membrane,bool wake,bool moment=false,bool band=false) {
     require(roots>=6 && roots<=32 && steps>=4,"test dimensions");
     Options o;
     o.grid={roots,3,membrane ? 3u : 2u};
     o.membrane=membrane;
+    o.wallBand=band;
     o.membraneShift=o.membraneMoment=moment;
     o.dt=.12/steps;
     o.probeGap=membrane ? 2.5 : 1;
@@ -146,7 +147,7 @@ void run(int roots,int steps,bool membrane,bool wake,bool moment=false) {
     auto a=interior.report(),b=wrapped.report();
     auto errors=error.download();
     int changed=mismatch.download()[0]-1;
-    std::cout<<"roots="<<roots<<" membrane="<<membrane<<" moment="<<moment<<" wake="<<wake<<" steps="<<steps
+    std::cout<<"roots="<<roots<<" membrane="<<membrane<<" moment="<<moment<<" band="<<band<<" wake="<<wake<<" steps="<<steps
              <<" leaves="<<a.leaves<<"/"<<b.leaves<<" changes="<<a.changes<<"/"<<b.changes
              <<" first_mismatch="<<changed<<" max_W="<<errors[0]<<" dW="<<errors[1]
              <<" mask="<<errors[2]<<" energy="<<a.energy.v<<" dE="<<a.energy.d<<'\n';
@@ -184,6 +185,9 @@ int main(int argc,char** argv) try {
         checkSeamRepair();
         run(6,80,false,true);
         run(6,80,true,false,true);
+#ifdef DIFFIBM_CHECK_BAND
+        run(6,80,true,true,true,true);
+#endif
     }
     else if(argc==5) run(std::stoi(argv[1]),std::stoi(argv[2]),std::stoi(argv[3]),std::stoi(argv[4]));
     else throw std::invalid_argument("usage: test_3d_periodic_surface roots steps sheet wake");

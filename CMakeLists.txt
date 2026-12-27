@@ -52,6 +52,14 @@ add_library(diffibm3 STATIC
     src/three/load.cu src/three/surface_load.cu src/three/section.cu src/three/probe.cu src/three/vtu.cu
     src/three/surface_vtu.cu)
 target_include_directories(diffibm3 PUBLIC include PRIVATE src)
+if(EXISTS "${ARBOR}/include/Refinement3D.hpp")
+    # The leaf-target interface predates DistanceBand3D.
+    file(STRINGS "${ARBOR}/include/Refinement3D.hpp" DIFFIBM_DISTANCE_BAND
+         REGEX "struct +DistanceBand3D" LIMIT_COUNT 1)
+    if(DIFFIBM_DISTANCE_BAND)
+        target_compile_definitions(diffibm3 PRIVATE DIFFIBM_DISTANCE_BAND=1)
+    endif()
+endif()
 if(NOT EXISTS "${ARBOR}/include/ArborMesh3D.hpp")
     # Older generators have no public face-indexing or refit entry point.
     target_include_directories(diffibm3 PRIVATE "${ARBOR}/src/3D")
@@ -111,6 +119,13 @@ if(BUILD_TESTING)
         target_include_directories(test_3d_visibility PRIVATE src tests)
         target_link_libraries(test_3d_visibility PRIVATE diffibm3)
         add_test(NAME octree_visibility COMMAND test_3d_visibility)
+    endif()
+    if(DIFFIBM_DISTANCE_BAND)
+        add_test(NAME octree_membrane_band COMMAND test_3d_membrane --band)
+        target_compile_definitions(test_3d_periodic_surface PRIVATE DIFFIBM_CHECK_BAND=1)
+        if(TARGET test_3d_visibility)
+            target_compile_definitions(test_3d_visibility PRIVATE DIFFIBM_CHECK_BAND=1)
+        endif()
     endif()
     add_test(NAME octree_piston_shift COMMAND test_3d_piston 8 --shift)
     add_test(NAME octree_piston_moment COMMAND test_3d_piston 8 --moment)

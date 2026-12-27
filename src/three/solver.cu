@@ -123,6 +123,8 @@ template<class T> struct Solver<T>::Impl {
          std::span<const double> spanMode={})
         : cfg(o),initial(init),custom(boundary),projection(o.pressure) {
         validate(cfg,custom || triangles,external || triangles);
+        if(cfg.wallBand && (!triangles || !cfg.wallReconstruction))
+            throw std::invalid_argument("wall band requires an imported surface and wall recovery");
         if(o.periodicSurface && !triangles)
             throw std::invalid_argument("periodic surface motion requires imported triangles");
         if(cfg.membraneMoment && !cfg.membraneShift)
@@ -153,7 +155,9 @@ template<class T> struct Solver<T>::Impl {
             if(!(cfg.body.radius.v>0) || cfg.body.radius.d!=0)
                 throw std::invalid_argument("a reference surface uses its own size, use a stretch or motion seed");
             surface=std::make_unique<MovingSurface>(cfg,*triangles,spanMode);
-            if(cfg.wakeTolerance>0 || cfg.periodicSurface) forest=std::make_unique<Forest>(cfg.grid);
+            if(cfg.wakeTolerance>0 || cfg.periodicSurface || cfg.wallBand)
+                forest=std::make_unique<Forest>(cfg.grid);
+            if(cfg.wallBand) forest->protectWall(2*epsilon+(cfg.membrane ? membraneOffset(epsilon) : 0.));
         } else forest=std::make_unique<Forest>(cfg.grid);
         reset();
     }
@@ -374,9 +378,18 @@ template<class T> struct Solver<T>::Impl {
             setFrame(cfg.body,step.data(),cfg.dt,frame.data(),control.data());
         bool changed=false;
         bool adapt=!staticGeometry && cfg.adaptEvery && scheduled%cfg.adaptEvery==0;
+        // Periodic windows must map the old world coordinates through
+        // the new root offset. Keep that path in refineWake after pose.
+        bool postWake=adapt && cfg.wakeTolerance>0;
+#if __has_include(<Refinement3D.hpp>)
+        if(postWake && cfg.immersed && !cfg.periodicSurface) {
+            forest->queueWake(current.view(),u.data(),band.data(),cfg.wakeTolerance);
+            postWake=false;
+        }
+#endif
         if(!staticGeometry) updateGeometry(adapt);
         if(adapt && (forest || surface)) {
-            if(cfg.wakeTolerance>0)
+            if(postWake)
                 forest->refineWake(current.view(),u.data(),band.data(),cfg.wakeTolerance);
             auto leaves=forest ? forest->leaves() : surface->leaves();
             if(!current.same(leaves)) {

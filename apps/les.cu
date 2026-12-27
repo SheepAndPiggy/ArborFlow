@@ -135,11 +135,12 @@ int main(int argc,char** argv) try {
             std::cout<<"diffibm_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K] [--wake-tol U] [--probe-gap H]\n"
                        "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE] [--vtu FINAL.vtu] [--wall-vtu BODY.vtu]\n"
                        "  [--radius R] [--speed U] [--spin W] [--heave H] [--stretch A] [--background U]\n"
-                       "  [--surface WALL.stl|WALL.vtu] [--periodic-surface] [--membrane|--membrane-shift|--membrane-moment] [--pivot X Y Z] [--drive GX]\n"
+                       "  [--surface WALL.stl|WALL.vtu] [--periodic-surface] [--wall-band] [--membrane|--membrane-shift|--membrane-moment] [--pivot X Y Z] [--drive GX]\n"
                        "  [--bend-mode FILE.disp --bend AMPLITUDE]\n"
                        "  [--seed none|radius|speed|spin|heave|stretch|bend|nu|wale|drive] [--no-wall-reconstruction]\n";
             return 0;
         }
+        if(k=="--wall-band") { o.wallBand=true; continue; }
         if(k=="--membrane") { o.membrane=true; continue; }
         if(k=="--membrane-shift") { o.membrane=o.membraneShift=true; continue; }
         if(k=="--membrane-moment") { o.membrane=o.membraneShift=o.membraneMoment=true; continue; }

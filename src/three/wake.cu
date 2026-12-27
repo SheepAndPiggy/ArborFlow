@@ -31,7 +31,7 @@ __global__ void indicator(Grid g,const Vec<T>* u,const Boundary<T>* wall,double 
     int l=g.levels[c];
     if(peak>tolerance*tolerance) l=min(l+1,limit);
     else if(peak<tolerance*tolerance/16) l=max(l-1,1);
-    level[c]=l;
+    level[c]=l>1 ? l : 0;
 }
 
 // Every requested region is an old Morton interval. If its lower
@@ -47,6 +47,23 @@ __global__ void mark(Grid old,const std::uint8_t* target,octree::OcTreeDeviceVie
     if(tree.levels[id]<target[c]) atomicOr(marks+id/4,1u<<(8*(id%4)));
 }
 }
+#if __has_include(<Refinement3D.hpp>)
+template<class T>
+void Forest::queueWake(Grid old,const Vec<T>* u,const Boundary<T>* band,double tolerance) {
+    auto tree=tree_.deviceView();
+    if(window_.shift() || int(tree.count)!=old.count)
+        throw std::logic_error("wake targets require the unshifted previous layout");
+    targets_.resizeDiscard(old.count);
+    indicator<<<blocks(old.count),threads>>>(old,u,band,tolerance,options_.level,targets_.data());
+    gpu::check(cudaGetLastError(),"DG wake requests");
+    // Snapshot old Morton intervals before updating the moving BVH.
+    requests_.setLeafTargets(tree,{targets_.data(),targets_.size()});
+    wakeQueued_=true;
+}
+template void Forest::queueWake(Grid,const Point*,const Boundary<double>*,double);
+template void Forest::queueWake(Grid,const Tangent*,const Boundary<Dual>*,double);
+#endif
+
 template<class T>
 bool Forest::refineWake(Grid old,const Vec<T>* u,const Boundary<T>* band,double tolerance) {
     targets_.resizeDiscard(old.count);

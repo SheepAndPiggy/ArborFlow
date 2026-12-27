@@ -172,6 +172,54 @@ __global__ void coverage(int count,double eps,const Boundary<double>* b,
     if(!s[k].valid) atomicAdd(sums+1,1);
 }
 
+// Count actual ghost stencils on the moving physical trajectory.
+// This is separate from the frozen zero-velocity support scan.
+__global__ void checkBand(Grid g,double eps,const Boundary<double>* b,const WallSample<double>* shear,
+                          const PressureTrace<double>* pressure,unsigned long long* counts) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=g.count*nodes) return;
+    if(b[k].distance<2*eps && g.cells[k/nodes].h>3*eps) atomicAdd(counts+2,1ull);
+    if(b[k].distance<0 || b[k].distance>=eps) return;
+    atomicAdd(counts,1ull);
+    if(!shear[k].valid || !pressure[k].valid) atomicAdd(counts+1,1ull);
+}
+void wallBand(int steps) {
+    Options o;
+    o.grid={8,4,2};
+    o.dt=.0004;
+    o.viscosity=.0000625;
+    o.background.x=.25;
+    o.body.origin=pivot;
+    o.body.speed=.12;
+    o.body.heave=.015;
+    o.body.stretch=0;
+    o.body.spin=.83;
+    o.membrane=o.membraneShift=o.membraneMoment=o.wallBand=true;
+    o.probeGap=1;
+    Flow solver(o,plate());
+    gpu::DeviceArray<unsigned long long> counts(3);
+    counts.fillBytes(0);
+    gpu::DeviceArray<WallSample<double>> shear;
+    gpu::DeviceArray<PressureTrace<double>> pressure;
+    for(int i=0;i<=steps;i+=25) {
+        if(i) solver.advance(25);
+        auto g=solver.grid();
+        shear.resizeDiscard(g.count*nodes);
+        pressure.resizeDiscard(g.count*nodes);
+        solver.wallShear(shear.data());
+        solver.wallPressure(pressure.data());
+        checkBand<<<blocks(g.count*nodes),threads>>>(g,.5/64,solver.boundary(),shear.data(),
+                                                       pressure.data(),counts.data());
+    }
+    auto a=counts.download();
+    auto r=solver.report();
+    std::cout<<"steps="<<r.step<<" changes="<<r.changes<<" leaves="<<r.leaves
+             <<" samples="<<a[0]<<" missing="<<a[1]<<" coarse="<<a[2]<<'\n';
+    require(r.step==steps && r.changes && r.finite && !r.pressure.failures &&
+            r.fluxDivergence<1.e-7,"moving wall band trajectory");
+    require(a[0]>0 && a[1]==0 && a[2]==0,"inadequate physical wall band");
+}
+
 // Only support availability is being measured here. It depends on the
 // moving mesh and SDF, not on the particular velocity in an active leaf.
 void probeStudy() {
@@ -222,8 +270,12 @@ void probeStudy() {
 }
 int main(int argc,char** argv) try {
     std::cout<<std::unitbuf<<std::setprecision(12);
+    if(argc==2 && std::string_view(argv[1])=="--band") {
+        wallBand(625);
+        return 0;
+    }
     if(argc!=1) {
-        require(argc==2 && std::string_view(argv[1])=="--coverage","usage: test_3d_membrane [--coverage]");
+        require(argc==2 && std::string_view(argv[1])=="--coverage","usage: test_3d_membrane [--coverage|--band]");
         probeStudy();
         return 0;
     }

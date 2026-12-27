@@ -144,10 +144,11 @@ def wing(backend, array, folder):
         print(backend, "adaptive wing", fixed["leaves"], adapted["leaves"])
 
 
-def membrane(backend, array, shift, moment=False):
+def membrane(backend, array, shift, moment=False, band=False):
     settings = dict(surface=Path(__file__).resolve().parents[1]/"examples"/"plate.vtu",
                     membrane=True, membrane_shift=shift, membrane_moment=moment,
-                    probe_gap=2.5, layers=3, pivot=(.475,.49375,.5),
+                    wall_band=band, probe_gap=1. if band else 2.5, layers=2 if band else 3,
+                    pivot=(.475,.49375,.5),
                     speed=.4, heave=.015, spin=.83, dt=.0006, nu=.0000625,
                     background=.25, steps_per_action=10)
     xyz = array([[.535,.67,.52],[.72,.64,.57]])
@@ -198,7 +199,7 @@ def membrane(backend, array, shift, moment=False):
         ld = (high[:3]-low[:3])/(2*h)
         dv = float(abs(fd-state[:,:3,1]).max()/abs(fd).max())
         df = float(abs(ld-load[:3,1]).max()/abs(ld).max())
-        print(backend, "membrane", "shift", shift, "moment", moment, info, "probe_relative", dv, "load_relative", df, flush=True)
+        print(backend, "membrane", "shift", shift, "moment", moment, "band", band, info, "probe_relative", dv, "load_relative", df, flush=True)
         assert dv < 1e-4 and df < 1e-4
     with FlowEnv(xyz, **dict(settings,steps_per_action=1)) as env:
         initial = env.sample_surface(sites)
@@ -266,7 +267,9 @@ def run(backend):
         membrane(backend, array, False)
         membrane(backend, array, True)
         membrane(backend, array, False, True)
-        if len(sys.argv)>2:
+        if "--wall-band" in sys.argv[2:]:
+            membrane(backend, array, False, True, True)
+        if len(sys.argv)>2 and sys.argv[2] != "--wall-band":
             wing(backend, array, Path(sys.argv[2]))
         xyz = array([[.65, .52, .505], [.38, .5, .5], [2, .25, .25]])
         settings = dict(roots=6, dt=.001, steps_per_action=4, pivot=(.381,.506,.494), stretch=.13)
