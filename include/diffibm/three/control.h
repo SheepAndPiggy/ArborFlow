@@ -1,4 +1,5 @@
 #pragma once
+#include <stdint.h>
 // Narrow, exception-safe C interface for GPU array libraries. All pointers
 // except configuration, the optional surface path and the report are device
 // addresses. The caller retains ownership of its stream and all tensors.
@@ -64,6 +65,10 @@ int diffibm_step(void* handle,int reset,int steps,const double* omega,
 // output: [5] or [5,2]. Fx, Fy, Fz, interval, valid. First call after
 // construction/reset establishes the reference momentum (valid=0).
 int diffibm_load(void* handle,double* output,void* stream);
+// Returns the current leaf count, or -1 on error. Call with a null
+// output and count=0 to query the required size. Otherwise copy
+// [count,2] (Morton code, octree level) to a device int64 array.
+int diffibm_leaf_layout(void* handle,int64_t* output,int count,void* stream);
 // Number of original triangles, or zero for an analytic body.
 int diffibm_facet_count(void* handle);
 // Instantaneous observations. total: [12] contains pressure and viscous

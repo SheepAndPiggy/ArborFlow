@@ -288,6 +288,11 @@ def run(backend):
         settings = dict(roots=6, dt=.001, steps_per_action=4, pivot=(.381,.506,.494), stretch=.13)
         with FlowEnv(xyz, directional=True, **settings) as env:
             initial = env.observe()
+            layout = env.leaf_layout()
+            assert layout.dtype == (torch.int64 if backend == "torch" else cupy.int64)
+            assert layout.shape == (env.report()["leaves"], 2)
+            assert (layout[1:, 0] > layout[:-1, 0]).all()
+            assert ((layout[:, 1] >= 1) & (layout[:, 1] <= 3)).all()
             try:
                 env.surface_load()
                 raise AssertionError("analytic geometry has no original facets")
@@ -309,7 +314,10 @@ def run(backend):
             assert force.shape == (5, 2) and float(force[4, 0]) == 1
             assert float(force[3, 0]) == .016 and float(abs(env.load()-force).max()) == 0
             assert data["step"] == 16 and data["finite"] and not data["failures"]
+            changed = env.leaf_layout()
+            assert layout.shape != changed.shape or (changed != layout).any()
             obs0 = env.reset()
+            assert (env.leaf_layout() == layout).all()
             assert float(env.load()[4, 0]) == 0
             assert env.report()["step"] == 0
             assert float(abs(initial-obs0).max()) < 1e-10
@@ -318,6 +326,7 @@ def run(backend):
         assert float(out[1:, 4, 0].sum()) == 0
         assert float(out[0, 4, 1]) == 0
         with FlowEnv(xyz, **settings) as env:
+            assert (env.leaf_layout() == layout).all()
             def trajectory(delta):
                 env.reset()
                 env.load()

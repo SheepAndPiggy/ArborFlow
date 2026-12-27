@@ -79,7 +79,7 @@ struct Env {
         gpu::check(cudaGetDevice(&current),"get CUDA device");
         if(current!=device) throw std::invalid_argument("wrong current CUDA device");
     }
-    void checkPointer(const double* ptr) const {
+    void checkPointer(const void* ptr) const {
         if(!ptr) throw std::invalid_argument("missing GPU buffer");
         cudaPointerAttributes a{};
         gpu::check(cudaPointerGetAttributes(&a,ptr),"inspect GPU buffer");
@@ -87,6 +87,12 @@ struct Env {
             throw std::invalid_argument("expected device memory on the solver GPU");
     }
 };
+__global__ void packLeaves(Grid g,int64_t* out) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=g.count)return;
+    out[2*i]=static_cast<int64_t>(g.codes[i]);
+    out[2*i+1]=g.levels[i];
+}
 template<class T>
 __global__ void packLoad(const Load* load,T* out) {
     for(int i=0;i<3;i++) out[i]=scalar<T>(load->force[i]);
@@ -211,6 +217,25 @@ extern "C" int diffibm_load(void* handle,double* output,void* stream) try {
     cudaStreamSynchronize(nullptr);
     lastError=e.what();
     return 1;
+}
+extern "C" int diffibm_leaf_layout(void* handle,int64_t* output,int count,void* stream) try {
+    if(!handle) throw std::invalid_argument("invalid solver");
+    auto& env=*static_cast<Env*>(handle);
+    env.checkDevice();
+    auto g=env.dual ? env.dual->grid() : env.flow->grid();
+    if(!output && count==0)return g.count;
+    if(count!=g.count) throw std::invalid_argument("unexpected octree leaf count");
+    env.checkPointer(output);
+    auto caller=static_cast<cudaStream_t>(stream);
+    env.ready.join(caller,nullptr);
+    packLeaves<<<1+(count-1)/128,128>>>(g,output);
+    gpu::check(cudaGetLastError(),"pack octree layout");
+    env.done.join(nullptr,caller);
+    return g.count;
+} catch(const std::exception& e) {
+    cudaStreamSynchronize(nullptr);
+    lastError=e.what();
+    return -1;
 }
 extern "C" int diffibm_facet_count(void* handle) {
     return handle ? static_cast<Env*>(handle)->facets : 0;

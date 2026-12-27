@@ -46,6 +46,9 @@ def _library(path):
     lib.diffibm_step.restype = integer
     lib.diffibm_load.argtypes = [ptr, ptr, ptr]
     lib.diffibm_load.restype = integer
+    if hasattr(lib, "diffibm_leaf_layout"):
+        lib.diffibm_leaf_layout.argtypes = [ptr, ptr, integer, ptr]
+        lib.diffibm_leaf_layout.restype = integer
     lib.diffibm_facet_count.argtypes = [ptr]
     lib.diffibm_facet_count.restype = integer
     lib.diffibm_surface_load.argtypes = [ptr, ptr, ptr, integer, ptr]
@@ -285,6 +288,30 @@ class FlowEnv:
             self._check(self._coords)
             out, stream = self._output((5, 2) if self._directional else (5,))
             if self._lib.diffibm_load(self._handle, self._pointer(out), stream):
+                raise RuntimeError(self._error())
+            return out
+
+    def leaf_layout(self):
+        """Snapshot [N,2] int64 Morton codes and levels on the solver GPU.
+
+        Compare within one root lattice and maximum level. A snapshot
+        covers the current step only, without cut flags or ghost choices.
+        """
+        with self._lock, self._guard():
+            if not self._handle:
+                raise RuntimeError("closed environment")
+            if not hasattr(self._lib, "diffibm_leaf_layout"):
+                raise RuntimeError("rebuild diffibm_control with leaf layout support")
+            copy = self._lib.diffibm_leaf_layout
+            n = copy(self._handle, None, 0, None)
+            if n <= 0:
+                raise RuntimeError(self._error())
+            shape = (n, 2)
+            if self._torch:
+                out = self._coords.new_empty(shape, dtype=self._xp.int64)
+            else:
+                out = self._xp.empty(shape, dtype=self._xp.int64)
+            if copy(self._handle, self._pointer(out), n, self._stream()) != n:
                 raise RuntimeError(self._error())
             return out
 

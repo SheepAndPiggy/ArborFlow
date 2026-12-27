@@ -31,6 +31,14 @@ with FlowEnv(xyz, steps_per_action=4) as env:
 - 底层通过 [C ABI](../../include/diffibm/three/control.h) 接受设备指针。采用 [PyTorch CUDA 流的生命周期规则](https://docs.pytorch.org/docs/main/notes/cuda.html) 和 [CuPy 的设备互操作规则](https://docs.cupy.dev/en/stable/user_guide/interoperability.html)。在调用方流和求解器默认流间记录、等待 CUDA 事件。探针由调用方持有且不能在运行中调整大小。返回的观测由调用方独立分配，后续推进不覆盖。单独调用 report 会同步并下载健康标量。生成器及压力布局仍有少量尺寸和状态同步，不在每步回传场变量。多实例不代表融合的向量化环境。
 - 同一实例支持 surface 参数加载 STL/VTU，相同的角速度增量会进入 GPU 顶点运动。传入物面时请按几何位置设置 pivot，并控制运动包络。若需要跨越周期缝，设置 periodic_surface=True 并满足[区域边距](periodic.md#适用范围)。
 
+### 核对离散网格轨迹
+
+`FlowEnv.leaf_layout()` 按求解器的叶序返回独立的 N×2 CUDA int64 数组，两列是 Morton 编码和八叉树层级。PyTorch 和 CuPy 都使用调用方的当前流。无论是否带方向，网格布局均无切线列。底层 `diffibm_leaf_layout` 用空输出和 count=0 查询所需行数，传入正确容量时复制并返回相同行数，失败返回 −1。C++ 可直接用 `grid().codes` 与 `grid().levels` 的借用设备指针。
+
+- 在相同根格、编码分辨率及坐标约定下比较全体叶。此方法可以发现单元数量相同、局部位置不同的改动。采样之后的换树不会覆盖已有快照。
+- 要核对每个子步，取 steps_per_action=1，从初始化开始保存快照。同一个动作要按原来的时长保持。例如每四步反馈一次时，连续调用四次 `step(action)` 并取快照，然后才用最后一个观测更新动作。中间再次读取探针并不改变压力历史或载荷时间窗。
+- 一个快照占 16N 字节。默认推进不保留历史。短轨迹检查可逐帧存下，长轨迹可将两条轨迹同步推进并立即在设备上比较。即使所有布局一致，还要检查可见性、最近特征、采样有效标志和动作跳变。
+
 ## 随物体运动的单侧测点
 
 积分会把薄膜两侧的压力相减、黏性载荷相加。要分辨各侧，使用 `Solver::sampleSurface` 或 `FlowEnv.sample_surface`，直接访问任意数量的原始三角面。位置用材料坐标固定在三角形上，无须逐帧查找最近面，也不依赖 LBVH 排序。求解器用同一条物面法向重构压力和黏性应力，剔除后者的法向分量得到切应力。切向投影可对照 [SU2 的实现](https://github.com/su2code/SU2/blob/f2ebfbeda3a0a95a0ea42bb530d495ff732b698c/SU2_CFD/src/solvers/CNSSolver.cpp#L914-L917)。本接口保留有符号向量，法向从物体指向流体，应力为流体作用在壁面上的力。
