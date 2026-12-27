@@ -7,6 +7,7 @@
 #endif
 #include <DeviceMesh3D.hpp>
 #include <stdexcept>
+#include <span>
 
 namespace diffibm::three {
 struct PeriodicImbalance : std::invalid_argument {
@@ -40,6 +41,9 @@ public:
     // The supplied frame is device-resident. It determines the refinement
     // surface only. The solver uses the analytic distance, not facet normals.
     void update(const Frame* frame);
+    // Spatially ordered, device-resident refinement triangles. Borrowed
+    // for this update only. The wall callback defines physical geometry.
+    void update(std::span<const surface::TriangleD> triangles);
     void update(surface::LbvhView surface,const Frame* periodic=nullptr);
     void roots();
     void protectWall(double radius);

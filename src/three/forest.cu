@@ -295,8 +295,16 @@ void Forest::roots() {
 }
 void Forest::update(const Frame* frame) {
     int n=8*6*2*divisions_*divisions_;
-    if(triangles_.empty()) {
-        triangles_.resizeDiscard(n);
+    if(triangles_.empty()) triangles_.resizeDiscard(n);
+    surfaceFrame<<<blocks(n),threads>>>(n,divisions_,frame,triangles_.data());
+    gpu::check(cudaGetLastError(),"moving refinement surface");
+    update(std::span<const surface::TriangleD>{triangles_.data(),triangles_.size()});
+}
+void Forest::update(std::span<const surface::TriangleD> triangles) {
+    if(triangles.size()<2 || triangles.size()>std::numeric_limits<int>::max()/2)
+        throw std::invalid_argument("invalid refinement proxy count");
+    int n=int(triangles.size());
+    if(left_.size()!=triangles.size()-1) {
         boxes_.resizeDiscard(2*n-1);
         left_.resizeDiscard(n-1);
         right_.resizeDiscard(n-1);
@@ -304,9 +312,7 @@ void Forest::update(const Frame* frame) {
         arrivals_.resizeDiscard(n-1);
         hierarchy<<<blocks(n),threads>>>(n,left_.data(),right_.data(),parents_.data());
     }
-    surfaceFrame<<<blocks(n),threads>>>(n,divisions_,frame,triangles_.data());
-    gpu::check(cudaGetLastError(),"moving refinement surface");
-    surface::LbvhView bvh{boxes_.data(),left_.data(),right_.data(),triangles_.data(),nullptr,nullptr,n};
+    surface::LbvhView bvh{boxes_.data(),left_.data(),right_.data(),triangles.data(),nullptr,nullptr,n};
     surface::refitTriangles(bvh,parents_.data(),arrivals_.data(),boxes_.data());
     update(bvh);
 }
