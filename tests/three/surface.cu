@@ -108,11 +108,24 @@ int main() {
         std::vector<Cell> cells(grid.count);
         gpu::check(cudaMemcpy(cells.data(),grid.cells,grid.count*sizeof(Cell),cudaMemcpyDeviceToHost),"check cells");
         auto values=data.download();
+        // No history in this independent copy. The moving copy can
+        // contain hints from a different pose and Morton ordering.
+        MovingSurface cold(cfg,wall);
+        cold.pose(frame.data(),true);
+        cold.measure(grid,frame.data(),eps,data.data());
+        auto reference=data.download();
         double worst=0,worstTangent=0,normalError=0;
         int band=0;
         for(int k=0;k<grid.count*27;k++) {
             auto x=cells[k/27].node(k%27);
             auto b=values[k];
+            auto fresh=reference[k];
+            closeTo(b.distance.v,fresh.distance.v,1.e-13,"stale triangle bound");
+            closeTo(b.mu0.d,fresh.mu0.d,1.e-11,"stale shape derivative");
+            for(int a=0;a<3;a++) {
+                closeTo(b.normal[a].v,fresh.normal[a].v,1.e-12,"normal changed with search history");
+                closeTo(b.normal[a].d,fresh.normal[a].d,1.e-10,"normal derivative changed with search history");
+            }
             double time=i*cfg.dt;
             double d=exact(x,cfg.body,time,0);
             double s=std::clamp(d/eps,-1.,1.);

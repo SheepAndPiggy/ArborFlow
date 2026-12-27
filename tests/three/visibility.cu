@@ -50,6 +50,9 @@ void gapTest(bool narrow) {
     o.background.x=.25;
     Flow flow(o,plates(width));
     flow.advance(2);
+    auto report=flow.report();
+    require(report.finite && !report.pressure.failures && report.fluxDivergence<1e-7,
+            "nonfinite flow on a coplanar extension of an open edge");
     auto total=readIntegral(flow);
     require(total.valid==!narrow && total.coverage==double(!narrow),"wrong two-sided coverage");
     if(narrow) for(int a=0;a<3;a++)

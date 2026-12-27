@@ -1,5 +1,8 @@
 #include "surface.cuh"
 #include "kinematics.cuh"
+#if __has_include(<SurfaceProximity3D.cuh>)
+#include <SurfaceProximity3D.cuh>
+#endif
 #if !__has_include(<ArborMesh3D.hpp>)
 #include <Refit.cuh>
 #endif
@@ -276,11 +279,31 @@ __device__ Tangent solidNormal(surface::LbvhView view,const mesh::Triangle* topo
     }
     return mixed ? sum*(1/root(dot(sum,sum))) : n;
 }
+// A previous triangle is just an initial distance bound. The same
+// slot may refer to a different physical point after AMR. Search the
+// current BVH regardless, including all closer competitors.
+__device__ surface::NearestResult findSurface(surface::LbvhView view,const unsigned* ids,
+                                               const double p[3],double active,int hint) {
+#if __has_include(<SurfaceProximity3D.cuh>)
+    surface::QueryOptions3D options;
+    options.tieDistance=64*DBL_EPSILON; // unit periodic coordinates
+    auto hit=surface::closestSurface({view,ids},p,options,hint);
+    // The fast API breaks ties by input ID. Preserve the original wall
+    // selection on a medial plane and at contact, where two nominally
+    // equivalent distances can give opposite normals.
+    // On the continuation of an open sheet, zero sign can also mean
+    // a nonzero tangential edge distance. It must never zero that length.
+    if(hit.triangle>=0 && hit.sign && (hit.distance>=active ||
+                                      (hit.distance>options.tieDistance && hit.alternative<0)))
+        return {hit.distance,{hit.point.x,hit.point.y,hit.point.z},hit.sign,hit.triangle};
+#endif
+    return surface::nearestSurfacePoint(view,p);
+}
 template<class T>
 __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topology,
                       const unsigned* ids,const Tangent* vertices,const Frame* state,double eps,
                       SpanMode mode,const int* adjacent,const int* parents,bool membrane,
-                      bool periodic,Boundary<T>* out) {
+                      bool periodic,int* hints,int previous,Boundary<T>* out) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=g.locations) return;
     int k=g.representative(i);
@@ -290,12 +313,14 @@ __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topolo
     Boundary<T> b{};
     double active=2*eps+(membrane ? membraneOffset(eps) : 0.);
     if(surface::boxDistanceSq(view.boxes[0],p)>active*active) {
+        if(hints) hints[i]=-1;
         b.distance=2*eps;
         b.mu0=1;
         for(int j=k;j>=0;j=g.next(j)) out[j]=b;
         return;
     }
-    auto near=surface::nearestSurfacePoint(view,p);
+    auto near=findSurface(view,ids,p,active,i<previous ? hints[i] : -1);
+    if(hints) hints[i]=near.triangle;
     Tangent r=Tangent{x.x,x.y,x.z}-state->center;
     auto speed=state->velocity+spin(r,*state)+stretch(r,*state);
     double2 bend{};
@@ -447,13 +472,22 @@ void MovingSurface::pose(const Frame* frame,bool adapt) {
     surface::refitTriangles(bvh(),parents_.data(),arrivals_.data(),boxes_.data());
 }
 template<class T>
-void MovingSurface::measure(Grid g,const Frame* frame,double eps,Boundary<T>* band) const {
+void MovingSurface::measure(Grid g,const Frame* frame,double eps,Boundary<T>* band) {
+#if __has_include(<SurfaceProximity3D.cuh>)
+    if(size_t(g.locations)>triangleHints_.size()) {
+        // Grow in chunks so a small increase in the number of active
+        // sites need not discard every hint on consecutive frames.
+        triangleHints_.resizeDiscard(size_t(g.locations)+g.locations/8);
+        hintCount_=0;
+    }
+#endif
     query<<<blocks(g.locations),threads>>>(g,bvh(),topology_.data(),reference_.sortedTriangleIds().data(),
                                              differentiated_.data(),frame,eps,mode(),neighbor_.data(),
                                              borrowedParents_ ? borrowedParents_ : parents_.data(),
-                                             membrane_,periodicRoots_!=0,band);
+                                             membrane_,periodicRoots_!=0,triangleHints_.data(),hintCount_,band);
+    if(!triangleHints_.empty()) hintCount_=g.locations;
     gpu::check(cudaGetLastError(),"query moving surface");
 }
-template void MovingSurface::measure(Grid,const Frame*,double,Boundary<double>*) const;
-template void MovingSurface::measure(Grid,const Frame*,double,Boundary<Dual>*) const;
+template void MovingSurface::measure(Grid,const Frame*,double,Boundary<double>*);
+template void MovingSurface::measure(Grid,const Frame*,double,Boundary<Dual>*);
 } // namespace diffibm::three
