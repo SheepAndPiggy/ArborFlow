@@ -1,0 +1,79 @@
+long stretch h=3e-07 steps=2200 dt=0.00075
+step=400 changes=86 window_force_rel=3.73978585887e-09 history_E_rel=3.09775885231e-10
+step=800 changes=162 window_force_rel=5.76659041167e-09 history_E_rel=7.30848507527e-10
+step=1200 changes=234 window_force_rel=6.02763051923e-09 history_E_rel=1.30412356318e-09
+step=1600 changes=303 window_force_rel=6.00423739175e-09 history_E_rel=1.25016836029e-09
+step=2000 changes=367 window_force_rel=1.48287756372e-08 history_E_rel=2.60073143815e-09
+step=2200 changes=401 window_force_rel=1.54623186223e-08 history_E_rel=3.42241202018e-09
+force FD_relative=1.59399147547e-08 Fx=-0.00370955016378 dFx=0.0124335119554
+stretch steps=2200 changes=401 leaves=2234 subgrid=1.45673984445e-05 E=0.00193928494866 dE=-0.000145488403803 FD=-0.000145488409008 E_rel=3.57764369241e-08 field_rel=1.13915099531e-08 weak=6.0976877966e-13
+long stretch h=1e-07 steps=2200 dt=0.00075
+step=400 changes=86 window_force_rel=1.09565871979e-08 history_E_rel=9.03449701153e-10
+step=800 changes=162 window_force_rel=1.15236724815e-08 history_E_rel=1.26897810293e-09
+step=1200 changes=234 window_force_rel=1.80842927069e-08 history_E_rel=1.56271984107e-09
+step=1600 changes=303 window_force_rel=1.70766123348e-08 history_E_rel=2.02523732742e-09
+step=2000 changes=367 window_force_rel=2.06101183353e-08 history_E_rel=2.59099479467e-09
+step=2200 changes=401 window_force_rel=2.19324947466e-08 history_E_rel=3.46670594702e-09
+force FD_relative=9.72714129517e-09 Fx=-0.00370955016378 dFx=0.0124335119554
+stretch steps=2200 changes=401 leaves=2234 subgrid=1.45673984445e-05 E=0.00193928494866 dE=-0.000145488403803 FD=-0.000145488407563 E_rel=2.58402299558e-08 field_rel=1.00827862567e-08 weak=6.0976877966e-13
+h=0.0001 counts=True field=energy end=1.1729402e-09 mean=1.0615624e-09 trajectory=8.1839548e-09
+h=0.0001 counts=True field=fx end=3.9560075e-07 mean=4.4022032e-08 trajectory=2.5743141e-05
+h=0.0001 counts=True field=fy end=3.6100362e-08 mean=5.9473473e-09 trajectory=2.1609778e-06
+h=3e-05 counts=True field=energy end=3.756006e-09 mean=2.9032039e-09 trajectory=1.4473568e-08
+h=3e-05 counts=True field=fx end=8.3925407e-09 mean=3.1623639e-08 trajectory=7.4992212e-06
+h=3e-05 counts=True field=fy end=6.2488135e-08 mean=1.7916448e-09 trajectory=6.2759142e-07
+h=1e-05 counts=True field=energy end=2.8532316e-08 mean=2.6368507e-09 trajectory=4.288964e-08
+h=1e-05 counts=True field=fx end=2.0624147e-07 mean=1.2858119e-08 trajectory=1.6210882e-07
+h=1e-05 counts=True field=fy end=3.8940379e-08 mean=4.7338018e-09 trajectory=4.9424964e-09
+h=3e-06 counts=True field=energy end=1.2366225e-08 mean=1.8758417e-09 trajectory=1.1335138e-07
+h=3e-06 counts=True field=fx end=4.8675129e-07 mean=8.4702545e-08 trajectory=6.2706216e-07
+h=3e-06 counts=True field=fy end=2.0208823e-08 mean=9.571921e-10 trajectory=1.2374011e-08
+h=1e-06 counts=True field=energy end=2.674659e-07 mean=3.5740738e-08 trajectory=3.252406e-07
+h=1e-06 counts=True field=fx end=2.10914e-07 mean=4.648042e-07 trajectory=2.2426398e-06
+h=1e-06 counts=True field=fy end=2.5135784e-07 mean=3.3939689e-08 trajectory=4.3440259e-08
+torch surface 2 pressure/viscous/moment and facet derivative errors [7.896834517130814e-09, 1.5886760407074072e-09, 1.2157206739686485e-09, 3.28712947634751e-09, 9.34214791571987e-09, 1.6111126711647703e-09, 2.51759563052199e-09]
+torch membrane {'step': 40, 'leaves': 3312, 'changes': 2, 'failures': 0, 'energy': 0.031789235626927106, 'energy_tangent': 0.0003509417682312721, 'flux_divergence': 4.656400130277049e-13, 'finite': 1.0} probe_relative 3.0402701198871694e-10 load_relative 6.34980357723873e-08
+torch wall feedback force derivative relative 1.57208086361706e-08
+torch surface 4352 pressure/viscous/moment and facet derivative errors [5.101400549715345e-10, 4.592330937680762e-09, 1.600309660126489e-09, 1.304789115224304e-07, 3.732220102441446e-07, 2.7290315913520727e-05, 1.906650679385715e-08]
+torch flexible {'step': 16, 'leaves': 8170, 'changes': 1, 'failures': 0, 'energy': 0.03126049181208084, 'energy_tangent': 4.0292782503720626e-05, 'flux_divergence': 6.138067823408684e-13, 'finite': 1.0} probe_relative 9.43116260074926e-10 load_relative 5.5628048964356275e-11
+torch adaptive wing 8492 9710
+torch closed_loop {'step': 20, 'leaves': 1371, 'changes': 2, 'failures': 0, 'energy': 0.001131440909095976, 'energy_tangent': 0.0, 'flux_divergence': 5.175470140541273e-13, 'finite': 1.0} probe_y_derivative -0.00042535164540934546 relative 8.408302942797263e-10 load_relative 7.1038639543868e-09
+cupy surface 2 pressure/viscous/moment and facet derivative errors [7.896834517130814e-09, 1.5886760407074068e-09, 1.2157208771046245e-09, 3.2871296979462813e-09, 9.342147800710005e-09, 1.611112667399301e-09, 2.5175958066992274e-09]
+cupy membrane {'step': 40, 'leaves': 3312, 'changes': 2, 'failures': 0, 'energy': 0.031789235626927106, 'energy_tangent': 0.0003509417682312721, 'flux_divergence': 4.656400130277049e-13, 'finite': 1.0} probe_relative 3.040271794410795e-10 load_relative 6.34980357723873e-08
+cupy wall feedback force derivative relative 1.5720808584672778e-08
+cupy surface 4352 pressure/viscous/moment and facet derivative errors [5.101400549715345e-10, 4.592330937680762e-09, 1.600309660126489e-09, 1.3047891145636267e-07, 3.732220102707057e-07, 2.7290315913520727e-05, 1.906650685209038e-08]
+cupy flexible {'step': 16, 'leaves': 8170, 'changes': 1, 'failures': 0, 'energy': 0.03126049181208084, 'energy_tangent': 4.0292782503720626e-05, 'flux_divergence': 6.138067823408684e-13, 'finite': 1.0} probe_relative 9.431162600749258e-10 load_relative 1.1312023753540883e-10
+cupy adaptive wing 8492 9710
+cupy closed_loop {'step': 20, 'leaves': 1371, 'changes': 2, 'failures': 0, 'energy': 0.001131440909095976, 'energy_tangent': 0.0, 'flux_divergence': 5.175470140541273e-13, 'finite': 1.0} probe_y_derivative -0.00042535164540934546 relative 8.408302942797263e-10 load_relative 7.1038639543868e-09
+method=jvp
+initial_return=-6.68714497 derivative=0.40112203 fd=0.40112203 relative=2.863e-09
+update=1 gain=0.14999900 return_before_update=-6.68714497
+update=2 gain=0.29964822 return_before_update=-6.62881291
+update=3 gain=0.44846153 return_before_update=-6.57521517
+update=4 gain=0.59579902 return_before_update=-6.52743234
+update=5 gain=0.74091737 return_before_update=-6.48593053
+update=6 gain=0.88302565 return_before_update=-6.45075863
+update=7 gain=1.02137711 return_before_update=-6.42152676
+update=8 gain=1.15533409 return_before_update=-6.39758972
+update=9 gain=1.28439288 return_before_update=-6.37810235
+update=10 gain=1.40819531 return_before_update=-6.36232384
+final_return=-6.34955740 derivative=0.09470095 fd=0.09470095 relative=1.509e-09
+train baseline=-6.68714497 policy=-6.34955740 rms0=0.01635499 rms1=0.01586095 changes=3
+train baseline=-6.68714497 policy=-6.34955740 rms0=0.01635499 rms1=0.01586095 changes=3
+held_out baseline=-3.37546793 policy=-3.19220016 rms0=0.01161976 rms1=0.01122987 changes=2
+held_out baseline=-3.37546793 policy=-3.19220016 rms0=0.01161976 rms1=0.01122987 changes=2
+method=reinforce
+update=1 gain=0.14999889 return_before_update=-6.69413812
+update=2 gain=0.29417243 return_before_update=-6.63950662
+update=3 gain=0.42420121 return_before_update=-6.58255301
+update=4 gain=0.54569894 return_before_update=-6.54841174
+update=5 gain=0.66244033 return_before_update=-6.51077686
+update=6 gain=0.77840414 return_before_update=-6.48810010
+update=7 gain=0.90347850 return_before_update=-6.45518945
+update=8 gain=1.01911959 return_before_update=-6.42724048
+update=9 gain=1.12806658 return_before_update=-6.40668814
+update=10 gain=1.23311072 return_before_update=-6.39564557
+train baseline=-6.68714497 policy=-6.36826951 rms0=0.01635499 rms1=0.01589459 changes=3
+train baseline=-6.68714497 policy=-6.36826951 rms0=0.01635499 rms1=0.01589459 changes=3
+held_out baseline=-3.37546793 policy=-3.20508124 rms0=0.01161976 rms1=0.01126475 changes=2
+held_out baseline=-3.37546793 policy=-3.20508124 rms0=0.01161976 rms1=0.01126475 changes=2

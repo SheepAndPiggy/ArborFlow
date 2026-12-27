@@ -19,6 +19,8 @@
 
 ## 动态八叉树与控制
 
+[21f764e 联合复测](trajectory-release.txt)覆盖下表的跨 401 次换网格切线、柔性翼五档扰动、两个 GPU 后端和两种训练策略。下表还链接各模块开发时的独立记录。
+
 | 任务 | 主要证据 | 解释 |
 |---|---|---|
 | 动态椭球 | [2200 步](motion-close.csv) · [同拓扑差分](ordered-motion.txt) · [扰动导致的换树](geometry-step-sweep.txt) | [大位移切线](../design.md#穿过周期缝的长期形变导数) |
