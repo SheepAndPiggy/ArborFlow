@@ -121,7 +121,7 @@ template<class T> struct Solver<T>::Impl {
 
     Impl(Options o,InitialLauncher<T> init,BoundaryLauncher<T> boundary,
          const mesh3d::DeviceMesh3D* external,const mesh::Geometry* triangles=nullptr,
-         std::span<const double> spanMode={})
+         std::span<const double> spanMode={},SurfaceDesign design={})
         : cfg(o),initial(init),custom(boundary),projection(o.pressure) {
         validate(cfg,custom || triangles,external || triangles);
         if(cfg.grid.zRoots()!=cfg.grid.roots && (!external || (cfg.immersed && !custom)))
@@ -159,7 +159,9 @@ template<class T> struct Solver<T>::Impl {
         } else if(triangles) {
             if(!(cfg.body.radius.v>0) || cfg.body.radius.d!=0)
                 throw std::invalid_argument("a reference surface uses its own size, use a stretch or motion seed");
-            surface=std::make_unique<MovingSurface>(cfg,*triangles,spanMode);
+            if(!std::is_same_v<T,Dual> && !design.direction.empty())
+                throw std::invalid_argument("a surface direction needs DifferentiableFlow");
+            surface=std::make_unique<MovingSurface>(cfg,*triangles,spanMode,design);
             if(cfg.wakeTolerance>0 || cfg.periodicSurface || cfg.wallBand)
                 forest=std::make_unique<Forest>(cfg.grid);
             if(cfg.wallBand) {
@@ -439,8 +441,8 @@ template<class T> Solver<T>::Solver(Options o,const mesh3d::DeviceMesh3D& mesh,
     }
 }
 template<class T> Solver<T>::Solver(Options o,const mesh::Geometry& wall,InitialLauncher<T> init,
-                                    std::span<const double> spanMode)
-    : impl_(std::make_unique<Impl>(o,init,nullptr,nullptr,&wall,spanMode)) {}
+                                    std::span<const double> spanMode,SurfaceDesign design)
+    : impl_(std::make_unique<Impl>(o,init,nullptr,nullptr,&wall,spanMode,design)) {}
 template<class T> Solver<T>::~Solver()=default;
 template<class T> void Solver<T>::advance(int steps,const T* spinOffset,const T* bendSpeed) {
     if(steps<0 || steps>INT_MAX-impl_->scheduled) throw std::invalid_argument("invalid step count");

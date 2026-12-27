@@ -8,6 +8,13 @@ namespace mesh { struct Geometry; }
 namespace mesh3d { struct DeviceMesh3D; }
 
 namespace diffibm::three {
+// Static vertex offsets and a single design direction, before the
+// prescribed motion. Both arrays are optional, on the current CUDA
+// device and in input vertex order. Copied during construction.
+struct SurfaceDesign {
+    std::span<const Point> displacement{};
+    std::span<const Point> direction{};
+};
 struct PressureOptions {
     double tolerance=1e-11;
     int maxIterations=1500;
@@ -187,8 +194,10 @@ public:
     // explicitly request periodicSurface for a compact moving body.
     // Optional y-only spanwise displacement, in reference vertex order.
     // Copied during construction, scaled by body.bend*sin(2*pi*f*t).
+    // With this mode, design changes must keep the reference z stations.
+    // Supply a design direction only to the directional solver.
     Solver(Options options,const mesh::Geometry& wall,InitialLauncher<T> initial=nullptr,
-           std::span<const double> spanMode={});
+           std::span<const double> spanMode={},SurfaceDesign design={});
     ~Solver();
     // Each optional control is a device scalar held for this interval.
     // The bend rate requires a supplied span mode. Reset clears both

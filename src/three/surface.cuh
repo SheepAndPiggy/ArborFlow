@@ -17,7 +17,8 @@ struct FacetMesh {
 // and BDIM see the same coordinates, indexed in the original vertex order.
 class MovingSurface {
 public:
-    MovingSurface(const Options& options,const mesh::Geometry& reference,std::span<const double> spanMode={});
+    MovingSurface(const Options& options,const mesh::Geometry& reference,
+                  std::span<const double> spanMode={},SurfaceDesign design={});
     void pose(const Frame* frame,bool adapt);
     octree::OcTreeDeviceView leaves() const { return generator_.value().deviceView(); }
     mesh3d::DeviceMesh3D mesh() const { return generator_.value().deviceMesh(); }
@@ -26,7 +27,7 @@ public:
     const mesh::Vec3d* vertices() const { return posed_.data(); }
     bool hasMode() const { return !sectionZ_.empty(); }
     size_t vertexCount() const { return posed_.size(); }
-    const double* referenceMoments() const { return moments_.data(); }
+    const Dual* referenceMoments() const { return moments_.data(); }
     surface::LbvhView bvh() const;
     FacetMesh facets() const {
         return {int(topology_.size()),topology_.data(),initial_.data(),differentiated_.data(),
@@ -43,7 +44,7 @@ private:
     gpu::DeviceArray<int> triangleHints_;
     int hintCount_=0;
     gpu::DeviceArray<unsigned> invalid_{1};
-    gpu::DeviceArray<double> moments_{5}; // volume, first moments and integrated mode
+    gpu::DeviceArray<Dual> moments_{5}; // volume, first moments and integrated mode
     std::optional<octree::AdaptiveMotion3D> generator_;
     surface::SurfaceData reference_;
     // Generator storage is valid only until the next pose or grid update.
@@ -51,6 +52,8 @@ private:
     const int* borrowedParents_=nullptr;
     bool checkedOrder_=false,sharedOrder_=false;
     gpu::DeviceArray<mesh::Vec3d> initial_,posed_;
+    gpu::DeviceArray<Point> direction_;
+    gpu::DeviceArray<surface::TriangleD> referenceSheet_;
     gpu::DeviceArray<Tangent> differentiated_;
     gpu::DeviceArray<mesh::Triangle> topology_;
     gpu::DeviceArray<surface::TriangleD> triangles_;

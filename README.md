@@ -12,6 +12,7 @@
 - [diffibm_airfoil](docs/three/airfoil.md) 用 Re=1000 的闭合后缘 NACA 0012 检查瞬态双侧压力、摩擦、真实壁面速度与零点。
 - [diffibm_hill](docs/three/hill.md) 用 Re=100 周期山丘核对有向摩擦、壁压、分离与再附。提供两种切向动量约束恢复及独立贴体对照。
 - 湍流统计使用 [diffibm_channel](docs/three/channel.md) 或 [diffibm_hill_les](docs/three/hill_les.md)。后者给出周期山丘的三维速度和应力窗口统计，仍需检查近壁分辨率。
+- 外形优化可用[参考顶点的设计位移与方向导数](docs/three/shape.md)。导入 GPU 上的设计位移后继续使用动态八叉树。
 - 策略训练和导数验证从 [FlowEnv](docs/three/control.md) 开始，支持设备上的观测、动作、奖励和随体压力传感器。
 
 外部周期网格可[指定展向根数](docs/three/periodic.md#指定外部网格的展向周期)。使用短段前应验证展向重复性，湍流算例要独立确定展长。

@@ -29,6 +29,45 @@ double exact(Point x,const Body& b,double t,double delta) {
     double z=std::abs(x.z-origin.z)-half.z;
     return std::hypot(std::max(u,0.),std::max(v,0.),std::max(z,0.))+std::min(std::max({u,v,z}),0.);
 }
+// Rotate the reference box infinitesimally about a fixed material
+// vertex or edge midpoint. At contact the signed distance stays zero,
+// but the angle-weighted pseudonormal must rotate with the shape.
+void checkContact(const mesh::Geometry& wall,bool vertex) {
+    Options cfg;
+    cfg.body.origin=origin;
+    cfg.body.speed=cfg.body.spin=cfg.body.heave=cfg.body.stretch=0.;
+    auto p=wall.positions[7];
+    if(!vertex) p.z=origin.z;
+    std::vector<Point> values;
+    for(auto x:wall.positions)values.push_back({p.y-x.y,x.x-p.x,0.});
+    gpu::DeviceArray<Point> seed;
+    seed.upload(values);
+    MovingSurface model(cfg,wall,{},SurfaceDesign{{},{seed.data(),seed.size()}});
+    seed.fillBytes(0);
+    gpu::DeviceArray<int> step(1);
+    step.fillBytes(0);
+    gpu::DeviceArray<Frame> frame(1);
+    setFrame(cfg.body,step.data(),cfg.dt,frame.data());
+    model.pose(frame.data(),false);
+    gpu::DeviceArray<Cell> cell(1);
+    Cell first{{p.x,p.y,p.z},.0001};
+    cell.upload(&first,1);
+    Grid g{};
+    g.count=1;
+    g.locations=nodes;
+    g.cells=cell.data();
+    gpu::DeviceArray<Boundary<diffibm::Dual>> field(nodes);
+    model.measure(g,frame.data(),1./32,field.data());
+    auto b=field.download()[0];
+    double c=1./std::sqrt(vertex?3.:2.);
+    closeTo(b.distance.v,0.,1.e-13,"contact distance");
+    closeTo(b.distance.d,0.,1.e-13,"fixed material point tangent");
+    closeTo(b.normal.x.v,c,1.e-13,"contact normal x");
+    closeTo(b.normal.y.v,c,1.e-13,"contact normal y");
+    closeTo(b.normal.x.d,-c,1.e-13,"contact normal x tangent");
+    closeTo(b.normal.y.d,c,1.e-13,"contact normal y tangent");
+    closeTo(b.normal.z.d,0.,1.e-13,"contact normal z tangent");
+}
 void checkReuse(const mesh::Geometry& wall) {
     Options o;
     o.body.origin=origin;
@@ -82,15 +121,17 @@ int main() {
     cfg.dt=.001;
     auto wall=box();
     checkReuse(wall);
+    checkContact(wall,false);
+    checkContact(wall,true);
     MovingSurface generator(cfg,wall);
     auto shifted=cfg;
     shifted.body.origin.x-=.03;
     MovingSurface offCenter(shifted,wall);
-    double m[4];
+    diffibm::Dual m[4];
     gpu::check(cudaMemcpy(m,offCenter.referenceMoments(),sizeof(m),cudaMemcpyDeviceToHost),"body moments");
-    closeTo(m[0],8*half.x*half.y*half.z,1e-14,"box volume");
-    closeTo(m[1]/m[0],.03,1e-13,"off-center moment");
-    closeTo(std::abs(m[2])+std::abs(m[3]),0,1e-14,"centred moments");
+    closeTo(m[0].v,8*half.x*half.y*half.z,1e-14,"box volume");
+    closeTo(m[1].v/m[0].v,.03,1e-13,"off-center moment");
+    closeTo(std::abs(m[2].v)+std::abs(m[3].v),0,1e-14,"centred moments");
     gpu::DeviceArray<Frame> frame(1);
     gpu::DeviceArray<int> step(1);
     Topology mesh;

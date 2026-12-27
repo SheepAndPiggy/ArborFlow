@@ -15,7 +15,7 @@ template<class T> class Monitor {
 public:
     void reset() { load_.fillBytes(0); }
     const Load* sampleLoad(Grid g,const Vec<T>* projected,const Boundary<T>* custom,
-                           const Frame* frame,const double* moments,const Options& cfg,
+                           const Frame* frame,const Dual* moments,const Options& cfg,
                            const int* step,const SolveStats* status);
     const Report* collect(Grid g,const Vec<T>* u,const Vec<T>* w,const Vec<T>* massFlux,
                           const Vec<T>* rate,const Stress<T>* stress,const Boundary<T>* band,

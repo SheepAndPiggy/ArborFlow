@@ -36,7 +36,7 @@ struct SpanMode {
 };
 // dV/dz = (Bdot/a) phi'(z) R e_y. As z is unchanged by the
 // in-plane rotation and stretch, the added velocity has zero trace.
-__device__ inline Tangent bendRate(const Frame& f,double shape) {
+__device__ inline Tangent bendRate(const Frame& f,Dual shape) {
     return rotate({0,shape*f.bendRate*f.axes.z/f.axes.x,0},f.cosine,f.sine);
 }
 } // namespace diffibm::three

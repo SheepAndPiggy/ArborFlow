@@ -40,11 +40,18 @@ void* diffibm_create_periodic(const DiffibmConfig* config,const DiffibmCase* sce
 // A sheet with a spanwise mode requires MID_SURFACE or MOMENT_SHEET.
 // Legacy entry points keep treating every nonzero membrane flag identically.
 enum DiffibmInterface { DIFFIBM_SOLID, DIFFIBM_SHEET, DIFFIBM_MID_SURFACE, DIFFIBM_MOMENT_SHEET };
-// Optional flags ORed into wall_type only for diffibm_create_interface.
+// Optional flags ORed into wall_type for the interface and design constructors.
 enum DiffibmWallFlag { DIFFIBM_WALL_BAND = 256, DIFFIBM_COMMUTING_TRANSFER = 512,
                        DIFFIBM_SMOOTH_UPWIND = 1024 };
 void* diffibm_create_interface(const DiffibmConfig* config,const DiffibmCase* scenario,
                               double wake_tolerance,double probe_gap,int wall_type,int periodic_surface);
+// Static shape in the original material frame. Optional [vertices,3]
+// displacement and directional derivative on this GPU, at least one
+// required. Consume the inputs on the caller stream at construction.
+// A direction requires config->directional. Keep z fixed with a bend mode.
+void* diffibm_create_design(const DiffibmConfig* config,const DiffibmCase* scenario,
+                           double wake_tolerance,double probe_gap,int wall_type,int periodic_surface,
+                           const double* displacement,const double* direction,int vertices,void* stream);
 void diffibm_destroy(void* handle);
 const char* diffibm_error(void);
 // xyz: [count,3]. omega: [1] or [2] (value, tangent). With a supplied

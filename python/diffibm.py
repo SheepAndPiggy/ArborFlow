@@ -38,6 +38,10 @@ def _library(path):
     lib.diffibm_create_interface.argtypes = [ct.POINTER(_Config), ct.POINTER(_Case),
                                             ct.c_double, ct.c_double, integer, integer]
     lib.diffibm_create_interface.restype = ptr
+    if hasattr(lib, "diffibm_create_design"):
+        lib.diffibm_create_design.argtypes = lib.diffibm_create_interface.argtypes + [
+            ptr, ptr, integer, ptr]
+        lib.diffibm_create_design.restype = ptr
     lib.diffibm_step.argtypes = [ptr, integer, integer, ptr, ptr, integer, ptr, ptr]
     lib.diffibm_step.restype = integer
     lib.diffibm_load.argtypes = [ptr, ptr, ptr]
@@ -71,6 +75,12 @@ class FlowEnv:
     propagates a forward sensitivity along the whole action history. It
     does not register a PyTorch backward function.
 
+    vertex_offset and vertex_direction are optional [N,3] CUDA arrays in
+    input vertex order. The first changes the reference positions before
+    motion. The second seeds one derivative in directional mode. Both
+    are copied once and retained through resets. With a bend mode their
+    z components must be zero.
+
     With bend_mode, use two actions (spin offset and mode rate), shape
     (2,) or (2,2) with tangents. The actuator rate is integrated on the
     device in addition to the sinusoidal bend amplitude.
@@ -98,7 +108,8 @@ class FlowEnv:
                  pivot=(0.375, 0.5, 0.5), surface=None, library=None,
                  background=0., drive=0., bend_mode=None, bend=0., wake_tol=0.,
                  probe_gap=1., membrane=False, periodic_surface=False, membrane_shift=False,
-                 membrane_moment=False, wall_band=False, commuting_transfer=False, smooth_upwind=False):
+                 membrane_moment=False, wall_band=False, commuting_transfer=False, smooth_upwind=False,
+                 vertex_offset=None, vertex_direction=None):
         self._handle = None
         self._lock = Lock()
         if not isinstance(steps_per_action, int) or not 0 < steps_per_action < 2**31:
@@ -144,6 +155,20 @@ class FlowEnv:
         if probes.ndim != 2 or probes.shape[1] != 3 or not 0 < probes.shape[0] < 2**30:
             raise ValueError("expected nonempty [N,3] coordinates")
         self._check(probes)
+        if vertex_direction is not None and not self._directional:
+            raise ValueError("vertex_direction requires directional=True")
+        vertices = 0
+        for array in (vertex_offset, vertex_direction):
+            if array is None:
+                continue
+            if surface is None:
+                raise ValueError("vertex designs require an imported surface")
+            self._check(array)
+            if array.ndim != 2 or array.shape[1] != 3 or not 0 < array.shape[0] < 2**31:
+                raise ValueError("expected a nonempty [N,3] vertex array")
+            if vertices and vertices != array.shape[0]:
+                raise ValueError("vertex arrays must have matching shapes")
+            vertices = array.shape[0]
         self._lib = _library(library)
         cfg = _Config(roots, level, layers, adapt_every, self._directional, dt, nu,
                       wale, radius, speed, heave, spin, stretch, (ct.c_double*3)(*pivot),
@@ -158,8 +183,17 @@ class FlowEnv:
                 wall_type |= 512  # DIFFIBM_COMMUTING_TRANSFER
             if smooth_upwind:
                 wall_type |= 1024  # DIFFIBM_SMOOTH_UPWIND
-            self._handle = self._lib.diffibm_create_interface(
-                ct.byref(cfg), ct.byref(scenario), wake_tol, probe_gap, wall_type, int(periodic_surface))
+            args = (ct.byref(cfg), ct.byref(scenario), wake_tol, probe_gap, wall_type,
+                    int(periodic_surface))
+            if vertices:
+                if not hasattr(self._lib, "diffibm_create_design"):
+                    raise RuntimeError("rebuild diffibm_control with vertex design support")
+                self._handle = self._lib.diffibm_create_design(
+                    *args, self._pointer(vertex_offset) if vertex_offset is not None else None,
+                    self._pointer(vertex_direction) if vertex_direction is not None else None,
+                    vertices, self._stream())
+            else:
+                self._handle = self._lib.diffibm_create_interface(*args)
             if not self._handle:
                 raise RuntimeError(self._error())
 
@@ -188,10 +222,15 @@ class FlowEnv:
     def _error(self):
         return self._lib.diffibm_error().decode()
 
+    def _stream(self):
+        if self._torch:
+            return self._xp.cuda.current_stream().cuda_stream
+        return self._xp.cuda.get_current_stream().ptr
+
     def _output(self, shape):
         if self._torch:
-            return self._coords.new_empty(shape), self._xp.cuda.current_stream().cuda_stream
-        return self._xp.empty(shape, dtype=self._xp.float64), self._xp.cuda.get_current_stream().ptr
+            return self._coords.new_empty(shape), self._stream()
+        return self._xp.empty(shape, dtype=self._xp.float64), self._stream()
 
     def _sample(self, reset, action=None):
         with self._lock, self._guard():

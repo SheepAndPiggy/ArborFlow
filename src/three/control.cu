@@ -29,7 +29,7 @@ struct Env {
     std::unique_ptr<Flow> flow;
     std::unique_ptr<DifferentiableFlow> dual;
     Env(const DiffibmConfig& cfg,const DiffibmCase* scenario,double wake,double gap,int wallType,
-        bool periodic) {
+        bool periodic,SurfaceDesign design={},cudaStream_t caller=nullptr) {
         gpu::check(cudaGetDevice(&device),"get CUDA device");
         if(cfg.layers<0) throw std::invalid_argument("invalid layers");
         Options o;
@@ -65,8 +65,10 @@ struct Env {
         }
         if(cfg.surface) {
             auto input=readSurface(cfg.surface,flexible ? scenario->mode : nullptr);
-            if(cfg.directional) dual=std::make_unique<DifferentiableFlow>(o,input.wall,nullptr,input.mode);
-            else flow=std::make_unique<Flow>(o,input.wall,nullptr,input.mode);
+            ready.join(caller,nullptr);
+            if(cfg.directional) dual=std::make_unique<DifferentiableFlow>(o,input.wall,nullptr,input.mode,design);
+            else flow=std::make_unique<Flow>(o,input.wall,nullptr,input.mode,design);
+            done.join(nullptr,caller);
             facets=int(input.wall.triangles.size());
         } else if(cfg.directional) dual=std::make_unique<DifferentiableFlow>(o);
         else flow=std::make_unique<Flow>(o);
@@ -152,6 +154,20 @@ extern "C" void* diffibm_create_interface(const DiffibmConfig* cfg,const Diffibm
     if(!cfg) throw std::invalid_argument("missing configuration");
     return new Env(*cfg,scenario,wake,gap,wallType,periodic!=0);
 } catch(const std::exception& e) {
+    lastError=e.what();
+    return nullptr;
+}
+extern "C" void* diffibm_create_design(const DiffibmConfig* cfg,const DiffibmCase* scenario,
+                                       double wake,double gap,int wallType,int periodic,
+                                       const double* offset,const double* direction,int n,void* stream) try {
+    if(!cfg || !cfg->surface || n<1 || (!offset && !direction))
+        throw std::invalid_argument("design requires a surface and vertex data");
+    SurfaceDesign design;
+    if(offset) design.displacement={reinterpret_cast<const Point*>(offset),size_t(n)};
+    if(direction) design.direction={reinterpret_cast<const Point*>(direction),size_t(n)};
+    return new Env(*cfg,scenario,wake,gap,wallType,periodic!=0,design,static_cast<cudaStream_t>(stream));
+} catch(const std::exception& e) {
+    cudaStreamSynchronize(nullptr);
     lastError=e.what();
     return nullptr;
 }

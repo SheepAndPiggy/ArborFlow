@@ -41,7 +41,7 @@ __global__ void integrate(Grid g,const Vec<T>* u,const Boundary<T>* custom,Point
 
 // The affine motion and the spanwise shear have unit determinant.
 // Integrate about the actual pivot, including a displaced centroid.
-__device__ void subtractBody(Integral& a,const Frame& f,const double* moments) {
+__device__ void subtractBody(Integral& a,const Frame& f,const Dual* moments) {
     Tangent first{};
     if(moments) {
         a.solid=moments[0];
@@ -58,7 +58,7 @@ __device__ void subtractBody(Integral& a,const Frame& f,const double* moments) {
 
 template<class T>
 __global__ void balance(int n,const Tangent* p,const Dual* solid,const Frame* frame,
-                        const double* moments,Tangent drive,const int* step,double dt,
+                        const Dual* moments,Tangent drive,const int* step,double dt,
                         const SolveStats* status,Point base,double volume,Tangent* centered,Load* last) {
     Integral a{};
     for(int i=threadIdx.x;i<n;i+=threads) a=a+Integral{p[i],solid[i]};
@@ -93,7 +93,7 @@ __global__ void balance(int n,const Tangent* p,const Dual* solid,const Frame* fr
 }
 template<class T>
 const Load* Monitor<T>::sampleLoad(Grid g,const Vec<T>* projected,const Boundary<T>* custom,
-                                   const Frame* frame,const double* moments,const Options& cfg,
+                                   const Frame* frame,const Dual* moments,const Options& cfg,
                                    const int* step,const SolveStats* status) {
     int n=std::min(blocks(g.count*nodes),4096);
     partialMomentum_.resizeDiscard(n);
@@ -110,7 +110,7 @@ const Load* Monitor<T>::sampleLoad(Grid g,const Vec<T>* projected,const Boundary
 }
 #define INSTANTIATE(T) \
 template const Load* Monitor<T>::sampleLoad(Grid,const Vec<T>*,const Boundary<T>*, \
-    const Frame*,const double*,const Options&,const int*,const SolveStats*);
+    const Frame*,const Dual*,const Options&,const int*,const SolveStats*);
 INSTANTIATE(double)
 INSTANTIATE(Dual)
 #undef INSTANTIATE

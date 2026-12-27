@@ -38,6 +38,30 @@ using surface_detail::load;
 using surface_detail::distanceNormal;
 __device__ void store(double* p,Point x) { p[0]=x.x; p[1]=x.y; p[2]=x.z; }
 
+// Apply the design in the material frame only once. In particular,
+// the direction changes position but is not an extra wall velocity.
+__global__ void designReference(int n,mesh::Vec3d* x,const Point* delta,const Point* seed,
+                                Point* direction,bool fixedSections,int* invalid) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=n)return;
+    Point a=delta ? delta[i] : Point{},b=seed ? seed[i] : Point{};
+    auto p=coordinates(x[i])+a;
+    if(!isfinite(p.x) || !isfinite(p.y) || !isfinite(p.z) ||
+       !isfinite(b.x) || !isfinite(b.y) || !isfinite(b.z) ||
+       (fixedSections && (a.z!=0 || b.z!=0)))atomicExch(invalid,1);
+    x[i]={p.x,p.y,p.z};
+    if(direction)direction[i]=b;
+}
+__device__ Tangent relative(const mesh::Vec3d* x,const Point* direction,unsigned i,Point pivot) {
+    auto p=coordinates(x[i])-pivot;
+    auto d=direction ? direction[i] : Point{};
+    return {{p.x,d.x},{p.y,d.y},{p.z,d.z}};
+}
+__device__ void accumulate(Dual* dst,Dual v) {
+    atomicAdd(&dst->v,v.v);
+    if(v.d!=0.)atomicAdd(&dst->d,v.d);
+}
+
 __global__ void getSections(int n,const mesh::Vec3d* p,double pivot,double* z) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i<n) z[i]=p[i].z-pivot;
@@ -50,8 +74,9 @@ __global__ void checkSections(SpanMode mode,int* invalid) {
 }
 
 __global__ void edges(surface::LbvhView view,const mesh::Triangle* topology,
-                      const unsigned* ids,int* parent,Code* keys,int* order,Point pivot,double* moments,
-                      SpanMode mode,int* invalid) {
+                      const unsigned* ids,int* parent,Code* keys,int* order,Point pivot,Dual* moments,
+                      SpanMode mode,int* invalid,const mesh::Vec3d* x,const Point* direction,
+                      surface::TriangleD* sheet) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=view.triangleCount) return;
     if(i<view.triangleCount-1) {
@@ -65,23 +90,23 @@ __global__ void edges(surface::LbvhView view,const mesh::Triangle* topology,
         keys[3*i+e]=(Code(min(a,b))<<32)|max(a,b);
         order[3*i+e]=3*i+e;
     }
-    auto& v=view.triangles[i];
-    auto a=load(v.v[0])-pivot,b=load(v.v[1])-pivot,c=load(v.v[2])-pivot;
+    if(sheet) for(int j=0;j<3;j++) store(sheet[i].v[j],coordinates(x[index(t,j)]));
+    auto a=relative(x,direction,t.v0,pivot),b=relative(x,direction,t.v1,pivot),c=relative(x,direction,t.v2,pivot);
     auto face=cross(b-a,c-a);
-    double area2=dot(face,face);
+    double area2=dot(face,face).v;
     if(!(area2>0 && isfinite(area2))) atomicExch(invalid,1);
-    double volume=dot(a,cross(b,c))/6;
+    Dual volume=dot(a,cross(b,c))/6;
     auto first=(a+b+c)*(0.25*volume);
-    atomicAdd(moments,volume);
-    for(int d=0;d<3;d++) atomicAdd(moments+1+d,first[d]);
+    accumulate(moments,volume);
+    for(int d=0;d<3;d++) accumulate(moments+1+d,first[d]);
     if(mode.count) {
-        int i0=mode.section(a.z),i1=mode.section(b.z),i2=mode.section(c.z);
+        int i0=mode.section(a.z.v),i1=mode.section(b.z.v),i2=mode.section(c.z.v);
         if(max(i0,max(i1,i2))-min(i0,min(i1,i2))>1) atomicExch(invalid,1);
         // Integral of phi(z) over the body via div(0,y phi,0).
         // The product of two affine functions is quadratic on each face.
         double u=mode.amp[i0],w=mode.amp[i1],q=mode.amp[i2];
-        double sum=(a.y+b.y+c.y)*(u+w+q)+a.y*u+b.y*w+c.y*q;
-        atomicAdd(moments+4,cross(b-a,c-a).y*sum/24);
+        Dual sum=(a.y+b.y+c.y)*(u+w+q)+a.y*u+b.y*w+c.y*q;
+        accumulate(moments+4,face.y*sum/24);
     }
 }
 __global__ void pairs(int n,const Code* keys,const int* order,const mesh::Triangle* topology,
@@ -106,15 +131,15 @@ __global__ void pairs(int n,const Code* keys,const int* order,const mesh::Triang
         atomicExch(invalid,1);
     neighbor[a]=b/3;
 }
-__global__ void moveVertices(int n,const mesh::Vec3d* initial,Point pivot,const Frame* state,
+__global__ void moveVertices(int n,const mesh::Vec3d* initial,const Point* direction,Point pivot,const Frame* state,
                              SpanMode mode,mesh::Vec3d* positions,Tangent* dual,double margin,
                              int roots,double reach,unsigned* invalid) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=n) return;
-    auto r=coordinates(initial[i])-pivot;
+    auto r=relative(initial,direction,i,pivot);
     auto scale=state->axes.x/state->axes.z;
     Dual y=r.y;
-    if(mode.count) y=y+state->bend*mode.evaluate(r.z).x;
+    if(mode.count) y=y+state->bend*mode.evaluate(r.z.v).x;
     auto p=state->center+rotate({scale*r.x,y/scale,r.z},state->cosine,state->sine);
     if(invalid) {
         auto shift=roots ? RootShift::centered(*state,roots) : RootShift{};
@@ -263,7 +288,7 @@ __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topolo
         return;
     }
     Tangent n;
-    auto d=distanceNormal(view,topology,ids,vertices,p,near,n);
+    auto d=distanceNormal(view,topology,ids,vertices,p,near,n,std::is_same_v<T,Dual>?adjacent:nullptr);
     if(!membrane && d.v< -1e-10) n=solidNormal(view,topology,ids,vertices,p,near,parents,d,n);
     else if(mode.count && near.distance>1e-12) {
         surface_detail::BendProjection projection{view,topology,ids,vertices,adjacent,sheet};
@@ -287,7 +312,7 @@ __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topolo
 }
 
 MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall,
-                             std::span<const double> spanMode)
+                             std::span<const double> spanMode,SurfaceDesign design)
     : pivot_(o.body.origin),margin_(settings(o).envelope.min.x),membrane_(o.membrane) {
     if((!membrane_ && wall.triangles.size()<4) || wall.triangles.size()>size_t(INT_MAX)/3)
         throw std::invalid_argument("invalid triangle count");
@@ -310,6 +335,28 @@ MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall,
     gpu::DeviceArray<int> order(3*n),invalid(1);
     invalid.fillBytes(0);
     moments_.fillBytes(0);
+    if(!design.displacement.empty() || !design.direction.empty()) {
+        int device;
+        gpu::check(cudaGetDevice(&device),"active shape device");
+        for(auto field:{design.displacement,design.direction}) {
+            if(field.empty())continue;
+            if(field.size()!=initial_.size() || field.size()>INT_MAX)
+                throw std::invalid_argument("expected one design vector per input vertex");
+            cudaPointerAttributes attr{};
+            gpu::check(cudaPointerGetAttributes(&attr,field.data()),"check design array");
+            if(attr.type!=cudaMemoryTypeDevice || attr.device!=device)
+                throw std::invalid_argument("design vectors must be on the current CUDA device");
+        }
+        direction_.resizeDiscard(design.direction.size());
+        designReference<<<blocks(initial_.size()),threads>>>(initial_.size(),initial_.data(),
+            design.displacement.empty()?nullptr:design.displacement.data(),
+            design.direction.empty()?nullptr:design.direction.data(),direction_.data(),!spanMode.empty(),invalid.data());
+        gpu::check(cudaGetLastError(),"reference vertex offsets");
+        if(invalid.download()[0])
+            throw std::invalid_argument("nonfinite design or a displaced bending station");
+        if(!design.displacement.empty() && membrane_ && !spanMode.empty())
+            referenceSheet_.resizeDiscard(n);
+    }
     if(!spanMode.empty()) {
         if(spanMode.size()!=initial_.size() || spanMode.size()>INT_MAX)
             throw std::invalid_argument("expected one displacement per reference vertex");
@@ -325,7 +372,8 @@ MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall,
     }
     auto ids=reference_.sortedTriangleIds().data();
     edges<<<blocks(n),threads>>>(reference_.view(),topology_.data(),ids,parents_.data(),
-                                 keys.data(),order.data(),pivot_,moments_.data(),mode(),invalid.data());
+                                 keys.data(),order.data(),pivot_,moments_.data(),mode(),invalid.data(),
+                                 initial_.data(),direction_.data(),referenceSheet_.data());
     gpu::check(cudaGetLastError(),"index mesh adjacency");
     if(!spanMode.empty() && invalid.download()[0])
         throw std::invalid_argument("bending needs one finite y displacement per z and adjacent sections");
@@ -333,7 +381,7 @@ MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall,
     pairs<<<blocks(3*n),threads>>>(3*n,keys.data(),order.data(),topology_.data(),
                                          ids,neighbor_.data(),membrane_,invalid.data());
     gpu::check(cudaGetLastError(),"pair surface edges");
-    if(invalid.download()[0] || (!membrane_ && !(moments_.download()[0]>0)))
+    if(invalid.download()[0] || (!membrane_ && !(moments_.download()[0].v>0)))
         throw std::invalid_argument(membrane_ ? "expected a consistently oriented manifold sheet"
                                                : "expected a closed, consistently outward-oriented surface");
 }
@@ -356,7 +404,7 @@ void MovingSurface::pose(const Frame* frame,bool adapt) {
     if(generator_) validate=false;
 #endif
     if(validate) invalid_.fillBytes(0);
-    moveVertices<<<blocks(posed_.size()),threads>>>(posed_.size(),initial_.data(),pivot_,frame,
+    moveVertices<<<blocks(posed_.size()),threads>>>(posed_.size(),initial_.data(),direction_.data(),pivot_,frame,
                                                     mode(),posed_.data(),differentiated_.data(),margin_,
                                                     periodicRoots_,reach_,validate ? invalid_.data() : nullptr);
     gpu::check(cudaGetLastError(),"deform surface vertices");
@@ -415,6 +463,7 @@ void MovingSurface::measure(Grid g,const Frame* frame,double eps,Boundary<T>* ba
                                              differentiated_.data(),frame,eps,mode(),neighbor_.data(),
                                              borrowedParents_ ? borrowedParents_ : parents_.data(),
                                              membrane_,periodicRoots_!=0,triangleHints_.data(),hintCount_,band,
+                                             !referenceSheet_.empty() ? referenceSheet_.data() :
                                              membrane_ ? reference_.view().triangles : nullptr);
     if(!triangleHints_.empty()) hintCount_=g.locations;
     gpu::check(cudaGetLastError(),"query moving surface");

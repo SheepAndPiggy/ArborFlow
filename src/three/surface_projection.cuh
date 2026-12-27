@@ -13,11 +13,57 @@ __device__ inline int index(mesh::Triangle t,int k) {
 // AB, CA, BC so a matched edge must have the opposite orientation.
 __device__ inline int start(int e) { return e==0 ? 0 : e==1 ? 2 : 1; }
 
+// If the query remains on an edge or vertex, the material normal
+// can rotate even though the distance is identically zero. Follow the
+// incident faces in the original topology. Open fans need both walks.
+__device__ __noinline__ Point contactDerivative(int first,int feature,const mesh::Triangle* faces,
+                                                  const unsigned* ids,const Tangent* points,
+                                                  const int* adjacent,int faceCount,Point n) {
+    auto contribution=[&](int i,int corner,bool weighted) {
+        auto f=faces[ids[i]];
+        auto x=points[index(f,corner)];
+        auto u=points[index(f,(corner+1)%3)]-x,v=points[index(f,(corner+2)%3)]-x;
+        auto a=cross(u,v);
+        auto len=root(dot(a,a));
+        Dual scale=1.;
+        if(weighted) {
+            auto d=dot(u,v);
+            scale={atan2(len.v,d.v),(d.v*len.d-len.v*d.d)/(len.v*len.v+d.v*d.v)};
+        }
+        return a*(scale/len);
+    };
+    Tangent sum{};
+    if(feature>=surface::FeatureEdgeAB) {
+        int other=adjacent[3*first+feature-surface::FeatureEdgeAB];
+        sum=contribution(first,0,false);
+        if(other!=first)sum=sum+contribution(other,0,false);
+    } else {
+        int vertex=index(faces[ids[first]],feature);
+        bool closed=false;
+        for(int pass=0;pass<2 && !closed;pass++) {
+            int i=first,j=feature;
+            for(int k=0;k<faceCount;k++) {
+                if(!pass || i!=first)sum=sum+contribution(i,j,true);
+                int e=pass ? (j+2)%3 : j;
+                int other=adjacent[3*i+start(e)];
+                if(other==first && other!=i) { closed=true;break; }
+                if(other==i)break;
+                auto f=faces[ids[other]];
+                i=other;
+                j=f.v0==unsigned(vertex)?0:f.v1==unsigned(vertex)?1:2;
+            }
+        }
+    }
+    auto v=value(sum),d=tangent(sum);
+    return (d-n*dot(d,n))*(1./sqrt(dot(v,v)));
+}
+
 // Differentiate the active nearest feature. A change of nearest feature,
 // edge ties and the medial axis are nonsmooth geometric events.
 __device__ inline Dual distanceNormal(surface::LbvhView view,const mesh::Triangle* topology,
                                const unsigned* ids,const Tangent* p,const double* point,
-                               const surface::NearestResult& nearest,Tangent& n) {
+                               const surface::NearestResult& nearest,Tangent& n,
+                               const int* adjacent=nullptr) {
     int i=nearest.triangle;
     auto t=topology[ids[i]];
     double q[3];
@@ -40,7 +86,8 @@ __device__ inline Dual distanceNormal(surface::LbvhView view,const mesh::Triangl
     auto dx=x-closest;
     if(nearest.distance<1e-13) {
         auto a=normalized(load(view.pseudoNormals[i].n[feature]));
-        n={a.x,a.y,a.z};
+        auto da=adjacent ? contactDerivative(i,feature,topology,ids,p,adjacent,view.triangleCount,a) : Point{};
+        n={{a.x,da.x},{a.y,da.y},{a.z,da.z}};
         return dot(dx,n);
     }
     Dual d=nearest.sign*root(dot(dx,dx));

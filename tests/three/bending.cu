@@ -74,10 +74,10 @@ void checkCorner(Options o,const mesh::Geometry& wall) {
 void checkGeometry(Options o,const mesh::Geometry& wall,const std::vector<double>& mode) {
     o.body.speed=o.body.heave=o.body.spin=o.body.stretch=0;
     MovingSurface model(o,wall,mode);
-    double m[5];
+    diffibm::Dual m[5];
     gpu::check(cudaMemcpy(m,model.referenceMoments(),sizeof(m),cudaMemcpyDeviceToHost),"bend moment");
-    closeTo(m[0],.25*.2*.25,1e-14,"reference volume");
-    closeTo(m[4]/m[0],(.03+.015)/4,1e-14,"integrated piecewise mode");
+    closeTo(m[0].v,.25*.2*.25,1e-14,"reference volume");
+    closeTo(m[4].v/m[0].v,(.03+.015)/4,1e-14,"integrated piecewise mode");
     gpu::DeviceArray<Frame> state(1);
     gpu::DeviceArray<int> step(1);
     int n=100;
@@ -119,13 +119,13 @@ void checkGeometry(Options o,const mesh::Geometry& wall,const std::vector<double
     try { MovingSurface bad(o,wall,broken); }
     catch(const std::invalid_argument&) { rejected=true; }
     require(rejected,"incompatible section displacements");
-    std::cout<<"bend probes="<<count<<" volume="<<m[0]<<" weighted mode="<<m[4]/m[0]<<'\n';
+    std::cout<<"bend probes="<<count<<" volume="<<m[0].v<<" weighted mode="<<m[4].v/m[0].v<<'\n';
 }
 
 template<class T> struct Metrics { Report r; Load l; SurfaceLoad<T> integral; };
 template<class T>
-Metrics<T> run(Options o,const mesh::Geometry& wall,const std::vector<double>& mode) {
-    Solver<T> flow(o,wall,nullptr,mode);
+Metrics<T> run(Options o,const mesh::Geometry& wall,const std::vector<double>& mode,SurfaceDesign change={}) {
+    Solver<T> flow(o,wall,nullptr,mode,change);
     flow.sampleLoad();
     flow.advance(60);
     Metrics<T> m;
@@ -137,6 +137,74 @@ Metrics<T> run(Options o,const mesh::Geometry& wall,const std::vector<double>& m
     require(m.l.valid && m.r.finite && !m.r.pressure.failures && m.r.changes>0 &&
             m.r.fluxDivergence<1e-8,"deformed flow");
     return m;
+}
+void design(Options o,const mesh::Geometry& box,const std::vector<double>& mode) {
+    // Linear taper plus sweep and a spanwise shift of the section
+    // centre. Its volume and all first moments have closed forms.
+    constexpr double p=.113,v0=.25*.2*.25;
+    std::vector<Point> delta,seed;
+    for(int i=0;i<12;i++) {
+        double s=i/4-1;
+        Point g{.018+(i&1 ? .125 : -.125)*(.4+.25*s),-.011+.007*s,0.};
+        delta.push_back({p*g.x,p*g.y,0.});
+        seed.push_back(g);
+    }
+    auto baked=[&](double designValue) {
+        auto out=box;
+        for(int i=0;i<12;i++) {
+            out.positions[i].x+=designValue*seed[i].x;
+            out.positions[i].y+=designValue*seed[i].y;
+        }
+        return out;
+    };
+    gpu::DeviceArray<Point> offset,direction;
+    offset.upload(delta);
+    direction.upload(seed);
+    SurfaceDesign change{{offset.data(),offset.size()},{direction.data(),direction.size()}};
+    o.body.bend=.89;
+    o.smoothUpwind=true;
+    MovingSurface model(o,box,mode,change);
+    diffibm::Dual m[5];
+    gpu::check(cudaMemcpy(m,model.referenceMoments(),sizeof(m),cudaMemcpyDeviceToHost),"shape moments");
+    closeTo(m[0].v,v0*(1+.4*p),1.e-14,"tapered volume");
+    closeTo(m[0].d,v0*.4,1.e-14,"volume tangent");
+    closeTo(m[1].d,.018*v0*(1+.8*p),1.e-14,"streamwise moment tangent");
+    closeTo(m[2].d,v0*(-.011*(1+.8*p)+2*.007*p*.25/3),1.e-14,"heave moment tangent");
+    closeTo(m[3].d,v0*base*.25/3,1.e-14,"span moment tangent");
+    closeTo(m[4].d,v0*(.4*(shape[0]+shape[2])/4+.25*(shape[2]-shape[0])/6),
+            1.e-14,"mode moment tangent");
+
+    auto ref=run<diffibm::Dual>(o,box,mode,change);
+    closeTo(ref.l.fluidVolume.d,-v0*.4,1.e-13,"fluid volume tangent");
+    constexpr double h=1.e-6;
+    auto lo=run<double>(o,baked(p-h),mode);
+    auto hi=run<double>(o,baked(p+h),mode);
+    require(ref.r.leaves==lo.r.leaves && ref.r.leaves==hi.r.leaves &&
+            ref.r.changes==lo.r.changes && ref.r.changes==hi.r.changes,"design changed layout");
+    checkIntegral(ref.integral,lo.integral,hi.integral,h);
+    auto d=(hi.r.energy.v-lo.r.energy.v)/(2*h);
+    double num=0.,den=0.;
+    for(int i=0;i<3;i++) {
+        double fd=(hi.l.force[i].v-lo.l.force[i].v)/(2*h);
+        num+=std::pow(fd-ref.l.force[i].d,2);
+        den+=fd*fd;
+    }
+    std::cout<<"design energy="<<ref.r.energy.d<<" relative="<<fabs(ref.r.energy.d/d-1.)
+             <<" force relative="<<sqrt(num/den)<<'\n';
+    require(fabs(ref.r.energy.d/d-1.)<1.e-4 && sqrt(num/den)<1.e-4,"shape sensitivity");
+
+    auto reject=[&](auto z) {
+        try { MovingSurface bad(o,box,mode,z); }
+        catch(const std::invalid_argument&) { return; }
+        throw std::runtime_error("invalid design was accepted");
+    };
+    reject(SurfaceDesign{{},{direction.data(),direction.size()-1}});
+    seed.back().z=1.;
+    direction.upload(seed);
+    reject(change);
+    seed.back()={0.,NAN,0.};
+    direction.upload(seed);
+    reject(change);
 }
 }
 int main(int argc,char** argv) {
@@ -152,6 +220,10 @@ int main(int argc,char** argv) {
     o.body.speed=.8;
     std::vector<double> mode;
     auto wall=layeredBox(mode);
+    if(argc==2 && std::string(argv[1])=="--shape") {
+        design(o,wall,mode);
+        return 0;
+    }
     checkCorner(o,wall);
     checkGeometry(o,wall,mode);
     auto ref=run<diffibm::Dual>(o,wall,mode);
