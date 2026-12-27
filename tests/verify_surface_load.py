@@ -49,6 +49,8 @@ def check(path, volume=None):
         for name in ["TimeValue","p_wall_reference"]+(["d_p_wall_reference"] if dual else []):
             close(meta[name],info[name])
         assert ("bdim_sheet_halfwidth" in meta) == (pressure=="pressure_jump")
+        if "bdim_wall_shift" in info:
+            close(meta["bdim_wall_shift"],info["bdim_wall_shift"])
     for name in (pressure,"viscous_traction","facet_moment"):
         assert np.all(f[name][~complete]==0)
     p,visc = f[pressure],f["viscous_traction"]

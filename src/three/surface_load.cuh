@@ -14,5 +14,5 @@ private:
 };
 template<class T>
 void writeSurfaceSnapshot(const char* path,FacetMesh mesh,size_t vertices,SurfaceView<T> loads,
-                          const Frame* frame,double time,double dt);
+                          const Frame* frame,double time,double dt,double shift);
 } // namespace diffibm::three

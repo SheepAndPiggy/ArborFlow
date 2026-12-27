@@ -26,7 +26,7 @@ struct Env {
     Event ready,done;
     std::unique_ptr<Flow> flow;
     std::unique_ptr<DifferentiableFlow> dual;
-    Env(const DiffibmConfig& cfg,const DiffibmCase* scenario,double wake,double gap,bool membrane,
+    Env(const DiffibmConfig& cfg,const DiffibmCase* scenario,double wake,double gap,int wallType,
         bool periodic) {
         gpu::check(cudaGetDevice(&device),"get CUDA device");
         if(cfg.layers<0) throw std::invalid_argument("invalid layers");
@@ -35,7 +35,10 @@ struct Env {
         o.adaptEvery=cfg.adapt_every;
         o.wakeTolerance=wake;
         o.probeGap=gap;
-        o.membrane=membrane;
+        if(wallType<DIFFIBM_SOLID || wallType>DIFFIBM_MID_SURFACE)
+            throw std::invalid_argument("unknown immersed boundary type");
+        o.membrane=wallType!=DIFFIBM_SOLID;
+        o.membraneShift=wallType==DIFFIBM_MID_SURFACE;
         o.periodicSurface=periodic;
         o.dt=cfg.dt;
         o.viscosity=cfg.nu;
@@ -134,9 +137,13 @@ extern "C" void* diffibm_create_wall(const DiffibmConfig* cfg,const DiffibmCase*
     return diffibm_create_periodic(cfg,scenario,wake,gap,membrane,0);
 }
 extern "C" void* diffibm_create_periodic(const DiffibmConfig* cfg,const DiffibmCase* scenario,
-                                          double wake,double gap,int membrane,int periodic) try {
+                                          double wake,double gap,int membrane,int periodic) {
+    return diffibm_create_interface(cfg,scenario,wake,gap,membrane ? DIFFIBM_SHEET : DIFFIBM_SOLID,periodic);
+}
+extern "C" void* diffibm_create_interface(const DiffibmConfig* cfg,const DiffibmCase* scenario,
+                                           double wake,double gap,int wallType,int periodic) try {
     if(!cfg) throw std::invalid_argument("missing configuration");
-    return new Env(*cfg,scenario,wake,gap,membrane!=0,periodic!=0);
+    return new Env(*cfg,scenario,wake,gap,wallType,periodic!=0);
 } catch(const std::exception& e) {
     lastError=e.what();
     return nullptr;

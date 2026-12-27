@@ -14,7 +14,7 @@ struct Snapshot {
     const Boundary<T>* wall;
     const WallSample<T>* samples;
     const PressureTrace<T>* traces;
-    double dt,time,nu,epsilon,sheetHalfWidth,solidMobility,probeStep,probeGap;
+    double dt,time,nu,epsilon,sheetHalfWidth,solidMobility,probeStep,probeGap,wallShift;
 };
 template<class T> void writeSnapshot(const char* path,Snapshot<T> data);
 } // namespace diffibm::three

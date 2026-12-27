@@ -86,7 +86,7 @@ __global__ void pack(Snapshot<T> s,Field field,int begin,int n,double* data) {
         if(!s.samples[k].valid || d<0) { data[i]=-1; return; }
         auto tau=value(s.samples[k].shear);
         double ut=sqrt(norm3d(tau.x,tau.y,tau.z));
-        data[i]=(field==WallYPlus ? d : .5*s.grid.cells[c].h)*ut/s.nu;
+        data[i]=(field==WallYPlus ? d+s.wallShift : .5*s.grid.cells[c].h)*ut/s.nu;
         return;
     }
     case Vorticity:
@@ -143,7 +143,10 @@ void writeSnapshot(const char* path,Snapshot<T> s) {
             metadata("d_p_wall_reference",reference.d);
         } else metadata("p_wall_reference",reference);
     }
-    if(s.sheetHalfWidth>0) metadata("bdim_sheet_halfwidth",s.sheetHalfWidth);
+    if(s.sheetHalfWidth>0) {
+        metadata("bdim_sheet_halfwidth",s.sheetHalfWidth);
+        metadata("bdim_wall_shift",s.wallShift);
+    }
     file<<"</FieldData>\n<Piece NumberOfPoints=\""<<27*n<<"\" NumberOfCells=\""<<n<<"\">\n";
     std::vector<Array> arrays;
     std::uint64_t offset=0;

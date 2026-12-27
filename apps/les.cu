@@ -84,7 +84,8 @@ template<class T> void run(const Run& r) {
              <<" leaves0="<<a.leaves<<" setup_ms="<<setup<<'\n';
     if(r.cfg.membrane) {
         double eps=r.cfg.kernelCells()/(r.cfg.grid.roots<<(r.cfg.grid.level-1));
-        std::cout<<"membrane epsilon="<<eps<<" numerical_halfwidth="<<membraneOffset(eps)<<'\n';
+        std::cout<<"membrane epsilon="<<eps<<" numerical_halfwidth="<<membraneOffset(eps)
+                 <<" physical_mid_surface="<<r.cfg.membraneShift<<'\n';
     }
     double advance=0;
     while(a.step<r.steps) {
@@ -134,12 +135,13 @@ int main(int argc,char** argv) try {
             std::cout<<"diffibm_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K] [--wake-tol U] [--probe-gap H]\n"
                        "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE] [--vtu FINAL.vtu] [--wall-vtu BODY.vtu]\n"
                        "  [--radius R] [--speed U] [--spin W] [--heave H] [--stretch A] [--background U]\n"
-                       "  [--surface WALL.stl|WALL.vtu] [--periodic-surface] [--membrane] [--pivot X Y Z] [--drive GX]\n"
+                       "  [--surface WALL.stl|WALL.vtu] [--periodic-surface] [--membrane|--membrane-shift] [--pivot X Y Z] [--drive GX]\n"
                        "  [--bend-mode FILE.disp --bend AMPLITUDE]\n"
                        "  [--seed none|radius|speed|spin|heave|stretch|bend|nu|wale|drive] [--no-wall-reconstruction]\n";
             return 0;
         }
         if(k=="--membrane") { o.membrane=true; continue; }
+        if(k=="--membrane-shift") { o.membrane=o.membraneShift=true; continue; }
         if(k=="--periodic-surface") { o.periodicSurface=true; continue; }
         if(k=="--no-wall-reconstruction") { o.wallReconstruction=false; continue; }
         if(++i==argc) throw std::invalid_argument("missing argument");

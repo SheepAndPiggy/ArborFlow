@@ -11,6 +11,7 @@ template<class T> struct TraceData {
     const T *pressure,*support;
     const SolveStats* status;
     const T* reference=nullptr;
+    double shift=0; // offset from the physical to the numerical wall
 };
 template<class T> struct PressureMoment {
     T integral,volume;

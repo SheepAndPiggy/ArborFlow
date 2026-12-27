@@ -18,7 +18,7 @@ void copy(T* out,const T* src,size_t count=1) {
 // All quantities are evaluated on device. Host work is serialization.
 template<class T>
 void writeSurfaceSnapshot(const char* path,FacetMesh mesh,size_t vertices,SurfaceView<T> loads,
-                          const Frame* frame,double time,double dt) {
+                          const Frame* frame,double time,double dt,double shift) {
     static_assert(std::endian::native==std::endian::little);
     constexpr bool dual=std::is_same_v<T,Dual>;
     std::vector<Tangent> xyz(vertices);
@@ -53,6 +53,7 @@ void writeSurfaceSnapshot(const char* path,FacetMesh mesh,size_t vertices,Surfac
     info("length_scale",{1.});
     info("TimeValue",{time});
     info("step_size",{dt});
+    if(mesh.membrane) info("bdim_wall_shift",{shift});
     info("surface_load_valid",{total.valid});
     info("surface_coverage",{total.coverage});
     info("p_wall_reference",{Dual(reference).v});
@@ -113,6 +114,6 @@ void writeSurfaceSnapshot(const char* path,FacetMesh mesh,size_t vertices,Surfac
     out<<"\n</AppendedData>\n</VTKFile>\n";
     out.close();
 }
-template void writeSurfaceSnapshot(const char*,FacetMesh,size_t,SurfaceView<double>,const Frame*,double,double);
-template void writeSurfaceSnapshot(const char*,FacetMesh,size_t,SurfaceView<Dual>,const Frame*,double,double);
+template void writeSurfaceSnapshot(const char*,FacetMesh,size_t,SurfaceView<double>,const Frame*,double,double,double);
+template void writeSurfaceSnapshot(const char*,FacetMesh,size_t,SurfaceView<Dual>,const Frame*,double,double,double);
 } // namespace diffibm::three

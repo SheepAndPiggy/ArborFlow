@@ -123,6 +123,8 @@ template<class T> struct Solver<T>::Impl {
         validate(cfg,custom || triangles,external || triangles);
         if(o.periodicSurface && !triangles)
             throw std::invalid_argument("periodic surface motion requires imported triangles");
+        if(cfg.membraneShift && (!cfg.membrane || !cfg.wallReconstruction))
+            throw std::invalid_argument("mid-surface recovery requires a reconstructed membrane");
         if(cfg.membrane && ((!triangles && !custom) || !spanMode.empty() ||
                             cfg.body.stretch.v!=0 || cfg.body.stretch.d!=0))
             throw std::invalid_argument("a membrane needs a rigid mid-surface or a custom boundary");
@@ -158,6 +160,7 @@ template<class T> struct Solver<T>::Impl {
             throw std::invalid_argument("external root count or Morton resolution is incompatible");
     }
     int size() const { return nodes*current.view().count; }
+    double shift() const { return cfg.membraneShift ? membraneOffset(epsilon) : 0.; }
     bool corrected() const { return cfg.immersed && cfg.wallReconstruction; }
     const Vec<T>* velocity() const { return corrected() ? physical.data() : u.data(); }
 
@@ -210,7 +213,7 @@ template<class T> struct Solver<T>::Impl {
                        "initialize custom wall profile");
             profile(cfg,g,band.data(),projected,physical.data());
         } else if(corrected()) recover(g,epsilon,resolution,band.data(),support.data(),projected,
-                                     physical.data(),cfg.probeGap);
+                                     physical.data(),cfg.probeGap,shift());
     }
     TraceData<T> pressureData() {
         pressureScratch.resizeDiscard(size_t(size())+1);
@@ -219,7 +222,7 @@ template<class T> struct Solver<T>::Impl {
         if(reference)
             fluidPressureReference(current.view(),band.data(),pressureScratch.data(),pressureMoments,reference);
         return {current.view(),resolution,epsilon,cfg.probeGap,pressureScratch.data(),
-                support.data(),projection.stats(),reference};
+                support.data(),projection.stats(),reference,shift()};
     }
     TraceMotion traceMotion() const {
         return {frame.data(),surface ? surface->mode() : SpanMode{},
@@ -414,7 +417,7 @@ template<class T> void Solver<T>::pressureField(T* out) const {
 template<class T> void Solver<T>::wallShear(WallSample<T>* out) const {
     if(!boundary()) throw std::logic_error("shear requires an immersed wall");
     shear(grid(),impl_->epsilon,impl_->resolution,boundary(),impl_->support.data(),
-          projected(),select<T>(impl_->cfg.viscosity),out,impl_->cfg.probeGap);
+          projected(),select<T>(impl_->cfg.viscosity),out,impl_->cfg.probeGap,impl_->shift());
 }
 template<class T>
 void Solver<T>::sample(const Point* coordinates,int count,Probe<T>* output) const {
@@ -485,14 +488,14 @@ template<class T> void Solver<T>::writeVtu(const char* path) {
         s.projection.derivative(),data.pressure,data.reference,stress,boundary(),samples.data(),traces.data(),
         s.cfg.dt,s.scheduled*s.cfg.dt,s.cfg.viscosity.v,s.epsilon,
         s.cfg.membrane ? membraneOffset(s.epsilon) : 0.,s.solidMobility,
-        1./s.resolution,s.cfg.probeGap});
+        1./s.resolution,s.cfg.probeGap,s.shift()});
 }
 template<class T> void Solver<T>::writeSurfaceVtu(const char* path) const {
     if(!path || !*path || !impl_->surface)
         throw std::invalid_argument("surface output requires an imported wall and a file path");
     auto& s=*impl_;
     writeSurfaceSnapshot(path,s.surface->facets(),s.surface->vertexCount(),surfaceLoad(),
-                         s.frame.data(),s.scheduled*s.cfg.dt,s.cfg.dt);
+                         s.frame.data(),s.scheduled*s.cfg.dt,s.cfg.dt,s.shift());
 }
 template class Solver<double>;
 template class Solver<Dual>;

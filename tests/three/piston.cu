@@ -3,6 +3,7 @@
 #include "check.hpp"
 #include <iomanip>
 #include <iostream>
+#include <string>
 #include <algorithm>
 
 using namespace diffibm::three;
@@ -78,7 +79,7 @@ __global__ void pressureJump(Grid g,Point normal,const Boundary<double>* b,
     }
     out[c]=a;
 }
-double checkPressure(Flow& solver,Point normal,double dt,double eps,double spacing) {
+double checkPressure(Flow& solver,Point normal,double dt,double eps,double spacing,bool shift) {
     auto g=solver.grid();
     gpu::DeviceArray<PressureTrace<double>> p(g.count*nodes);
     gpu::DeviceArray<Jump> rows(g.count);
@@ -96,7 +97,7 @@ double checkPressure(Flow& solver,Point normal,double dt,double eps,double spaci
     require(a.count[0] && a.count[1] && a.count[0]+a.count[1]==a.total &&
             a.grad<1.e-12,"piston Neumann data");
     double jump=a.sum[1]/a.count[1]-a.sum[0]/a.count[0];
-    double expected=spacing-2*membraneOffset(eps);
+    double expected=shift ? spacing : spacing-2*membraneOffset(eps);
     double err=fabs(jump/expected-1);
     std::cout<<" jump_relative="<<err<<" fraction="<<(a.count[0]+a.count[1])/a.total;
     return err;
@@ -105,12 +106,13 @@ double checkPressure(Flow& solver,Point normal,double dt,double eps,double spaci
 // The exact velocity everywhere after the impulsive start is the unit
 // normal. Use the same geometric refinement for the two pressure tests.
 template<int X,int Z,bool membrane>
-Errors trial(int roots,double phase) {
+Errors trial(int roots,double phase,bool shift=false) {
     constexpr double width=.5;
     Options cfg;
     cfg.grid={roots,3,2};
     double h=1./(roots*4);
     cfg.membrane=membrane;
+    cfg.membraneShift=shift;
     cfg.probeGap=2.5;
     cfg.viscosity=cfg.wale=0;
     cfg.body.stretch=cfg.body.heave=cfg.body.spin=0;
@@ -152,11 +154,11 @@ Errors trial(int roots,double phase) {
     }
     require(a.volume>0,"no exterior fluid in piston test");
     std::cout<<"sigma="<<membrane<<" plane="<<X<<1<<Z<<" n="<<4*roots<<" width="<<width<<" phase="<<phase<<" eps="<<cfg.kernelCells()
-             <<" half="<<(membrane ? membraneOffset(.5) : width/2)<<" leaves="<<g.count<<" minMu="<<a.minMu
+             <<" shift="<<shift<<" half="<<(membrane ? membraneOffset(.5) : width/2)<<" leaves="<<g.count<<" minMu="<<a.minMu
              <<" normal="<<a.normal<<" core="<<a.core/h/length<<" mean="<<a.mean<<" flux_error="<<a.flux
              <<" exterior="<<a.fluid/a.volume<<" exterior_max="<<a.outer
              <<" weak="<<r.weakDivergence<<" it="<<r.pressure.iterations;
-    double pressure=membrane ? checkPressure(solver,{X/length,1/length,Z/length},cfg.dt,.5*h,1/length) : 0.;
+    double pressure=membrane ? checkPressure(solver,{X/length,1/length,Z/length},cfg.dt,.5*h,1/length,shift) : 0.;
     std::cout<<'\n';
     if(membrane) {
         require(pressure<.001*h*h,"pressure impulse jump");
@@ -169,14 +171,15 @@ Errors trial(int roots,double phase) {
 int main(int argc,char** argv) try {
     std::cout<<std::unitbuf<<std::setprecision(11);
     int roots=argc>1 ? std::stoi(argv[1]) : 8;
-    require(argc<=2 && roots>=8 && roots<=32,"usage: test_3d_piston [roots 8..32]");
+    bool shift=argc==3 && std::string(argv[2])=="--shift";
+    require((argc<=2 || shift) && roots>=8 && roots<=32,"usage: test_3d_piston [roots 8..32] [--shift]");
     auto thin=trial<0,0,false>(roots,.25);
     require(thin.flux>.1,"insensitive thin-wall control");
     for(double phase:{0.,.125,.25,.375,.5}) {
-        trial<0,0,true>(roots,phase);
-        trial<1,0,true>(roots,phase);
-        trial<1,1,true>(roots,phase);
-        trial<2,0,true>(roots,phase);
+        trial<0,0,true>(roots,phase,shift);
+        trial<1,0,true>(roots,phase,shift);
+        trial<1,1,true>(roots,phase,shift);
+        trial<2,0,true>(roots,phase,shift);
     }
 } catch(const std::exception& e) {
     std::cerr<<e.what()<<'\n';

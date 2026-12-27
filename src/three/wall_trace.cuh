@@ -25,7 +25,7 @@ __device__ PressureTrace<T> trace(TraceData<T> a,PressureSite<T> site,T curvatur
     if(!finite(length) || fabs(value(length)-1)>1e-8 || fabs(tangent(length))>1e-7) return {};
     for(int j=0;j<3;j++)
         if(!finite(site.point[j]) || value(site.point[j])< -1 || value(site.point[j])>2) return {};
-    double h=1./a.resolution,r=a.epsilon+a.gap*h,l=r/h;
+    double h=1./a.resolution,r=a.epsilon+a.gap*h+a.shift,l=r/h;
     bool valid=true;
     T p=interpolate<T,true>(a.grid,a.resolution,a.pressure,site.point+n*r,a.support,valid);
     T q=interpolate<T,true>(a.grid,a.resolution,a.pressure,site.point+n*(r+h),a.support,valid);
@@ -90,9 +90,10 @@ __device__ PressureTrace<T> atFoot(TraceData<T> a,const Boundary<T>& b,Vec<T> x,
                                    const Vec<T>* u,TraceMotion motion,Vec<T>* viscous=nullptr,T curvature=0) {
     if constexpr(surface) *viscous={};
     auto n=b.normal;
-    auto foot=x-n*b.distance;
+    auto distance=b.distance+a.shift;
+    auto foot=x-n*distance;
     auto gradient=b.gradient,strain=b.strain;
-    auto v=b.wall-gradient*b.distance;
+    auto v=b.wall-gradient*distance;
     auto acc=motion.custom ? Vec<T>{} : materialMotion(foot,n,motion,v,gradient,strain);
     T normal=0;
     if(motion.initial) {
@@ -108,7 +109,7 @@ __device__ PressureTrace<T> atFoot(TraceData<T> a,const Boundary<T>& b,Vec<T> x,
             // Relative normal velocity has no constant or linear term.
             // For a smooth no-slip wall and a locally affine extension
             // its second normal derivative is n dot Laplacian(u).
-            double h=1./a.resolution,r=a.epsilon+a.gap*h;
+            double h=1./a.resolution,r=a.epsilon+a.gap*h+a.shift;
             bool valid=true;
             auto p=interpolate<T,true>(a.grid,a.resolution,u,foot+n*r,a.support,valid);
             auto q=interpolate<T,true>(a.grid,a.resolution,u,foot+n*(r+h),a.support,valid);

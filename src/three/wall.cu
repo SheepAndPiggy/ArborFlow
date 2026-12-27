@@ -20,7 +20,7 @@ __global__ void supportWeights(Grid g,double eps,const Boundary<T>* b,T* out) {
 
 template<class T>
 __device__ Vec<T> probe(Grid g,const Boundary<T>* band,const T* support,int k,const Vec<T>* u,Point point,
-                        int resolution,double distance,bool& valid,T* normal=nullptr) {
+                        int resolution,double distance,double shift,bool& valid,T* normal=nullptr) {
     const auto& b=band[k];
     auto offset=distance-b.distance;
     Vec<T> x=b.normal*offset;
@@ -28,14 +28,14 @@ __device__ Vec<T> probe(Grid g,const Boundary<T>* band,const T* support,int k,co
     auto v=interpolate<T,true>(g,resolution,u,x,support,valid);
     auto relative=v-b.wall-b.gradient*offset;
     if(normal) *normal=dot(relative,b.normal);
-    return tangentialPart(relative,b.normal)*(1./distance);
+    return tangentialPart(relative,b.normal)*(1./(distance+shift));
 }
 // The eight candidate leaves are evaluated concurrently. Only the
 // first lane writes the linked traces of this physical location.
 constexpr int groups=threads/8;
 template<class T>
 __global__ void correction(Grid g,double eps,int resolution,const Boundary<T>* band,
-                           const T* support,const Vec<T>* projected,Vec<T>* out,double gap) {
+                           const T* support,const Vec<T>* projected,Vec<T>* out,double gap,double shift) {
     int i=blockIdx.x*groups+threadIdx.x/8;
     if(i>=g.locations) return;
     int k=g.representative(i);
@@ -47,28 +47,31 @@ __global__ void correction(Grid g,double eps,int resolution,const Boundary<T>* b
     double h=1./resolution,r=eps+gap*h;
     bool valid=true;
     T reference=0;
-    auto l=probe(g,band,support,k,projected,x,resolution,r,valid,&reference);
+    auto l=probe(g,band,support,k,projected,x,resolution,r,shift,valid,&reference);
     if(!valid) return;
     // Solenoidal fields with equal traces have zero relative normal
     // derivative at a smooth wall. Match the quadratic continuation to
     // the projected normal component over the first two kernel widths.
     T q=d/(2*eps);
     T blend=value(d)<0 ? b.extension : 1-q*q*(3-2*q);
-    T vn=reference*(d*d/(r*r));
+    // d and the blend weights refer to the numerical kernel. Along a
+    // membrane normal, s measures distance from the material surface.
+    T s=d+shift;
+    T vn=reference*(s*s/((r+shift)*(r+shift)));
     if(threadIdx.x%8==0) for(int j=k;j>=0;j=g.next(j)) {
         T current=dot(projected[j]-b.wall,b.normal);
         out[j]=projected[j]+b.normal*((vn-current)*blend);
     }
     if(value(d)>=eps) return;
-    auto m=probe(g,band,support,k,projected,x,resolution,r+h,valid);
+    auto m=probe(g,band,support,k,projected,x,resolution,r+h,shift,valid);
     if(!valid) return;
-    auto z=probe(g,band,support,k,projected,x,resolution,r+2*h,valid);
+    auto z=probe(g,band,support,k,projected,x,resolution,r+2*h,shift,valid);
     if(threadIdx.x%8) return;
     auto second=valid ? (z-m*2.+l)*0.5 : Vec<T>{};
     auto t=(d-r)/h;
     auto ratio=l+(m-l)*t+second*(t*(t-1));
-    auto profile=ratio*d;
-    auto derivative=ratio+(m-l+second*(2*t-1))*(d/h);
+    auto profile=ratio*s;
+    auto derivative=ratio+(m-l+second*(2*t-1))*(s/h);
     // Geometry, fluid-only samples and polynomial coefficients are
     // common to a point. The projected velocity is trace-specific.
     for(int j=k;j>=0;j=g.next(j)) {
@@ -87,7 +90,7 @@ __global__ void correction(Grid g,double eps,int resolution,const Boundary<T>* b
 
 template<class T>
 __global__ void traction(Grid g,double eps,int resolution,const Boundary<T>* band,
-                         const T* support,const Vec<T>* projected,T nu,WallSample<T>* out,double gap) {
+                         const T* support,const Vec<T>* projected,T nu,WallSample<T>* out,double gap,double shift) {
     int idx=blockIdx.x*groups+threadIdx.x/8;
     if(idx>=g.locations) return;
     int k=g.representative(idx);
@@ -97,13 +100,13 @@ __global__ void traction(Grid g,double eps,int resolution,const Boundary<T>* ban
     double h=1./resolution, r=eps+gap*h;
     auto x=g.cells[k/27].node(k%27);
     bool valid=true;
-    auto a=probe(g,band,support,k,projected,x,resolution,r,valid);
-    auto m=probe(g,band,support,k,projected,x,resolution,r+h,valid);
-    auto z=probe(g,band,support,k,projected,x,resolution,r+2*h,valid);
+    auto a=probe(g,band,support,k,projected,x,resolution,r,shift,valid);
+    auto m=probe(g,band,support,k,projected,x,resolution,r+h,shift,valid);
+    auto z=probe(g,band,support,k,projected,x,resolution,r+2*h,shift,valid);
     if(!valid || threadIdx.x%8) return;
-    double t=r/h;
+    double t=(r+shift)/h;
     auto tau=(wallSlope(a,m,z,t)+tangentialPart(b.strain,b.normal))*nu;
-    Vec<T> point=b.normal*(-b.distance);
+    Vec<T> point=b.normal*(-b.distance-shift);
     for(int i=0;i<3;i++) point[i]=point[i]+x[i];
     for(int j=k;j>=0;j=g.next(j)) out[j]={point,tau,1.};
 }
@@ -115,20 +118,20 @@ void fluidSupport(Grid g,double epsilon,const Boundary<T>* band,T* support) {
 }
 template<class T>
 void recover(Grid g,double epsilon,int resolution,const Boundary<T>* band,
-             const T* support,const Vec<T>* projected,Vec<T>* physical,double gap) {
-    correction<<<(g.locations+groups-1)/groups,threads>>>(g,epsilon,resolution,band,support,projected,physical,gap);
+             const T* support,const Vec<T>* projected,Vec<T>* physical,double gap,double shift) {
+    correction<<<(g.locations+groups-1)/groups,threads>>>(g,epsilon,resolution,band,support,projected,physical,gap,shift);
     gpu::check(cudaGetLastError(),"3D tangential velocity reconstruction");
 }
 template<class T>
 void shear(Grid g,double epsilon,int resolution,const Boundary<T>* band,
-           const T* support,const Vec<T>* projected,T viscosity,WallSample<T>* out,double gap) {
-    traction<<<(g.locations+groups-1)/groups,threads>>>(g,epsilon,resolution,band,support,projected,viscosity,out,gap);
+           const T* support,const Vec<T>* projected,T viscosity,WallSample<T>* out,double gap,double shift) {
+    traction<<<(g.locations+groups-1)/groups,threads>>>(g,epsilon,resolution,band,support,projected,viscosity,out,gap,shift);
     gpu::check(cudaGetLastError(),"3D fluid-side wall shear");
 }
 #define INSTANTIATE(T) \
 template void fluidSupport(Grid,double,const Boundary<T>*,T*); \
-template void recover(Grid,double,int,const Boundary<T>*,const T*,const Vec<T>*,Vec<T>*,double); \
-template void shear(Grid,double,int,const Boundary<T>*,const T*,const Vec<T>*,T,WallSample<T>*,double);
+template void recover(Grid,double,int,const Boundary<T>*,const T*,const Vec<T>*,Vec<T>*,double,double); \
+template void shear(Grid,double,int,const Boundary<T>*,const T*,const Vec<T>*,T,WallSample<T>*,double,double);
 INSTANTIATE(double)
 INSTANTIATE(Dual)
 #undef INSTANTIATE

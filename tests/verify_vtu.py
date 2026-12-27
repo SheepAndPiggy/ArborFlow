@@ -11,7 +11,7 @@ from vtkmodules.vtkCommonExecutionModel import vtkStreamingDemandDrivenPipeline
 from vtkmodules.vtkIOXML import vtkXMLUnstructuredGridReader
 
 
-def check_inward(field, points, conn, lo, h, eps, ok):
+def check_inward(field, points, conn, lo, h, eps, ok, shift):
     """Independent brute-force checks on a subset away from cell/node ties."""
     d = field('band_distance')
     inward = field('inward_mu0')
@@ -24,8 +24,8 @@ def check_inward(field, points, conn, lo, h, eps, ok):
     foot, mu = field('wall_foot'), field('mu0')
     checked = 0
     for k in ids[::max(1, len(ids)//64)]:
-        normal = (points[k]-foot[k])/d[k]
-        p = (foot[k]-(eps+np.sqrt(3)*width[k]/4)*normal) % 1.
+        normal = (points[k]-foot[k])/(d[k]+shift)
+        p = (foot[k]+(shift-eps-np.sqrt(3)*width[k]/4)*normal) % 1.
         cell = np.flatnonzero(np.all((lo <= p) & (p < lo+h[:, None]), axis=1))
         if len(cell)!=1:
             continue
@@ -39,7 +39,7 @@ def check_inward(field, points, conn, lo, h, eps, ok):
     print("inward checks", checked, "positive weight", (inward > 0).sum(), "of", proposed.sum())
 
 
-def check_pressure(field, points, conn, lo, h, eps, meta, w, mask, differentiated):
+def check_pressure(field, points, conn, lo, h, eps, meta, w, mask, differentiated, wall_shift):
     """Recreate selected pressure traces from VTK points and the GLL field."""
     valid = field("p_wall_valid")
     assert np.all((valid == 0) | (valid == 1))
@@ -97,12 +97,12 @@ def check_pressure(field, points, conn, lo, h, eps, meta, w, mask, differentiate
 
     # Independent 4-by-4 cubic polynomial fit. The first row fixes
     # the normal derivative at distance zero in coordinates d/dh.
-    dist = eps/dh+gap+np.arange(3)
+    dist = (eps+wall_shift)/dh+gap+np.arange(3)
     matrix = np.vstack(([0.,1.,0.,0.], np.vander(dist,4,increasing=True)))
     foot = field("wall_foot")
     worst = 0.
     for i in ids[::max(1, len(ids)//12)]:
-        n = (points[i]-foot[i])/d[i]
+        n = (points[i]-foot[i])/(d[i]+wall_shift)
         values = [sample(foot[i]+r*dh*n) for r in dist]
         fitted = np.linalg.solve(matrix, [gradient[i]*dh, *values])[0]-ref
         worst = max(worst, abs(fitted-pressure[i])/(1+abs(fitted)))
@@ -184,18 +184,20 @@ def audit(path, history):
         assert valid > 0
         assert np.all(field('wall_shear')[~ok] == 0)
         delta = points[ok]-field('wall_foot')[ok]
-        assert np.allclose(np.linalg.norm(delta, axis=1), abs(field('band_distance')[ok]), atol=1e-12)
+        shift = (metadata.GetArray('bdim_wall_shift').GetTuple1(0)
+                 if metadata.HasArray('bdim_wall_shift') else 0.)
+        assert np.allclose(np.linalg.norm(delta, axis=1), abs(field('band_distance')[ok]+shift), atol=1e-12)
         if metadata.HasArray('kinematic_viscosity'):
             nu = metadata.GetArray('kinematic_viscosity').GetTuple1(0)
             eps = metadata.GetArray('bdim_epsilon').GetTuple1(0)
             assert eps > 0 and nu >= 0
             if g.GetPointData().HasArray('p_wall_valid'):
                 differentiated = g.GetPointData().HasArray('d_p_wall_estimate')
-                check_pressure(field, points, conn, lo, h, eps, metadata, w, mask, differentiated)
+                check_pressure(field, points, conn, lo, h, eps, metadata, w, mask, differentiated, shift)
                 if differentiated:
                     assert np.all(field('d_p_wall_estimate')[field('p_wall_valid')==0] == 0)
             if g.GetPointData().HasArray('inward_mu0'):
-                check_inward(field, points, conn, lo, h, eps, ok)
+                check_inward(field, points, conn, lo, h, eps, ok, shift)
             for key in ('wall_y_plus', 'nodal_spacing_plus'):
                 assert bool(g.GetPointData().HasArray(key)) == (nu > 0)
             if nu > 0:
@@ -207,7 +209,7 @@ def audit(path, history):
                 spacing[conn] = h[:, None]/2
                 tau = field('wall_shear')[accepted]
                 scale = np.sqrt(np.linalg.norm(tau, axis=1))/nu
-                for key, length in [('wall_y_plus', d), ('nodal_spacing_plus', spacing)]:
+                for key, length in [('wall_y_plus', d+shift), ('nodal_spacing_plus', spacing)]:
                     a = field(key)
                     assert np.all(a[~accepted] == -1.)
                     np.testing.assert_allclose(a[accepted], length[accepted]*scale, rtol=1e-11, atol=1e-13)

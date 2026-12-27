@@ -47,6 +47,9 @@ struct Options {
     // A rigid zero-thickness mid-surface. BDIM-sigma sets the kernel
     // width and the solid pressure floor. Set body.stretch=0 as well.
     bool membrane=false;
+    // Keep the BDIM-sigma pressure layer, anchor velocity and stress at
+    // the physical mid-surface rather than the offset numerical faces.
+    bool membraneShift=false;
     // Wrap an imported compact body with its pivot, preserving a complete
     // uncut triangle mesh for distance queries and stress integration.
     bool periodicSurface=false;

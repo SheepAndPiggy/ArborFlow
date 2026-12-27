@@ -51,6 +51,14 @@ def check(volume, surface):
     q = np.clip(distance/eps,-1,1)
     expected = (1+q+np.sin(math.pi*q)/math.pi)/2
     field = data.GetPointData()
+    if meta.HasArray("bdim_wall_shift"):
+        shift = meta.GetArray("bdim_wall_shift").GetTuple1(0)
+        if shift:
+            assert math.isclose(half, shift, rel_tol=1e-14)
+            valid = vtk_to_numpy(field.GetArray("shear_valid")) == 1
+            foot = vtk_to_numpy(field.GetArray("wall_foot"))
+            np.testing.assert_allclose(foot[valid], nearest[valid]@rotation.T+centre,
+                                       atol=1.e-12, rtol=0.)
     actual = vtk_to_numpy(field.GetArray("mu0"))
     np.testing.assert_allclose(actual, expected, atol=1.e-11, rtol=0)
     inside = abs(q)<1

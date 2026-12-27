@@ -153,7 +153,7 @@ __global__ void observe(TraceData<T> data,const Vec<T>* u,const Vec<T>* flux,
 }
 
 template<class T>
-std::vector<Sample> run(int n,int steps,double phase,Dual heave,double end=0.025) {
+std::vector<Sample> run(int n,int steps,double phase,Dual heave,int mode,double end=0.025) {
     Options cfg;
     cfg.grid={n/4,3,3};
     cfg.body.origin.y=.5+phase/n;
@@ -162,6 +162,7 @@ std::vector<Sample> run(int n,int steps,double phase,Dual heave,double end=0.025
     cfg.viscosity=nu;
     cfg.wale=0;
     cfg.membrane=true;
+    cfg.membraneShift=mode==2;
     cfg.dt=end/steps;
     cfg.probeGap=2.5;
     // Use a real refined ArborMesh tree. Hold the layout fixed during the
@@ -194,7 +195,7 @@ std::vector<Sample> run(int n,int steps,double phase,Dual heave,double end=0.025
     solver.pressureField(p.data());
     fluidSupport(g,eps,solver.boundary(),support.data());
     fluidPressureReference(g,solver.boundary(),p.data(),partial,mean.data());
-    TraceData<T> data{g,n,eps,cfg.probeGap,p.data(),support.data(),nullptr,mean.data()};
+    TraceData<T> data{g,n,eps,cfg.probeGap,p.data(),support.data(),nullptr,mean.data(),mode ? membraneOffset(eps) : 0.};
     gpu::DeviceArray<Sample> rows(2*samples);
     observe<<<blocks(2*samples*8),threads>>>(data,solver.projected(),solver.transportFlux(),
                                             frame.data(),report.time,rows.data());
@@ -217,13 +218,34 @@ std::vector<Sample> run(int n,int steps,double phase,Dual heave,double end=0.025
         dp+=std::pow((results[j].p.v-results[j+samples].p.v-jump)/(2*amplitude),2)/samples;
         ddp+=std::pow(results[j].p.d-results[j+samples].p.d-dacc,2)/samples;
     }
-    std::cout<<std::setprecision(9)<<"n="<<n<<" steps="<<steps<<" time="<<report.time
+    // Signed zero locations via bracketed linear interpolation, without
+    // using the exact phase in the search. Include the periodic segment.
+    double zeroMax[2]{};
+    int roots[2]{};
+    for(int k=0;k<2;k++) for(int j=0;j<samples;j++) {
+        double f=results[j+k*samples].shear.v;
+        double h=results[(j+1)%samples+k*samples].shear.v;
+        if((f<0)==(h<0)) continue;
+        double x=(j+.307+f/(f-h))/samples;
+        double err=std::abs(std::remainder(x-report.time-k*.25,.5));
+        zeroMax[k]=std::max(zeroMax[k],err);
+        ++roots[k];
+    }
+    std::cout<<std::setprecision(9)<<"mode="<<mode<<" n="<<n<<" steps="<<steps<<" time="<<report.time
              <<" Y0="<<cfg.body.origin.y<<" A="<<heave.v<<" leaves="<<g.count
              <<" flux_div="<<report.fluxDivergence<<" normal_max="<<flux
              <<" p+="<<sqrt(pres[0])<<" p-="<<sqrt(pres[1])<<" jump="<<sqrt(dp)
              <<" tau+="<<sqrt(tau[0])<<" tau-="<<sqrt(tau[1]);
+    for(int k=0;k<2;k++)
+        std::cout<<(k ? " roots-=" : " roots+=")<<roots[k]<<(k ? " dx-=" : " dx+=")<<zeroMax[k];
     if constexpr(std::is_same_v<T,Dual>) std::cout<<" djump_abs="<<sqrt(ddp);
     std::cout<<std::endl;
+    if constexpr(std::is_same_v<T,Dual>) {
+        require(roots[0]==2 && roots[1]==2 && std::max(zeroMax[0],zeroMax[1])<.005 &&
+                flux<1.e-7,"sheet signed roots and impermeability");
+        require(sqrt(dp)<.05 && sqrt(ddp)<.15,"physical pressure jump and sensitivity");
+        for(int k=0;k<2;k++) require(sqrt(tau[k])<.065 && sqrt(pres[k])<.07,"sheet traction");
+    }
     return results;
 }
 }
@@ -236,8 +258,10 @@ int main(int argc,char** argv) try {
     double a=argc>4 ? std::stod(argv[4]) : .0125;
     require(steps>0 && std::isfinite(a) && std::abs(phase)<=1,
             "sheet parameters");
+    int mode=argc>5 ? std::stoi(argv[5]) : 2;
+    require(mode>=0 && mode<=2,"invalid recovery mode");
     if(argc>1) {
-        run<double>(n,steps,phase,a);
+        run<double>(n,steps,phase,a,mode);
         return 0;
     }
     gpu::DeviceArray<double> errorDevice(32);
@@ -249,9 +273,9 @@ int main(int argc,char** argv) try {
     }
     std::cout<<"source_stencil_max="<<worst<<std::endl;
     constexpr double h=1.e-6;
-    auto ad=run<Dual>(n,steps,phase,{a,1});
-    auto lo=run<double>(n,steps,phase,a-h);
-    auto hi=run<double>(n,steps,phase,a+h);
+    auto ad=run<Dual>(n,steps,phase,{a,1},mode);
+    auto lo=run<double>(n,steps,phase,a-h,mode);
+    auto hi=run<double>(n,steps,phase,a+h,mode);
     double error[2]{},base[2]{};
     for(size_t i=0;i<ad.size();i++) for(int j=0;j<2;j++) {
         auto get=[j](const Sample& s) { return j ? s.shear : s.p; };

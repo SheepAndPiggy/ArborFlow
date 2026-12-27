@@ -8,6 +8,7 @@
 
 - 快速检查编译与动态网格可先直接运行 `build/diffibm_les`。需要真实物面和变形时用下面的[有限翼示例](#运行示例)。物面将越过周期缝时开启 [--periodic-surface](docs/three/periodic.md)。
 - 评估近壁力时，先核对流体侧采样与内侧压力支撑，再对照[同一时间窗内的应力法和动量法](docs/three/pressure.md#运动翼同窗合力比较)。光滑低雷诺数球面另有 [Stokes 曲率恢复](docs/three/stokes.md)。使用 WALE 时还要检查局部壁面单位、SGS 耗散和网格敏感性。
+- 刚性零厚度薄膜有[有效壁与真实中面两种恢复方式](docs/three/sheet.md)，后者使用 `--membrane-shift`，可逐侧核对压力、剪切和导数。
 - 湍流统计使用 [diffibm_channel](docs/three/channel.md)。策略训练和导数验证从 [FlowEnv](docs/three/control.md) 开始，支持设备上的观测、动作、奖励和随体压力传感器。
 
 ## 代码入口

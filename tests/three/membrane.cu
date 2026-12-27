@@ -50,6 +50,10 @@ void comoving() {
     bad=p;
     bad.positions[0]=bad.positions[1];
     reject(cfg,bad);
+    auto missing=cfg;
+    missing.membraneShift=true;
+    missing.wallReconstruction=false;
+    reject(missing,p);
     auto straining=cfg;
     straining.body.stretch=.05;
     reject(straining,p);
@@ -87,11 +91,12 @@ double distance(Point p,const Body& b,double t,double spin) {
     double c=cos(spin*t),s=sin(spin*t);
     return std::hypot(std::max(0.,fabs(x*c+y*s)-.2),y*c-x*s,std::max(0.,fabs(p.z-.5)-.17));
 }
-void moving() {
+void moving(bool shift) {
     Options cfg;
     cfg.membrane=true;
     cfg.body.origin=pivot;
     cfg.body.stretch=0;
+    cfg.membraneShift=shift;
     cfg.body.heave=.015;
     cfg.body.speed=.4;
     cfg.body.spin={.83,1};
@@ -219,7 +224,8 @@ int main(int argc,char** argv) try {
         return 0;
     }
     comoving();
-    moving();
+    moving(false);
+    moving(true);
 } catch(const std::exception& e) {
     std::cerr<<e.what()<<'\n';
     return 1;

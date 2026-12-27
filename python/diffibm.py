@@ -35,9 +35,9 @@ def _library(path):
         path = os.environ.get("DIFFIBM_LIBRARY", default)
     lib = ct.CDLL(os.fspath(path))
     ptr, integer = ct.c_void_p, ct.c_int
-    lib.diffibm_create_periodic.argtypes = [ct.POINTER(_Config), ct.POINTER(_Case),
+    lib.diffibm_create_interface.argtypes = [ct.POINTER(_Config), ct.POINTER(_Case),
                                             ct.c_double, ct.c_double, integer, integer]
-    lib.diffibm_create_periodic.restype = ptr
+    lib.diffibm_create_interface.restype = ptr
     lib.diffibm_step.argtypes = [ptr, integer, integer, ptr, ptr, integer, ptr, ptr]
     lib.diffibm_step.restype = integer
     lib.diffibm_load.argtypes = [ptr, ptr, ptr]
@@ -70,7 +70,9 @@ class FlowEnv:
     device in addition to the sinusoidal bend amplitude.
 
     For a zero-thickness rigid mid-surface set membrane=True, provide
-    surface, and omit stretch. probe_gap is measured from the outer edge
+    surface, and omit stretch. Add membrane_shift=True to anchor the
+    reconstruction at the physical sheet instead of the two offset faces.
+    probe_gap is measured from the outer edge
     of the kernel in finest-cell widths. periodic_surface=True moves a
     compact triangle mesh across periodic seams with its pivot.
     """
@@ -80,7 +82,7 @@ class FlowEnv:
                  radius=0.125, speed=0.45, heave=0.035, spin=1., stretch=None,
                  pivot=(0.375, 0.5, 0.5), surface=None, library=None,
                  background=0., drive=0., bend_mode=None, bend=0., wake_tol=0.,
-                 probe_gap=1., membrane=False, periodic_surface=False):
+                 probe_gap=1., membrane=False, periodic_surface=False, membrane_shift=False):
         self._handle = None
         self._lock = Lock()
         if not isinstance(steps_per_action, int) or not 0 < steps_per_action < 2**31:
@@ -90,6 +92,8 @@ class FlowEnv:
         for arg in (roots, level, layers, adapt_every):
             if not isinstance(arg, int) or not 0 <= arg < 2**31:
                 raise ValueError("invalid grid or update parameter")
+        if membrane_shift and not membrane:
+            raise ValueError("membrane_shift requires membrane=True")
         if stretch is None:
             stretch = 0. if membrane else .1
         if membrane and (surface is None or stretch != 0 or bend_mode is not None):
@@ -127,9 +131,9 @@ class FlowEnv:
         scenario = _Case(background, drive, bend,
                          None if bend_mode is None else os.fsencode(bend_mode))
         with self._guard():
-            self._handle = self._lib.diffibm_create_periodic(ct.byref(cfg), ct.byref(scenario),
-                                                             wake_tol, probe_gap, int(membrane),
-                                                             int(periodic_surface))
+            wall_type = 2 if membrane_shift else int(bool(membrane))
+            self._handle = self._lib.diffibm_create_interface(
+                ct.byref(cfg), ct.byref(scenario), wake_tol, probe_gap, wall_type, int(periodic_surface))
             if not self._handle:
                 raise RuntimeError(self._error())
 
