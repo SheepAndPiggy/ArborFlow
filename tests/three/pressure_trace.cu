@@ -1,6 +1,6 @@
 #include <diffibm/three/solver.cuh>
 #include "three/forest.cuh"
-#include "three/pressure_trace.cuh"
+#include "three/wall_trace.cuh"
 #include "trajectory.cuh"
 #include "check.hpp"
 #include <array>
@@ -12,6 +12,47 @@ using namespace diffibm::three;
 using diffibm::Dual;
 
 namespace {
+// Recover an independently prescribed wall gradient from a fourth
+// degree velocity and from the tangential velocity around a cylinder.
+// The latter is A*r+B/r at r=R+d, with A=-B/R^2 for a fixed cylinder.
+__global__ void wallLayer(Dual* out) {
+    int k=threadIdx.x;
+    if(k<16) {
+        double h=.02/(k/2+1),d=(1.5+.5*(k%2))*h;
+        Dual tau{.13,.017},g{.7,-.4},curvature{k%2 ? -2. : 3.,.3};
+        auto sample=[=](double x) {
+            Dual velocity=x*(tau+.5*x*(g+curvature*tau)+x*x*(-2.5+4.*x));
+            return velocity/x;
+        };
+        out[k]=wall_trace::momentumShear(sample(d),sample(d+h),sample(d+2*h),d,h,g,curvature);
+    } else if(k<20) {
+        double h=.025/(1<<(k-16));
+        Dual r{1.,1.};
+        auto sample=[=](double d) {
+            Dual s=r+d;
+            return (1./s-s/(r*r))/d;
+        };
+        out[k]=wall_trace::momentumShear(sample(2*h),sample(3*h),sample(4*h),2*h,h,Dual(0.),-1./r);
+    }
+}
+void momentumShear() {
+    gpu::DeviceArray<Dual> result(20);
+    wallLayer<<<1,32>>>(result.data());
+    auto t=result.download();
+    for(int k=0;k<16;k++) {
+        closeTo(t[k].v,.13,1.e-13,"boundary gradient");
+        closeTo(t[k].d,.017,1.e-13,"boundary gradient tangent");
+    }
+    double previous=1.,previousDerivative=1.;
+    for(int k=16;k<20;k++) {
+        double err=std::abs(t[k].v+2.),d=std::abs(t[k].d-4.);
+        require(err<previous/11. && d<previousDerivative/11.,"curved shear refinement");
+        previous=err;
+        previousDerivative=d;
+    }
+    std::cout<<"wall gradient annular errors="<<previous<<','<<previousDerivative<<'\n';
+}
+
 // Recover a quadratic pressure and the derivative of a moving evaluation
 // point. A constant additive gauge must pass through exactly once.
 __global__ void quadratic(Grid g,Dual* p,Boundary<Dual>* b) {
@@ -228,6 +269,7 @@ void dynamic() {
 }
 int main() try {
     std::cout<<std::unitbuf<<std::setprecision(12);
+    momentumShear();
     manufactured();
     manualRemap();
     dynamic();

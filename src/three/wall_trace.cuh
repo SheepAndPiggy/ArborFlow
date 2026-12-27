@@ -1,6 +1,7 @@
 #pragma once
 #include "pressure_trace.cuh"
 #include "sample.cuh"
+#include <math_constants.h>
 
 namespace diffibm::three::wall_trace {
 template<class T>
@@ -12,6 +13,22 @@ template<class T>
 __device__ T radialFactor(T curvature,double distance) {
     T q=1.+curvature*distance;
     return q*q*q;
+}
+
+// Equally spaced, fluid-side samples of nu*(u_t-wall_t)/distance.
+// On an extruded stationary wall the coefficient of d in this ratio
+// is (G + curvature*tau)/2, with G = d_s p - tangential body force
+// and d_s tangent = curvature * normal. Eliminate d^2 and d^3.
+// Pass kinematic stress, acceleration and inverse length consistently.
+template<class T>
+__device__ T momentumShear(T first,T middle,T last,double d,double h,T G,T curvature) {
+    double b=d+h,c=d+2*h;
+    // A vector orthogonal to the samples of d^2 and d^3.
+    double w0=b*b*c*c,w1=-2.*d*d*c*c,w2=d*d*b*b;
+    double r=w0*d+w1*b+w2*c;
+    T scale=(w0+w1+w2)+.5*curvature*r;
+    if(fabs(value(scale))<=1.e-10*(fabs(w0)+fabs(w1)+fabs(w2))) return T(CUDART_NAN);
+    return (w0*first+w1*middle+w2*last-.5*G*r)/scale;
 }
 
 // Cubic Hermite extension to the wall. In t=d/h, fix the linear
