@@ -129,7 +129,7 @@ void stressProfile(const mesh3d::DeviceMesh3D& mesh) {
 
 // Give the walls distinct matching speeds and perturb the first fluid
 // midpoints. Compare every changed node to the ordinary BDIM stencil.
-void gradientProfile(const mesh3d::DeviceMesh3D& mesh) {
+void gradientProfile(const mesh3d::DeviceMesh3D& mesh,Treatment mode) {
     Topology grid;
     grid.assign(mesh);
     auto g=grid.view();
@@ -152,11 +152,17 @@ void gradientProfile(const mesh3d::DeviceMesh3D& mesh) {
     gpu::DeviceArray<Boundary<double>> band(count);
     gpu::DeviceArray<double> support(g.count);
     projected.upload(init);
+    // The solver initializes both stencils from the projected field
+    // before the profile callback touches only two layers per wall.
+    baseline.upload(init);
+    adjusted.upload(init);
     stationaryPlates(g,nullptr,h,nullptr,0,band.data());
     fluidSupport(g,h,band.data(),support.data());
-    recover(g,h,n,band.data(),support.data(),projected.data(),baseline.data());
     channel_model::PlaneStress<double> model;
-    model.reconstruction(Treatment::Gradient)(o,g,band.data(),projected.data(),adjusted.data());
+    if(usesProfile(mode))
+        model.reconstruction(Treatment::Profile)(o,g,band.data(),projected.data(),baseline.data());
+    else recover(g,h,n,band.data(),support.data(),projected.data(),baseline.data());
+    model.reconstruction(mode)(o,g,band.data(),projected.data(),adjusted.data());
     auto before=baseline.download(),after=adjusted.download();
     double delta[2]{},tau[2]{},volume=0;
     int samples[2]{};
@@ -215,7 +221,7 @@ void integrated(Treatment mode) {
     forest.update(shape.view());
     auto mesh=forest.mesh();
     if(mode==Treatment::Stress) stressProfile(mesh);
-    if(mode==Treatment::Gradient) gradientProfile(mesh);
+    if(usesGradient(mode)) gradientProfile(mesh,mode);
     auto initial=run<double>(mesh,nu,1,mode);
     double expected=2*shear(.75,nu);
     std::cout<<"one step Fx="<<initial.force.x.v<<" Fz="<<initial.force.z.v
@@ -232,10 +238,14 @@ void integrated(Treatment mode) {
     require(fabs(ad.force.x.d/fd-1)<1e-4,"traction path tangent");
 }
 }
-int main() {
+int main() try {
     std::cout<<std::unitbuf<<std::setprecision(12);
     constitutive();
     integrated(Treatment::Stress);
     integrated(Treatment::Profile);
     integrated(Treatment::Gradient);
+    integrated(Treatment::ProfileGradient);
+} catch(const std::exception& e) {
+    std::cerr<<e.what()<<'\n';
+    return 1;
 }

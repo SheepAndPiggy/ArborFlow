@@ -8,7 +8,13 @@
 
 namespace channel_model {
 using namespace diffibm::three;
-enum class Treatment { None, Stress, Profile, Gradient };
+enum class Treatment { None, Stress, Profile, Gradient, ProfileGradient };
+constexpr bool usesProfile(Treatment w) {
+    return w==Treatment::Profile || w==Treatment::ProfileGradient;
+}
+constexpr bool usesGradient(Treatment w) {
+    return w==Treatment::Gradient || w==Treatment::ProfileGradient;
+}
 
 // Spalding's composite law, y+ = Y(u+). The derivative is used both
 // by Newton and by the implicit tangent of u+ Y(u+) = U d / nu.
@@ -244,7 +250,7 @@ public:
             if(!n_) setup(g,o.grid.roots<<(o.grid.level-1));
             int tasks=blocks(18*n_*n_);
             auto nu=scalar<T>(o.viscosity);
-            if(mode==Treatment::Profile) {
+            if(usesProfile(mode)) {
                 profile<<<tasks,threads>>>(g,n_,columns_.data(),b,v,w,nu);
             } else {
                 double eps=o.kernelCells()/n_;
@@ -253,6 +259,8 @@ public:
                     fluidSupport(g,eps,b,support_.data());
                 }
                 recover(g,eps,n_,b,support_.data(),v,w,o.probeGap);
+            }
+            if(usesGradient(mode)) {
                 slopeDefect<<<tasks,threads>>>(g,n_,columns_.data(),w,nu,defect_.data());
                 reduce();
                 addSlope<<<tasks,threads>>>(n_,columns_.data(),mean_.data(),w);
