@@ -1,5 +1,5 @@
 #pragma once
-#include "airfoil_geometry.cuh"
+#include "airfoil_corner.cuh"
 #include "three/wall_trace.cuh"
 #include <diffibm/three/section.cuh>
 #include <cub/block/block_reduce.cuh>
@@ -10,6 +10,7 @@ constexpr int samples=512;
 struct Row {
     double side,x,y,p,cf,dx,dy,normal,slip;
     double grad,k,balance,compact,ratios[4];
+    double tipCp,tipCf;
 };
 // Plane-mean pressure at the periodic upstream seam, using one span
 // section of the translationally invariant solution.
@@ -100,7 +101,22 @@ __global__ void constrain(int n,double reach,Row* wall) {
     z.balance=wall_trace::momentumShear(q[0],q[2],q[3],r,width,z.grad,z.k);
     z.compact=wall_trace::momentumShear(q[0],q[1],q[2],r,.5*width,z.grad,z.k);
 }
-constexpr int methods=3;
+// The singular series is only local. Transition back to the compact
+// momentum trace over the interval h < r < 2h. The apex is unsampled.
+__global__ void combine(const corner::Fit* fit,int n,double scale,Row* wall) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=2*samples)return;
+    auto& z=wall[i];
+    z.tipCp=z.p;
+    z.tipCf=z.compact;
+    double ratio=.5*n*chord*hypot(1.-z.x,z.y);
+    if(ratio>=1.)return;
+    auto q=corner::atWall(*fit,z.side,ratio,scale);
+    double w=fmin(1.,2.*(1.-ratio));
+    w*=w*(3.-2.*w);
+    z.tipCp+=w*(q.x-z.p);
+    z.tipCf+=w*(q.y-z.compact);
+}
 struct Result {
     double cx,cy,cd,cl,leak;
     int missing;
@@ -118,7 +134,8 @@ __global__ void integrate(const Row* wall,Point freestream,Result* output,double
     for(int k=threadIdx.x;k<2*samples;k+=threads) {
         auto z=wall[k];
         if(!m && k<samples) x[k]=z.x;
-        double cf=m==0 ? z.cf : m==1 ? z.balance : z.compact;
+        double cf=m==0 ? z.cf : m==1 ? z.balance : m==2 ? z.compact : z.tipCf;
+        if(m==3)z.p=z.tipCp;
         bool valid=isfinite(z.p) && isfinite(cf) && isfinite(z.normal) && isfinite(z.slip);
         line[m*2*samples+k]={z.p,cf,double(valid),double(valid)};
         if(!valid) { ++r.missing;continue; }
@@ -137,6 +154,10 @@ __global__ void integrate(const Row* wall,Point freestream,Result* output,double
 
 class Diagnostics {
     Point incoming;
+    unsigned methods;
+    gpu::DeviceArray<corner::Site> sites;
+    gpu::DeviceArray<Point> sample;
+    gpu::DeviceArray<corner::Fit> fit;
     gpu::DeviceArray<Result> totals{methods};
     gpu::DeviceArray<double> x{samples};
     gpu::DeviceArray<WallCoefficients<double>> line{2*methods*samples};
@@ -148,9 +169,16 @@ class Diagnostics {
     TraceMotion motion{};
     double center;
 public:
-    Diagnostics(Flow& solver,const Options& o):incoming(o.background) {
+    Diagnostics(Flow& solver,const Options& o,bool tip):incoming(o.background),methods(tip?4:3) {
         int n=o.grid.roots<<(o.grid.level-1);
         center=o.body.origin.y;
+        if(tip) {
+            sites.resizeDiscard(corner::points);
+            sample.resizeDiscard(corner::points);
+            fit.resizeDiscard(1);
+            corner::setup<<<blocks(corner::points),threads>>>(sites.data(),1./n,center);
+            gpu::check(cudaGetLastError(),"airfoil tip rings");
+        }
         auto g=solver.grid();
         p.resizeDiscard(g.count*nodes);
         support.resizeDiscard(g.count);
@@ -166,11 +194,18 @@ public:
         mean<<<1,threads>>>(ref.data());
         observe<<<blocks(16*samples),threads>>>(data,motion,center,q.projected(),q.transportFlux(),wall.data());
         constrain<<<blocks(2*samples),threads>>>(data.resolution,data.gap+data.epsilon*data.resolution,wall.data());
+        if(!fit.empty()) {
+            double scale=.5*motion.nu.v*data.resolution;
+            corner::collect<<<blocks(8*corner::points),threads>>>(data,sites.data(),q.projected(),scale,sample.data());
+            corner::solve<<<1,64>>>(sites.data(),sample.data(),fit.data());
+            combine<<<blocks(2*samples),threads>>>(fit.data(),data.resolution,scale,wall.data());
+        }
         integrate<<<methods,threads>>>(wall.data(),incoming,totals.data(),x.data(),line.data());
         gpu::check(cudaGetLastError(),"airfoil wall measurements");
-        for(int i=0;i<2*methods;i++)
+        for(unsigned i=0;i<2*methods;i++)
             frictionZeros(line.data()+i*samples,x.data(),samples,zeros.data()+i*samples);
     }
+    auto tipFit() const { return fit.download().at(0); }
     auto crossings() const { return zeros.download(); }
     auto result() const { return totals.download(); }
     auto rows() const { return wall.download(); }

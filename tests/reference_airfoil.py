@@ -26,7 +26,7 @@ def ordinate(t):
     return y, dy
 
 
-def grid(scale):
+def grid(scale, tip=1.0):
     nr = 32 * scale
     nu = 104 * scale
     nw = 48 * scale
@@ -66,11 +66,22 @@ def grid(scale):
     g = u * u * (3 - 2 * u)
     X = np.c_[X, 1.0 + 1.5 * u + 0.22 * d * u**0.5 * (1 - u)]
     Y = np.c_[Y, 2 * (d + (s[:, None] - d) * g)]
+    if tip < 1:
+        # Grade both coordinates near the corner. Map the points
+        # on the wing to the analytic section at their new abscissa.
+        u = np.minimum(np.hypot(X - 1.0, Y) / 0.06, 1.0)
+        r = tip + (1 - tip) * u * u * (3.0 - 2.0 * u)
+        q = 1.0 + (X - 1.0) * r
+        j = (u < 1.0) & (X < 1.0)
+        z = Y * r
+        z[j] += ordinate(np.sqrt(q[j]))[0] - r[j] * ordinate(np.sqrt(X[j]))[0]
+        Y = np.where(u < 1.0, z, Y)
+        X = np.where(u < 1.0, q, X)
     return X, Y
 
 
-def write_mesh(case, scale):
-    X, Y = grid(scale)
+def write_mesh(case, scale, tip):
+    X, Y = grid(scale, tip)
     nr, ns = [n - 1 for n in X.shape]
     nt = ns - 48 * scale
     # Shared nodes on the centreline, disjoint paths on the wall.
@@ -177,12 +188,12 @@ def write_mesh(case, scale):
     print("cells", len(conn), "wall faces per side", nt, "first thickness", Y[1, nt], flush=True)
 
 
-def setup(case, scale, dt, angle):
+def setup(case, scale, dt, angle, tip=1.0):
     end = 2.0
     case.mkdir()
     for name in ("0", "constant", "constant/polyMesh", "system"):
         (case / name).mkdir()
-    write_mesh(case, scale)
+    write_mesh(case, scale, tip)
 
     def emit(path, text, kind="dictionary"):
         file = case / path
@@ -315,10 +326,25 @@ if __name__ == "__main__":
         "--angle", type=float, default=6.0, help="incident velocity angle in degrees"
     )
     parser.add_argument("--half-step", action="store_true")
+    parser.add_argument(
+        "--tip-scale",
+        type=float,
+        choices=(1.0, 0.5, 0.25, 0.125),
+        default=1.0,
+        help="extra radial grading at the tip, with a smaller fixed time step",
+    )
     args = parser.parse_args()
     if not np.isfinite(args.angle):
         parser.error("angle must be finite")
-    dt = 0.001 / args.scale / (2 if args.half_step else 1)
-    setup(args.case, args.scale, dt, args.angle)
+    if args.tip_scale == 1.0:
+        dt = 0.001 / args.scale
+    else:
+        # Restrict both Courant and diffusion numbers during the
+        # impulsive start as the smallest dimension is reduced.
+        spacing = args.tip_scale / args.scale
+        dt = 0.0005 * spacing * min(1.0, 8 * spacing)
+    if args.half_step:
+        dt *= 0.5
+    setup(args.case, args.scale, dt, args.angle, args.tip_scale)
     run(args.case, "foamRun")
     dump(args.case)

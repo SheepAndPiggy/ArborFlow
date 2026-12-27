@@ -11,6 +11,7 @@ struct Run {
     int roots=32,span=1,level=3,layers=3;
     int substeps=1024,steps=256,every=256;
     double phase=.21,angle=6.,eps=.5,gap=1.;
+    bool tip=false;
     const char* history=nullptr;
 };
 
@@ -25,6 +26,8 @@ void run(const Run& r) {
         throw std::invalid_argument("airfoil or wall probes too close to periodic images");
     if(n*aero::chord*pi>=6*aero::samples)
         throw std::invalid_argument("increase wall samples to resolve the pressure derivative");
+    if(r.tip && (n<128 || r.eps!=.5 || r.gap!=1.))
+        throw std::invalid_argument("tip fit needs >=32 cells/chord and default wall stencil");
     Options o;
     o.grid={r.roots,r.level,unsigned(r.layers),r.span};
     o.dt=aero::chord/r.substeps;
@@ -43,13 +46,15 @@ void run(const Run& r) {
     Flow q(o,mesh.mesh(),nullptr,aero::band);
     auto g=q.grid();
     if(!g.mortarCount) throw std::runtime_error("expected a locally refined airfoil");
-    aero::Diagnostics diagnostics(q,o);
+    aero::Diagnostics diagnostics(q,o,r.tip);
 
     std::ofstream file;
     if(r.history) {
         file.exceptions(std::ios::failbit|std::ios::badbit);
         file.open(r.history);
-        file<<"t,side,x,y,cp,cf,dx,dy,normal,slip,k,grad,balance,compact\n"<<std::setprecision(14);
+        file<<"t,side,x,y,cp,cf,dx,dy,normal,slip,k,grad,balance,compact";
+        if(r.tip)file<<",tip_cp,tip_cf";
+        file<<'\n'<<std::setprecision(14);
     }
     std::cout<<std::setprecision(10)<<std::unitbuf<<"n="<<n<<" span="<<g.span()
         <<" chord/h="<<n*aero::chord<<" leaves="<<g.count<<" mortars="<<g.mortarCount
@@ -72,8 +77,14 @@ void run(const Run& r) {
             <<" max="<<f.maxSpeed<<" div="<<f.fluxDivergence<<" CFL="<<f.courant<<" D="<<f.diffusive
             <<" it="<<double(f.pressure.iterations)/f.pressure.calls<<" failures="<<f.pressure.failures
             <<" max_normal="<<total[0].leak<<'\n';
-        const char* names[]={"cf","balance","compact"};
-        for(int j=0;j<aero::methods;j++) {
+        if(r.tip) {
+            auto fit=diagnostics.tipFit();
+            if(fit.count!=aero::corner::usedSites || !std::isfinite(fit.residual))
+                throw std::runtime_error("invalid tip fit");
+            std::cout<<"tip_samples="<<fit.count<<" relative_residual="<<fit.residual<<'\n';
+        }
+        const char* names[]={"cf","balance","compact","tip"};
+        for(size_t j=0;j<total.size();j++) {
             const auto& rj=total[j];
             if(rj.missing || !std::isfinite(rj.cd+rj.cl))
                 throw std::runtime_error("missing or non-finite wall measurements");
@@ -88,9 +99,12 @@ void run(const Run& r) {
             std::cout<<'\n';
         }
         if(r.history) {
-            for(auto z:diagnostics.rows())
+            for(auto z:diagnostics.rows()) {
                 file<<t<<','<<z.side<<','<<z.x<<','<<z.y<<','<<z.p<<','<<z.cf<<','<<z.dx<<','<<z.dy
-                    <<','<<z.normal<<','<<z.slip<<','<<z.k<<','<<z.grad<<','<<z.balance<<','<<z.compact<<'\n';
+                    <<','<<z.normal<<','<<z.slip<<','<<z.k<<','<<z.grad<<','<<z.balance<<','<<z.compact;
+                if(r.tip)file<<','<<z.tipCp<<','<<z.tipCf;
+                file<<'\n';
+            }
             file.flush();
         }
     }
@@ -103,11 +117,13 @@ int main(int argc,char**argv) try {
         if(flag=="--help") {
             std::cout<<"diffibm_airfoil [--roots N --span-roots Z --level L --layers K]\n"
                        "                [--substeps N --steps K --report-every R --history FILE]\n"
-                       "                [--angle DEG --phase-y P --epsilon-cells E --probe-gap G]\n"
+                       "                [--angle DEG --phase-y P --epsilon-cells E --probe-gap G] [--tip-fit]\n"
+                       "With --tip-fit add a local Stokes fit to the wall diagnostics.\n"
                        "Periodic NACA 0012 array. Re_c=1000. N substeps per chord transit time.\n"
                        "The angle sets incident velocity. Span 0 selects the full cell.\n";
             return 0;
         }
+        if(flag=="--tip-fit") { r.tip=true; continue; }
         if(++i>=argc) throw std::invalid_argument("missing value");
         if(flag=="--history") r.history=argv[i];
         else if(flag=="--roots") r.roots=cli::number<int>(argv[i]);

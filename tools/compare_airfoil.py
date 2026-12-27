@@ -19,6 +19,8 @@ def load(path):
         or any(not np.isfinite(a[k]).all() for k in a.dtype.names)
     ):
         raise ValueError(f"invalid profile history {path}")
+    if ("tip_cp" in a.dtype.names) != ("tip_cf" in a.dtype.names):
+        raise ValueError("incomplete corner fit")
     groups = {}
     for t in np.unique(a["t"]):
         v = a[a["t"] == t]
@@ -51,8 +53,9 @@ def forces(pair, method, angle):
     # normal. Rotate Cartesian force to the direction of the incident flow.
     cx = cy = 0.0
     for a in pair:
-        cx += np.sum(a["side"] * a["cp"] * a["dy"] + a[method] * a["dx"])
-        cy += np.sum(-a["side"] * a["cp"] * a["dx"] + a[method] * a["dy"])
+        pressure = a["tip_cp" if method == "tip_cf" else "cp"]
+        cx += np.sum(a["side"] * pressure * a["dy"] + a[method] * a["dx"])
+        cy += np.sum(-a["side"] * pressure * a["dx"] + a[method] * a["dy"])
     c, s = np.cos(angle), np.sin(angle)
     return np.array([c * cx + s * cy, -s * cx + c * cy])
 
@@ -77,7 +80,7 @@ def compare(candidate, reference, method, lo=0.0, hi=1.0):
         den = norm(v)
         return norm(u - v) / den if den > 1e-10 else np.nan
 
-    p = curves(candidate, "cp")
+    p = curves(candidate, "tip_cp" if method == "tip_cf" else "cp")
     p0 = curves(reference, "cp")
     return (
         relative(p, p0),
@@ -99,7 +102,7 @@ def report(pair, ref, angle):
         )
 
     print("reference", signs(ref, "cf"))
-    for key in ("cf", "balance", "compact"):
+    for key in ("cf", "balance", "compact", "tip_cf"):
         if key not in a.dtype.names:
             continue
         cp, cf, jump = compare(pair, ref, key)
