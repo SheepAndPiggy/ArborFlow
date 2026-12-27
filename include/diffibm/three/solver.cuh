@@ -114,6 +114,12 @@ template<class T> struct SurfaceView {
 enum class SurfaceRule { Distance, Stokes };
 
 template<class T> using InitialLauncher=void (*)(Grid,const Options&,Vec<T>*);
+// Add a spatially varying acceleration to the DG residual on the device.
+// Called once per Heun stage, before immersion. A nonuniform load also
+// needs its own force balance and wall-normal pressure data. sampleLoad()
+// rejects these runs, and automatic wall pressure is marked invalid.
+// The energy budget in report() covers the unforced operator as usual.
+template<class T> using SourceLauncher=void (*)(Grid,const Options&,const Frame*,const int*,Vec<T>*);
 
 // Optional stationary-wall traction correction, after BDIM and before
 // each pressure projection. oldProjected is available on the predictor
@@ -140,7 +146,7 @@ public:
     // deepest leaf across the run, including any later regrid.
     Solver(Options options,const mesh3d::DeviceMesh3D& mesh,
            InitialLauncher<T> initial=nullptr,BoundaryLauncher<T> boundary=nullptr,
-           WallLauncher<T> traction={},WallProfile<T> profile={});
+           WallLauncher<T> traction={},WallProfile<T> profile={},SourceLauncher<T> source=nullptr);
     // Closed oriented solid, or an oriented mid-surface (membrane).
     // Inputs are in world coordinates. The motion is
     // relative to options.body.origin. Keep the mesh inside the box or

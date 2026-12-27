@@ -95,6 +95,7 @@ template<class T> struct Solver<T>::Impl {
     BoundaryLauncher<T> custom;
     WallLauncher<T> traction;
     WallProfile<T> profile;
+    SourceLauncher<T> source=nullptr;
     int resolution,scheduled=0,changes=0;
     double epsilon,solidMobility=minimumMobility;
     std::unique_ptr<Forest> forest;
@@ -226,7 +227,7 @@ template<class T> struct Solver<T>::Impl {
                 cfg.stationaryBoundary,bool(custom),cfg.periodicSurface || (!surface && !custom)};
     }
     void pressureOnWall(TraceData<T> data,PressureTrace<T>* out) const {
-        if(remapPressure || traction || profile) {
+        if(remapPressure || traction || profile || source) {
             gpu::check(cudaMemsetAsync(out,0,size()*sizeof(*out)),"invalidate auxiliary pressure");
             return;
         }
@@ -316,9 +317,13 @@ template<class T> struct Solver<T>::Impl {
         remapPressure=true;
         reconstruct(u.data());
     }
-    void evaluate(const Vec<T>* stencil) {
+    void evaluate(const Vec<T>* stencil,bool advancing=true) {
         momentum.evaluate(current.view(),stencil,flux.data(),fluid.data(),
                           select<T>(cfg.viscosity),select<T>(cfg.wale),trial.data());
+        if(advancing && source) {
+            source(current.view(),cfg,frame.data(),step.data(),trial.data());
+            gpu::check(cudaGetLastError(),"DG acceleration");
+        }
     }
     void advance(const T* spinOffset,const T* bendSpeed) {
         // Evaluate on the old grid. Extend the fluid-side tangential
@@ -365,11 +370,12 @@ template<class T> Solver<T>::Solver(Options o,InitialLauncher<T> init,BoundaryLa
     : impl_(std::make_unique<Impl>(o,init,body,nullptr)) {}
 template<class T> Solver<T>::Solver(Options o,const mesh3d::DeviceMesh3D& mesh,
                                     InitialLauncher<T> init,BoundaryLauncher<T> body,
-                                    WallLauncher<T> traction,WallProfile<T> profile)
+                                    WallLauncher<T> traction,WallProfile<T> profile,SourceLauncher<T> source)
     : impl_(std::make_unique<Impl>(o,init,body,&mesh)) {
     if((traction || profile) && !(o.stationaryBoundary && o.wallReconstruction))
         throw std::invalid_argument("traction correction needs a stationary reconstructed wall");
     impl_->traction=std::move(traction);
+    impl_->source=source;
     if(profile) {
         impl_->profile=std::move(profile);
         impl_->reconstruct(impl_->u.data());
@@ -445,13 +451,14 @@ template<class T> const Stress<T>* Solver<T>::stressField() const {
 }
 template<class T> const Load* Solver<T>::sampleLoad() {
     auto& s=*impl_;
+    if(s.source) throw std::logic_error("periodic load assumes uniform body acceleration");
     return s.monitor.sampleLoad(grid(),projected(),s.custom && !s.cfg.membrane ? boundary() : nullptr,
         s.frame.data(),s.surface ? s.surface->referenceMoments() : nullptr,
         s.cfg,s.step.data(),s.projection.stats());
 }
 template<class T> const Report* Solver<T>::observe() {
     auto& s=*impl_;
-    s.evaluate(velocity());
+    s.evaluate(velocity(),false);
     return s.monitor.collect(grid(),projected(),velocity(),transportFlux(),s.trial.data(),
         s.momentum.stress(),boundary(),s.cfg.dt,s.cfg.viscosity.v,s.step.data(),
         s.changes,s.projection.stats());
