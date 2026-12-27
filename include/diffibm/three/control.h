@@ -37,10 +37,12 @@ void* diffibm_create_wall(const DiffibmConfig* config,const DiffibmCase* scenari
 void* diffibm_create_periodic(const DiffibmConfig* config,const DiffibmCase* scenario,
                              double wake_tolerance,double probe_gap,int membrane,int periodic_surface);
 // Select a resolved solid, effective numerical sheet or physical mid-surface.
+// A sheet with a spanwise mode requires MID_SURFACE or MOMENT_SHEET.
 // Legacy entry points keep treating every nonzero membrane flag identically.
 enum DiffibmInterface { DIFFIBM_SOLID, DIFFIBM_SHEET, DIFFIBM_MID_SURFACE, DIFFIBM_MOMENT_SHEET };
 // Optional flags ORed into wall_type only for diffibm_create_interface.
-enum DiffibmWallFlag { DIFFIBM_WALL_BAND = 256, DIFFIBM_COMMUTING_TRANSFER = 512 };
+enum DiffibmWallFlag { DIFFIBM_WALL_BAND = 256, DIFFIBM_COMMUTING_TRANSFER = 512,
+                       DIFFIBM_SMOOTH_UPWIND = 1024 };
 void* diffibm_create_interface(const DiffibmConfig* config,const DiffibmCase* scenario,
                               double wake_tolerance,double probe_gap,int wall_type,int periodic_surface);
 void diffibm_destroy(void* handle);

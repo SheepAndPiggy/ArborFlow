@@ -178,7 +178,7 @@ python examples/train_spin.py --method jvp --updates 10 --seed 41
 
 ## 零厚度膜片控制
 
-使用 [BDIM-σ 中面接口](membrane.md)时保留单一转速动作和同一套观测形状。未指定 stretch 时膜片取零，实体保持 0.1。不能给膜片附加非零伸缩或弯曲模态。新入口 diffibm_create_wall 在原场景参数外接收 wake_tolerance、probe_gap 和 membrane，旧 C 入口保留原有签名。使用同一版编译的 Python 模块与动态库。
+使用 [BDIM-σ 中面接口](membrane.md)时，无模态的膜片保留单一转速动作。未指定 stretch 时膜片取零，实体保持 0.1。所有薄膜均要求零伸缩。新入口 diffibm_create_wall 在原场景参数外接收 wake_tolerance、probe_gap 和 membrane，旧 C 入口保留原有签名。使用同一版编译的 Python 模块与动态库。
 
 ```python
 import torch
@@ -194,6 +194,15 @@ with FlowEnv(x, membrane=True, surface="examples/plate.vtu", probe_gap=2.5,
     obs = env.step(x.new_tensor([.1, .4]))
     force = env.load()
 ```
+
+真实中面模式可用 `membrane=True, membrane_moment=True` 或 `membrane=True, membrane_shift=True`，配合 `surface` 和 `bend_mode` 路径。转速与弯曲速率的动作布局与[柔性翼](#同时控制转速和弯曲)一致。需要通过频繁的通量过零过程时，可加入 [smooth_upwind=True](design.md#面通量过零时的切线)。C++ 设 Options::smoothUpwind，C 接口在 wall_type 中并入 DIFFIBM_SMOOTH_UPWIND。计算中心差分时两个扰动也须用相同开关。可按 [README](../../README.md#运行示例) 生成示例，再用两个设备数组后端独立复验。
+
+```bash
+PYTHONPATH=python python3 tests/control_python.py torch --flexible-sheet output/flexible-sheet
+PYTHONPATH=python python3 tests/control_python.py cupy --flexible-sheet output/flexible-sheet
+```
+
+在非默认流上执行四个双分量动作共 16 个子步。两种后端的末步探针与区间合力方向导数相对差分别为 2.40e−10 和 5.59e−10，八个双侧材料样本均有效。再启用尾迹加密与周期窗口，叶数从 3,228 增至 8,170。这部分检查设备回放与形状控制接口。
 
 [实际交互记录](data/control-membrane.txt)覆盖 4 个动作、40 个子步和 2 次重映射。膜片总力按物理排水体积为零处理。请留意两侧的流体和有限数值厚度对近壁取样的影响。
 

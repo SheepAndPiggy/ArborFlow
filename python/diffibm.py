@@ -75,15 +75,18 @@ class FlowEnv:
     (2,) or (2,2) with tangents. The actuator rate is integrated on the
     device in addition to the sinusoidal bend amplitude.
 
-    For a zero-thickness rigid mid-surface set membrane=True, provide
+    For a zero-thickness mid-surface set membrane=True, provide
     surface, and omit stretch. Add membrane_shift=True to anchor the
     reconstruction at the physical sheet instead of the two offset faces.
     membrane_moment=True also compensates the effective thickness in the
-    projection. It includes mid-surface recovery.
+    projection. It includes mid-surface recovery. Either physical
+    recovery accepts an additional spanwise bend_mode.
     wall_band=True keeps the recovery region of an imported wall at
     the finest requested level on each layout update.
     commuting_transfer=True transfers the weak divergence with the
     velocity whenever octree leaves split or merge.
+    smooth_upwind=True uses the C2 flux through reversals for both
+    the primal and the directional solver.
     probe_gap is measured from the outer edge
     of the kernel in finest-cell widths. periodic_surface=True moves a
     compact triangle mesh across periodic seams with its pivot.
@@ -95,7 +98,7 @@ class FlowEnv:
                  pivot=(0.375, 0.5, 0.5), surface=None, library=None,
                  background=0., drive=0., bend_mode=None, bend=0., wake_tol=0.,
                  probe_gap=1., membrane=False, periodic_surface=False, membrane_shift=False,
-                 membrane_moment=False, wall_band=False, commuting_transfer=False):
+                 membrane_moment=False, wall_band=False, commuting_transfer=False, smooth_upwind=False):
         self._handle = None
         self._lock = Lock()
         if not isinstance(steps_per_action, int) or not 0 < steps_per_action < 2**31:
@@ -109,8 +112,10 @@ class FlowEnv:
             raise ValueError("sheet recovery requires membrane=True")
         if stretch is None:
             stretch = 0. if membrane else .1
-        if membrane and (surface is None or stretch != 0 or bend_mode is not None):
-            raise ValueError("membrane requires a rigid mid-surface without stretch or bending")
+        if membrane and (surface is None or stretch != 0):
+            raise ValueError("membrane requires a mid-surface without stretch")
+        if membrane and bend_mode is not None and not (membrane_shift or membrane_moment):
+            raise ValueError("membrane bending requires membrane_shift or membrane_moment")
         if wall_band and surface is None:
             raise ValueError("wall_band requires an imported surface")
         if periodic_surface and surface is None:
@@ -151,6 +156,8 @@ class FlowEnv:
                 wall_type |= 256  # DIFFIBM_WALL_BAND
             if commuting_transfer:
                 wall_type |= 512  # DIFFIBM_COMMUTING_TRANSFER
+            if smooth_upwind:
+                wall_type |= 1024  # DIFFIBM_SMOOTH_UPWIND
             self._handle = self._lib.diffibm_create_interface(
                 ct.byref(cfg), ct.byref(scenario), wake_tol, probe_gap, wall_type, int(periodic_surface))
             if not self._handle:

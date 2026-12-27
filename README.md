@@ -100,7 +100,7 @@ pvpython tools/wing_sections.py output/crossing.vtu output/crossing-wall.vtu out
 python3 tools/validation_plots.py crossing --sections output/crossing-plane.npz
 ```
 
-**刚性薄膜**。对零厚度中面启用 [BDIM-σ](docs/three/membrane.md)，可输入有开边的定向三角片。求解采用随网格缩小的数值厚度。文件和壁面运动保留真实中面。薄膜仅支持刚体运动。
+**刚性薄膜**。对零厚度中面启用 [BDIM-σ](docs/three/membrane.md)，可输入有开边的定向三角片。求解采用随网格缩小的数值厚度。文件和壁面运动保留真实中面。基础 `--membrane` 入口用于刚体运动。
 
 ```bash
 build/diffibm_les --surface examples/plate.vtu --membrane --pivot .475 .49375 .5 \
@@ -109,6 +109,20 @@ build/diffibm_les --surface examples/plate.vtu --membrane --pivot .475 .49375 .5
   --history output/membrane.csv --vtu output/membrane.vtu --wall-vtu output/membrane-wall.vtu
 pvpython tests/verify_plate.py output/membrane.vtu output/membrane-wall.vtu
 pvpython tests/verify_surface_load.py output/membrane-wall.vtu --volume output/membrane.vtu
+```
+
+**跨缝弯曲薄片**。下面的[开放中面](docs/three/membrane.md#开放中面的展向弯曲)使用展向弯曲模态、真实中面及离散矩补偿。示例使用初始背景速度 0.25，计算轨迹与文档中的零背景差分试验不同。
+
+```bash
+python3 examples/flexible_sheet.py output/flexible-sheet
+build/diffibm_les --surface output/flexible-sheet/sheet.vtu --bend-mode output/flexible-sheet/sheet.disp \
+  --bend .85 --wall-band --commuting-transfer --smooth-upwind --membrane-moment --pivot .475 .49375 .5 \
+  --speed 1.2 --heave .013 --spin .83 --nu .0000625 --background .25 --periodic-surface \
+  --roots 8 --level 3 --layers 2 --dt .0006 --probe-gap 2.5 --steps 2400 --seed bend --report-every 40 \
+  --history output/flex.csv --vtu output/flex.vtu --wall-vtu output/flex-wall.vtu
+pvpython tests/verify_vtu.py output/flex.vtu output/flex.csv
+pvpython tests/verify_surface_load.py output/flex-wall.vtu --volume output/flex.vtu
+pvpython tests/verify_wing.py output/flexible-sheet output/flex-wall.vtu output/flex.csv --sheet --speed 1.2
 ```
 
 **Taylor–Green 涡**。Re=1600 的无物体 LES，仍在静态局部加密的非共形八叉树上计算。无量纲时间 t*=2πt，黏度默认为 1/(2π·1600)。下例计算至 t*=20。对比脚本接受 [Incompact3d 的 DNS 数据文件](https://github.com/xcompact3d/Incompact3d/blob/abb010e615cff520f949a210278945346995966c/examples/TGV-Taylor-Green-vortex/TGV_Re1600.dat)，来源为 [Dairay 等，JCP 2017](https://doi.org/10.1016/j.jcp.2017.02.035)。
@@ -135,6 +149,8 @@ python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv.csv
 | --surface | 一份连贯的三角 STL 或 VTU。实体要求闭合且外向。原始拓扑不变 |
 | --periodic-surface | 为导入的紧凑三角面启用[整根平移窗口](docs/three/periodic.md)，允许跨越周期缝 |
 | --membrane | 将 --surface 解释为零厚度中面，使用 BDIM-σ。实体翼型不要开启 |
+| --membrane-shift、--membrane-moment | 真实中面恢复、附加离散矩补偿。两者都启用薄膜模式并允许弯曲 |
+| --smooth-upwind | 迎风波速在过零处取 [C² 局部延拓](docs/three/design.md#面通量过零时的切线)，默认关闭。主值和方向计算应选相同设置 |
 | --no-wall-reconstruction | 关闭切向及法向修正，便于在相同布局上对照，仍可输出流体侧剪切估计 |
 | --wall-vtu | GPU 上的实际三角面、法向、[表面应力和力矩](docs/three/pressure.md#物面-vtu)，原始面序。要求 --surface |
 | --history、--vtu | 指定历史 CSV 和末帧高阶 VTU。已有同名文件会被覆盖 |

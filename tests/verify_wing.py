@@ -1,4 +1,4 @@
-"""Check the documented flexible-wing pose against the original nodal data."""
+"""Check the documented flexible wing or sheet against its original nodal data."""
 import argparse
 import csv
 import math
@@ -19,25 +19,27 @@ def read(path):
     return grid
 
 
-def check(folder, wall, history, amplitude, speed):
-    initial = read(folder/"wing.vtu")
+def check(folder, wall, history, amplitude, speed, sheet=False):
+    initial = read(folder/("sheet.vtu" if sheet else "wing.vtu"))
     result = read(wall)
     triangles = vtk_to_numpy(initial.GetCells().GetConnectivityArray()).reshape(-1,3)
     np.testing.assert_array_equal(vtk_to_numpy(result.GetCells().GetConnectivityArray()), triangles.ravel())
     reference = vtk_to_numpy(initial.GetPoints().GetData())
     points = vtk_to_numpy(result.GetPoints().GetData())
-    shapes = np.loadtxt(folder/"bend.disp")
+    shapes = np.loadtxt(folder/("sheet.disp" if sheet else "bend.disp"))
     assert shapes.shape == points.shape and np.all(shapes[:,[0,2]] == 0)
     with history.open() as f:
         last = list(csv.DictReader(f))[-1]
     t = float(last["t"])
     oscillation = math.sin(2*math.pi*t)
-    pivot = np.array([.45, .5, .5])
-    a = math.exp(.04*oscillation)
-    c, s = math.cos(.8*t), math.sin(.8*t)
+    pivot = np.array([.475,.49375,.5] if sheet else [.45,.5,.5])
+    a = 1. if sheet else math.exp(.04*oscillation)
+    spin = .83 if sheet else .8
+    c, s = math.cos(spin*t), math.sin(spin*t)
     transform = np.array([[c*a,-s/a,0],[s*a,c/a,0],[0,0,1.]])
     local = (reference-pivot)+amplitude*oscillation*shapes
-    centre = np.mod(pivot + [speed*t,.005*oscillation,0], 1.)
+    heave = .013 if sheet else .005
+    centre = np.mod(pivot + [speed*t,heave*oscillation,0], 1.)
     expected = local@transform.T+centre
     if result.GetFieldData().HasArray("moment_origin"):
         np.testing.assert_allclose(result.GetFieldData().GetArray("moment_origin").GetTuple(0),
@@ -63,6 +65,18 @@ def check(folder, wall, history, amplitude, speed):
         np.testing.assert_allclose(actual,darea,rtol=1.e-10,atol=1.e-16)
         print("bend area tangent max error",np.max(np.abs(actual-darea)))
 
+    if sheet:
+        assert result.GetCellData().HasArray("pressure_jump")
+        # A moving mid-surface has two wetted faces. Its geometric area
+        # can change, while its displaced volume stays zero.
+        area = .5*np.linalg.norm(np.cross(q-p,r-p),axis=1).sum()
+        pa,pb,pc = expected[triangles].transpose(1,0,2)
+        target = .5*np.linalg.norm(np.cross(pb-pa,pc-pa),axis=1).sum()
+        np.testing.assert_allclose(area,target,rtol=1.e-12)
+        print(wall.name,"t",t,"vertices",len(points),"triangles",len(triangles),
+              "position_max",error,"normal_max",normal_error,"area",area)
+        return
+
     def volume(x, origin):
         u, v, w = (x[triangles]-origin).transpose(1,0,2)
         return (u*np.cross(v,w)).sum()/6
@@ -79,5 +93,6 @@ if __name__ == "__main__":
     parser.add_argument("history",type=Path)
     parser.add_argument("--bend",type=float,default=.85)
     parser.add_argument("--speed",type=float,default=0.)
+    parser.add_argument("--sheet",action="store_true")
     args = parser.parse_args()
-    check(args.folder,args.wall,args.history,args.bend,args.speed)
+    check(args.folder,args.wall,args.history,args.bend,args.speed,args.sheet)

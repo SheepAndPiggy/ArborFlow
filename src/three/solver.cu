@@ -131,9 +131,11 @@ template<class T> struct Solver<T>::Impl {
             throw std::invalid_argument("membrane moment matching needs mid-surface recovery");
         if(cfg.membraneShift && (!cfg.membrane || !cfg.wallReconstruction))
             throw std::invalid_argument("mid-surface recovery requires a reconstructed membrane");
-        if(cfg.membrane && ((!triangles && !custom) || !spanMode.empty() ||
+        if(cfg.membrane && ((!triangles && !custom) ||
                             cfg.body.stretch.v!=0 || cfg.body.stretch.d!=0))
-            throw std::invalid_argument("a membrane needs a rigid mid-surface or a custom boundary");
+            throw std::invalid_argument("a membrane needs a mid-surface without stretch or a custom boundary");
+        if(cfg.membrane && !spanMode.empty() && !cfg.membraneShift)
+            throw std::invalid_argument("membrane bending requires physical mid-surface recovery");
         if((cfg.body.bend.v!=0 || cfg.body.bend.d!=0) && spanMode.empty())
             throw std::invalid_argument("bending requires a surface and spanwise mode");
         if(cfg.wakeTolerance>0 && (external || custom))
@@ -157,7 +159,10 @@ template<class T> struct Solver<T>::Impl {
             surface=std::make_unique<MovingSurface>(cfg,*triangles,spanMode);
             if(cfg.wakeTolerance>0 || cfg.periodicSurface || cfg.wallBand)
                 forest=std::make_unique<Forest>(cfg.grid);
-            if(cfg.wallBand) forest->protectWall(2*epsilon+(cfg.membrane ? membraneOffset(epsilon) : 0.));
+            if(cfg.wallBand) {
+                double radius=2*epsilon+(cfg.membrane ? membraneOffset(epsilon) : 0.);
+                forest->protectWall(sheetReach(radius,cfg.membrane && !spanMode.empty()));
+            }
         } else forest=std::make_unique<Forest>(cfg.grid);
         reset();
     }
@@ -357,7 +362,7 @@ template<class T> struct Solver<T>::Impl {
     }
     void evaluate(const Vec<T>* stencil,bool advancing=true) {
         momentum.evaluate(current.view(),stencil,flux.data(),fluid.data(),
-                          select<T>(cfg.viscosity),select<T>(cfg.wale),trial.data());
+                          select<T>(cfg.viscosity),select<T>(cfg.wale),trial.data(),cfg.smoothUpwind);
         if(advancing && source) {
             source(current.view(),cfg,frame.data(),step.data(),trial.data());
             gpu::check(cudaGetLastError(),"DG acceleration");
@@ -516,7 +521,7 @@ template<class T> const Report* Solver<T>::observe() {
     s.evaluate(velocity(),false);
     return s.monitor.collect(grid(),projected(),velocity(),transportFlux(),s.trial.data(),
         s.momentum.stress(),boundary(),s.cfg.dt,s.cfg.viscosity.v,s.step.data(),
-        s.changes,s.projection.stats());
+        s.changes,s.projection.stats(),s.cfg.smoothUpwind);
 }
 template<class T> Report Solver<T>::report() {
     Report out;

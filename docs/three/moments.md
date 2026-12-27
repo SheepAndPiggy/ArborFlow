@@ -1,6 +1,6 @@
 # 膜层的离散矩补偿
 
-`--membrane-moment` 启用[真实中面重构](sheet.md)，同时修改 BDIM-σ 投影中的输运量和压力系数。输入仍是一张零厚度的刚性中面。C++ 同时设 `membrane`、`membraneShift`、`membraneMoment`，Python 设 `membrane=True, membrane_moment=True`。原入口及默认值保留。
+`--membrane-moment` 启用[真实中面重构](sheet.md)，同时修改 BDIM-σ 投影中的输运量和压力系数。输入为一张零厚度中面，支持刚体运动和[展向弯曲](membrane.md#开放中面的展向弯曲)。C++ 同时设 `membrane`、`membraneShift`、`membraneMoment`，Python 设 `membrane=True, membrane_moment=True`。原入口及默认值保留。
 
 ## 问题和依据
 

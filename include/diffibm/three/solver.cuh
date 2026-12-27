@@ -44,8 +44,9 @@ struct Options {
     // still runs each step. Its distances, fractions and support (and
     // their tangents) must remain constant until a regrid or reset.
     bool fixedMask=false;
-    // A rigid zero-thickness mid-surface. BDIM-sigma sets the kernel
-    // width and the solid pressure floor. Set body.stretch=0 as well.
+    // An oriented zero-thickness mid-surface. BDIM-sigma sets the kernel
+    // width and solid pressure floor. Keep body.stretch=0. A spanwise
+    // bend mode requires physical mid-surface recovery below.
     bool membrane=false;
     // Keep the BDIM-sigma pressure layer, anchor velocity and stress at
     // the physical mid-surface rather than the offset numerical faces.
@@ -63,6 +64,9 @@ struct Options {
     // Transfer the weak divergence along with the DG velocity. The
     // subsequent moving boundary and its pressure solve still apply.
     bool commutingTransfer=false;
+    // C2 continuation of |mass flux| within 0.5% of the two-sided
+    // RMS speed. Use the same option for primal and tangent rollouts.
+    bool smoothUpwind=false;
     double kernelCells() const { return membrane ? .5 : epsilonCells; }
 };
 

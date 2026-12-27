@@ -92,7 +92,7 @@ def check_material(backend, result, lo, hi, h):
     print(backend, "material pressure, shear, normal and position derivative errors", errors)
 
 
-def wing(backend, array, folder):
+def flexible(backend, array, folder, sheet=False):
     # Deliberately vary both actuation channels and their joint direction.
     xyz = array([[.54,.608,.578],[.808,.528,.516]])
     settings = dict(roots=8, level=4, dt=.0004, steps_per_action=4, pivot=(.45,.5,.5),
@@ -101,7 +101,14 @@ def wing(backend, array, folder):
     controls = [(.02, .35, .5, 1.), (-.12, .16, -.3, .7), (.07, -.37, .2, -.9),
                 (.03, -.49, .1, -.6)]
 
-    sites = array([[i, .25, .4, 1] for i in (0, 1, 7, 19, 36, 59)])
+    if sheet:
+        settings.update(surface=folder/"sheet.vtu", bend_mode=folder/"sheet.disp", stretch=0.,
+                        level=3, layers=3, pivot=(.475,.49375,.5), speed=1.2, heave=.013, spin=.83,
+                        membrane=True, membrane_moment=True, commuting_transfer=True, smooth_upwind=True,
+                        probe_gap=2.5)
+        sites = array([[i, .25, .4, side] for i in (0, 1, 7, 19) for side in (1, -1)])
+    else:
+        sites = array([[i, .25, .4, 1] for i in (0, 1, 7, 19, 36, 59)])
 
     def rollout(env, delta=None):
         env.reset()
@@ -134,14 +141,14 @@ def wing(backend, array, folder):
         fl = (high[:3]-low[:3])/(2*h)
         vel_err = float(abs(fd-obs[:,:3,1]).max()/abs(fd).max())
         force_err = float(abs(fl-force[:3,1]).max()/abs(fl).max())
-        print(backend, "flexible", state, "probe_relative", vel_err, "load_relative", force_err)
+        print(backend, "flexible sheet" if sheet else "flexible wing", state, "probe_relative", vel_err, "load_relative", force_err)
         assert max(vel_err,force_err) < 1e-4
     with FlowEnv(xyz, wake_tol=.02, adapt_every=4, periodic_surface=True, **settings) as env:
         fixed = env.report()
         out, f, adapted, _, _ = rollout(env, 0.)
         assert adapted["leaves"] > fixed["leaves"]
         assert float(f[4]) == float(out[:,4].min()) == 1
-        print(backend, "adaptive wing", fixed["leaves"], adapted["leaves"])
+        print(backend, "adaptive sheet" if sheet else "adaptive wing", fixed["leaves"], adapted["leaves"])
 
 
 def membrane(backend, array, shift, moment=False, band=False, commute=False):
@@ -274,7 +281,9 @@ def run(backend):
             membrane(backend, array, shift=True, moment=True,
                      band="--wall-band" in sys.argv[2:], commute=True)
         if len(sys.argv)>2 and not sys.argv[2].startswith("--"):
-            wing(backend, array, Path(sys.argv[2]))
+            flexible(backend, array, Path(sys.argv[2]))
+        if "--flexible-sheet" in sys.argv[2:]:
+            flexible(backend, array, Path(sys.argv[sys.argv.index("--flexible-sheet")+1]), sheet=True)
         xyz = array([[.65, .52, .505], [.38, .5, .5], [2, .25, .25]])
         settings = dict(roots=6, dt=.001, steps_per_action=4, pivot=(.381,.506,.494), stretch=.13)
         with FlowEnv(xyz, directional=True, **settings) as env:

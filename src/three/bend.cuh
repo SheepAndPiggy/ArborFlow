@@ -2,6 +2,11 @@
 #include "kinematics.cuh"
 
 namespace diffibm::three {
+// For a smooth bend |width/mid| <= .0025. The distance decrease
+// is at most 3|width|/16, below 0.00047 of the nearer distance.
+__host__ __device__ inline double sheetReach(double active,bool bending) {
+    return bending ? active*1.0005 : active;
+}
 // The generator supplies a spanwise, y-only displacement in original
 // vertex order. Between two consecutive section planes the surface and
 // its solenoidal extension use the same linear function of z.

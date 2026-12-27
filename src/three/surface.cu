@@ -1,4 +1,5 @@
 #include "surface.cuh"
+#include "surface_projection.cuh"
 #include "kinematics.cuh"
 #if __has_include(<SurfaceProximity3D.cuh>)
 #include <SurfaceProximity3D.cuh>
@@ -30,15 +31,12 @@ octree::MotionGrid3D settings(const Options& o) {
     return cfg;
 }
 __device__ Point coordinates(mesh::Vec3d v) { return {v.x,v.y,v.z}; }
-__device__ Point normalized(Point v) { return v*(1./sqrt(dot(v,v))); }
+using surface_detail::index;
+using surface_detail::start;
+using surface_detail::normalized;
+using surface_detail::load;
+using surface_detail::distanceNormal;
 __device__ void store(double* p,Point x) { p[0]=x.x; p[1]=x.y; p[2]=x.z; }
-__device__ Point load(const double* p) { return {p[0],p[1],p[2]}; }
-__device__ int index(mesh::Triangle t,int k) {
-    return k==0 ? t.v0 : k==1 ? t.v1 : t.v2;
-}
-// SurfaceData feature ordering: AB, AC, BC. Follow the oriented boundary
-// AB, CA, BC so a matched edge must have the opposite orientation.
-__device__ int start(int e) { return e==0 ? 0 : e==1 ? 2 : 1; }
 
 __global__ void getSections(int n,const mesh::Vec3d* p,double pivot,double* z) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
@@ -167,76 +165,6 @@ __global__ void pseudonormals(int n,const mesh::Triangle* topology,const unsigne
     }
 }
 
-// Differentiate the active nearest feature. A change of nearest feature,
-// edge ties and the medial axis are nonsmooth geometric events.
-__device__ Dual distanceNormal(surface::LbvhView view,const mesh::Triangle* topology,
-                               const unsigned* ids,const Tangent* p,const double* point,
-                               const surface::NearestResult& nearest,Tangent& n) {
-    int i=nearest.triangle;
-    auto t=topology[ids[i]];
-    double q[3];
-    int feature=surface::closestPointOnTriangle(view.triangles[i],point,q);
-    Tangent x{point[0],point[1],point[2]};
-    if(feature==surface::FeatureFace) {
-        auto u=p[t.v1]-p[t.v0],v=p[t.v2]-p[t.v0];
-        auto a=cross(u,v);
-        n=a*(1/root(dot(a,a)));
-        return dot(n,x-p[t.v0]);
-    }
-    Tangent closest;
-    if(feature<=surface::FeatureVertexC) {
-        closest=p[index(t,feature)];
-    } else {
-        int j=start(feature-3);
-        auto a=p[index(t,j)],v=p[index(t,(j+1)%3)]-a;
-        closest=a+v*(dot(x-a,v)/dot(v,v));
-    }
-    auto dx=x-closest;
-    if(nearest.distance<1e-13) {
-        auto a=normalized(load(view.pseudoNormals[i].n[feature]));
-        n={a.x,a.y,a.z};
-        return dot(dx,n);
-    }
-    Dual d=nearest.sign*root(dot(dx,dx));
-    n=dx*(1/d);
-    return d;
-}
-// At an exact span station, the two equally near projections can
-// belong to triangles sharing only one vertex. Walk the incident fan
-// via consistently oriented edges. Ignore all non-tied features.
-__device__ void crease(surface::LbvhView view,const mesh::Triangle* topology,
-                       const unsigned* ids,const Tangent* vertices,const double* p,
-                       const surface::NearestResult& near,const int* adjacent,
-                       Dual& d,Tangent& n) {
-    int first=near.triangle;
-    const auto& tri=view.triangles[first];
-    double side=(tri.v[0][2]-p[2])+(tri.v[1][2]-p[2])+(tri.v[2][2]-p[2]);
-    if(fabs(side)<=32*DBL_EPSILON) return;
-    for(int j=0;j<3;j++) {
-        if(fabs(tri.v[j][2]-p[2])>8*DBL_EPSILON) continue;
-        int vertex=index(topology[ids[first]],j);
-        int face=first,corner=j;
-        for(int ring=0;ring<view.triangleCount;ring++) {
-            // start maps edge slots to corners and is its own inverse.
-            face=adjacent[3*face+start(corner)];
-            if(face==first) break;
-            auto t=topology[ids[face]];
-            corner=t.v0==unsigned(vertex) ? 0 : t.v1==unsigned(vertex) ? 1 : 2;
-            const auto& a=view.triangles[face];
-            double otherSide=(a.v[0][2]-p[2])+(a.v[1][2]-p[2])+(a.v[2][2]-p[2]);
-            if(otherSide*side>=0) continue;
-            auto next=near;
-            next.triangle=face;
-            Tangent other;
-            auto distance=distanceNormal(view,topology,ids,vertices,p,next,other);
-            if(fabs(d.v-distance.v)>32*DBL_EPSILON || dot(n,other).v<.99) continue;
-            auto sum=n+other;
-            n=sum*(1/root(dot(sum,sum)));
-            d=(d+distance)*.5;
-            return;
-        }
-    }
-}
 // Only in the solid, two nearby surface sheets may compete for the
 // nearest point. Keep the exact signed distance for the BDIM moments.
 // Blend compatible, face-interior projections with inverse-distance
@@ -303,7 +231,7 @@ template<class T>
 __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topology,
                       const unsigned* ids,const Tangent* vertices,const Frame* state,double eps,
                       SpanMode mode,const int* adjacent,const int* parents,bool membrane,
-                      bool periodic,int* hints,int previous,Boundary<T>* out) {
+                      bool periodic,int* hints,int previous,Boundary<T>* out,const surface::TriangleD* sheet) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=g.locations) return;
     int k=g.representative(i);
@@ -311,7 +239,7 @@ __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topolo
     if(periodic) for(int a=0;a<3;a++) x[a]-=nearbyint(x[a]-state->center[a].v);
     double p[3]={x.x,x.y,x.z};
     Boundary<T> b{};
-    double active=2*eps+(membrane ? membraneOffset(eps) : 0.);
+    double active=membrane ? sheetReach(2*eps+membraneOffset(eps),mode.count!=0) : 2*eps;
     if(surface::boxDistanceSq(view.boxes[0],p)>active*active) {
         if(hints) hints[i]=-1;
         b.distance=2*eps;
@@ -337,8 +265,10 @@ __global__ void query(Grid g,surface::LbvhView view,const mesh::Triangle* topolo
     Tangent n;
     auto d=distanceNormal(view,topology,ids,vertices,p,near,n);
     if(!membrane && d.v< -1e-10) n=solidNormal(view,topology,ids,vertices,p,near,parents,d,n);
-    else if(mode.count && near.distance>1e-12)
-        crease(view,topology,ids,vertices,p,near,adjacent,d,n);
+    else if(mode.count && near.distance>1e-12) {
+        surface_detail::BendProjection projection{view,topology,ids,vertices,adjacent,sheet};
+        projection.apply(p,near,state->center.z.v+mode.z[0],state->center.z.v+mode.z[mode.count-1],d,n);
+    }
     b.normal=convert<T>(n);
     auto strain=stretch(n,*state);
     auto gradient=strain+spin(n,*state);
@@ -364,7 +294,7 @@ MovingSurface::MovingSurface(const Options& o,const mesh::Geometry& wall,
     if(o.periodicSurface) {
         double h=1./(o.grid.roots<<(o.grid.level-1));
         periodicRoots_=o.grid.roots;
-        reach_=margin_+o.kernelCells()*h;
+        reach_=sheetReach(margin_+o.kernelCells()*h,membrane_ && !spanMode.empty());
         margin_=std::max(margin_,(double(o.grid.layers)+1)*h);
     } else generator_.emplace(settings(o),wall);
     reference_.build(wall,{},false);
@@ -484,7 +414,8 @@ void MovingSurface::measure(Grid g,const Frame* frame,double eps,Boundary<T>* ba
     query<<<blocks(g.locations),threads>>>(g,bvh(),topology_.data(),reference_.sortedTriangleIds().data(),
                                              differentiated_.data(),frame,eps,mode(),neighbor_.data(),
                                              borrowedParents_ ? borrowedParents_ : parents_.data(),
-                                             membrane_,periodicRoots_!=0,triangleHints_.data(),hintCount_,band);
+                                             membrane_,periodicRoots_!=0,triangleHints_.data(),hintCount_,band,
+                                             membrane_ ? reference_.view().triangles : nullptr);
     if(!triangleHints_.empty()) hintCount_=g.locations;
     gpu::check(cudaGetLastError(),"query moving surface");
 }

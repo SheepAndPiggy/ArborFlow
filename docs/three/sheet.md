@@ -50,7 +50,7 @@ build/test_3d_sheet 64 256 .17 .0125
 
 ## 将法向恢复锚定到材料中面
 
-普通 --membrane 保留 BDIM-σ 数值偏移面。--membrane-shift 同时开启膜片与中面恢复，在 C++ 中设置 membrane、membraneShift，在 FlowEnv 中设置 membrane=True, membrane_shift=True。真实中面仍须是刚性、单层、一致定向的输入，勿将封闭翼面当作中面。
+普通 --membrane 保留 BDIM-σ 数值偏移面。--membrane-shift 同时开启膜片与中面恢复，在 C++ 中设置 membrane、membraneShift，在 FlowEnv 中设置 membrane=True, membrane_shift=True。真实中面须是单层且一致定向的输入，支持[指定的展向弯曲](membrane.md#开放中面的展向弯曲)，勿将封闭翼面当作中面。
 
 [八叉树移位边界方法](https://arxiv.org/pdf/2411.00272#page=7)第 7–8 页利用代理边界到真实边界的位移构造边界数据。[MFEM 移位 Dirichlet 积分](https://github.com/mfem/mfem/blob/4cd8e52a89d91f0c869521fe97d214309cd181c1/miniapps/shifted/sbm_solver.cpp#L229-L310)使用形函数的定向导数。这里借鉴两种距离的区分，保留完整背景、BDIM 双矩与原来的变系数投影，不使用该文的不完整树和 Nitsche 离散。
 
