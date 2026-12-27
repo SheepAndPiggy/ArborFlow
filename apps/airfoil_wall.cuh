@@ -1,5 +1,6 @@
 #pragma once
 #include "airfoil_corner.cuh"
+#include "airfoil_contour.cuh"
 #include "three/wall_trace.cuh"
 #include <diffibm/three/section.cuh>
 #include <cub/block/block_reduce.cuh>
@@ -158,6 +159,8 @@ class Diagnostics {
     gpu::DeviceArray<corner::Site> sites;
     gpu::DeviceArray<Point> sample;
     gpu::DeviceArray<corner::Fit> fit;
+    gpu::DeviceArray<contour::Check> partial;
+    gpu::DeviceArray<contour::Flux> flux{1};
     gpu::DeviceArray<Result> totals{methods};
     gpu::DeviceArray<double> x{samples};
     gpu::DeviceArray<WallCoefficients<double>> line{2*methods*samples};
@@ -180,6 +183,7 @@ public:
             gpu::check(cudaGetLastError(),"airfoil tip rings");
         }
         auto g=solver.grid();
+        partial.resizeDiscard(blocks(g.count));
         p.resizeDiscard(g.count*nodes);
         support.resizeDiscard(g.count);
         double eps=o.epsilonCells/n;
@@ -193,6 +197,7 @@ public:
         upstream<<<blocks(samples),threads>>>(data,ref.data());
         mean<<<1,threads>>>(ref.data());
         observe<<<blocks(16*samples),threads>>>(data,motion,center,q.projected(),q.transportFlux(),wall.data());
+        contour::measure(data.grid,q.transportFlux(),center,partial.data(),flux.data());
         constrain<<<blocks(2*samples),threads>>>(data.resolution,data.gap+data.epsilon*data.resolution,wall.data());
         if(!fit.empty()) {
             double scale=.5*motion.nu.v*data.resolution;
@@ -205,6 +210,7 @@ public:
         for(unsigned i=0;i<2*methods;i++)
             frictionZeros(line.data()+i*samples,x.data(),samples,zeros.data()+i*samples);
     }
+    auto wallFlux() const { return flux.download().at(0); }
     auto tipFit() const { return fit.download().at(0); }
     auto crossings() const { return zeros.download(); }
     auto result() const { return totals.download(); }

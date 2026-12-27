@@ -71,12 +71,18 @@ void run(const Run& r) {
             throw std::runtime_error("invalid flow or pressure solve");
         diagnostics.read(q);
         auto total=diagnostics.result();
+        auto wall=diagnostics.wallFlux();
+        if(wall.bad || !(std::abs(wall.length-2.039099360003737)<1.e-9))
+            throw std::runtime_error("incomplete or nonfinite airfoil flux integration");
         auto crossings=diagnostics.crossings();
         double t=double(f.step)/r.substeps;
         std::cout<<"step="<<f.step<<" t="<<t<<" advance_ms="<<seconds*1000./f.step
             <<" max="<<f.maxSpeed<<" div="<<f.fluxDivergence<<" CFL="<<f.courant<<" D="<<f.diffusive
             <<" it="<<double(f.pressure.iterations)/f.pressure.calls<<" failures="<<f.pressure.failures
             <<" max_normal="<<total[0].leak<<'\n';
+        std::cout<<"segments="<<wall.segments<<" length="<<wall.length<<" net_normal="<<wall.net
+                 <<" normal_rms="<<wall.rms<<" normal_peak="<<wall.peak
+                 <<" slip_rms="<<wall.slipRms<<" slip_peak="<<wall.slipPeak<<'\n';
         if(r.tip) {
             auto fit=diagnostics.tipFit();
             if(fit.count!=aero::corner::usedSites || !std::isfinite(fit.residual))

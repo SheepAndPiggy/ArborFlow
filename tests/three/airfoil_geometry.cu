@@ -1,4 +1,4 @@
-#include "airfoil_geometry.cuh"
+#include "airfoil_contour.cuh"
 #include "check.hpp"
 #include <algorithm>
 #include <iomanip>
@@ -38,6 +38,41 @@ __global__ void branches(Boundary<double>* b,double* t) {
     t[0]=aero::nearest(.01563,1.e-7);
     t[1]=aero::nearest(.01565,1.e-7);
     b[5]=moments(Boundary<double>{},-.002775839506794917*aero::chord,eps);
+}
+
+__global__ void exactFlux(Grid g,double center,Point* flux) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=g.count*nodes)return;
+    auto p=g.cells[i/nodes].node(i%nodes);
+    double x=(p.x-aero::nose)/aero::chord,y=(p.y-center)/aero::chord;
+    double a=.5+p.z/g.span();
+    flux[i]={a*(x+x*x),-2*a*x*y,0.};
+}
+void contour(int roots,int span,double phase) {
+    GridOptions opt{roots,3,3,span};
+    double center=.5+phase/(roots*4);
+    Forest forest(opt);
+    aero::refine(forest,roots*4,center,opt.span());
+    Topology mesh;
+    mesh.assign(forest.mesh());
+    auto g=mesh.view();
+    gpu::DeviceArray<Point> m(g.count*nodes);
+    gpu::DeviceArray<aero::contour::Check> work(blocks(g.count));
+    gpu::DeviceArray<aero::contour::Flux> out(1);
+    exactFlux<<<blocks(m.size()),threads>>>(g,center,m.data());
+    aero::contour::measure(g,m.data(),center,work.data(),out.data());
+    auto q=out.download()[0];
+    require(!q.bad && q.segments>0,"contour pieces");
+    // In chord units div u = .5 + z/span. Its span mean is one.
+    // The exact area follows by integrating 4t Y(t). RMS values
+    // use independent high-precision surface integrals, <a^2>=13/12.
+    std::cout<<"contour roots="<<roots<<" segments="<<q.segments
+             <<" length="<<q.length<<" net="<<q.net<<" rms="<<q.rms<<'\n';
+    closeTo(q.length,2.03909936000373722,2.e-12,"perimeter");
+    closeTo(q.net,.0807721739228278691,2.e-13,"divergence theorem");
+    closeTo(q.rms,.1002569710982015,2.e-12,"normal rms");
+    closeTo(q.slipRms,1.0471100201021721,2.e-12,"tangential rms");
+    closeTo(q.peak,.4214104814596192,2.e-13,"one-sided peak");
 }
 
 void symmetry(double angle,std::vector<Point>& v) {
@@ -105,6 +140,9 @@ int main() try {
     // Independent roots of the complete degree-15 polynomial.
     closeTo(roots[0],.00009371949260665,1.e-12,"minimum near nose");
     closeTo(roots[1],.0149800223095463,1.e-12,"minimum away from nose");
+    contour(12,1,.21);
+    contour(16,2,0.);
+    contour(18,3,-.36);
     std::vector<Point> plus,minus;
     symmetry(pi/30,plus);
     symmetry(-pi/30,minus);
