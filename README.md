@@ -58,6 +58,8 @@ build/diffibm_les --surface build/wing/wing.vtu --pivot .45 .5 .5 \
 pvpython tests/verify_surface_load.py output/wing-wall.vtu --volume output/wing.vtu
 ```
 
+[单侧测点和截面示例](docs/three/control.md#截面系数与剪切变号)可在 GPU 上沿两条材料测线分别计算 Cp、带符号 Cf、剪切变号位置及其方向导数。
+
 **柔性翼**。生成器 `020ef77` 及以上版本带有展向模态示例。使用它给出的顶点顺序和位移，按弦长同步缩放。弯曲、刚体运动和保体积伸缩可叠加。[三截面几何测试](tests/three/bending.cu)和[有限翼差分扫描](tests/wing_gradient.py)分别验证运动学和 30 步载荷。
 
 ```bash

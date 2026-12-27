@@ -1,4 +1,4 @@
-#include <diffibm/three/solver.cuh>
+#include <diffibm/three/section.cuh>
 #include "three/forest.cuh"
 #include "three/ibm.cuh"
 #include "three/wall_trace.cuh"
@@ -85,6 +85,7 @@ void boundary(Grid g,const Frame* f,double eps,const int*,double,Boundary<T>* b)
 struct Sample {
     Dual p,shear;
     double flux,valid;
+    Dual zero{};
 };
 
 // Numerical differentiation of the smooth strong form at fixed spatial
@@ -152,6 +153,42 @@ __global__ void observe(TraceData<T> data,const Vec<T>* u,const Vec<T>* flux,
     out[i]={Dual(wall.pressure),Dual(traction.x),value(m.y)-f->velocity.y.v,wall.valid};
 }
 
+// Independently package the two manufactured lines for the same
+// device postprocessor used by material probes. Repeat the first point
+// one wavelength farther along to include the periodic interval.
+__global__ void line(const Sample* samplesIn,int sign,SurfaceSample<Dual>* line,
+                     double* s,SectionReference<Dual>* ref) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>samples) return;
+    auto a=samplesIn[i%samples];
+    if(!i) *ref={0.,1.,1.};
+    s[i]=(i+.307)/samples;
+    line[i]={a.p,{a.shear,0,0},{0,double(sign),0},{s[i],0,0},0,a.valid,a.valid};
+}
+void checkLines(const Sample* input,std::vector<Sample>& rows) {
+    gpu::DeviceArray<SurfaceSample<Dual>> lineData(samples+1);
+    gpu::DeviceArray<SectionReference<Dual>> ref(1);
+    gpu::DeviceArray<double> s(samples+1);
+    gpu::DeviceArray<WallCoefficients<Dual>> values(samples+1);
+    gpu::DeviceArray<FrictionZero<Dual>> crossings(samples+1);
+    for(int k=0;k<2;k++) {
+        line<<<blocks(samples+1),threads>>>(input+k*samples,k ? -1 : 1,lineData.data(),s.data(),ref.data());
+        sectionCoefficients(lineData.data(),s.data(),samples+1,ref.data(),values.data());
+        frictionZeros(values.data(),s.data(),samples+1,crossings.data());
+        auto roots=crossings.download();
+        for(int j=0;j<samples;j++) {
+            auto& a=rows[j+k*samples];
+            double l=a.shear.v,r=rows[(j+1)%samples+k*samples].shear.v;
+            if(l*r<0) {
+                require(roots[j].kind.v==(r>0 ? 1 : -1) && roots[j].regular.v,"friction direction");
+                double x=(j+.307+l/(l-r))/samples;
+                closeTo(roots[j].station.v,x,1.e-13,"friction root");
+                a.zero=roots[j].station;
+            } else if(l && r) require(!roots[j].kind.v,"false friction root");
+        }
+    }
+}
+
 template<class T>
 std::vector<Sample> run(int n,int steps,double phase,Dual heave,int mode,double end=0.025) {
     Options cfg;
@@ -200,6 +237,7 @@ std::vector<Sample> run(int n,int steps,double phase,Dual heave,int mode,double 
     observe<<<blocks(2*samples*8),threads>>>(data,solver.projected(),solver.transportFlux(),
                                             frame.data(),report.time,rows.data());
     auto results=rows.download();
+    checkLines(rows.data(),results);
     double dp=0,ddp=0,flux=0,tau[2]{},pres[2]{};
     double acc=-heave.v*wave*wave*sin(wave*report.time);
     double dacc=-heave.d*wave*wave*sin(wave*report.time);
@@ -283,6 +321,16 @@ int main(int argc,char** argv) try {
         base[j]+=fd*fd;
         error[j]+=std::pow(get(ad[i]).d-fd,2);
     }
+    double err=0;
+    int roots=0;
+    for(size_t i=0;i<ad.size();i++) if(ad[i].zero.v) {
+        require(lo[i].zero.v && hi[i].zero.v,"friction bracket changed");
+        double fd=(hi[i].zero.v-lo[i].zero.v)/(2*h);
+        err=std::max(err,fabs(fd-ad[i].zero.d));
+        ++roots;
+    }
+    std::cout<<"signed_roots="<<roots<<" AD_absolute="<<err<<std::endl;
+    require(roots==4 && err<1.e-5,"friction zero tangent");
     for(int j=0;j<2;j++) {
         double relative=sqrt(error[j]/base[j]);
         std::cout<<(j ? "shear" : "pressure")<<" AD_relative="<<relative<<std::endl;

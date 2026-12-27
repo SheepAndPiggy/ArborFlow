@@ -65,6 +65,15 @@ int diffibm_surface_load(void* handle,double* total,double* facets,int count,voi
 // position, removed pressure mean, pressure validity and shear validity.
 // Directional output has shape [N,13,2]. Site addresses remain fixed.
 int diffibm_sample_surface(void* handle,const double* sites,int count,double* output,void* stream);
+// One ordered side. stations [N] is always fixed. Add the tangent
+// dimension to all other buffers in directional mode. Reference [3]
+// holds volume-gauge pressure, dynamic pressure and pressure validity.
+// Output [N,4] gives Cp, Cf, pressure validity and shear validity.
+int diffibm_section(void* handle,const double* samples,const double* stations,int count,
+                    const double* reference,double* output,void* stream);
+// Input [N,4] as above. Output [N,4] holds station, slope, kind, regular.
+int diffibm_friction_zeros(void* handle,const double* values,const double* stations,int count,
+                           double* output,void* stream);
 int diffibm_health(void* handle,DiffibmHealth* report);
 #ifdef __cplusplus
 }

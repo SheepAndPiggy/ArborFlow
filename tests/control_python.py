@@ -35,6 +35,47 @@ def check_surface(backend, result, low, high, h):
     print(backend, "surface", len(faces), "pressure/viscous/moment and facet derivative errors", errors)
 
 
+def section_fixture(env, array):
+    # Quadratic material line in the x,z plane. The moving tangent
+    # rotates against a nonzero transverse traction. A magnitude loses
+    # both the crossing and its derivative.
+    stations = [.02, .14, .26, .51, .63, .71, .84, .95]
+    rows = []
+    for s in stations:
+        w, dw = .6*s, .2*s
+        norm = (1+w*w)**.5
+        u = (s-.37)/norm
+        du = -.12/norm-u*w*dw/norm**2
+        shear = [[u-w/norm, du-dw/norm**3], [0,0], [w*u+1/norm, w*du+dw*u-w*dw/norm**3]]
+        rows.append([[.21,.02], *shear, [0,0], [1,0], [0,0], [s,0], [0,0], [.3*s*s,.1*s*s],
+                     [.33,-.16], [1,0], [1,0]])
+    ref = array([[.1,.4], [2,.01], [1,0]])
+    x = array(stations)
+    c = env.section(array(rows), x, ref)
+    assert c.shape == (8,4,2) and float(c[:,2:,0].min()) == 1.
+    assert float(abs(c[:,0]-array([.22,(-.54-.22*.01)/2])).max()) < 1.e-13
+    assert float(abs(c[1:-1,1,0]-(x[1:-1]-.37)/2).max()) < 1.e-13
+    assert float(abs(c[1:-1,1,1]+.06+(x[1:-1]-.37)*.0025).max()) < 1.e-13
+    z = env.friction_zeros(c,x)
+    assert float(abs(z[2,0]-array([.37,.12])).max()) < 1.e-13
+    assert abs(float(z[2,1,0])-.5) < 1.e-13 and float(z[2,2:,0].min()) == 1.
+    # A lost exterior stencil leaves a hole. Never bracket across it.
+    c[2,3,0] = 0
+    assert float(abs(env.friction_zeros(c,x)[:,2]).max()) == 0.
+    c[:,3,0] = 1
+    c[:,1,0] = array([1, 0, -1, 1, 0, 0, -1, -1])
+    z = env.friction_zeros(c,x)
+    assert float(abs(z[:,2,0]-array([0,-1,1,0,0,0,0,0])).max()) == 0.
+    assert float(z[1,3,0]) == 0. and float(z[2,3,0]) == 1.
+    assert float(abs(z[1,:,1]).max()) == 0.
+    ref[2,0] = 0
+    invalid = env.section(array(rows),x,ref)
+    assert float(abs(invalid[:,0]).max()) == float(invalid[:,2,0].max()) == 0.
+    assert float(invalid[:,3,0].min()) == 1.
+    ref[1,0] = 0
+    assert float(abs(env.section(array(rows),x,ref)).max()) == 0.
+
+
 def check_material(backend, result, lo, hi, h):
     raw = result[:, :, 0]
     assert float(raw[:, 11:].min()) == 1.
@@ -111,6 +152,10 @@ def membrane(backend, array, shift):
     xyz = array([[.535,.67,.52],[.72,.64,.57]])
     sites = array([[i, .2, .3, side] for i in (0, 1) for side in (1, -1)])
 
+    station = [.05,.25,.45,.58,.7,.9]
+    line = array([[0,.35,s,1] if s<=.65 else [1,1-s,s-.65,1] for s in station])
+    x = array(station)
+
     def sample(env, delta=None):
         env.reset()
         env.load()
@@ -121,17 +166,30 @@ def membrane(backend, array, shift):
         load = env.load()
         info = env.report()
         assert info["finite"] and not info["failures"] and info["changes"]>0
-        return out, load, info, wall, env.sample_surface(sites)
+        # Reference pressure from the same-step volume probe. Carry
+        # the direction through the reference dynamic pressure as well.
+        ref = array([[0.,0.],[.03125,.05],[1.,0.]]) if delta is None else array([0.,.03125+.05*delta,1.])
+        ref[0] = out[0,3]
+        ref[2] = out[0,4]
+        section = env.section(env.sample_surface(line), x, ref)
+        return out, load, info, wall, env.sample_surface(sites), section
     with FlowEnv(xyz, directional=True, **settings) as env:
-        state, load, info, wall, material = sample(env)
+        state, load, info, wall, material, c = sample(env)
+        assert float(c[:,2:,0].min()) == 1.
+        if shift:
+            section_fixture(env, array)
         assert float(abs(material[0, 4:7]+material[1, 4:7]).max()) < 1e-13
         assert float(abs(material[0, 7:10]-material[1, 7:10]).max()) < 1e-13
         assert abs(float(material[0, 0, 0]-material[1, 0, 0])) > 1.e-6
         assert float(state[:,4,0].min()) == float(load[4,0]) == 1.
     with FlowEnv(xyz, **settings) as env:
         h = 1e-5
-        lo, low, a, left, s1 = sample(env, -h)
-        hi, high, b, right, s2 = sample(env, h)
+        lo, low, a, left, s1, c1 = sample(env, -h)
+        hi, high, b, right, s2, c2 = sample(env, h)
+        dc = (c2-c1)/(2*h)
+        errors = [float(abs(dc[:,i]-c[:,i,1]).max()/abs(dc[:,i]).max()) for i in (0,1)]
+        print(backend, "section Cp and signed Cf derivative errors", errors)
+        assert max(errors) < 1.e-4
         check_material(backend, material, s1, s2, h)
         check_surface(backend,wall,left,right,h)
         assert all(info[k]==a[k]==b[k] for k in ("leaves","changes"))
@@ -143,6 +201,7 @@ def membrane(backend, array, shift):
         assert dv < 1e-4 and df < 1e-4
     with FlowEnv(xyz, **dict(settings,steps_per_action=1)) as env:
         initial = env.sample_surface(sites)
+        assert float(abs(env.section(env.sample_surface(line), x, array([0.,1.,1.]))).max()) == 0.
         assert float(initial[:, 11].min()) == 1. and float(initial[:, 12].max()) == 0.
         assert float(abs(initial[0, 7:10]-array([.395, .49375, .398])).max()) < 1e-12
         assert float(abs(env.sample_surface(array([[2.,.2,.3,1.]]))).max()) == 0.

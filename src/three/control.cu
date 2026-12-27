@@ -1,5 +1,5 @@
 #include <diffibm/three/control.h>
-#include <diffibm/three/solver.cuh>
+#include <diffibm/three/section.cuh>
 #include <diffibm/three/surface_input.hpp>
 #include <DeviceArray.hpp>
 #include <string>
@@ -235,6 +235,53 @@ extern "C" int diffibm_sample_surface(void* handle,const double* sites,int count
     cudaStreamSynchronize(nullptr);
     lastError=e.what();
     return 1;
+}
+namespace {
+template<class T>
+void section(const double* input,const double* s,int n,const double* reference,double* output) {
+    static_assert(sizeof(SectionReference<T>)==3*sizeof(T));
+    static_assert(sizeof(WallCoefficients<T>)==4*sizeof(T) && sizeof(FrictionZero<T>)==4*sizeof(T));
+    if(reference)
+        sectionCoefficients(reinterpret_cast<const SurfaceSample<T>*>(input),s,n,
+                            reinterpret_cast<const SectionReference<T>*>(reference),
+                            reinterpret_cast<WallCoefficients<T>*>(output));
+    else
+        frictionZeros(reinterpret_cast<const WallCoefficients<T>*>(input),s,n,
+                      reinterpret_cast<FrictionZero<T>*>(output));
+}
+int line(void* handle,const double* input,const double* stations,int count,const double* reference,
+         double* output,void* stream) try {
+    if(!handle || count<2 || input==output || stations==output || reference==output)
+        throw std::invalid_argument("expected wall section and distinct output buffer");
+    auto& env=*static_cast<Env*>(handle);
+    env.checkDevice();
+    env.checkPointer(input);
+    env.checkPointer(stations);
+    if(reference) env.checkPointer(reference);
+    env.checkPointer(output);
+    auto caller=static_cast<cudaStream_t>(stream);
+    env.ready.join(caller,nullptr);
+    if(env.dual) section<diffibm::Dual>(input,stations,count,reference,output);
+    else section<double>(input,stations,count,reference,output);
+    env.done.join(nullptr,caller);
+    return 0;
+} catch(const std::exception& e) {
+    cudaStreamSynchronize(nullptr);
+    lastError=e.what();
+    return 1;
+}
+}
+extern "C" int diffibm_section(void* h,const double* samples,const double* s,int n,
+                               const double* reference,double* output,void* stream) {
+    if(!reference) {
+        lastError="missing section reference";
+        return 1;
+    }
+    return line(h,samples,s,n,reference,output,stream);
+}
+extern "C" int diffibm_friction_zeros(void* h,const double* values,const double* s,int n,
+                                      double* output,void* stream) {
+    return line(h,values,s,n,nullptr,output,stream);
 }
 extern "C" int diffibm_health(void* handle,DiffibmHealth* report) try {
     if(!handle || !report) throw std::invalid_argument("invalid solver or report");

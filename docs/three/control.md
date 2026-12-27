@@ -62,6 +62,38 @@ with FlowEnv(xyz, surface="examples/plate.vtu", pivot=(.475,.49375,.5),
 
 [解析应力测试](../../tests/three/surface_load.cu)同时扰动三角形宽度、压力参考和运动黏度，逐量核对单侧值和切线。[窄缝测试](../../tests/three/visibility.cu)分别核对内外侧有效性。[双库测试](../../tests/control_python.py)在非默认流上比较四段动作历史后的中央差分，取 h=1e−5。两种薄板处理和柔性翼六组结果中，压力、剪切、法向和位置的最大相对差分别为 9.41e−7、1.52e−7、8.45e−6 和 3.06e−8。测试网格的变化次数和末帧叶数与对应差分一致。该结果用于检验设备接口和采样导数。
 
+## 截面系数与剪切变号
+
+[CUDA 截面接口](../../include/diffibm/three/section.cuh)接收一条从上游到下游有序的开放测线。上下表面各传一条，切勿穿过尖锐后缘将两条拼在一起。s 取固定的材料标号，例如初始 x/c。坐标点由当前物面提供，非等距内点按 s 做三点二次微分，端点取单侧割线。方向投影到当前面的切平面并归一得到 t。输入位置为连续物面坐标，不能在邻接测点之间人为折回周期盒。
+
+    Cp = (p_wall + p_mean − p_ref) / q_ref
+    Cf = τ_wall · t / q_ref                    q_ref = ρ U_ref² / 2
+
+单位密度。p_ref 与固定体场探针同压力零点，p_wall 已经减过 p_mean。q_ref 由使用者给出，不从局部速度或运动壁速推定。参考压力失效时 Cp 无效，切应力仍可独立使用。非正动压使两个系数都无效。这里采用[壁压重构](pressure.md)和分子剪切，测量精度仍受空间离散与 LES 近壁分辨率限制。
+
+```python
+# 单侧 sites 按 reference_x_c 的严格递增顺序排列，均为 CUDA FP64 张量。
+obs = env.step(command)
+wall = env.sample_surface(sites)
+ref = obs.new_tensor([0., .5*.25**2, 0.])
+ref[0], ref[2] = obs[0, 3], obs[0, 4]
+c = env.section(wall, reference_x_c, ref)
+z = env.friction_zeros(c, reference_x_c)
+```
+
+c 的四列为 Cp、Cf、压力有效、剪切有效。可先对每个材料点作时间平均，平均时保持方向一致，任一无支撑样本都不应当作有效零值。z 的四列为零点位置、括区斜率、方向、可用切线标记。每次返回 N 行，无须将点数回传 CPU。严格翻号时把根放在左端行，方向 −1 是正到负，+1 是负到正。没有翻号的行为 0。孤立精确零在两邻点符号相反时只记录一次，此时不报告切线。零平台、端点的零和无效区间不补根。对于倾斜或过平的弱信号，应单独检查方向、噪声和斜率。
+
+在稳态二维流动中，上述负向和正向翻号可用于判定分离与再附。对严格括区，在离散直线上求根并对分式直接求导，与 [Boujo 与 Gallaire 的式 (4.9)–(4.10)](https://arxiv.org/pdf/1411.2388#page=7) 所用隐式关系 δs=−δCf/∂ₛCf 一致，分母很小时位置极敏感。对非定常或三维流动只报告指定截面的剪切变号，参考[非定常物质分离理论](https://www.georgehaller.com/reprints/flowsep.pdf#page=2)。多次翻号全部保留，测线的选择或括区改变不求导。
+
+[运动制造解](sheet.md) n=32 的两侧共得到 4 个严格括区。分别扰动振幅 ±1e−6 后，零点位置的切线与中心差分最大绝对差为 1.34e−8。该值衡量导数实现，正面零点与解析位置的最大偏差另为 0.00380 个波长。非默认流上的 PyTorch 与 CuPy 测试还包括非等距弯曲测线、参考动压切线、无效区和连续零。实际运动薄板的 Cp 和带符号 Cf 切线对差分的相对差分别小于 1.20e−8 和 3.21e−10。
+
+[有限翼示例](../../examples/wing_section.py)读入生成器标准 NACA 0012。z=0.505，沿每侧 64 个弦向面段分别取中点，p_ref 取 (0.12,0.5,0.5)，U_ref=0.25，ν=0.0000625，Re_c=1600。以 625 步走到 t=0.25，输出 t=0.20 至 0.25 六帧的梯形平均和末帧值。输出位置为初始 x/c。该短窗仅用于启动和测线核验。
+
+```bash
+python examples/wing.py "$output/wing"
+python examples/wing_section.py "$output/wing" "$output/section128.csv" --level 5
+```
+
 ## 短训练实验
 
 [train_spin.py](../../examples/train_spin.py) 参考 [Vanilla Policy Gradient](https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html)，用 REINFORCE 的余下回报和相同情景的无控制基线。策略参数只有一个增益，均值由探针 y 速度乘增益给出，使用一对正负高斯扰动，经 tanh 限制为 ±2。策略梯度只通过策略分布计算。每段回报为 −(v/0.02)²−0.01(ΔΩ/2)²，训练目标是抑制局部横向运动同时约束控制幅度。时间步长 0.0015，每 5 个子步改变一次动作，共 10 个动作。训练平移速度为 0.15，升沉幅度 ±0.022。留出速度 0.19，升沉幅度 ±0.015，两种正负工况互为镜像，不代表两个独立统计样本。

@@ -48,6 +48,10 @@ def _library(path):
     lib.diffibm_surface_load.restype = integer
     lib.diffibm_sample_surface.argtypes = [ptr, ptr, integer, ptr, ptr]
     lib.diffibm_sample_surface.restype = integer
+    lib.diffibm_section.argtypes = [ptr, ptr, ptr, integer, ptr, ptr, ptr]
+    lib.diffibm_section.restype = integer
+    lib.diffibm_friction_zeros.argtypes = [ptr, ptr, ptr, integer, ptr, ptr]
+    lib.diffibm_friction_zeros.restype = integer
     lib.diffibm_health.argtypes = [ptr, ct.POINTER(_Health)]
     lib.diffibm_health.restype = integer
     lib.diffibm_destroy.argtypes = [ptr]
@@ -271,6 +275,54 @@ class FlowEnv:
                                                 self._pointer(out), stream):
                 raise RuntimeError(self._error())
             return out
+
+    def _line(self, data, stations, width, reference=None):
+        with self._lock, self._guard():
+            if not self._handle:
+                raise RuntimeError("closed environment")
+            self._check(data)
+            self._check(stations)
+            if stations.ndim != 1 or not 2 <= len(stations) < 2**31:
+                raise ValueError("expected at least two ordered surface stations")
+            n = len(stations)
+            tail = (2,) if self._directional else ()
+            if data.shape != (n, width, *tail):
+                raise ValueError("incompatible section data")
+            out, stream = self._output((n, 4, *tail))
+            args = self._handle, self._pointer(data), self._pointer(stations), n
+            if width == 13:
+                self._check(reference)
+                if reference.shape != (3, *tail):
+                    raise ValueError("expected [reference pressure, dynamic pressure, pressure valid]")
+                code = self._lib.diffibm_section(*args, self._pointer(reference),
+                                                 self._pointer(out), stream)
+            else:
+                code = self._lib.diffibm_friction_zeros(*args, self._pointer(out), stream)
+            if code:
+                raise RuntimeError(self._error())
+            return out
+
+    def section(self, samples, stations, reference):
+        """Evaluate Cp and signed Cf on one ordered, open surface curve.
+
+        samples are the rows from sample_surface. stations [N] is a fixed
+        strictly increasing material coordinate, ordered downstream.
+        Supply [p_ref, dynamic_pressure, pressure_valid] in the volume
+        probe gauge. The device output contains [Cp, Cf, Cp_valid, Cf_valid].
+        In directional mode the reference and output have a trailing
+        [value, tangent] dimension. The initial impulse is excluded.
+        """
+        return self._line(samples, stations, 13, reference)
+
+    def friction_zeros(self, coefficients, stations):
+        """Return [station, slope, kind, regular] per input station.
+
+        A strict Cf crossing between i and i+1 occupies row i. Kind is
+        -1 for a falling crossing and +1 for a rising crossing. Isolated
+        exact nodal zeros have regular=0. A zero kind means no crossing.
+        Retain only valid, regular brackets for directional derivatives.
+        """
+        return self._line(coefficients, stations, 4)
 
     def report(self):
         """Synchronize to retrieve health scalars. Not required inside the rollout."""
