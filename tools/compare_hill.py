@@ -92,7 +92,14 @@ def compare(history, reference):
         if prev:
             change, _ = errors([r[field] for r in prev], [r[field] for r in rows])
             info += f" last_relative_change={change:.8g}"
-        if field != "cp":
+        if field == "cp":
+            # Keep the crest-referenced error above. Separate the uniform
+            # offset from the remaining variation to diagnose phase effects.
+            delta = [u-r["cp"] for u, r in zip(estimates, ref, strict=True)]
+            bias = math.fsum(delta)/len(delta)
+            rms = math.sqrt(math.fsum((v-bias)**2 for v in delta)/len(delta))
+            info += f" mean_bias={bias:.8g} centered_rms={rms:.8g}"
+        else:
             drag = .5*math.fsum(r["cp"]*r["slope"] + r[field] + r["top"] for r in rows)
             drive = a["grad"]*math.fsum(3.036-r["y"] for r in rows)
             info += f" zeros={crossings(rows, field)}"
