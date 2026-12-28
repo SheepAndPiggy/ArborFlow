@@ -1,0 +1,8 @@
+geometry ms=0.09627839923
+enriched ms=8.856794357
+Q2 ms=3.720899105
+matched ms=1.439152002
+frame=0 leaves=13056 rays=65536 layers=5 matched=1.979799658e-11 max_error=1.979799658e-11 q2=0.02703130519
+frame=1 leaves=11096 rays=65536 layers=5 matched=1.979799658e-11 max_error=1.979805209e-11 q2=0.007605010614
+frame=3 leaves=11096 rays=65536 layers=5 matched=1.979799658e-11 max_error=1.979805209e-11 q2=0.007605010614
+interface_derivative=-8.290323332e-06 fd=-8.289896547e-06
