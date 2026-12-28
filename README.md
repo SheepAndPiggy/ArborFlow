@@ -2,7 +2,7 @@
 
 三维 GPU 非共形八叉树 DG–BDIM–LES 求解器，CUDA C++20、双精度，密度为 1。主程序为 `arborflow_les`，默认启用局部加密、运动浸入边界、近壁重构和 WALE 亚格子模型。可在 GPU 上执行动作、观测与前向灵敏度传播。
 
-[验证摘要与性能](docs/three/validation.md) · [数值设计与论文](docs/three/design.md) · [控制接口及训练](docs/three/control.md) · [验证数据索引](docs/three/data/README.md) · [开发和验证记录](PROGRESS.md) · [二维回归版](docs/two.md)
+[本阶段结果与限制](docs/three/stage-20261228.md) · [验证摘要与性能](docs/three/validation.md) · [数值设计与论文](docs/three/design.md) · [控制接口及训练](docs/three/control.md) · [验证数据索引](docs/three/data/README.md) · [开发和验证记录](PROGRESS.md) · [二维回归版](docs/two.md)
 
 ## 选择入口
 

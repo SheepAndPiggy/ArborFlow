@@ -1,4 +1,4 @@
-"""Compare ArborFlow hill windows with the public TMR Re_H=2800 or 10595 files.
+"""Compare ArborFlow hill windows with the TMR or Krank et al. references.
 
 The wall history is accompanied by a .profiles file. Column names for
 second moments denote products *before* subtracting the means. The LES
@@ -6,6 +6,7 @@ reference has a near-wall velocity instead of direct wall-stress data.
 """
 
 import argparse
+import hashlib
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -90,6 +91,28 @@ def dns(path):
     if sorted(profiles) != [0, 1, 2, 4, 5, 8]:
         raise ValueError("incomplete DNS profiles")
     return (x, cp - cp[0], cf), profiles
+
+
+def krank(path):
+    """Read the original Re=10595 DNS archive, doi:10.14459/2018mp1415670."""
+    stem = "KKW_DNS_Periodic_Hill_Re10595"
+    checksum = "b2ebdaa5363fc8808e2b6b136fa4dcb85d899de17047fa60390f662d15711544"
+    if hashlib.sha256(path.read_bytes()).hexdigest() != checksum:
+        raise ValueError("expected the original KKW Re=10595 archive")
+    with ZipFile(path) as archive:
+        def read(name):
+            with archive.open(f"{stem}/{stem}_{name}.dat") as source:
+                return np.loadtxt(source, comments="%", delimiter=",")
+
+        x, cf, cp = read("cf_cp_bottom").T
+        # The solver has no profiles at 0.05, 0.5 or 7. Do not use
+        # the first station at x=0.05 as a substitute for x=0.
+        profiles = {}
+        for number, pos in [(3, 1), (4, 2), (5, 3), (6, 4), (7, 5), (8, 6), (10, 8)]:
+            a = read(f"Station{number:02d}")
+            profiles[pos] = a[:, 0], a[:, [1, 2, 4, 5, 6, 7]].T
+    # Omit the repeated end of the period. Use the crest as pressure datum.
+    return (x[:-1], cp[:-1] - cp[0], cf[:-1]), profiles
 
 
 def les(path):
@@ -214,17 +237,23 @@ def report(wall, p, reference):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("history", type=Path)
-    parser.add_argument("reference", type=Path)
+    parser.add_argument("reference", type=Path, help="TMR directory or original KKW Re=10595 ZIP")
     parser.add_argument("--re", required=True, type=int, choices=(2800, 10595))
     parser.add_argument(
         "--discard", type=float, required=True, help="time in H/Ub, on a window boundary"
     )
     args = parser.parse_args()
     wall, prof = history(args.history)
-    ref = (dns if args.re == 2800 else les)(args.reference)
-    if args.re == 10595:
+    if args.reference.is_file():
+        if args.re != 10595:
+            parser.error("KKW archive comparison requires --re 10595")
+        ref = krank(args.reference)
+        print("Krank et al. DNS: direct bottom Cf and Cp, velocity at x/H = 1,2,3,4,5,6,8.")
+    elif args.re == 10595:
+        ref = les(args.reference)
         print("TMR LES: Cp from cell centres. Cf is a first-cell estimate, not measured stress.")
     else:
+        ref = dns(args.reference)
         print("TMR DNS: Mach 0.2, compare against incompressible LES with caution.")
     dt = wall["t"][0, 0]
     if not np.isfinite(args.discard) or args.discard < 0 or args.discard >= len(wall) * dt:

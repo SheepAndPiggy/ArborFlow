@@ -31,7 +31,7 @@ def height(x):
 
 def solve(case, scale, patch):
     nx, ny = 96*scale, 40*scale
-    dt = {1: .025, 2: .0125, 4: .0025}[scale]
+    dt = {1: .025, 2: .0125, 4: .0025, 6: .001}[scale]
     case.mkdir()
     for name in ("0", "constant", "system"):
         (case/name).mkdir()
@@ -148,7 +148,7 @@ def export(case, nx, ny, t):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", type=Path, help="new, non-existing result directory")
-    parser.add_argument("--scale", type=int, choices=(1, 2, 4), default=2)
+    parser.add_argument("--scale", type=int, choices=(1, 2, 4, 6), default=2)
     parser.add_argument("--patch", action="store_true", help="control the crest patch instead of the volume")
     args = parser.parse_args()
     solve(args.case, args.scale, args.patch)
