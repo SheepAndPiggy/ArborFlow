@@ -97,10 +97,11 @@ __device__ T traction(const Band<T,capacity>& band,T inverseLength,Material diff
 // Special case K = nu * r. The exact derivative (tau + S*d)/K is in
 // the enriched span, so the condensed coefficients are just two
 // quadrature moments. Do not use this for independently supplied K.
+template<class T> struct Moments { T compliance,load; };
 template<class T,int capacity>
-__device__ T matchedTraction(const Band<T,capacity>& band,T inverseLength,T nu,T source,T deltaU) {
-    if(band.status!=BandStatus::Valid || band.count<=0 || !(value(nu)>0. && value(inverseLength)>=0.))
-        return T(CUDART_NAN);
+__device__ Moments<T> matchedMoments(const Band<T,capacity>& band,T inverseLength) {
+    if(band.status!=BandStatus::Valid || band.count<=0 || !(value(inverseLength)>=0.))
+        return {T(CUDART_NAN),T(CUDART_NAN)};
     T a=0.,compliance=0.,load=0.;
     auto [x,w]=normal_rule::quadrature();
     for(int j=0;j<band.count;j++) {
@@ -110,6 +111,12 @@ __device__ T matchedTraction(const Band<T,capacity>& band,T inverseLength,T nu,T
         load=load+term*d;
         a=band.end[j];
     }
-    return (deltaU*nu-source*normal_rule::sum(load))/normal_rule::sum(compliance);
+    return {normal_rule::sum(compliance),normal_rule::sum(load)};
+}
+template<class T,int capacity>
+__device__ T matchedTraction(const Band<T,capacity>& band,T inverseLength,T nu,T source,T deltaU) {
+    if(!(value(nu)>0.)) return T(CUDART_NAN);
+    auto m=matchedMoments(band,inverseLength);
+    return (deltaU*nu-source*m.load)/m.compliance;
 }
 } // namespace arborflow::three::enrichment

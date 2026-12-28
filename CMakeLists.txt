@@ -158,6 +158,8 @@ if(BUILD_TESTING)
         target_include_directories(test_3d_normal_band PRIVATE src tests)
         target_link_libraries(test_3d_normal_band PRIVATE arborflow3)
         add_test(NAME octree_normal_band COMMAND test_3d_normal_band)
+        add_test(NAME octree_channel_enriched COMMAND arborflow_channel --wall-enriched
+                 --steps 12 --sample-every 3 --report-every 6)
     endif()
     if(ARBORFLOW_DISTANCE_BAND)
         add_test(NAME octree_membrane_band COMMAND test_3d_membrane --band)

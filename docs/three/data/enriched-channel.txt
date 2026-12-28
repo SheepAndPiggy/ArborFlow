@@ -1,0 +1,48 @@
+Re_tau=182.088 nu=6.864812618e-05 drive=0.01 first_y_plus=11.3805 leaves=18432 mortars=1024 probe_gap=2 cache=1 wall_model=0 enriched=0 profile=0 gradient=0 spalding_start=0 dt=0.0025
+step=16000 t_outer=8 bulk_plus=12.51957345 centre=15.57918647 load_ratio=1.250863071 sgs=0.0004295977987 max=1.938013883 peak_dh=-1 peak_trace=-3 ghost=1.938013883 first=1.398047089 outer=0.9686524542 at_peak_U=2.513942811e-07 at_peak_M=2.397351392e-07 fluid_cells_volume=0.5 CFL=0.1903120547 flux_div=7.145953273e-13 failures=0 it=34.70985282 ms=9.200492839
+original.csv n=32 t_outer=4..6 windows=20 bulk_plus=13.4798 drag_ratio=1.39706 urms_peak=3.31841 u_rel=0.146923 urms_rel=0.365671 vrms_rel=0.222683 wrms_rel=0.388023 -uv_rel=0.435882
+original.csv endpoint_mean_eps_D=0.132836 endpoint_mean_eps_C=0.010117
+original.csv total_xy_rel=0.458075 beyond_2h_rel=0.475326 wall_viscous_xy=0.302074 wall_sgs_xy=3.83406e-06
+original.csv n=32 t_outer=6..8 windows=20 bulk_plus=12.7866 drag_ratio=1.31748 urms_peak=3.05447 u_rel=0.187187 urms_rel=0.283916 vrms_rel=0.198027 wrms_rel=0.374338 -uv_rel=0.337928
+original.csv endpoint_mean_eps_D=0.134506 endpoint_mean_eps_C=0.0101741
+original.csv total_xy_rel=0.399869 beyond_2h_rel=0.329404 wall_viscous_xy=0.270963 wall_sgs_xy=2.0737e-06
+original.csv n=32 t_outer=4..8 windows=40 bulk_plus=13.1332 drag_ratio=1.35727 urms_peak=3.20824 u_rel=0.166796 urms_rel=0.344811 vrms_rel=0.209546 wrms_rel=0.381357 -uv_rel=0.384334
+original.csv endpoint_mean_eps_D=0.133671 endpoint_mean_eps_C=0.0101456
+original.csv total_xy_rel=0.426487 beyond_2h_rel=0.401388 wall_viscous_xy=0.286518 wall_sgs_xy=2.95388e-06
+Re_tau=182.088 nu=6.864812618e-05 drive=0.01 first_y_plus=11.3805 leaves=18432 mortars=1024 probe_gap=2 cache=1 wall_model=1 enriched=0 profile=0 gradient=0 spalding_start=0 dt=0.0025
+step=16000 t_outer=8 bulk_plus=15.42749363 centre=18.36967819 load_ratio=1.061522983 sgs=0.0002890789085 max=2.114515792 peak_dh=-1 peak_trace=-3 ghost=2.114515792 first=1.404020666 outer=1.064778153 at_peak_U=3.139111574e-07 at_peak_M=3.181295175e-07 fluid_cells_volume=0.5 CFL=0.2329687573 flux_div=6.53187273e-13 failures=0 it=34.62935533 ms=9.304411252
+stress.csv n=32 t_outer=4..6 windows=20 bulk_plus=15.4828 drag_ratio=1.02719 urms_peak=3.61949 u_rel=0.0746621 urms_rel=0.304176 vrms_rel=0.143995 wrms_rel=0.213577 -uv_rel=0.274455
+stress.csv endpoint_mean_eps_D=0.0997018 endpoint_mean_eps_C=0.00753237
+stress.csv total_xy_rel=0.341392 beyond_2h_rel=0.21955 wall_viscous_xy=0.324361 wall_sgs_xy=3.20694e-06
+stress.csv n=32 t_outer=6..8 windows=20 bulk_plus=15.3754 drag_ratio=1.05592 urms_peak=3.40399 u_rel=0.068537 urms_rel=0.275092 vrms_rel=0.141885 wrms_rel=0.175549 -uv_rel=0.221394
+stress.csv endpoint_mean_eps_D=0.0911678 endpoint_mean_eps_C=0.0068612
+stress.csv total_xy_rel=0.282629 beyond_2h_rel=0.0410787 wall_viscous_xy=0.348209 wall_sgs_xy=2.93834e-06
+stress.csv n=32 t_outer=4..8 windows=40 bulk_plus=15.4291 drag_ratio=1.04156 urms_peak=3.51359 u_rel=0.071199 urms_rel=0.29075 vrms_rel=0.137352 wrms_rel=0.194316 -uv_rel=0.237053
+stress.csv endpoint_mean_eps_D=0.0954348 endpoint_mean_eps_C=0.00719679
+stress.csv total_xy_rel=0.306409 beyond_2h_rel=0.12913 wall_viscous_xy=0.336285 wall_sgs_xy=3.07264e-06
+Re_tau=182.088 nu=6.864812618e-05 drive=0.01 first_y_plus=11.3805 leaves=18432 mortars=1024 probe_gap=2 cache=1 wall_model=1 enriched=1 profile=0 gradient=0 spalding_start=0 dt=0.0025
+step=16000 t_outer=8 bulk_plus=15.17992471 centre=18.56151762 load_ratio=1.024791382 sgs=0.0003196588016 max=1.932824598 peak_dh=-1 peak_trace=-3 ghost=1.932824598 first=1.389878818 outer=1.27511141 at_peak_U=1.756555717e-06 at_peak_M=1.401848055e-06 fluid_cells_volume=0.5 CFL=0.2176747147 flux_div=5.389349422e-13 failures=0 it=34.62123059 ms=11.36260618
+enriched.csv n=32 t_outer=4..6 windows=20 bulk_plus=15.2534 drag_ratio=1.08983 urms_peak=3.29966 u_rel=0.0713282 urms_rel=0.261508 vrms_rel=0.141637 wrms_rel=0.147197 -uv_rel=0.234892
+enriched.csv endpoint_mean_eps_D=0.0953396 endpoint_mean_eps_C=0.00723623
+enriched.csv total_xy_rel=0.288455 beyond_2h_rel=0.119927 wall_viscous_xy=0.354039 wall_sgs_xy=2.79558e-06
+enriched.csv n=32 t_outer=6..8 windows=20 bulk_plus=15.1163 drag_ratio=1.04447 urms_peak=3.14937 u_rel=0.0819172 urms_rel=0.235284 vrms_rel=0.162125 wrms_rel=0.148427 -uv_rel=0.236083
+enriched.csv endpoint_mean_eps_D=0.0925175 endpoint_mean_eps_C=0.00697121
+enriched.csv total_xy_rel=0.280096 beyond_2h_rel=0.0302841 wall_viscous_xy=0.342554 wall_sgs_xy=1.97993e-06
+enriched.csv n=32 t_outer=4..8 windows=40 bulk_plus=15.1848 drag_ratio=1.06715 urms_peak=3.24402 u_rel=0.0763014 urms_rel=0.248759 vrms_rel=0.14197 wrms_rel=0.142489 -uv_rel=0.225804
+enriched.csv endpoint_mean_eps_D=0.0939286 endpoint_mean_eps_C=0.00710372
+enriched.csv total_xy_rel=0.279736 beyond_2h_rel=0.0512115 wall_viscous_xy=0.348296 wall_sgs_xy=2.38776e-06
+Re_tau=182.088 nu=6.864812618e-05 drive=0.01 first_y_plus=11.3805 leaves=18432 mortars=1024 probe_gap=2 cache=1 wall_model=1 enriched=1 profile=0 gradient=0 spalding_start=0 dt=0.0025
+step=16000 t_outer=8 bulk_plus=15.17992471 centre=18.56151762 load_ratio=1.024791382 sgs=0.0003196588016 max=1.932824598 peak_dh=-1 peak_trace=-3 ghost=1.932824598 first=1.389878818 outer=1.27511141 at_peak_U=1.756555717e-06 at_peak_M=1.401848055e-06 fluid_cells_volume=0.5 CFL=0.2176747147 flux_div=5.389349422e-13 failures=0 it=34.62123059 ms=9.969636457
+fast.csv n=32 t_outer=4..6 windows=20 bulk_plus=15.2534 drag_ratio=1.08983 urms_peak=3.29966 u_rel=0.0713282 urms_rel=0.261508 vrms_rel=0.141637 wrms_rel=0.147197 -uv_rel=0.234892
+fast.csv endpoint_mean_eps_D=0.0953396 endpoint_mean_eps_C=0.00723623
+fast.csv total_xy_rel=0.288455 beyond_2h_rel=0.119927 wall_viscous_xy=0.354039 wall_sgs_xy=2.79558e-06
+fast.csv n=32 t_outer=6..8 windows=20 bulk_plus=15.1163 drag_ratio=1.04447 urms_peak=3.14937 u_rel=0.0819172 urms_rel=0.235284 vrms_rel=0.162125 wrms_rel=0.148427 -uv_rel=0.236083
+fast.csv endpoint_mean_eps_D=0.0925175 endpoint_mean_eps_C=0.00697121
+fast.csv total_xy_rel=0.280096 beyond_2h_rel=0.0302841 wall_viscous_xy=0.342554 wall_sgs_xy=1.97993e-06
+fast.csv n=32 t_outer=4..8 windows=40 bulk_plus=15.1848 drag_ratio=1.06715 urms_peak=3.24402 u_rel=0.0763014 urms_rel=0.248759 vrms_rel=0.14197 wrms_rel=0.142489 -uv_rel=0.225804
+fast.csv endpoint_mean_eps_D=0.0939286 endpoint_mean_eps_C=0.00710372
+fast.csv total_xy_rel=0.279736 beyond_2h_rel=0.0512115 wall_viscous_xy=0.348296 wall_sgs_xy=2.38776e-06
+original max flux divergence 8.83279682709111e-13
+stress max flux divergence 8.0014551164956e-13
+enriched max flux divergence 7.58657159593513e-13
+fast max flux divergence 7.58657159593513e-13

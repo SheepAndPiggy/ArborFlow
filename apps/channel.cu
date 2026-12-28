@@ -89,7 +89,8 @@ void run(const Run& r) {
     if(r.wall!=Treatment::None) closure=std::ref(model);
     Flow flow(o,forest.mesh(),r.logStart ? initial<true> : initial<false>,
               stationaryPlates<double>,closure,model.reconstruction(r.wall));
-    if(r.wall==Treatment::Stress) model.setup(flow.grid(),n);
+    if(r.wall==Treatment::Stress || r.wall==Treatment::Enriched)
+        model.setup(flow.grid(),n,r.wall==Treatment::Enriched);
     auto g=flow.grid();
     if(!g.mortarCount) throw std::runtime_error("expected a locally refined mesh");
     int bins=n/2+1;
@@ -107,7 +108,7 @@ void run(const Run& r) {
     std::cout<<std::unitbuf<<std::setprecision(10)<<"Re_tau="<<ret<<" nu="<<nu<<" drive="<<drive
              <<" first_y_plus="<<ret/(2*n*half)<<" leaves="<<g.count<<" mortars="<<g.mortarCount
              <<" probe_gap="<<r.probeGap<<" cache="<<r.cache<<" wall_model="<<(r.wall!=Treatment::None)
-             <<" profile="<<usesProfile(r.wall)<<" gradient="<<usesGradient(r.wall)
+             <<" enriched="<<(r.wall==Treatment::Enriched)<<" profile="<<usesProfile(r.wall)<<" gradient="<<usesGradient(r.wall)
              <<" spalding_start="<<r.logStart<<" dt="<<r.dt<<'\n';
     using Clock=std::chrono::steady_clock;
     auto start=Clock::now();
@@ -169,10 +170,17 @@ int main(int argc,char** argv) try {
         if(k=="--help") {
             std::cout<<"arborflow_channel [--roots N --level L --layers K --dt DT --steps K]\n"
                        "  [--sample-every S --report-every R --re-tau RE --spalding-initial --history FILE --no-cache]\n"
-                       "  [--wall-model] [--wall-profile] [--wall-gradient] [--probe-gap H]\n"
+                       "  [--wall-model | --wall-enriched] [--wall-profile] [--wall-gradient] [--probe-gap H]\n"
                        "  The default probe gap is 1 with --wall-gradient and 2 otherwise.\n";
             return 0;
         }
+        if(k=="--wall-enriched") {
+            if(r.wall!=Treatment::None) throw std::invalid_argument("conflicting wall treatments");
+            r.wall=Treatment::Enriched;
+            continue;
+        }
+        if(r.wall==Treatment::Enriched && (k=="--wall-model" || k=="--wall-profile" || k=="--wall-gradient"))
+            throw std::invalid_argument("conflicting wall treatments");
         if(k=="--wall-profile" || k=="--wall-gradient") {
             bool profile=usesProfile(r.wall) || k=="--wall-profile";
             bool gradient=usesGradient(r.wall) || k=="--wall-gradient";

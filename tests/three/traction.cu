@@ -205,7 +205,8 @@ Load run(const mesh3d::DeviceMesh3D& mesh,Dual viscosity,int steps,Treatment mod
     channel_model::PlaneStress<T> model;
     Solver<T> flow(o,mesh,nullptr,stationaryPlates<T>,std::ref(model),
                    model.reconstruction(mode));
-    if(mode==Treatment::Stress) model.setup(flow.grid(),32);
+    if(mode==Treatment::Stress || mode==Treatment::Enriched)
+        model.setup(flow.grid(),32,mode==Treatment::Enriched);
     flow.sampleLoad();
     flow.advance(steps);
     Load f;
@@ -224,10 +225,25 @@ void integrated(Treatment mode) {
     if(usesGradient(mode)) gradientProfile(mesh,mode);
     auto initial=run<double>(mesh,nu,1,mode);
     double expected=2*shear(.75,nu);
+    double fx=.6*expected,fz=-.8*expected;
+    if(mode==Treatment::Enriched) {
+        // Independent midpoint integration. Driving changes only the x
+        // flux, so the wall traction is no longer parallel to velocity.
+        long double a=0,b=0,scale=sqrtl(expected/2)/nu;
+        constexpr int samples=131072;
+        for(int i=0;i<samples;i++) {
+            long double y=match*(i+.5L)/samples;
+            long double z=y*scale,d=1-expl(-z/17);
+            long double term=(match/samples)/(1+.41L*z*d*d);
+            a+=term; b+=y*term;
+        }
+        fx=2*(nu*.45+.01*b)/a;
+        fz=2*(nu*(-.6))/a;
+    }
     std::cout<<"one step Fx="<<initial.force.x.v<<" Fz="<<initial.force.z.v
-             <<" expected="<<expected<<" relative="<<fabs(initial.force.x.v/(.6*expected)-1)<<'\n';
-    closeTo(initial.force.x.v,.6*expected,expected*1e-4,"streamwise momentum balance");
-    closeTo(initial.force.z.v,-.8*expected,expected*1e-4,"spanwise momentum balance");
+             <<" expected_x="<<fx<<" expected_z="<<fz<<" relative="<<fabs(initial.force.x.v/fx-1)<<'\n';
+    closeTo(initial.force.x.v,fx,expected*1e-4,"streamwise momentum balance");
+    closeTo(initial.force.z.v,fz,expected*1e-4,"spanwise momentum balance");
     closeTo(initial.force.y.v,0.,1e-10,"normal force");
     auto ad=run<Dual>(mesh,{nu,1.},6,mode);
     double h=1e-8;
@@ -242,6 +258,9 @@ int main() try {
     std::cout<<std::unitbuf<<std::setprecision(12);
     constitutive();
     integrated(Treatment::Stress);
+#if __has_include(<SurfaceQueries3D.cuh>)
+    integrated(Treatment::Enriched);
+#endif
     integrated(Treatment::Profile);
     integrated(Treatment::Gradient);
     integrated(Treatment::ProfileGradient);

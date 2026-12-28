@@ -1,6 +1,7 @@
 #pragma once
 #include <arborflow/three/solver.cuh>
 #include "three/ibm.cuh"
+#include "three/normal_band.cuh"
 #include "three/sample.cuh"
 #include <algorithm>
 #include <cmath>
@@ -8,7 +9,7 @@
 
 namespace channel_model {
 using namespace arborflow::three;
-enum class Treatment { None, Stress, Profile, Gradient, ProfileGradient };
+enum class Treatment { None, Stress, Enriched, Profile, Gradient, ProfileGradient };
 constexpr bool usesProfile(Treatment w) {
     return w==Treatment::Profile || w==Treatment::ProfileGradient;
 }
@@ -75,22 +76,57 @@ __global__ void indexColumns(Grid g,int n,Column* columns,unsigned* count) {
 __device__ inline int address(Column a,int row,int j,int t) {
     return nodes*a.cell[row]+node(1,a.sign==1 ? j : 2-j,t%3,t/3);
 }
+constexpr double match=.0625; // delta/4
 template<class T>
-__device__ Vec<T> matchingStress(Grid g,int n,Column a,int t,const Vec<T>* u,T nu) {
-    constexpr double match=.0625; // fixed physical height = delta/4
+__device__ Vec<T> edgeVelocity(Grid g,int n,Column a,int t,const Vec<T>* u) {
     auto p=g.cells[a.cell[3]].node(node(1,0,t%3,t/3));
     Vec<T> x{p.x,a.sign==1 ? .25+match : .75-match,p.z};
     bool ok=true;
-    return stress(interpolate<T>(g,n,u,x,nullptr,ok),match,nu);
+    return interpolate<T>(g,n,u,x,nullptr,ok);
+}
+template<class T>
+__device__ Vec<T> matchingStress(Grid g,int n,Column a,int t,const Vec<T>* u,T nu) {
+    return stress(edgeVelocity(g,n,a,t,u),match,nu);
+}
+
+template<class T> using Layers=enrichment::Band<T,32>;
+#if __has_include(<SurfaceQueries3D.cuh>)
+// In this planar test the other plate lies at 8*match. The column
+// centre fixes the octree segments for all nine tangential traces.
+template<class T>
+__global__ void partitionPlanes(Grid g,int n,const Column* columns,Layers<T>* bands,unsigned* invalid) {
+    int c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c>=2*n*n) return;
+    auto a=columns[c];
+    auto p=g.cells[a.cell[3]].node(13);
+    Vec<T> origin{p.x,a.sign==1 ? .25 : .75,p.z};
+    Vec<T> normal{0.,double(a.sign),0.};
+    auto b=enrichment::partition<T,32>(g,{},origin,normal,T(match),.25/n);
+    if(b.status!=enrichment::BandStatus::Valid || b.count<2) atomicAdd(invalid,1u);
+    bands[c]=b;
+}
+#endif
+
+// Estimate the basis scale from the local matching velocity. A constant
+// imposed acceleration g gives d(tau)/dy=-g, separately on both plates.
+template<class T>
+__global__ void layerStress(int n,const Layers<T>* bands,T nu,Vec<T> drive,double dt,Vec<T>* values) {
+    int k=(blockIdx.x*blockDim.x+threadIdx.x)/32;
+    if(k>=18*n*n) return;
+    auto v=values[k];
+    auto m=enrichment::matchedMoments(bands[k/9],v.y);
+    T x=(v.x*nu+drive.x*m.load)/m.compliance;
+    T z=(v.z*nu+drive.z*m.load)/m.compliance;
+    if(threadIdx.x%32==0) values[k]=Vec<T>{x,0.,z}*(-dt*n);
 }
 template<class T>
 __global__ void correct(WallStage<T> s,const Column* columns,int n,Vec<T>* history,
-                        double dt,Vec<T> drive,T nu,Vec<T>* traction,Vec<T>* defect) {
+                        double dt,Vec<T> drive,T nu,Vec<T>* traction,Vec<T>* defect,bool enriched) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=18*n*n) return;
     auto a=columns[k/9];
     int t=k%9;
-    auto tau=matchingStress(s.grid,n,a,t,s.velocity,nu);
+    auto edge=edgeVelocity(s.grid,n,a,t,s.velocity);
     Vec<T> jump{},offset{};
     double h=1./n;
     for(int row=0;row<5;row++) for(int j=0;j<3;j++) {
@@ -105,7 +141,14 @@ __global__ void correct(WallStage<T> s,const Column* columns,int n,Vec<T>* histo
     else offset=history[k];
     auto correction=-(jump+offset)*(1/h);
     correction.y=0; // BDIM and pressure retain normal enforcement
-    traction[k]=tau*(-dt/h);
+    auto seed=stress(edge,match,nu);
+    if(enriched) {
+        // Compute the nonlinear scale once per trace, not per quadrature
+        // lane. The intermediate buffer carries (u_t1, 1/length, u_t2).
+        T squared=dot(seed,seed);
+        T scale=value(squared)>1.e-40 ? root(root(squared))/nu : T(0.);
+        traction[k]={edge.x,scale,edge.z};
+    } else traction[k]=seed*(-dt/h);
     defect[k]=correction*(weight(t%3)*weight(t/3));
 }
 
@@ -222,13 +265,14 @@ template<class T> class PlaneStress {
     int n_=0,groups_=0;
     gpu::DeviceArray<T> support_;
     gpu::DeviceArray<Column> columns_;
+    gpu::DeviceArray<Layers<T>> bands_;
     gpu::DeviceArray<Vec<T>> history_,traction_,defect_,partials_,mean_{2};
     void reduce() {
         meanDefect<<<dim3(groups_,2),threads>>>(9*n_*n_,defect_.data(),partials_.data());
         meanDefect<<<dim3(1,2),threads>>>(groups_,partials_.data(),mean_.data());
     }
 public:
-    void setup(Grid g,int n) {
+    void setup(Grid g,int n,bool enriched=false) {
         if(n<32) throw std::invalid_argument("wall-stress match requires n >= 32");
         n_=n;
         columns_.resizeDiscard(2*n*n);
@@ -243,9 +287,20 @@ public:
         gpu::check(cudaGetLastError(),"channel stress column map");
         if(count.download()[0]!=unsigned(2*n*n))
             throw std::invalid_argument("expected three uniform solid cells and two fluid cells at each wall");
+        if(enriched) {
+#if __has_include(<SurfaceQueries3D.cuh>)
+            bands_.resizeDiscard(2*n*n);
+            count.fillBytes(0);
+            partitionPlanes<<<blocks(2*n*n),threads>>>(g,n,columns_.data(),bands_.data(),count.data());
+            gpu::check(cudaGetLastError(),"channel normal bands");
+            if(count.download()[0]) throw std::invalid_argument("invalid channel normal band");
+#else
+            throw std::invalid_argument("normal bands need ArborMesh surface queries");
+#endif
+        }
     }
     WallProfile<T> reconstruction(Treatment mode) {
-        if(mode==Treatment::None || mode==Treatment::Stress) return {};
+        if(mode==Treatment::None || mode==Treatment::Stress || mode==Treatment::Enriched) return {};
         return [this,mode](const Options& o,Grid g,const Boundary<T>* b,const Vec<T>* v,Vec<T>* w) {
             if(!n_) setup(g,o.grid.roots<<(o.grid.level-1));
             int tasks=blocks(18*n_*n_);
@@ -270,7 +325,10 @@ public:
     }
     void operator()(const Options& o,WallStage<T> s) {
         correct<<<blocks(18*n_*n_),threads>>>(s,columns_.data(),n_,history_.data(),o.dt,
-                                              convert<T>(o.drive),scalar<T>(o.viscosity),traction_.data(),defect_.data());
+                                              convert<T>(o.drive),scalar<T>(o.viscosity),traction_.data(),defect_.data(),!bands_.empty());
+        if(!bands_.empty())
+            layerStress<<<blocks(32*18*n_*n_),threads>>>(n_,bands_.data(),scalar<T>(o.viscosity),
+                                                          convert<T>(o.drive),o.dt,traction_.data());
         reduce();
         impose<<<blocks(18*n_*n_),threads>>>(n_,columns_.data(),mean_.data(),traction_.data(),s.candidate);
         gpu::check(cudaGetLastError(),"channel stress correction");
