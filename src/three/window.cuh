@@ -2,7 +2,7 @@
 #include "basis.cuh"
 #include <OcTreeData.hpp>
 
-namespace diffibm::three {
+namespace arborflow::three {
 // The refinement frame differs from the physical frame by complete
 // root cells. Neither the leaf width nor its in-root coordinates change.
 struct RootShift {
@@ -46,4 +46,4 @@ private:
     gpu::DeviceArray<std::uint16_t> tags_,sorted_;
     gpu::DeviceArray<std::uint8_t> levels_,flags_,scratch_;
 };
-} // namespace diffibm::three
+} // namespace arborflow::three

@@ -1,14 +1,14 @@
 #pragma once
 #include "basis.cuh"
-#include <diffibm/three/boundary.cuh>
+#include <arborflow/three/boundary.cuh>
 
-namespace diffibm::three::sheet {
+namespace arborflow::three::sheet {
 // Raised cosine on the exterior interval 0 < d < h. Coordinates
 // are in units of epsilon=h/2, with d=0 at the numerical face.
 template<class T> __device__ inline T window(T d) {
     if(value(d)<=0 || value(d)>=2) return 0.;
     if constexpr(std::is_same_v<T,double>) return .5*(1.-cos(pi*d));
-    else return .5*(1.-diffibm::cosine(pi*d));
+    else return .5*(1.-arborflow::cosine(pi*d));
 }
 
 // Missing integral between the material and numerical walls along
@@ -61,4 +61,4 @@ template<class T>
 void prepare(Grid g,const Boundary<T>* band,double eps,bool linear,T* scale,double* w,double* dw);
 template<class T>
 void recoverProjection(int n,const Boundary<T>* band,const T* scale,const Vec<T>* u,Vec<T>* out);
-} // namespace diffibm::three::sheet
+} // namespace arborflow::three::sheet

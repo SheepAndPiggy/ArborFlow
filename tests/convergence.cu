@@ -1,9 +1,9 @@
-#include <diffibm/solver.cuh>
+#include <arborflow/solver.cuh>
 #include <DeviceArray.hpp>
 #include "check.hpp"
 #include <numbers>
 #include <iomanip>
-using namespace diffibm;
+using namespace arborflow;
 using std::numbers::pi;
 namespace {
 std::vector<Node> solve(int n, int steps, double time, double nu, Initial initial) {

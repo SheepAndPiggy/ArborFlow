@@ -1,11 +1,11 @@
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "sphere.hpp"
 #include "check.hpp"
 #include <iomanip>
 #include <memory>
 #include <string>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 Load sample(Flow& flow) {
     Load a;

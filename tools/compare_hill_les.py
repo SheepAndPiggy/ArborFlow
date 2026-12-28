@@ -1,4 +1,4 @@
-"""Compare DiffIBM hill windows with the public TMR Re_H=2800 or 10595 files.
+"""Compare ArborFlow hill windows with the public TMR Re_H=2800 or 10595 files.
 
 The wall history is accompanied by a .profiles file. Column names for
 second moments denote products *before* subtracting the means. The LES

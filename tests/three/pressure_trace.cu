@@ -1,4 +1,4 @@
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "three/forest.cuh"
 #include "three/wall_trace.cuh"
 #include "trajectory.cuh"
@@ -8,8 +8,8 @@
 #include <numbers>
 #include <vector>
 
-using namespace diffibm::three;
-using diffibm::Dual;
+using namespace arborflow::three;
+using arborflow::Dual;
 
 namespace {
 // Recover an independently prescribed wall gradient from a fourth

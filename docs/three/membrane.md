@@ -159,7 +159,7 @@ build/test_3d_piston 32
 build/test_3d_membrane
 build/test_3d_membrane --coverage
 mkdir -p output
-build/diffibm_les --surface examples/plate.vtu --membrane --pivot .475 .49375 .5 \
+build/arborflow_les --surface examples/plate.vtu --membrane --pivot .475 .49375 .5 \
   --speed .12 --heave .015 --spin .83 --dt .0004 --nu .0000625 --background .25 \
   --roots 8 --level 4 --layers 3 --probe-gap 2.5 --seed spin --steps 625 --report-every 25 \
   --history output/membrane.csv --vtu output/membrane.vtu --wall-vtu output/membrane-wall.vtu

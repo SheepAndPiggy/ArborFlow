@@ -1,7 +1,7 @@
 #include "probe.cuh"
 #include "sample.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 __device__ double eval(const Pressure& p,Point local) {
     double value=0;
@@ -55,4 +55,4 @@ template void sampleField(Grid,int,const Point*,const double*,const Projection&,
                           const Point*,int,Probe<double>*);
 template void sampleField(Grid,int,const Tangent*,const Dual*,const Projection&,double,
                           const Point*,int,Probe<Dual>*);
-} // namespace diffibm::three
+} // namespace arborflow::three

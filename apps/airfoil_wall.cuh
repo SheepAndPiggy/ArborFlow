@@ -2,7 +2,7 @@
 #include "airfoil_corner.cuh"
 #include "airfoil_contour.cuh"
 #include "three/wall_trace.cuh"
-#include <diffibm/three/section.cuh>
+#include <arborflow/three/section.cuh>
 #include <cub/block/block_reduce.cuh>
 #include <math_constants.h>
 

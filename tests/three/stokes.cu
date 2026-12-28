@@ -4,8 +4,8 @@
 #include "facet_check.cuh"
 #include <iomanip>
 
-using namespace diffibm::three;
-using diffibm::Dual;
+using namespace arborflow::three;
+using arborflow::Dual;
 namespace {
 constexpr double radius=.125;
 constexpr Point centre{.387345,.5037035,.4913585};

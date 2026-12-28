@@ -11,7 +11,7 @@
 #include <cfloat>
 #include <limits>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 using Tree=octree::OcTreeDeviceView;
 
@@ -317,7 +317,7 @@ void Forest::update(std::span<const surface::TriangleD> triangles) {
     update(bvh);
 }
 void Forest::protectWall(double radius) {
-#ifdef DIFFIBM_DISTANCE_BAND
+#ifdef ARBORFLOW_DISTANCE_BAND
     octree::DistanceBand3D band{radius,radius,unsigned(options_.level)};
     requests_.setBands({&band,1});
     protecting_=true;
@@ -367,4 +367,4 @@ mesh3d::DeviceMesh3D Forest::mesh() {
     return mesh;
 #endif
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

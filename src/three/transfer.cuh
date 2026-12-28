@@ -1,7 +1,7 @@
 #pragma once
 #include "basis.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 struct Sources { int begin,end; };
 struct Pressure;
 // Transfer the latest predictor and stage difference, four slots apart.
@@ -13,4 +13,4 @@ void transfer(Grid old, Grid next, const Sources* map, const Vec<T>* src, Vec<T>
 // exactly the same base correction to an optional explicit stage.
 template<class T>
 void matchDivergence(Grid old,Grid next,const Sources* map,const Vec<T>* u,Vec<T>* raw,Vec<T>* trial);
-} // namespace diffibm::three
+} // namespace arborflow::three

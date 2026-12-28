@@ -2,7 +2,7 @@
 #include "check.hpp"
 #include <random>
 #include <algorithm>
-using namespace diffibm;
+using namespace arborflow;
 
 __global__ void identities(const Cell* grid, int n, const Vector* u,
                            const Modes* p, double* error, double* norm) {

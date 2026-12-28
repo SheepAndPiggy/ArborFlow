@@ -7,10 +7,10 @@
 #include <algorithm>
 #include <iomanip>
 #include <random>
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
-__global__ void probes(diffibm::Dual* out) {
-    using D=diffibm::Dual;
+__global__ void probes(arborflow::Dual* out) {
+    using D=arborflow::Dual;
     for(int i=0;i<5;i++) {
         Gradient<D> g{};
         if(i==1) g.col[1].x=2;
@@ -36,13 +36,13 @@ double smoothSpeed(double m,double speed) {
     double r=a/w;
     return a+w*std::pow(1-r,3)*(3+r)/8;
 }
-__global__ void speeds(diffibm::Dual* out) {
+__global__ void speeds(arborflow::Dual* out) {
     int i=threadIdx.x;
     double m=i ? .005*(i-17)/8. : -6.22981627e-6;
-    out[i]=upwindSpeed(diffibm::Dual(m,-2.60692686),diffibm::Dual(.25,.1),true);
+    out[i]=upwindSpeed(arborflow::Dual(m,-2.60692686),arborflow::Dual(.25,.1),true);
 }
 void reversal() {
-    gpu::DeviceArray<diffibm::Dual> data(34);
+    gpu::DeviceArray<arborflow::Dual> data(34);
     speeds<<<1,34>>>(data.data());
     auto a=data.download();
     for(int i=0;i<34;i++) {
@@ -55,7 +55,7 @@ void reversal() {
     }
 }
 void model() {
-    gpu::DeviceArray<diffibm::Dual> values(5);
+    gpu::DeviceArray<arborflow::Dual> values(5);
     probes<<<1,1>>>(values.data());
     auto v=values.download();
     closeTo(v[0].v,0,0,"WALE stagnant");
@@ -80,14 +80,14 @@ struct FaceIntegrals { double power=0,jump=0,mean=0; };
 // and explicit mass-adjoint gradient. Use the same numerical face flux,
 // which is checked separately by faceReference below.
 __global__ void directForm(Grid g,const Tangent* u,const Tangent* flow,
-                           const Stress<diffibm::Dual>* s,const Tangent* lifts,
-                           diffibm::Dual nu,Tangent* out,diffibm::Dual* penalty) {
+                           const Stress<arborflow::Dual>* s,const Tangent* lifts,
+                           arborflow::Dual nu,Tangent* out,arborflow::Dual* penalty) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=g.count*nodes) return;
     int c=k/nodes,l=k%nodes;
     double h=g.cells[c].h;
     Tangent sum{};
-    diffibm::Dual div=0;
+    arborflow::Dual div=0;
     for(int a=0;a<3;a++) {
         int i=coordinate(l,a);
         auto m=flow[k][a];
@@ -118,7 +118,7 @@ __global__ void directForm(Grid g,const Tangent* u,const Tangent* flow,
 }
 
 void compareForms(Grid g,const std::vector<Point>& v) {
-    using diffibm::Dual;
+    using arborflow::Dual;
     int n=g.count*nodes;
     std::vector<Tangent> values(n),advecting(n);
     // Intentionally include non-solenoidal mass fluxes. Dropping the
@@ -160,7 +160,7 @@ void compareForms(Grid g,const std::vector<Point>& v) {
 // Check a full residual whose common transport trace crosses zero.
 // Both the advecting field and the speed used for smoothing vary.
 void rateDerivative(Grid g,const std::vector<Point>& v) {
-    using diffibm::Dual;
+    using arborflow::Dual;
     int n=g.count*nodes;
     std::vector<Tangent> velocity(n),flux(n);
     for(int k=0;k<n;k++) for(int a=0;a<3;a++) {

@@ -4,7 +4,7 @@
 #include <complex>
 
 namespace trefftz {
-using namespace diffibm::three;
+using namespace arborflow::three;
 using Complex=std::complex<double>;
 
 // Geometry and independent unbounded-fluid reference. Only triangles

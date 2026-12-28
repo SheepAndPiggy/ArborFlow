@@ -1,9 +1,9 @@
 #pragma once
 #include "basis.cuh"
 #include <OctreeNeighbors.cuh>
-#include <diffibm/three/boundary.cuh>
+#include <arborflow/three/boundary.cuh>
 
-namespace diffibm::three {
+namespace arborflow::three {
 // Diagnostic only. Search one kernel width plus half a Q2 nodal
 // subcell diagonal inside the wall. Read the nearest GLL weight in
 // the actual containing leaf. Never alter the surface or the mask.
@@ -45,4 +45,4 @@ template<class T>
 void shear(Grid g,double epsilon,int resolution,const Boundary<T>* band,
            const T* support,const Vec<T>* projected,T viscosity,WallSample<T>* out,double gap=1,double shift=0,
            const unsigned char* visible=nullptr);
-} // namespace diffibm::three
+} // namespace arborflow::three

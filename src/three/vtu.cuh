@@ -1,9 +1,9 @@
 #pragma once
 #include "les.cuh"
 #include "mixed.cuh"
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 
-namespace diffibm::three {
+namespace arborflow::three {
 template<class T>
 struct Snapshot {
     Grid grid;
@@ -18,4 +18,4 @@ struct Snapshot {
     const T* sheetScale;
 };
 template<class T> void writeSnapshot(const char* path,Snapshot<T> data);
-} // namespace diffibm::three
+} // namespace arborflow::three

@@ -1,10 +1,10 @@
 #pragma once
 #include "bend.cuh"
 #include "visibility.cuh"
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include <DeviceArray.hpp>
 
-namespace diffibm::three {
+namespace arborflow::three {
 template<class T> struct TraceData {
     Grid grid;
     int resolution;
@@ -40,4 +40,4 @@ void pressureAtSites(TraceData<T> data,const PressureSite<T>* sites,int count,Pr
 template<class T>
 void pressureAtFeet(TraceData<T> data,const Boundary<T>* band,const Vec<T>* u,
                     TraceMotion motion,PressureTrace<T>* output);
-} // namespace diffibm::three
+} // namespace arborflow::three

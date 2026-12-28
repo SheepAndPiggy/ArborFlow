@@ -8,7 +8,7 @@
 #include <iomanip>
 #include <iostream>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 using Clock=std::chrono::steady_clock;
 struct Event {
@@ -47,13 +47,13 @@ template<class T> void bench(Options cfg,std::string scene,int steps,const char*
             cfg.body.speed=cfg.body.heave=cfg.body.spin=cfg.body.stretch=0;
             cfg.background.x=.25;
         }
-        if constexpr(std::is_same_v<T,diffibm::Dual>) {
+        if constexpr(std::is_same_v<T,arborflow::Dual>) {
             if(stationary) cfg.body.radius.d=1.;
             else cfg.body.stretch.d=1.;
         }
         engine=std::make_unique<Solver<T>>(cfg);
     } else throw std::invalid_argument("expected body, fixed-body, tgv, wing or fixed-wing with VTU");
-    if constexpr(std::is_same_v<T,diffibm::Dual>)
+    if constexpr(std::is_same_v<T,arborflow::Dual>)
         if(scene!="body" && scene!="fixed-body")
             throw std::invalid_argument("tangent benchmark uses body geometry");
 
@@ -92,7 +92,7 @@ template<class T> void bench(Options cfg,std::string scene,int steps,const char*
     std::sort(device.begin(),device.end());
     std::sort(wall.begin(),wall.end());
     std::cout<<"median "<<scene<<" roots="<<cfg.grid.roots<<" level="<<cfg.grid.level
-             <<" tangent="<<std::is_same_v<T,diffibm::Dual><<" steps="<<steps<<" leaves="<<cells
+             <<" tangent="<<std::is_same_v<T,arborflow::Dual><<" steps="<<steps<<" leaves="<<cells
              <<" gpu_ms="<<device[2]<<" wall_ms="<<wall[2]
              <<" min="<<wall[0]<<" max="<<wall[4]<<'\n';
 }
@@ -114,6 +114,6 @@ int main(int argc,char** argv) {
     int steps=std::stoi(argv[5]);
     if(steps<=0) throw std::invalid_argument("positive step count required");
     const char* file=argc>6 ? argv[6] : nullptr;
-    if(std::stoi(argv[4])) bench<diffibm::Dual>(cfg,argv[1],steps,file);
+    if(std::stoi(argv[4])) bench<arborflow::Dual>(cfg,argv[1],steps,file);
     else bench<double>(cfg,argv[1],steps,file);
 }

@@ -1,7 +1,7 @@
 #include "periodic.cuh"
 #include "number.hpp"
 #include <DeviceArray.hpp>
-#include <diffibm/three/surface_input.hpp>
+#include <arborflow/three/surface_input.hpp>
 #include <filesystem>
 #include <algorithm>
 #include <chrono>
@@ -11,7 +11,7 @@
 #include <string_view>
 
 namespace {
-using namespace diffibm::three;
+using namespace arborflow::three;
 using Clock=std::chrono::steady_clock;
 using benchmark_case::wave;
 using benchmark_case::periodic;
@@ -133,7 +133,7 @@ int main(int argc,char** argv) try {
     for(int i=1;i<argc;i++) {
         std::string_view k=argv[i];
         if(k=="--help") {
-            std::cout<<"diffibm_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K] [--wake-tol U] [--commuting-transfer] [--smooth-upwind] [--smooth-solid] [--probe-gap H]\n"
+            std::cout<<"arborflow_les [--case body|tgv|abc] [--roots N] [--level L] [--layers K] [--adapt-every K] [--wake-tol U] [--commuting-transfer] [--smooth-upwind] [--smooth-solid] [--probe-gap H]\n"
                        "  [--steps K] [--dt DT] [--nu NU] [--wale Cw] [--report-every K] [--history FILE] [--vtu FINAL.vtu] [--wall-vtu BODY.vtu]\n"
                        "  [--radius R] [--speed U] [--spin W] [--heave H] [--stretch A] [--background U]\n"
                        "  [--surface WALL.stl|WALL.vtu] [--periodic-surface] [--wall-band] [--membrane|--membrane-shift|--membrane-moment] [--pivot X Y Z] [--drive GX]\n"
@@ -219,9 +219,9 @@ int main(int argc,char** argv) try {
     else if(r.seed=="stretch") o.body.stretch.d=1;
     else if(r.seed!="none") throw std::invalid_argument("invalid seed");
     if(r.seed=="none") run<double>(r);
-    else run<diffibm::Dual>(r);
+    else run<arborflow::Dual>(r);
     return 0;
 } catch(const std::exception& e) {
-    std::cerr<<"DiffIBM LES: "<<e.what()<<'\n';
+    std::cerr<<"ArborFlow LES: "<<e.what()<<'\n';
     return 1;
 }

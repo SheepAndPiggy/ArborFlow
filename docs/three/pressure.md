@@ -89,7 +89,7 @@ pvpython tests/verify_vtu.py output/ellipsoid.vtu output/ellipsoid.csv
 
 ```bash
 check_wall_body() {
-    build/diffibm_les --roots 6 --level 3 --pivot .996 .477 .513 --speed .48 --spin .7 \
+    build/arborflow_les --roots 6 --level 3 --pivot .996 .477 .513 --speed .48 --spin .7 \
       --heave .012 --drive .012 --nu .001 --dt .001 --steps 20 --stretch "$2" \
       --seed "$3" --history "build/body-$1.csv" --vtu "build/body-$1.vtu"
 }

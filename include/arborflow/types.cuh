@@ -1,7 +1,7 @@
 #pragma once
 #include <cuda_runtime.h>
 
-namespace diffibm {
+namespace arborflow {
 // One user-chosen directional derivative. All solver arithmetic runs on device.
 struct Dual {
     double v, d;
@@ -44,4 +44,4 @@ struct Boundary {
     Velocity normal, wall, wallNormalDerivative;
     Dual wallStrain; // t . (grad V + grad V^T) n, t = (-n.y,n.x)
 };
-} // namespace diffibm
+} // namespace arborflow

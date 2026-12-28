@@ -1,7 +1,7 @@
 #pragma once
-#include <diffibm/three/types.cuh>
+#include <arborflow/three/types.cuh>
 
-namespace diffibm::three {
+namespace arborflow::three {
 __device__ inline Tangent rotate(Tangent u,Dual c,Dual s) {
     return {c*u.x-s*u.y,s*u.x+c*u.y,u.z};
 }
@@ -12,4 +12,4 @@ __device__ inline Tangent stretch(Tangent u,const Frame& frame) {
 __device__ inline Tangent spin(Tangent u,const Frame& frame) {
     return {-frame.spin*u.y,frame.spin*u.x,0};
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

@@ -1,4 +1,4 @@
-#include <diffibm/solver.cuh>
+#include <arborflow/solver.cuh>
 #include <DeviceArray.hpp>
 #include <algorithm>
 #include <array>
@@ -8,7 +8,7 @@
 #include <iostream>
 #include <stdexcept>
 
-using namespace diffibm;
+using namespace arborflow;
 using Clock=std::chrono::steady_clock;
 
 int main(int argc, char** argv) {

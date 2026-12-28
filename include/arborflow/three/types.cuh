@@ -1,8 +1,8 @@
 #pragma once
-#include <diffibm/types.cuh>
+#include <arborflow/types.cuh>
 #include <cstdint>
 
-namespace diffibm::three {
+namespace arborflow::three {
 template<class T> struct Vec {
     using Scalar=T;
     T x,y,z;
@@ -35,7 +35,7 @@ __device__ inline double value(Dual a) { return a.v; }
 __device__ inline double tangent(double) { return 0; }
 __device__ inline double tangent(Dual a) { return a.d; }
 __device__ inline double root(double a) { return sqrt(a); }
-using diffibm::root;
+using arborflow::root;
 template<class T> __device__ inline Point value(Vec<T> a) {
     return {value(a.x),value(a.y),value(a.z)};
 }
@@ -125,4 +125,4 @@ struct Grid {
     __device__ int next(int k) const { return nextTrace ? nextTrace[k] : -1; }
     __host__ __device__ const Face& face(int c, int f) const { return faces[6*c+f]; }
 };
-} // namespace diffibm::three
+} // namespace arborflow::three

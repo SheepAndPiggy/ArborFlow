@@ -1,11 +1,11 @@
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "three/basis.cuh"
 #include "check.hpp"
 #include <iomanip>
 #include <numbers>
 
-using namespace diffibm::three;
-using diffibm::Dual;
+using namespace arborflow::three;
+using arborflow::Dual;
 namespace {
 // Equal-area spherical coordinates about the motion axis. The quadrature
 // moves with the radius. Include its area derivative in the impulse.

@@ -1,7 +1,7 @@
 #include "bpx.cuh"
 #include <OctreeNeighbors.cuh>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 struct Layout {
     unsigned units,span;
@@ -146,4 +146,4 @@ void Hierarchy::weights(Grid g,const double* w) {
     scaling<<<blocks(total),threads>>>(Layout(g),nodes_.data(),levels_.data(),averages_.data(),scale_.data());
     gpu::check(cudaGetLastError(),"BPX scaling");
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

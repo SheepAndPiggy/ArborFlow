@@ -6,7 +6,7 @@
 #include <iostream>
 #include <limits>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 struct Run {
     int roots=24,level=3,layers=2;
@@ -118,7 +118,7 @@ int main(int argc,char** argv) try {
     for(int i=1;i<argc;i++) {
         std::string_view flag=argv[i];
         if(flag=="--help") {
-            std::cout<<"diffibm_hill_les [--roots R --level L --layers K --re Re]\n"
+            std::cout<<"arborflow_hill_les [--roots R --level L --layers K --re Re]\n"
                        "                 [--substeps N --duration D --window W --sample-rate F --history FILE] [--wall-fit]\n"
                        "With --wall-fit check a signed two-height stress for each averaged window.\n"
                        "Time in H/Ub. F samples per unit time, N steps per unit time.\n"
@@ -140,6 +140,6 @@ int main(int argc,char** argv) try {
     }
     run(r);
 } catch(const std::exception& e) {
-    std::cerr<<"diffibm_hill_les: "<<e.what()<<'\n';
+    std::cerr<<"arborflow_hill_les: "<<e.what()<<'\n';
     return 1;
 }

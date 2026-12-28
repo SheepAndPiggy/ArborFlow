@@ -1,4 +1,4 @@
-"""Compare DiffIBM channel windows with Lee-Moser 2015 at nominal Re_tau=180 or 550.
+"""Compare ArborFlow channel windows with Lee-Moser 2015 at nominal Re_tau=180 or 550.
 
 Download both files from the UT Austin turbulence database.
 https://turbulence.oden.utexas.edu/channel2015/content/README_2015_data.html

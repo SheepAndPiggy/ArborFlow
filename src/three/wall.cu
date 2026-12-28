@@ -1,7 +1,7 @@
 #include "ibm.cuh"
 #include "sample.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 // Require uncontaminated leaf polynomials. Fade their influence continuously
 // from zero at the fluid edge of the kernel to one a kernel width farther out.
@@ -143,4 +143,4 @@ template void shear(Grid,double,int,const Boundary<T>*,const T*,const Vec<T>*,T,
 INSTANTIATE(double)
 INSTANTIATE(Dual)
 #undef INSTANTIATE
-} // namespace diffibm::three
+} // namespace arborflow::three

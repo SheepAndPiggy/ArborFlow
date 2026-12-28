@@ -3,7 +3,7 @@
 #include <MeshIR.hpp>
 #include <cmath>
 
-namespace diffibm::three {
+namespace arborflow::three {
 // Position the poles on z and preserve consistent outward winding.
 inline mesh::Geometry sphere(Point centre,double r,int rings) {
     mesh::Geometry g;
@@ -28,4 +28,4 @@ inline mesh::Geometry sphere(Point centre,double r,int rings) {
     }
     return g;
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

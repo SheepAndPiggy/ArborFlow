@@ -5,8 +5,8 @@
 #include <array>
 #include <vector>
 
-using namespace diffibm::three::wall_layer;
-using diffibm::Dual;
+using namespace arborflow::three::wall_layer;
+using arborflow::Dual;
 
 namespace {
 template<class T> __global__ void invert(const Input<T>* in,Result<T>* out,int count) {

@@ -2,7 +2,7 @@
 #include "boundary.cuh"
 #include <memory>
 
-namespace diffibm {
+namespace arborflow {
 enum class Initial { Uniform, TaylorGreen, Shear };
 struct Config {
     int n=32;
@@ -54,4 +54,4 @@ private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };
-} // namespace diffibm
+} // namespace arborflow

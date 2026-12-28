@@ -7,7 +7,7 @@
 namespace mesh { struct Geometry; }
 namespace mesh3d { struct DeviceMesh3D; }
 
-namespace diffibm::three {
+namespace arborflow::three {
 // Static vertex offsets and a single design direction, before the
 // prescribed motion. Both arrays are optional, on the current CUDA
 // device and in input vertex order. Copied during construction.
@@ -254,4 +254,4 @@ private:
 };
 using Flow=Solver<double>;
 using DifferentiableFlow=Solver<Dual>;
-} // namespace diffibm::three
+} // namespace arborflow::three

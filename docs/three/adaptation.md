@@ -37,10 +37,10 @@
 ```bash
 build/test_3d_membrane --band
 build/bench_3d_surface examples/plate.vtu --membrane-moment 16 5 2 1 1250 --wall-band
-build/diffibm_les --surface examples/plate.vtu --membrane-moment --wall-band \
+build/arborflow_les --surface examples/plate.vtu --membrane-moment --wall-band \
   --pivot .475 .49375 .5 --speed .12 --heave .015 --spin .83 --background .25 \
   --nu .0000625 --dt .0004 --roots 8 --level 4 --layers 2 --probe-gap 1 --steps 625
-python3 tests/wing_gradient.py build/diffibm_les "$output/flex" "$output/gradient" --wall-band
+python3 tests/wing_gradient.py build/arborflow_les "$output/flex" "$output/gradient" --wall-band
 python3 tests/control_python.py torch "$output/flex" --wall-band
 ```
 
@@ -110,6 +110,6 @@ build/test_3d_forest
 build/test_3d_advance --long 3e-7 --commuting-transfer
 build/bench_3d_surface examples/plate.vtu --membrane-moment 8 4 2 1 625 --wall-band --commuting-transfer --history > plate-transfer.csv
 build/bench_3d_flow wing 8 5 0 8 build/wing/wing.vtu --commuting-transfer
-python3 tests/wing_gradient.py build/diffibm_les build/flexible "$output/gradient-transfer" --wall-band --commuting-transfer
+python3 tests/wing_gradient.py build/arborflow_les build/flexible "$output/gradient-transfer" --wall-band --commuting-transfer
 python3 tests/control_python.py torch build/flexible --wall-band --commuting-transfer
 ```

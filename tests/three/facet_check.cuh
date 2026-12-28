@@ -1,9 +1,9 @@
 #pragma once
 #include "check.hpp"
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include <DeviceArray.hpp>
 
-namespace diffibm::three {
+namespace arborflow::three {
 template<class T> SurfaceLoad<T> readIntegral(Solver<T>& solver) {
     auto view=solver.surfaceLoad();
     SurfaceLoad<T> result;
@@ -31,4 +31,4 @@ inline void checkIntegral(const SurfaceLoad<Dual>& ad,const SurfaceLoad<double>&
     require(p<1.e-4 && v<1.e-4 && m<1.e-4,"instantaneous facet load derivative");
     closeTo(ad.area.d,(hi.area-lo.area)/(2*h),1e-8,"area derivative");
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

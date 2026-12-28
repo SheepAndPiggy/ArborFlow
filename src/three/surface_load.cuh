@@ -2,7 +2,7 @@
 #include "surface.cuh"
 #include "pressure_trace.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 template<class T> class SurfaceQuadrature {
 public:
     void observe(FacetMesh mesh,TraceData<T> data,const Vec<T>* velocity,TraceMotion motion,
@@ -17,4 +17,4 @@ private:
 template<class T>
 void writeSurfaceSnapshot(const char* path,FacetMesh mesh,size_t vertices,SurfaceView<T> loads,
                           const Frame* frame,double time,double dt,double shift);
-} // namespace diffibm::three
+} // namespace arborflow::three

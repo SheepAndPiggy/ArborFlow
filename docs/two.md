@@ -1,4 +1,4 @@
-# 二维回归版 DiffIBM
+# 二维回归版 ArborFlow
 
 此页记录 7ff6203 的二维实现。三维主线见 [README](../README.md)。以下命令从仓库根目录执行。
 
@@ -11,11 +11,11 @@ DG-FEM 采用 Q2 节点速度、Q1 不连续模态压力、SIPG 黏性和 RT1 �
 需要支持 cooperative launch 的 NVIDIA 显卡、CUDA Toolkit、CMake ≥ 3.24、C++20 编译器和相邻的 MeshRefineCUDA 源码。默认按本机 GPU 架构生成，可显式设置 CMAKE_CUDA_ARCHITECTURES。ArborMesh 在其他位置时，给配置命令追加 -DARBOR=/path/to/MeshRefineCUDA。
 
 ```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDIFFIBM_BUILD_2D_REFERENCE=ON
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DARBORFLOW_BUILD_2D_REFERENCE=ON
 cmake --build build -j 6
 ctest --test-dir build --output-on-failure
-build/diffibm_run --help
-build/diffibm_run --n 24 --steps 200 --dt 0.0025 --seed stretch --csv build/ellipse.csv
+build/arborflow_run --help
+build/arborflow_run --n 24 --steps 200 --dt 0.0025 --seed stretch --csv build/ellipse.csv
 ```
 
 示例中 h=1/24，ν=0.002，时间从 0 到 0.5。中心从 (0.83,0.5) 开始以速度 0.7 沿 x 移动，同时升沉、转动和周期形变。中心跨越周期边界，累计平移 0.35 个域长，转动 1 弧度。半轴比随时间变化，面积保持不变。该例用于检查运动、跨周期处理和导数，粗网格不适合估算实际气动力。
@@ -49,13 +49,13 @@ build/diffibm_run --n 24 --steps 200 --dt 0.0025 --seed stretch --csv build/elli
 几何距离正向指向流体，μ₀ 在固体深处为 0，在流体远处为 1。每个单元输出 9 行，单元按 Morton 编号，单元内 x 优先。共享坐标的独立 DG 迹不能合并。以 d 开头的相应字段为方向导数。全部场在 GPU 上计算，主机负责分配、阶段调度及按需输出，独立测试使用主机参考解作比对。
 
 ```cpp
-#include <diffibm/solver.cuh>
+#include <arborflow/solver.cuh>
 
-diffibm::Config config;
+arborflow::Config config;
 config.n = 48;
 config.dt = 0.0002;
 config.motion.stretch = {0.15, 1.0};
-diffibm::Solver solver(config);
+arborflow::Solver solver(config);
 solver.advance(100);
 auto report = solver.diagnostics();
 ```
@@ -66,7 +66,7 @@ auto report = solver.diagnostics();
 
 | 文件 | 职责 |
 |---|---|
-| [solver.cuh](../include/diffibm/solver.cuh)、[solver.cu](../src/solver.cu) | 对外接口、显存生命周期、两阶段推进、诊断 |
+| [solver.cuh](../include/arborflow/solver.cuh)、[solver.cu](../src/solver.cu) | 对外接口、显存生命周期、两阶段推进、诊断 |
 | [mesh.cu](../src/mesh.cu)、[geometry.cu](../src/geometry.cu) | ArborMesh 设备视图、周期邻接、运动几何及导数 |
 | [dg.cu](../src/dg.cu)、[wall.cu](../src/wall.cu) | DG 体积分和面通量、RT1、核混合、近壁速度与剪切 |
 | [pressure.cuh](../src/pressure.cuh)、[pressure.cu](../src/pressure.cu) | 混合梯度、负弱散度、Schur 算子、分块 PCG 和切线 |
@@ -92,8 +92,8 @@ auto report = solver.diagnostics();
 ### 每步计算时间
 
 ```bash
-build/diffibm_bench 64 0 12
-build/diffibm_bench 64 1 12
+build/arborflow_bench 64 0 12
+build/arborflow_bench 64 1 12
 ```
 
 三个参数分别为每方向单元数、是否求形变幅度方向导数、计时步数。内置运动椭圆，dt=0.0002，压力容差 1e-12，每次重新初始化并热身 3 步，再用 CUDA 事件测量整批 advance 的每步耗时。表中为 5 次中位数，包含运动几何、两次压力投影、DG、RT1、近壁速度恢复和所选切线，不含初始化、最后的剪切采样、诊断及导出。桌面显示服务正常运行，未同时运行其他计算任务。定时批次较短，不能外推长时或更大规模吞吐。

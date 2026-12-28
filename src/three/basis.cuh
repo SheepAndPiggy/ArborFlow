@@ -1,8 +1,8 @@
 #pragma once
-#include <diffibm/three/types.cuh>
+#include <arborflow/three/types.cuh>
 #include <DeviceArray.hpp>
 
-namespace diffibm::three {
+namespace arborflow::three {
 constexpr int threads=128;
 inline int blocks(int n) { return (n+threads-1)/threads; }
 constexpr double pi=3.14159265358979323846;
@@ -34,4 +34,4 @@ __host__ __device__ constexpr double prolong(int half, int child, int parent) {
 __host__ __device__ constexpr double restrictFace(int half, int parent, int child) {
     return 0.5*weight(child)*prolong(half,child,parent)/weight(parent);
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

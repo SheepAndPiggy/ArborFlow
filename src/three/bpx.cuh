@@ -1,7 +1,7 @@
 #pragma once
 #include "mixed.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 // Continuous trilinear auxiliary spaces on the nested octree. A vertex is
 // present at a given depth only when all eight incident octants exist there.
 struct Patch {
@@ -15,7 +15,7 @@ struct Ranges {
 // Only the BPX auxiliary vectors and their interlevel arithmetic may
 // use FP32. DG pressure, residuals, block inverses and dot products stay
 // in FP64, including the tangent solve and stopping criterion.
-#ifdef DIFFIBM_FP32_BPX
+#ifdef ARBORFLOW_FP32_BPX
 using BpxReal=float;
 #else
 using BpxReal=double;
@@ -92,4 +92,4 @@ __device__ inline BpxReal restrictChildren(const Multilevel& m,int c,int i,unsig
     for(int q=0;q<2;q++) x[q]=mergePair(x[2*q],x[2*q+1],i,2,mask);
     return mergePair(x[0],x[1],i,4,mask);
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

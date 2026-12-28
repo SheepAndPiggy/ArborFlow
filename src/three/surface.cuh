@@ -1,10 +1,10 @@
 #pragma once
 #include "forest.cuh"
 #include "bend.cuh"
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include <optional>
 
-namespace diffibm::three {
+namespace arborflow::three {
 struct FacetMesh {
     int count;
     const mesh::Triangle* triangles;
@@ -63,4 +63,4 @@ private:
     gpu::DeviceArray<surface::NormalD> normals_;
     gpu::DeviceArray<surface::PseudoNormalsD> pseudo_;
 };
-} // namespace diffibm::three
+} // namespace arborflow::three

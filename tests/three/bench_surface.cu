@@ -1,5 +1,5 @@
-#include <diffibm/three/solver.cuh>
-#include <diffibm/three/surface_input.hpp>
+#include <arborflow/three/solver.cuh>
+#include <arborflow/three/surface_input.hpp>
 #include "check.hpp"
 #include "surface_history.cuh"
 #include <DeviceArray.hpp>
@@ -7,7 +7,7 @@
 #include <iostream>
 #include <string>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 // Integrate one complete window on device. Avoid a host synchronization
 // between the physical steps. One missing sample invalidates the window.

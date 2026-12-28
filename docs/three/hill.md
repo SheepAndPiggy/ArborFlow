@@ -1,6 +1,6 @@
 # 周期山丘的分离和再附
 
-`diffibm_hill` 检查低雷诺数下有逆压梯度、分离及再附的流动。它在[主求解器](../../src/three/solver.cu)上运行，另有独立的贴体有限体积计算供比较。这个算例只检验静止光滑壁的层流分支。下文用 H 表示山丘高度，Δ 表示最细八叉树叶宽。
+`arborflow_hill` 检查低雷诺数下有逆压梯度、分离及再附的流动。它在[主求解器](../../src/three/solver.cu)上运行，另有独立的贴体有限体积计算供比较。这个算例只检验静止光滑壁的层流分支。下文用 H 表示山丘高度，Δ 表示最细八叉树叶宽。
 
 ## 物理问题
 
@@ -40,9 +40,9 @@
 [参考脚本](../../tests/reference_hill.py)使用 OpenFOAM Foundation 13 独立计算二维贴体层流。该程序仅在离线核对时使用。单块网格以双曲正切函数在垂直方向向壁面聚集，周期流向和空展向。采用 Euler 时间推进、两次压力校正、一次非正交修正，测量至 tU_b/H=144。通过 [meanVelocityForce](https://cpp.openfoam.org/v13/meanVelocityForce_8C_source.html) 控制体平均速度，另用入口截面控制作复验。取底壁面元的切向应力并将符号换为流体对壁面，压力以峰顶左右相邻面线性内插值为零。参考结果仍有网格和推进误差。
 
 ```bash
-out="$HOME/ymt_research_task/DiffIBM/hill"
+out="$HOME/ymt_research_task/ArborFlow/hill"
 mkdir -p "$out"
-build/diffibm_hill --roots 18 --level 3 --layers 2 --substeps 192 --steps 27648 \
+build/arborflow_hill --roots 18 --level 3 --layers 2 --substeps 192 --steps 27648 \
   --report-every 192 --epsilon-cells .5 --history "$out/dg72.csv"
 # 已加载 OpenFOAM Foundation 13 环境时，另建此前不存在的参照算例目录
 python3 -B tests/reference_hill.py "$out/fitted192" --scale 2
@@ -110,15 +110,15 @@ n=144 时，相位 0 的原间距恢复给出分离 0.44512、再附 7.73701，�
 n=192 的活动背景有 658,272 叶和 51,168 个非共形粗面，RTX PRO 6000 Blackwell 上 165,888 步平均 100.63 ms/步。计时包括批末设备同步，不含建网、额外壁面诊断、导出和贴体计算。无压力失败，平均每次压力迭代数 7.83，末步 RT1 通量散度 7.46e−13 以内。
 
 ```bash
-build/diffibm_hill --roots 18 --level 3 --layers 2 --substeps 384 --steps 55296 \
+build/arborflow_hill --roots 18 --level 3 --layers 2 --substeps 384 --steps 55296 \
   --report-every 384 --epsilon-cells .5 --history "$out/dg72-halfdt.csv"
-build/diffibm_hill --roots 18 --level 3 --layers 2 --substeps 192 --steps 27648 \
+build/arborflow_hill --roots 18 --level 3 --layers 2 --substeps 192 --steps 27648 \
   --report-every 192 --epsilon-cells .5 --phase-y .37 --history "$out/dg72-phase.csv"
-build/diffibm_hill --roots 24 --level 3 --layers 2 --substeps 288 --steps 41472 \
+build/arborflow_hill --roots 24 --level 3 --layers 2 --substeps 288 --steps 41472 \
   --report-every 288 --epsilon-cells .5 --history "$out/dg96.csv"
-build/diffibm_hill --roots 36 --level 3 --layers 2 --substeps 640 --steps 92160 \
+build/arborflow_hill --roots 36 --level 3 --layers 2 --substeps 640 --steps 92160 \
   --report-every 640 --epsilon-cells .5 --history "$out/dg144.csv"
-build/diffibm_hill --roots 48 --level 3 --layers 2 --substeps 1152 --steps 165888 \
+build/arborflow_hill --roots 48 --level 3 --layers 2 --substeps 1152 --steps 165888 \
   --report-every 1152 --epsilon-cells .5 --history "$out/dg192.csv"
 python3 -B tests/reference_hill.py "$out/fitted384" --scale 4
 python3 -B tools/compare_hill.py "$out/dg192.csv" "$out/fitted384/144.csv"

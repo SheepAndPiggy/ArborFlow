@@ -1,8 +1,8 @@
 #include "mixed.cuh"
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include <type_traits>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 // Normalized in the 3-point GLL inner product on [0,1]. The
 // derivative Gram diagonal is (0,12,24), so the local Neumann
@@ -56,4 +56,4 @@ void pressureField(Grid g,const Pressure* p,const Pressure* dp,double dt,T* out)
 }
 template void pressureField(Grid,const Pressure*,const Pressure*,double,double*);
 template void pressureField(Grid,const Pressure*,const Pressure*,double,Dual*);
-} // namespace diffibm::three
+} // namespace arborflow::three

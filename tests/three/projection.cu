@@ -4,8 +4,8 @@
 #include <iomanip>
 #include <algorithm>
 #include <vector>
-using namespace diffibm;
-using namespace diffibm::three;
+using namespace arborflow;
+using namespace arborflow::three;
 namespace {
 // A vertex basis (1+-xi)(1+-eta)(1+-zeta)/8 expressed in pressure modes.
 __host__ __device__ constexpr double vertexBasis(int corner,int mode) {

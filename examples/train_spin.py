@@ -1,13 +1,13 @@
 """Learn feedback from one GPU probe by REINFORCE or a trajectory JVP.
 
 The objective penalizes transverse probe velocity and action effort.
-Requires CUDA PyTorch and python/diffibm.py.
+Requires CUDA PyTorch and python/arborflow.py.
 """
 import argparse
 from contextlib import ExitStack
 
 import torch
-from diffibm import FlowEnv
+from arborflow import FlowEnv
 
 
 def episode(env, gain, noise=None):

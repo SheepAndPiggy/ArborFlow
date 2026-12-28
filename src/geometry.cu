@@ -1,7 +1,7 @@
 #include "mesh.cuh"
-#include <diffibm/boundary.cuh>
+#include <arborflow/boundary.cuh>
 
-namespace diffibm {
+namespace arborflow {
 namespace {
 __device__ Dual periodic(Dual x) { return x-nearbyint(x.v); }
 
@@ -82,4 +82,4 @@ void measure(const Cell* cells, int count, Motion motion, double epsilonCells,
     geometry<<<blocks(9*count),threads>>>(cells,9*count,motion,epsilonCells,step,dt,boundary);
     gpu::check(cudaGetLastError(),"moving geometry");
 }
-} // namespace diffibm
+} // namespace arborflow

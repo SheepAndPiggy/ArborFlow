@@ -1,7 +1,7 @@
 #pragma once
 #include "kinematics.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 // For a smooth bend |width/mid| <= .0025. The distance decrease
 // is at most 3|width|/16, below 0.00047 of the nearer distance.
 __host__ __device__ inline double sheetReach(double active,bool bending) {
@@ -39,4 +39,4 @@ struct SpanMode {
 __device__ inline Tangent bendRate(const Frame& f,Dual shape) {
     return rotate({0,shape*f.bendRate*f.axes.z/f.axes.x,0},f.cosine,f.sine);
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

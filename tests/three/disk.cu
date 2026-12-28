@@ -1,4 +1,4 @@
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "three/sample.cuh"
 #include "check.hpp"
 #include <algorithm>
@@ -7,7 +7,7 @@
 #include <cub/block/block_reduce.cuh>
 #include <iomanip>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 
 namespace {
 // Impulsive start of a disk of radius R in initially quiescent fluid.

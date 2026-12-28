@@ -1,7 +1,7 @@
 #include <algorithm>
 #include "mesh.cuh"
 #include "check.hpp"
-using namespace diffibm;
+using namespace arborflow;
 int main() {
     constexpr int n=23;
     auto grid=makeGrid(n);

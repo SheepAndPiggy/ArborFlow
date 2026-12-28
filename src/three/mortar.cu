@@ -1,7 +1,7 @@
 #include "mortar.cuh"
 #include <type_traits>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 // Apply the 3 x 6 mass-adjoint matrix to one concatenated line of
 // lower/upper child values. The middle two traces remain independent.
@@ -162,4 +162,4 @@ template void mortarJumps(Grid,const Point*,Point*);
 template void mortarJumps(Grid,const Tangent*,Tangent*);
 template void mortarRates(Grid,const Point*,const Point*,const Stress<double>*,double,Point*,bool);
 template void mortarRates(Grid,const Tangent*,const Tangent*,const Stress<Dual>*,Dual,Tangent*,bool);
-} // namespace diffibm::three
+} // namespace arborflow::three

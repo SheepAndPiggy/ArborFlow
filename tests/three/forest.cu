@@ -1,5 +1,5 @@
 #include "three/forest.cuh"
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "three/transfer.cuh"
 #include "three/mixed.cuh"
 #include "check.hpp"
@@ -8,8 +8,8 @@
 #include <iomanip>
 #include <random>
 
-using namespace diffibm;
-using namespace diffibm::three;
+using namespace arborflow;
+using namespace arborflow::three;
 
 namespace {
 struct Layout {

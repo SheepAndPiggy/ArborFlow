@@ -1,9 +1,9 @@
 #pragma once
 #include "basis.cuh"
-#include <diffibm/three/boundary.cuh>
+#include <arborflow/three/boundary.cuh>
 #include <OctreeNeighbors.cuh>
 
-namespace diffibm::three {
+namespace arborflow::three {
 // Extrapolate the three velocity/distance samples to the wall.
 template<class T>
 __device__ Vec<T> wallSlope(Vec<T> a,Vec<T> m,Vec<T> z,double t) {
@@ -105,4 +105,4 @@ __device__ Field interpolate(Grid g,int resolution,const Field* u,Vec<T> x,
     }
     return sum*(1/total);
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

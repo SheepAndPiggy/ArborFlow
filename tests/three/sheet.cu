@@ -1,4 +1,4 @@
-#include <diffibm/three/section.cuh>
+#include <arborflow/three/section.cuh>
 #include "three/forest.cuh"
 #include "three/ibm.cuh"
 #include "three/wall_trace.cuh"
@@ -10,8 +10,8 @@
 #include <vector>
 #include <string_view>
 
-using namespace diffibm::three;
-using diffibm::Dual;
+using namespace arborflow::three;
+using arborflow::Dual;
 
 namespace {
 using namespace sheet_case;

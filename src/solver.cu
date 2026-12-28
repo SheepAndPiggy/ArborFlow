@@ -1,11 +1,11 @@
-#include <diffibm/solver.cuh>
+#include <arborflow/solver.cuh>
 #include "pressure.cuh"
 #include "wall.cuh"
 #include <algorithm>
 #include <cmath>
 #include <climits>
 
-namespace diffibm {
+namespace arborflow {
 namespace {
 bool valid(Dual a) { return std::isfinite(a.v) && std::isfinite(a.d); }
 void validate(const Config& cfg, bool custom) {
@@ -227,4 +227,4 @@ void Solver::snapshot(Node* deviceOutput) const {
     recoverShear(s.inverse.data(),s.cfg.n,s.cfg.epsilonCells,s.cfg.viscosity,
                  boundary(),projected(),deviceOutput);
 }
-} // namespace diffibm
+} // namespace arborflow

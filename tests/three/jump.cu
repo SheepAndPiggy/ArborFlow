@@ -4,7 +4,7 @@
 #include <cub/block/block_reduce.cuh>
 #include <iomanip>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 // An infinite plane normal to the integer vector k has a single spatially
 // constant pressure-impulse jump J. The periodic fluid length is 1/|k|.

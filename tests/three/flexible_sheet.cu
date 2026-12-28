@@ -1,15 +1,15 @@
 #include "three/surface.cuh"
 #include <cub/block/block_reduce.cuh>
 #include <MeshIR.hpp>
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "facet_check.cuh"
 #include "trajectory.cuh"
 #include <algorithm>
 #include <iomanip>
 #include <vector>
 
-using namespace diffibm::three;
-using diffibm::Dual;
+using namespace arborflow::three;
+using arborflow::Dual;
 namespace {
 struct Patch {
     mesh::Geometry p;
@@ -180,7 +180,7 @@ void translation() {
 void bend(int n,int steps,int div,double h,bool match) {
     constexpr double amplitude=.85,gap=2.5;
     bool band=false;
-#ifdef DIFFIBM_CHECK_BAND
+#ifdef ARBORFLOW_CHECK_BAND
     band=true;
 #endif
     Options o;

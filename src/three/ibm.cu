@@ -2,7 +2,7 @@
 #include "kinematics.cuh"
 #include "mortar.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 __device__ Dual wrap(Dual x) { return x-nearbyint(x.v); }
 
@@ -153,4 +153,4 @@ template void immerse(Grid,const Boundary<T>*,const Vec<T>*,Vec<T>*,const T*);
 INSTANTIATE(double)
 INSTANTIATE(Dual)
 #undef INSTANTIATE
-} // namespace diffibm::three
+} // namespace arborflow::three

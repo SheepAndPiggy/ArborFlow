@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <iomanip>
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 constexpr Point origin{.418,.524,.472},half{.135,.093,.119};
 mesh::Geometry box() {
@@ -57,7 +57,7 @@ void checkContact(const mesh::Geometry& wall,bool vertex) {
     g.count=1;
     g.locations=nodes;
     g.cells=cell.data();
-    gpu::DeviceArray<Boundary<diffibm::Dual>> field(nodes);
+    gpu::DeviceArray<Boundary<arborflow::Dual>> field(nodes);
     model.measure(g,frame.data(),1./32,field.data());
     auto b=field.download()[0];
     double c=1./std::sqrt(vertex?3.:2.);
@@ -97,7 +97,7 @@ void checkMedial() {
         double g=eps*c*(.25*(1.-s*s)-(s*sin(pi*s)+(1.+cos(pi*s))/pi)/(2.*pi));
         return std::array<double,3>{f,g,c};
     };
-    gpu::DeviceArray<Boundary<diffibm::Dual>> field(nodes);
+    gpu::DeviceArray<Boundary<arborflow::Dual>> field(nodes);
     gpu::DeviceArray<Cell> cell(1);
     Grid g{};
     g.count=1;g.locations=nodes;g.cells=cell.data();
@@ -110,7 +110,7 @@ void checkMedial() {
         auto ref=moments(y);
         constexpr double h=1.e-9;
         auto lo=moments(y+h),hi=moments(y-h);
-        diffibm::Dual values[]={b.mu0,b.mu1,b.extension};
+        arborflow::Dual values[]={b.mu0,b.mu1,b.extension};
         for(int k=0;k<3;k++) {
             closeTo(values[k].v,ref[k],1.e-11,"medial support");
             double derivative=(hi[k]-lo[k])/(2*h);
@@ -126,7 +126,7 @@ void checkReuse(const mesh::Geometry& wall) {
     o.background.x=.25;
     o.viscosity.d=1;
     DifferentiableFlow cached(o,wall),reference(o,wall);
-    gpu::DeviceArray<diffibm::Dual> command(1);
+    gpu::DeviceArray<arborflow::Dual> command(1);
     command.fillBytes(0);
     auto compare=[&]{
         auto a=cached.report(),b=reference.report();
@@ -141,7 +141,7 @@ void checkReuse(const mesh::Geometry& wall) {
     reference.advance(8,command.data());
     auto first=compare();
     require(!first.changes && std::abs(first.energy.d)>1.e-8,"steady geometry still advances the flow");
-    diffibm::Dual speed{2.,1.};
+    arborflow::Dual speed{2.,1.};
     command.upload(&speed,1);
     cached.advance(12,command.data());
     reference.advance(12,command.data());
@@ -179,7 +179,7 @@ int main() {
     auto shifted=cfg;
     shifted.body.origin.x-=.03;
     MovingSurface offCenter(shifted,wall);
-    diffibm::Dual m[4];
+    arborflow::Dual m[4];
     gpu::check(cudaMemcpy(m,offCenter.referenceMoments(),sizeof(m),cudaMemcpyDeviceToHost),"body moments");
     closeTo(m[0].v,8*half.x*half.y*half.z,1e-14,"box volume");
     closeTo(m[1].v/m[0].v,.03,1e-13,"off-center moment");
@@ -196,7 +196,7 @@ int main() {
         mesh.assign(view);
         auto grid=mesh.view();
         constexpr double eps=1./32;
-        gpu::DeviceArray<Boundary<diffibm::Dual>> data(27*grid.count);
+        gpu::DeviceArray<Boundary<arborflow::Dual>> data(27*grid.count);
         generator.measure(grid,frame.data(),eps,data.data());
         std::vector<Cell> cells(grid.count);
         gpu::check(cudaMemcpy(cells.data(),grid.cells,grid.count*sizeof(Cell),cudaMemcpyDeviceToHost),"check cells");

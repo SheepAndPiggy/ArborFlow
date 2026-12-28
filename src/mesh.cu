@@ -2,7 +2,7 @@
 #include <QuadTreeData.hpp>
 #include <cmath>
 
-namespace diffibm {
+namespace arborflow {
 namespace {
 __global__ void indexRoots(quadtree::DeviceView tree, int n, int* inverse) {
     unsigned k=blockDim.x*blockIdx.x+threadIdx.x;
@@ -35,4 +35,4 @@ gpu::DeviceArray<Cell> makeGrid(int n, gpu::DeviceArray<int>* map) {
     if(map) map->swap(inverse);
     return cells;
 }
-} // namespace diffibm
+} // namespace arborflow

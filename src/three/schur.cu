@@ -1,6 +1,6 @@
 #include "schur.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 // Each oriented face is matching, fine or coarse. A fine cell's
 // octant supplies all its tangential subface numbers. Equal levels
@@ -202,4 +202,4 @@ void Schur::precondition(const Pressure* x,Pressure* y) const {
     product<<<blocks(8*grid_.count),threads>>>(view(),x,y,true);
     gpu::check(cudaGetLastError(),"pressure block inverse");
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

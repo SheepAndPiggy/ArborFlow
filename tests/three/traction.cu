@@ -6,9 +6,9 @@
 #include "check.hpp"
 #include <iomanip>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
-using diffibm::Dual;
+using arborflow::Dual;
 using channel_model::Treatment;
 constexpr double nu=.00006864812618,match=.0625;
 

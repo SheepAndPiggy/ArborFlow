@@ -3,7 +3,7 @@
 #include <cub/block/block_reduce.cuh>
 
 namespace channel_model {
-using namespace diffibm::three;
+using namespace arborflow::three;
 
 // Resolve the reported peak of W by side of the wall and retain U and M
 // at that very location. A ghost spike need not appear in the fluid.

@@ -1,5 +1,5 @@
 #pragma once
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include <DeviceArray.hpp>
 #include <cub/block/block_reduce.cuh>
 #include "check.hpp"
@@ -8,7 +8,7 @@
 #include <limits>
 
 namespace wall_history {
-using namespace diffibm::three;
+using namespace arborflow::three;
 constexpr int group=128;
 
 // Equal-area subtriangles. Row r has 2r+1 centroids. Keep the material

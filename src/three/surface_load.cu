@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cub/block/block_reduce.cuh>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 constexpr int groups=threads/8;
 
@@ -225,4 +225,4 @@ void SurfaceQuadrature<T>::observe(FacetMesh mesh,TraceData<T> a,const Vec<T>* u
 }
 template class SurfaceQuadrature<double>;
 template class SurfaceQuadrature<Dual>;
-} // namespace diffibm::three
+} // namespace arborflow::three

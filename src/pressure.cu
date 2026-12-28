@@ -2,7 +2,7 @@
 #include <cooperative_groups.h>
 #include <algorithm>
 
-namespace diffibm {
+namespace arborflow {
 namespace {
 // A positive pressure mobility in the deep solid prevents new pressure null
 // spaces as the interface crosses nodes. This only regularizes the projection.
@@ -196,4 +196,4 @@ void Projection::project(const Cell* cells, Velocity* u, int limit, double tol, 
     }
     gpu::check(cudaGetLastError(),"pressure projection");
 }
-} // namespace diffibm
+} // namespace arborflow

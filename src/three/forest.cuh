@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <span>
 
-namespace diffibm::three {
+namespace arborflow::three {
 struct PeriodicImbalance : std::invalid_argument {
     PeriodicImbalance() : std::invalid_argument("periodic octree faces violate 2:1 balance") {}
 };
@@ -77,4 +77,4 @@ private:
 struct ControlState { Dual angle, speed, bend, bendSpeed; double jump; };
 void setFrame(Body body, const int* step, double dt, Frame* frame,
               const ControlState* control=nullptr);
-} // namespace diffibm::three
+} // namespace arborflow::three

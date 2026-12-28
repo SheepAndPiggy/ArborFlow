@@ -1,6 +1,6 @@
 #include "membrane.cuh"
 
-namespace diffibm::three::sheet {
+namespace arborflow::three::sheet {
 namespace {
 template<class T>
 __global__ void fit(Grid g,const Boundary<T>* band,double eps,bool linear,T* scale,double* w,double* dw) {
@@ -50,4 +50,4 @@ template void recoverProjection(int,const Boundary<T>*,const T*,const Vec<T>*,Ve
 INSTANTIATE(double)
 INSTANTIATE(Dual)
 #undef INSTANTIATE
-} // namespace diffibm::three::sheet
+} // namespace arborflow::three::sheet

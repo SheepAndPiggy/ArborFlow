@@ -1,7 +1,7 @@
 #pragma once
 #include "basis.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 template<class T> struct Gradient {
     // column j = d u / d x_j
     Vec<T> col[3];
@@ -54,4 +54,4 @@ __device__ T upwindSpeed(T m,T penalty,bool smooth) {
     T q=x*x;
     return width*((3.+q*(6.-q))*.125);
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

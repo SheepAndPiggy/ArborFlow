@@ -1,7 +1,7 @@
 #include "mixed.cuh"
 #include "warp.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 // Materialize only the coarse endpoint values requiring all four traces.
 // Different faces of one leaf write disjoint scalar components.
@@ -65,4 +65,4 @@ void applyMixed(Grid grid,const Pressure* p,const double* w,Point* u,Pressure* b
     transpose<<<blocks(grid.count),threads>>>(grid,u,b);
     gpu::check(cudaGetLastError(),"separate G and B");
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

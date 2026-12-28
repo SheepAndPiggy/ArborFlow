@@ -1,7 +1,7 @@
 #include "visibility.cuh"
 #include "basis.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 #if __has_include(<SurfaceQueries3D.cuh>)
 namespace {
 template<class T>
@@ -63,4 +63,4 @@ template void checkVisibility(Grid,double,int,double,Visibility,const Boundary<T
 INSTANTIATE(double)
 INSTANTIATE(Dual)
 #undef INSTANTIATE
-} // namespace diffibm::three
+} // namespace arborflow::three

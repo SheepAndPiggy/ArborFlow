@@ -1,9 +1,9 @@
-#include <diffibm/solver.cuh>
+#include <arborflow/solver.cuh>
 #include <DeviceArray.hpp>
 #include "check.hpp"
 #include <iomanip>
 #include <algorithm>
-using namespace diffibm;
+using namespace arborflow;
 namespace {
 struct Result {
     Diagnostics d;

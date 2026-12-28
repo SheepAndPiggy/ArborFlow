@@ -1,7 +1,7 @@
 #include "transfer.cuh"
 #include "mixed.cuh"
 #include "warp.cuh"
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 // In a coarse face coordinate x, L is a Q2 cardinal function on the
 // whole interval (piece=-1) or on its left/right half, zero elsewhere.
@@ -135,4 +135,4 @@ void matchDivergence(Grid old,Grid next,const Sources* map,const Vec<T>* u,Vec<T
 }
 template void matchDivergence(Grid,Grid,const Sources*,const Point*,Point*,Point*);
 template void matchDivergence(Grid,Grid,const Sources*,const Tangent*,Tangent*,Tangent*);
-} // namespace diffibm::three
+} // namespace arborflow::three

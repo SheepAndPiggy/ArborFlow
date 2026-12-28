@@ -14,7 +14,7 @@
 将两份参考文件原样放入目录 DNS，脚本会检查 SHA-256。以下命令使用粗分辨率，便于核对数据流程。将根数、层数和步长作收敛研究后才适合判断精度。
 
 ```bash
-build/diffibm_channel --roots 8 --level 3 --layers 2 --dt .0025 --steps 16000 \
+build/arborflow_channel --roots 8 --level 3 --layers 2 --dt .0025 --steps 16000 \
   --sample-every 10 --report-every 200 --history output/ch32.csv
 python3 tools/compare_channel.py DNS output/ch32.csv --start 4 --profile output/profile.csv
 ```
@@ -77,7 +77,7 @@ CSV 中 u,v,w 及二阶矩已用 uτ 和 uτ² 无量纲化。load_ratio 为该�
 法向恢复使雷诺剪切的全剖面误差从 16.33% 降到 6.46%，但第一个非零距离的速度仍比 DNS 低约 27.6%。平衡剖面将此处的速度差减半，却在下一点偏低约 20%。法向恢复的雷诺剪切剖面误差在相邻两个半窗中为 7.61% 与 11.28%。合并两窗后先合并原始矩再计算协方差与范数，所以 6.46% 小于单个半窗的误差。需延长采样时间并独立检查盒长度、网格和模型误差。
 
 ```bash
-build/diffibm_channel --wall-model --roots 16 --level 3 --layers 2 --dt .00125 --steps 32000 \
+build/arborflow_channel --wall-model --roots 16 --level 3 --layers 2 --dt .00125 --steps 32000 \
   --probe-gap 2 --sample-every 20 --report-every 400 --history output/ch64-normal.csv
 python3 tools/compare_channel.py DNS output/ch64-normal.csv --start 4 --end 8 --profile output/ch64-fields.csv
 python3 tools/validation_plots.py channel --dns DNS
@@ -135,7 +135,7 @@ DNS 在这两个平面的 U⁺ 为 5.412 和 9.281。首点速度偏差从 17.1%
 [独立测试](../../tests/three/traction.cu)以不同的匹配层速度分别激励两壁，并扰动中点速度。两侧梯度都与长双精度二分求得的壁面应力一致，逐点检查了镜像、端点、方向和脉动保持。校正产生的净附加流向动量绝对值为 4.23e−20。六步黏度到合力的[方向导数](data/traction-gradient.txt)相对差为 3.16e−8。
 
 ```bash
-build/diffibm_channel --wall-gradient --probe-gap 1 --roots 16 --level 3 --layers 2 \
+build/arborflow_channel --wall-gradient --probe-gap 1 --roots 16 --level 3 --layers 2 \
   --dt .00125 --steps 32000 --sample-every 20 --report-every 400 --history output/ch64-gradient.csv
 python3 tools/compare_channel.py DNS output/ch64-gradient.csv --start 4 --end 8 --profile output/gradient.csv
 python3 tools/validation_plots.py stress --dns DNS
@@ -153,7 +153,7 @@ python3 tools/validation_plots.py stress --dns DNS
 首点的 DNS 插值为 U⁺=3.712，展向脉动 RMS 为 0.512。两次 LES 此处的展向脉动分别是 1.094 和 1.086。平均梯度改进了首点均速和总应力，不能据此认定已准确解析局部脉动。两半窗的雷诺剪切相对误差，平均冲量为 9.42% 与 9.38%，增加平均梯度后为 8.65% 与 8.50%。平均阻力比 1.041 与 1.038。
 
 ```bash
-build/diffibm_channel --wall-gradient --probe-gap 1 --roots 24 --level 3 --layers 3 \
+build/arborflow_channel --wall-gradient --probe-gap 1 --roots 24 --level 3 --layers 3 \
   --dt .0008333333333333333 --steps 48000 --sample-every 30 --report-every 600 --history ch96.csv
 python3 tools/compare_channel.py DNS ch96.csv --start 4 --end 8
 ```
@@ -163,7 +163,7 @@ python3 tools/compare_channel.py DNS ch96.csv --start 4 --end 8
 更高雷诺数对照使用官方 0550 档[均速](https://turbulence.oden.utexas.edu/channel2015/data/LM_Channel_0550_mean_prof.dat)与[协方差](https://turbulence.oden.utexas.edu/channel2015/data/LM_Channel_0550_vel_fluc_prof.dat)。两个数据文件的实际摩阻雷诺数为 543.496，脚本同时核对文件哈希和历史中每个选取平面的 y⁺。切勿将启动阶段与充分发展 DNS 之间的差值作为统计误差。
 
 ```bash
-build/diffibm_channel --wall-gradient --re-tau 543.496 --probe-gap 1 --roots 32 --level 3 --layers 3 \
+build/arborflow_channel --wall-gradient --re-tau 543.496 --probe-gap 1 --roots 32 --level 3 --layers 3 \
   --dt .0005 --steps 120000 --sample-every 50 --report-every 1000 --history ch550.csv
 python3 tools/compare_channel.py DNS ch550.csv --nominal 550 --start 4 --end 12
 ```
@@ -234,7 +234,7 @@ RTX PRO 6000 Blackwell Server Edition，FP64，ArborMesh e6b70de，求解源依�
 ```bash
 for mode in "--wall-gradient" "--wall-profile" "--wall-profile --wall-gradient"; do
   name=${mode// /_}
-  build/diffibm_channel $mode --re-tau 543.496 --probe-gap 1 --roots 32 --level 3 --layers 3 \
+  build/arborflow_channel $mode --re-tau 543.496 --probe-gap 1 --roots 32 --level 3 --layers 3 \
     --dt .0005 --steps 120000 --sample-every 50 --report-every 1000 --history "$output/channel$name.csv"
   python3 tools/compare_channel.py DNS "$output/channel$name.csv" --nominal 550 --start 4 --end 12
 done

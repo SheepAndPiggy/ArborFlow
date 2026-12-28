@@ -1,7 +1,7 @@
 #pragma once
 #include "les.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 template<class T> class Momentum {
 public:
     // u is the DG momentum field, flow is the paired RT1 mass flux.
@@ -14,4 +14,4 @@ private:
     gpu::DeviceArray<Vec<T>> lifts_;
     gpu::DeviceArray<Stress<T>> stress_;
 };
-} // namespace diffibm::three
+} // namespace arborflow::three

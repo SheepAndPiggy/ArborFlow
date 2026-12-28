@@ -1,4 +1,4 @@
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include <DeviceArray.hpp>
 #include "check.hpp"
 #include "trajectory.cuh"
@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <string_view>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 template<class T> Load load(Solver<T>& solver) {
     Load out;

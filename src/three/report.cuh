@@ -1,8 +1,8 @@
 #pragma once
 #include "momentum.cuh"
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 
-namespace diffibm::three {
+namespace arborflow::three {
 struct Sums {
     double volume,energy,derivative,momentum[6];
     double weak,flux,div,area,molecular,subgrid,power;
@@ -29,4 +29,4 @@ private:
     gpu::DeviceArray<Tangent> partialMomentum_,centered_{1};
     gpu::DeviceArray<Dual> partialVolume_;
 };
-} // namespace diffibm::three
+} // namespace arborflow::three

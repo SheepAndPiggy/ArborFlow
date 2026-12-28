@@ -2,7 +2,7 @@
 #include "check.hpp"
 #include <vector>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 
 int main() try {
     // Average an affine sequence over five span locations and several

@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <iomanip>
 
-using namespace diffibm::three;
-using diffibm::Dual;
+using namespace arborflow::three;
+using arborflow::Dual;
 namespace {
 constexpr int count=4096;
 
@@ -29,7 +29,7 @@ __device__ Dual defect(double phase,bool linear) {
 }
 template<class T>
 __device__ T rotated(T angle,T d,int node,bool linear) {
-    auto c=scalar<T>(diffibm::cosine(angle)),s=scalar<T>(diffibm::sine(angle));
+    auto c=scalar<T>(arborflow::cosine(angle)),s=scalar<T>(arborflow::sine(angle));
     Boundary<T> b{};
     b.normal={.8*c,.8*s,.6};
     b.distance=d;

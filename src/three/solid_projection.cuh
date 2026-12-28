@@ -1,7 +1,7 @@
 #pragma once
 #include "surface_projection.cuh"
 
-namespace diffibm::three::surface_detail {
+namespace arborflow::three::surface_detail {
 __device__ inline Dual ramp(Dual x) {
     if(x.v<=0.)return 0.;
     if(x.v>=1.)return 1.;
@@ -92,4 +92,4 @@ __device__ inline SolidProjection solidProjection(surface::LbvhView view,
     auto direction=sum*(blend/active)+nearest*(1.-blend);
     return {direction*(1/root(dot(direction,direction))),effective,confidence};
 }
-} // namespace diffibm::three::surface_detail
+} // namespace arborflow::three::surface_detail

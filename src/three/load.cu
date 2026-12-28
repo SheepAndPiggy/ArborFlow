@@ -3,7 +3,7 @@
 #include <cub/block/block_reduce.cuh>
 #include <algorithm>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 struct Integral {
     Tangent p;
@@ -114,4 +114,4 @@ template const Load* Monitor<T>::sampleLoad(Grid,const Vec<T>*,const Boundary<T>
 INSTANTIATE(double)
 INSTANTIATE(Dual)
 #undef INSTANTIATE
-} // namespace diffibm::three
+} // namespace arborflow::three

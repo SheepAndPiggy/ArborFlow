@@ -2,7 +2,7 @@
 #include <cub/device/device_radix_sort.cuh>
 #include <bit>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 using Tree=octree::OcTreeDeviceView;
 
@@ -84,4 +84,4 @@ Tree PeriodicWindow::world(Tree local) {
     local.flags=flags_.data();
     return local;
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

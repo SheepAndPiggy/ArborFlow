@@ -8,8 +8,8 @@
 #include <iomanip>
 #include <vector>
 
-using namespace diffibm::three;
-using diffibm::Dual;
+using namespace arborflow::three;
+using arborflow::Dual;
 namespace {
 using namespace sheet_case;
 // A material point at z=0 follows Frame.center.y. The rest of the
@@ -18,8 +18,8 @@ constexpr double centre=.5053125;
 constexpr int nz=12,sz=nz*samples;
 template<class T> struct Shape {
     T a,speed,acc;
-    __device__ T c(T z) const {return scalar<T>(diffibm::cosine(Dual(z)*wave));}
-    __device__ T s(T z) const {return scalar<T>(diffibm::sine(Dual(z)*wave));}
+    __device__ T c(T z) const {return scalar<T>(arborflow::cosine(Dual(z)*wave));}
+    __device__ T s(T z) const {return scalar<T>(arborflow::sine(Dual(z)*wave));}
     __device__ T height(T z) const {return centre+a*c(z);}
     __device__ T slope(T z) const {return -wave*a*s(z);}
 };

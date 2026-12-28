@@ -1,7 +1,7 @@
 #pragma once
 #include "hill_rate.cuh"
 #include "three/wall_trace.cuh"
-#include <diffibm/three/section.cuh>
+#include <arborflow/three/section.cuh>
 #include <math_constants.h>
 
 namespace hill {

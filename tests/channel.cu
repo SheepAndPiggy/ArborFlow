@@ -1,8 +1,8 @@
-#include <diffibm/solver.cuh>
+#include <arborflow/solver.cuh>
 #include <DeviceArray.hpp>
 #include "check.hpp"
 #include <iomanip>
-using namespace diffibm;
+using namespace arborflow;
 
 namespace {
 // Fluid occupies 0 < (y - V t) mod 1 < 1/2. Both walls translate at V.

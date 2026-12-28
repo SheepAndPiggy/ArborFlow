@@ -4,7 +4,7 @@
 #include <OctreeNeighbors.cuh>
 #include <iomanip>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 
 namespace {
 mesh::Geometry box(Point p,bool membrane) {
@@ -68,7 +68,7 @@ __device__ void maximum(double* dst,double x) {
 // Compare the two complete partitions after a shift of ceil(roots/2)
 // roots on all axes. Include every DG trace.
 __global__ void compare(Grid a,Grid b,const Tangent* u,const Tangent* v,
-                        const Boundary<diffibm::Dual>* p,const Boundary<diffibm::Dual>* q,
+                        const Boundary<arborflow::Dual>* p,const Boundary<arborflow::Dual>* q,
                         int step,int* mismatch,double* errors) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=a.count) return;
@@ -185,7 +185,7 @@ int main(int argc,char** argv) try {
         checkSeamRepair();
         run(6,80,false,true);
         run(6,80,true,false,true);
-#ifdef DIFFIBM_CHECK_BAND
+#ifdef ARBORFLOW_CHECK_BAND
         run(6,80,true,true,true,true);
 #endif
     }

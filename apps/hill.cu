@@ -5,7 +5,7 @@
 #include <iomanip>
 #include <iostream>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 struct Run {
     int roots=12,level=3,layers=2,substeps=128,steps=16,every=16;
@@ -102,7 +102,7 @@ int main(int argc,char** argv) try {
     for(int i=1;i<argc;i++) {
         std::string_view flag=argv[i];
         if(flag=="--help") {
-            std::cout<<"diffibm_hill [--roots N --level L --layers K] [--substeps N --steps K --report-every R]\n"
+            std::cout<<"arborflow_hill [--roots N --level L --layers K] [--substeps N --steps K --report-every R]\n"
                        "              [--epsilon-cells E --probe-gap G --phase-y P --history FILE]\n"
                        "One time unit H/U_bulk contains N substeps. Re_H=100.\n";
             return 0;
@@ -122,6 +122,6 @@ int main(int argc,char** argv) try {
     }
     run(r);
 } catch(const std::exception& e) {
-    std::cerr<<"diffibm_hill: "<<e.what()<<'\n';
+    std::cerr<<"arborflow_hill: "<<e.what()<<'\n';
     return 1;
 }

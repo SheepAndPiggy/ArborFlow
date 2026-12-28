@@ -1,10 +1,10 @@
 #include "three/basis.cuh"
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "check.hpp"
 #include <chrono>
 #include <iomanip>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 constexpr double radius=.21,translation=.6,rate=4;
 // An inviscid exact solution: in the translating frame the radial

@@ -1,6 +1,6 @@
 #include "three/surface.cuh"
 #include "three/ibm.cuh"
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "facet_check.cuh"
 #include "trajectory.cuh"
 #include <algorithm>
@@ -8,8 +8,8 @@
 #include <vector>
 #include <string_view>
 
-using namespace diffibm::three;
-using diffibm::Dual;
+using namespace arborflow::three;
+using arborflow::Dual;
 namespace {
 constexpr Point pivot{.475,.49375,.5};
 mesh::Geometry plate() {

@@ -1,6 +1,6 @@
 # 三角物面的大位移与周期接缝
 
-`diffibm_les --periodic-surface` 允许紧凑的三角物面和枢轴一起跨过周期面、棱或角点。CUDA 选项为 `Options::periodicSurface`，Python 为 `FlowEnv(..., periodic_surface=True)`。输入必须是一份连贯的参考坐标与顶点顺序。不要事先对每个顶点分别取模，那样会把跨缝三角片拉长到近一个盒长。封闭实体可叠加保体积仿射运动与展向模态，薄膜支持刚性和[弯曲中面](membrane.md#开放中面的展向弯曲)。解析椭球保留原来的周期路径。
+`arborflow_les --periodic-surface` 允许紧凑的三角物面和枢轴一起跨过周期面、棱或角点。CUDA 选项为 `Options::periodicSurface`，Python 为 `FlowEnv(..., periodic_surface=True)`。输入必须是一份连贯的参考坐标与顶点顺序。不要事先对每个顶点分别取模，那样会把跨缝三角片拉长到近一个盒长。封闭实体可叠加保体积仿射运动与展向模态，薄膜支持刚性和[弯曲中面](membrane.md#开放中面的展向弯曲)。解析椭球保留原来的周期路径。
 
 ## 生成器与 DG 共享的坐标约定
 

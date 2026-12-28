@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cub/block/block_reduce.cuh>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 constexpr int groups=threads/8;
 
@@ -86,4 +86,4 @@ template void pressureAtFeet(TraceData<T>,const Boundary<T>*,const Vec<T>*,Trace
 INSTANTIATE(double)
 INSTANTIATE(Dual)
 #undef INSTANTIATE
-} // namespace diffibm::three
+} // namespace arborflow::three

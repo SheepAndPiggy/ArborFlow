@@ -1,7 +1,7 @@
 #pragma once
 #include "mixed.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 struct Block {
     double col[8][8]; // col[j][i] = row i, column j
 };
@@ -76,4 +76,4 @@ __device__ inline double applyRow(Matrix a,const Pressure* x,int c,int i) {
     }
     return r;
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

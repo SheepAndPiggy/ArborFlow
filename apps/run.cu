@@ -1,4 +1,4 @@
-#include <diffibm/solver.cuh>
+#include <arborflow/solver.cuh>
 #include <DeviceArray.hpp>
 #include <charconv>
 #include <fstream>
@@ -7,7 +7,7 @@
 #include <string_view>
 #include <cmath>
 
-using namespace diffibm;
+using namespace arborflow;
 namespace {
 template<class T> T number(std::string_view text) {
     T v;
@@ -39,7 +39,7 @@ int main(int argc, char** argv) try {
     for(int i=1;i<argc;i++) {
         std::string_view key=argv[i];
         if(key=="--help") {
-            std::cout<<"diffibm_run [--n N] [--steps K] [--dt DT] [--nu NU] [--background U]\n"
+            std::cout<<"arborflow_run [--n N] [--steps K] [--dt DT] [--nu NU] [--background U]\n"
                      <<"  [--radius R] [--speed U] [--heave H] [--spin W] [--stretch A]\n"
                      <<"  [--seed stretch|speed|heave|spin|radius|nu|none] [--csv FILE]\n";
             return 0;
@@ -85,6 +85,6 @@ int main(int argc, char** argv) try {
     if(path) save(path,s,c.n);
     return 0;
 } catch(const std::exception& e) {
-    std::cerr<<"DiffIBM: "<<e.what()<<'\n';
+    std::cerr<<"ArborFlow: "<<e.what()<<'\n';
     return 1;
 }

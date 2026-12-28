@@ -1,7 +1,7 @@
 #pragma once
 #include "three/basis.cuh"
 namespace sheet_case {
-using namespace diffibm::three;
+using namespace arborflow::three;
 constexpr double wave=2*pi, amplitude=.125, nu=.01;
 constexpr int samples=256;
 

@@ -3,7 +3,7 @@
 #include "sample.cuh"
 #include <math_constants.h>
 
-namespace diffibm::three::wall_trace {
+namespace arborflow::three::wall_trace {
 template<class T>
 __device__ bool finite(T x) { return isfinite(value(x)) && isfinite(tangent(x)); }
 
@@ -159,4 +159,4 @@ __device__ PressureTrace<T> atFoot(TraceData<T> a,const Boundary<T>& b,Vec<T> x,
     }
     return trace<radial>(a,PressureSite<T>{foot,n,normal},curvature);
 }
-} // namespace diffibm::three::wall_trace
+} // namespace arborflow::three::wall_trace

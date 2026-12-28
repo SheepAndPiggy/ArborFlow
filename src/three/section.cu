@@ -1,7 +1,7 @@
-#include <diffibm/three/section.cuh>
+#include <arborflow/three/section.cuh>
 #include "basis.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 template<class T> __device__ bool finiteScalar(T a) {
     return isfinite(value(a)) && isfinite(tangent(a));
@@ -95,4 +95,4 @@ template void frictionZeros(const WallCoefficients<T>*,const double*,int,Frictio
 INSTANTIATE(double)
 INSTANTIATE(Dual)
 #undef INSTANTIATE
-} // namespace diffibm::three
+} // namespace arborflow::three

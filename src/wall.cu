@@ -1,6 +1,6 @@
 #include "wall.cuh"
 
-namespace diffibm {
+namespace arborflow {
 namespace {
 // Interpolate the half-cell lattice. At shared GLL nodes average the two
 // (or four) independent DG traces before evaluating a continuous interpolant.
@@ -116,4 +116,4 @@ void recoverShear(const int* inverse, int n, double width, Dual viscosity,
     shear<<<blocks(9*n*n),threads>>>(inverse,n,width,viscosity,band,velocity,result);
     gpu::check(cudaGetLastError(),"wall shear");
 }
-} // namespace diffibm
+} // namespace arborflow

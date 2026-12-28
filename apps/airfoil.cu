@@ -6,7 +6,7 @@
 #include <iomanip>
 #include <iostream>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 struct Run {
     int roots=32,span=1,level=3,layers=3,stations=512;
@@ -124,7 +124,7 @@ int main(int argc,char**argv) try {
     for(int i=1;i<argc;i++) {
         std::string_view flag=argv[i];
         if(flag=="--help") {
-            std::cout<<"diffibm_airfoil [--roots N --span-roots Z --level L --layers K]\n"
+            std::cout<<"arborflow_airfoil [--roots N --span-roots Z --level L --layers K]\n"
                        "                [--substeps N --steps K --report-every R --history FILE]\n"
                        "                [--angle DEG --phase-y P --epsilon-cells E --probe-gap G] [--tip-fit] [--stations K]\n"
                        "Use K cosine-spaced panels per side and K upstream samples (default 512).\n"
@@ -152,6 +152,6 @@ int main(int argc,char**argv) try {
     }
     run(r);
 } catch(const std::exception& e) {
-    std::cerr<<"diffibm_airfoil: "<<e.what()<<'\n';
+    std::cerr<<"arborflow_airfoil: "<<e.what()<<'\n';
     return 1;
 }

@@ -1,15 +1,15 @@
-#include <diffibm/three/control.h>
-#include <diffibm/three/section.cuh>
-#include <diffibm/three/surface_input.hpp>
+#include <arborflow/three/control.h>
+#include <arborflow/three/section.cuh>
+#include <arborflow/three/surface_input.hpp>
 #include <DeviceArray.hpp>
 #include <string>
 
 namespace {
-using namespace diffibm::three;
+using namespace arborflow::three;
 static_assert(sizeof(Point)==3*sizeof(double) && sizeof(Probe<double>)==5*sizeof(double));
-static_assert(sizeof(diffibm::Dual)==2*sizeof(double) && sizeof(Probe<diffibm::Dual>)==10*sizeof(double));
+static_assert(sizeof(arborflow::Dual)==2*sizeof(double) && sizeof(Probe<arborflow::Dual>)==10*sizeof(double));
 static_assert(sizeof(SurfaceSite)==4*sizeof(double) && sizeof(SurfaceSample<double>)==13*sizeof(double));
-static_assert(sizeof(SurfaceSample<diffibm::Dual>)==26*sizeof(double));
+static_assert(sizeof(SurfaceSample<arborflow::Dual>)==26*sizeof(double));
 thread_local std::string lastError;
 struct Event {
     cudaEvent_t event{};
@@ -28,7 +28,7 @@ struct Env {
     Event ready,done;
     std::unique_ptr<Flow> flow;
     std::unique_ptr<DifferentiableFlow> dual;
-    Env(const DiffibmConfig& cfg,const DiffibmCase* scenario,double wake,double gap,int wallType,
+    Env(const ArborFlowConfig& cfg,const ArborFlowCase* scenario,double wake,double gap,int wallType,
         bool periodic,SurfaceDesign design={},cudaStream_t caller=nullptr) {
         gpu::check(cudaGetDevice(&device),"get CUDA device");
         if(cfg.layers<0) throw std::invalid_argument("invalid layers");
@@ -37,16 +37,16 @@ struct Env {
         o.adaptEvery=cfg.adapt_every;
         o.wakeTolerance=wake;
         o.probeGap=gap;
-        o.wallBand=(wallType&DIFFIBM_WALL_BAND)!=0;
-        o.commutingTransfer=(wallType&DIFFIBM_COMMUTING_TRANSFER)!=0;
-        o.smoothUpwind=(wallType&DIFFIBM_SMOOTH_UPWIND)!=0;
-        o.smoothSolid=(wallType&DIFFIBM_SMOOTH_SOLID)!=0;
-        wallType&=~(DIFFIBM_WALL_BAND|DIFFIBM_COMMUTING_TRANSFER|DIFFIBM_SMOOTH_UPWIND|DIFFIBM_SMOOTH_SOLID);
-        if(wallType<DIFFIBM_SOLID || wallType>DIFFIBM_MOMENT_SHEET)
+        o.wallBand=(wallType&ARBORFLOW_WALL_BAND)!=0;
+        o.commutingTransfer=(wallType&ARBORFLOW_COMMUTING_TRANSFER)!=0;
+        o.smoothUpwind=(wallType&ARBORFLOW_SMOOTH_UPWIND)!=0;
+        o.smoothSolid=(wallType&ARBORFLOW_SMOOTH_SOLID)!=0;
+        wallType&=~(ARBORFLOW_WALL_BAND|ARBORFLOW_COMMUTING_TRANSFER|ARBORFLOW_SMOOTH_UPWIND|ARBORFLOW_SMOOTH_SOLID);
+        if(wallType<ARBORFLOW_SOLID || wallType>ARBORFLOW_MOMENT_SHEET)
             throw std::invalid_argument("unknown immersed boundary type");
-        o.membrane=wallType!=DIFFIBM_SOLID;
-        o.membraneMoment=wallType==DIFFIBM_MOMENT_SHEET;
-        o.membraneShift=wallType==DIFFIBM_MID_SURFACE || o.membraneMoment;
+        o.membrane=wallType!=ARBORFLOW_SOLID;
+        o.membraneMoment=wallType==ARBORFLOW_MOMENT_SHEET;
+        o.membraneShift=wallType==ARBORFLOW_MID_SURFACE || o.membraneMoment;
         o.periodicSurface=periodic;
         o.dt=cfg.dt;
         o.viscosity=cfg.nu;
@@ -137,26 +137,26 @@ void step(Solver<T>& solver,int reset,int n,const double* action,const double* p
 }
 }
 
-extern "C" const char* diffibm_error() { return lastError.c_str(); }
-extern "C" void* diffibm_create(const DiffibmConfig* cfg) {
-    return diffibm_create_case(cfg,nullptr);
+extern "C" const char* arborflow_error() { return lastError.c_str(); }
+extern "C" void* arborflow_create(const ArborFlowConfig* cfg) {
+    return arborflow_create_case(cfg,nullptr);
 }
-extern "C" void* diffibm_create_case(const DiffibmConfig* cfg,const DiffibmCase* scenario) {
-    return diffibm_create_adaptive(cfg,scenario,0.);
+extern "C" void* arborflow_create_case(const ArborFlowConfig* cfg,const ArborFlowCase* scenario) {
+    return arborflow_create_adaptive(cfg,scenario,0.);
 }
-extern "C" void* diffibm_create_adaptive(const DiffibmConfig* cfg,const DiffibmCase* scenario,
+extern "C" void* arborflow_create_adaptive(const ArborFlowConfig* cfg,const ArborFlowCase* scenario,
                                           double wake) {
-    return diffibm_create_wall(cfg,scenario,wake,1.,0);
+    return arborflow_create_wall(cfg,scenario,wake,1.,0);
 }
-extern "C" void* diffibm_create_wall(const DiffibmConfig* cfg,const DiffibmCase* scenario,
+extern "C" void* arborflow_create_wall(const ArborFlowConfig* cfg,const ArborFlowCase* scenario,
                                       double wake,double gap,int membrane) {
-    return diffibm_create_periodic(cfg,scenario,wake,gap,membrane,0);
+    return arborflow_create_periodic(cfg,scenario,wake,gap,membrane,0);
 }
-extern "C" void* diffibm_create_periodic(const DiffibmConfig* cfg,const DiffibmCase* scenario,
+extern "C" void* arborflow_create_periodic(const ArborFlowConfig* cfg,const ArborFlowCase* scenario,
                                           double wake,double gap,int membrane,int periodic) {
-    return diffibm_create_interface(cfg,scenario,wake,gap,membrane ? DIFFIBM_SHEET : DIFFIBM_SOLID,periodic);
+    return arborflow_create_interface(cfg,scenario,wake,gap,membrane ? ARBORFLOW_SHEET : ARBORFLOW_SOLID,periodic);
 }
-extern "C" void* diffibm_create_interface(const DiffibmConfig* cfg,const DiffibmCase* scenario,
+extern "C" void* arborflow_create_interface(const ArborFlowConfig* cfg,const ArborFlowCase* scenario,
                                            double wake,double gap,int wallType,int periodic) try {
     if(!cfg) throw std::invalid_argument("missing configuration");
     return new Env(*cfg,scenario,wake,gap,wallType,periodic!=0);
@@ -164,7 +164,7 @@ extern "C" void* diffibm_create_interface(const DiffibmConfig* cfg,const Diffibm
     lastError=e.what();
     return nullptr;
 }
-extern "C" void* diffibm_create_design(const DiffibmConfig* cfg,const DiffibmCase* scenario,
+extern "C" void* arborflow_create_design(const ArborFlowConfig* cfg,const ArborFlowCase* scenario,
                                        double wake,double gap,int wallType,int periodic,
                                        const double* offset,const double* direction,int n,void* stream) try {
     if(!cfg || !cfg->surface || n<1 || (!offset && !direction))
@@ -178,10 +178,10 @@ extern "C" void* diffibm_create_design(const DiffibmConfig* cfg,const DiffibmCas
     lastError=e.what();
     return nullptr;
 }
-extern "C" void diffibm_destroy(void* handle) {
+extern "C" void arborflow_destroy(void* handle) {
     delete static_cast<Env*>(handle);
 }
-extern "C" int diffibm_step(void* handle,int reset,int steps,const double* omega,
+extern "C" int arborflow_step(void* handle,int reset,int steps,const double* omega,
                             const double* xyz,int count,double* obs,void* stream) try {
     if(!handle || steps<0 || count<1 || count>INT_MAX/2)
         throw std::invalid_argument("invalid solver, step or sensor count");
@@ -201,14 +201,14 @@ extern "C" int diffibm_step(void* handle,int reset,int steps,const double* omega
     lastError=e.what();
     return 1;
 }
-extern "C" int diffibm_load(void* handle,double* output,void* stream) try {
+extern "C" int arborflow_load(void* handle,double* output,void* stream) try {
     if(!handle) throw std::invalid_argument("invalid solver");
     auto& env=*static_cast<Env*>(handle);
     env.checkDevice();
     env.checkPointer(output);
     auto caller=static_cast<cudaStream_t>(stream);
     env.ready.join(caller,nullptr);
-    if(env.dual) packLoad<<<1,1>>>(env.dual->sampleLoad(),reinterpret_cast<diffibm::Dual*>(output));
+    if(env.dual) packLoad<<<1,1>>>(env.dual->sampleLoad(),reinterpret_cast<arborflow::Dual*>(output));
     else packLoad<<<1,1>>>(env.flow->sampleLoad(),output);
     gpu::check(cudaGetLastError(),"pack force observation");
     env.done.join(nullptr,caller);
@@ -218,7 +218,7 @@ extern "C" int diffibm_load(void* handle,double* output,void* stream) try {
     lastError=e.what();
     return 1;
 }
-extern "C" int diffibm_leaf_layout(void* handle,int64_t* output,int count,void* stream) try {
+extern "C" int arborflow_leaf_layout(void* handle,int64_t* output,int count,void* stream) try {
     if(!handle) throw std::invalid_argument("invalid solver");
     auto& env=*static_cast<Env*>(handle);
     env.checkDevice();
@@ -237,11 +237,11 @@ extern "C" int diffibm_leaf_layout(void* handle,int64_t* output,int count,void* 
     lastError=e.what();
     return -1;
 }
-extern "C" int diffibm_facet_count(void* handle) {
+extern "C" int arborflow_facet_count(void* handle) {
     return handle ? static_cast<Env*>(handle)->facets : 0;
 }
-extern "C" int diffibm_surface_load(void* handle,double* total,double* faces,int count,void* stream) try {
-    if(!handle || count<=0 || count!=diffibm_facet_count(handle) || total==faces)
+extern "C" int arborflow_surface_load(void* handle,double* total,double* faces,int count,void* stream) try {
+    if(!handle || count<=0 || count!=arborflow_facet_count(handle) || total==faces)
         throw std::invalid_argument("expected distinct outputs for an imported triangle surface");
     auto& env=*static_cast<Env*>(handle);
     env.checkDevice();
@@ -251,8 +251,8 @@ extern "C" int diffibm_surface_load(void* handle,double* total,double* faces,int
     env.ready.join(caller,nullptr);
     int blocks=1+(count-1)/128;
     if(env.dual)
-        packSurface<<<blocks,128>>>(env.dual->surfaceLoad(),reinterpret_cast<diffibm::Dual*>(total),
-                                    reinterpret_cast<diffibm::Dual*>(faces));
+        packSurface<<<blocks,128>>>(env.dual->surfaceLoad(),reinterpret_cast<arborflow::Dual*>(total),
+                                    reinterpret_cast<arborflow::Dual*>(faces));
     else packSurface<<<blocks,128>>>(env.flow->surfaceLoad(),total,faces);
     gpu::check(cudaGetLastError(),"pack surface observations");
     env.done.join(nullptr,caller);
@@ -262,9 +262,9 @@ extern "C" int diffibm_surface_load(void* handle,double* total,double* faces,int
     lastError=e.what();
     return 1;
 }
-extern "C" int diffibm_sample_surface(void* handle,const double* sites,int count,
+extern "C" int arborflow_sample_surface(void* handle,const double* sites,int count,
                                       double* output,void* stream) try {
-    if(!diffibm_facet_count(handle) || count<=0 || sites==output)
+    if(!arborflow_facet_count(handle) || count<=0 || sites==output)
         throw std::invalid_argument("expected imported mesh and distinct surface probe buffers");
     auto& env=*static_cast<Env*>(handle);
     env.checkDevice();
@@ -274,7 +274,7 @@ extern "C" int diffibm_sample_surface(void* handle,const double* sites,int count
     auto points=reinterpret_cast<const SurfaceSite*>(sites);
     env.ready.join(caller,nullptr);
     if(env.dual)
-        env.dual->sampleSurface(points,count,reinterpret_cast<SurfaceSample<diffibm::Dual>*>(output));
+        env.dual->sampleSurface(points,count,reinterpret_cast<SurfaceSample<arborflow::Dual>*>(output));
     else env.flow->sampleSurface(points,count,reinterpret_cast<SurfaceSample<double>*>(output));
     env.done.join(nullptr,caller);
     return 0;
@@ -308,7 +308,7 @@ int line(void* handle,const double* input,const double* stations,int count,const
     env.checkPointer(output);
     auto caller=static_cast<cudaStream_t>(stream);
     env.ready.join(caller,nullptr);
-    if(env.dual) section<diffibm::Dual>(input,stations,count,reference,output);
+    if(env.dual) section<arborflow::Dual>(input,stations,count,reference,output);
     else section<double>(input,stations,count,reference,output);
     env.done.join(nullptr,caller);
     return 0;
@@ -318,7 +318,7 @@ int line(void* handle,const double* input,const double* stations,int count,const
     return 1;
 }
 }
-extern "C" int diffibm_section(void* h,const double* samples,const double* s,int n,
+extern "C" int arborflow_section(void* h,const double* samples,const double* s,int n,
                                const double* reference,double* output,void* stream) {
     if(!reference) {
         lastError="missing section reference";
@@ -326,11 +326,11 @@ extern "C" int diffibm_section(void* h,const double* samples,const double* s,int
     }
     return line(h,samples,s,n,reference,output,stream);
 }
-extern "C" int diffibm_friction_zeros(void* h,const double* values,const double* s,int n,
+extern "C" int arborflow_friction_zeros(void* h,const double* values,const double* s,int n,
                                       double* output,void* stream) {
     return line(h,values,s,n,nullptr,output,stream);
 }
-extern "C" int diffibm_health(void* handle,DiffibmHealth* report) try {
+extern "C" int arborflow_health(void* handle,ArborFlowHealth* report) try {
     if(!handle || !report) throw std::invalid_argument("invalid solver or report");
     auto& env=*static_cast<Env*>(handle);
     env.checkDevice();

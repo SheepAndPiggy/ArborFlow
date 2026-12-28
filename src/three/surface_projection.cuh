@@ -1,9 +1,9 @@
 #pragma once
-#include <diffibm/three/types.cuh>
+#include <arborflow/three/types.cuh>
 #include <SurfaceData.hpp>
 #include <cfloat>
 
-namespace diffibm::three::surface_detail {
+namespace arborflow::three::surface_detail {
 __device__ inline Point normalized(Point v) { return v*(1./sqrt(dot(v,v))); }
 __device__ inline Point load(const double* p) { return {p[0],p[1],p[2]}; }
 __device__ inline int index(mesh::Triangle t,int k) {
@@ -287,4 +287,4 @@ struct BendProjection {
         if(sheet) convex(first,p,near,d,n);
     }
 };
-} // namespace diffibm::three::surface_detail
+} // namespace arborflow::three::surface_detail

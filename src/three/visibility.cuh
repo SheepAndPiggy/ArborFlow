@@ -1,11 +1,11 @@
 #pragma once
-#include <diffibm/three/boundary.cuh>
+#include <arborflow/three/boundary.cuh>
 #include <SurfaceData.hpp>
 #if __has_include(<SurfaceQueries3D.cuh>)
 #include <SurfaceQueries3D.cuh>
 #endif
 
-namespace diffibm::three {
+namespace arborflow::three {
 // A posed triangle mesh and the distance to its effective BDIM wall.
 // The geometry remains valid until the next update. Counts are indexed
 // by distinct physical locations, not by duplicated DG traces.
@@ -113,4 +113,4 @@ __device__ inline bool visibleSite(Visibility view,Point origin,Point n,double r
 template<class T>
 void checkVisibility(Grid grid,double epsilon,int resolution,double gap,Visibility view,
                      const Boundary<T>* band,T* support,unsigned char* counts);
-} // namespace diffibm::three
+} // namespace arborflow::three

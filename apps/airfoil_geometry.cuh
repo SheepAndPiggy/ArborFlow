@@ -1,11 +1,11 @@
 #pragma once
 #include "three/forest.cuh"
 #include "three/ibm.cuh"
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include <cfloat>
 
 namespace aero {
-using namespace diffibm::three;
+using namespace arborflow::three;
 constexpr double chord=.25, nose=.375;
 struct Shape {
     double y,d,dd;

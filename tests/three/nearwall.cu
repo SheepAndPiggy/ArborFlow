@@ -1,12 +1,12 @@
 #include "three/forest.cuh"
 #include "three/channel.cuh"
 #include "three/sample.cuh"
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "check.hpp"
 #include <algorithm>
 #include <iomanip>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 constexpr double ri=.2, ro=.4;
 constexpr double C=1./(1./(ri*ri)-1./(ro*ro));

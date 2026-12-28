@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <type_traits>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 constexpr int lanes=32;
 __device__ double warpSum(double x) {
@@ -384,4 +384,4 @@ void Projection::project(Vec<T>* u,Stage stage) {
 }
 template void Projection::project(Point*,Stage);
 template void Projection::project(Tangent*,Stage);
-} // namespace diffibm::three
+} // namespace arborflow::three

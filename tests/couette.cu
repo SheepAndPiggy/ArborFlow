@@ -1,8 +1,8 @@
-#include <diffibm/solver.cuh>
+#include <arborflow/solver.cuh>
 #include <DeviceArray.hpp>
 #include "check.hpp"
 #include <iomanip>
-using namespace diffibm;
+using namespace arborflow;
 namespace {
 constexpr double inner=0.2, outer=0.4;
 constexpr double factor=1/(1/(inner*inner)-1/(outer*outer));

@@ -1,7 +1,7 @@
 #pragma once
 #include "types.cuh"
 
-namespace diffibm {
+namespace arborflow {
 // A host launcher submits a geometry kernel on the default CUDA stream.
 // The step pointer, cell array and 9*count output nodes are all on device.
 using BoundaryLauncher=void (*)(const Cell* cells, int count, Motion motion,
@@ -30,4 +30,4 @@ __device__ inline Boundary moments(Boundary b, Dual d, double eps, Dual depth=0)
     b.mu1=eps*(0.25*(1-q*q)-(q*sn+(1+cs)/pi)/(2*pi));
     return b;
 }
-} // namespace diffibm
+} // namespace arborflow

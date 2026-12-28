@@ -1,6 +1,6 @@
 #include "dg.cuh"
 
-namespace diffibm {
+namespace arborflow {
 namespace {
 // Derivative of Lagrange basis j at node i on [0,1].
 __device__ double D(int i, int j) {
@@ -135,4 +135,4 @@ void immerse(const Cell* cells, int count, const Boundary* boundary,
     blend<<<blocks(9*count),threads>>>(cells,9*count,boundary,freeFlow,immersed);
     gpu::check(cudaGetLastError(),"BDIM blend");
 }
-} // namespace diffibm
+} // namespace arborflow

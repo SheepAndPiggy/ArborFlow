@@ -1,7 +1,7 @@
 #include "hill_geometry.cuh"
 #include "check.hpp"
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 // A point can be below the flat crest in x, yet be closer to the
 // adjacent cubic. The outward fan from the corner is also admissible.

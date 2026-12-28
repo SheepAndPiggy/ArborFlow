@@ -6,7 +6,7 @@
 #include <random>
 #include <iomanip>
 #include <algorithm>
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 __global__ void adjoint(Grid grid,const Point* u,Pressure* b) {
     int c=blockIdx.x*blockDim.x+threadIdx.x;
@@ -78,7 +78,7 @@ int main() {
     adjoint<<<blocks(n),threads>>>(g,du.data(),rhs.data());
     reconstructFlux(g,du.data(),flux.data());
     fluxAudit<<<blocks(n),threads>>>(g,flux.data(),rhs.data(),errors.data());
-    auto size=std::vector<diffibm::three::Cell>(n);
+    auto size=std::vector<arborflow::three::Cell>(n);
     gpu::check(cudaMemcpy(size.data(),g.cells,n*sizeof(Cell),cudaMemcpyDeviceToHost),"download test cells");
     auto weighted=grad.download();
     auto ap=b.download(),bu=rhs.download();

@@ -1,7 +1,7 @@
 #pragma once
 #include "les.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 // A coarse oriented face owns 9 large and 4*9 small trace nodes.
 constexpr int mortarSize=45;
 __device__ inline int liftId(const Face& f,int t) {
@@ -26,4 +26,4 @@ void mortarJumps(Grid g,const Vec<T>* u,Vec<T>* lifts);
 template<class T>
 void mortarRates(Grid g,const Vec<T>* u,const Vec<T>* flow,const Stress<T>* stress,
                  T viscosity,Vec<T>* lifts,bool smooth=false);
-} // namespace diffibm::three
+} // namespace arborflow::three

@@ -14,7 +14,7 @@
 #include <cmath>
 #include <cfloat>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 using Code=std::uint64_t;
 octree::MotionGrid3D settings(const Options& o) {
@@ -24,7 +24,7 @@ octree::MotionGrid3D settings(const Options& o) {
     octree::MotionGrid3D cfg{{{0,0,0},{1,1,1}},{h,h,h},{0,0,0},octree::Level(o.grid.level),
                              {{e,e,e},{1-e,1-e,1-e}},o.grid.layers};
 #if __has_include(<ArborMesh3D.hpp>)
-    // DiffIBM uses the full IBM partition and recomputes its own signed
+    // ArborFlow uses the full IBM partition and recomputes its own signed
     // distance. No seed or connected component labels are needed.
     cfg.classifyZones=false;
 #endif
@@ -486,4 +486,4 @@ void MovingSurface::measure(Grid g,const Frame* frame,double eps,Boundary<T>* ba
 }
 template void MovingSurface::measure(Grid,const Frame*,double,Boundary<double>*);
 template void MovingSurface::measure(Grid,const Frame*,double,Boundary<Dual>*);
-} // namespace diffibm::three
+} // namespace arborflow::three

@@ -9,10 +9,10 @@
 
 ## 输入和运动
 
-[SurfaceDesign](../../include/diffibm/three/solver.cuh) 含 displacement、direction 两个可选数组。每项为当前 CUDA 设备上的 Point，按输入几何的顶点顺序排列，与 Morton 叶或 BVH 三角形编号无关。单位与未变形的世界坐标相同。初始化时复制，允许随后复用输入内存。重置轨迹保留当前设计。更换设计点时重新构造求解器。无方向时沿用原运动及流动控制参数的导数。
+[SurfaceDesign](../../include/arborflow/three/solver.cuh) 含 displacement、direction 两个可选数组。每项为当前 CUDA 设备上的 Point，按输入几何的顶点顺序排列，与 Morton 叶或 BVH 三角形编号无关。单位与未变形的世界坐标相同。初始化时复制，允许随后复用输入内存。重置轨迹保留当前设计。更换设计点时重新构造求解器。无方向时沿用原运动及流动控制参数的导数。
 
 ```cpp
-using namespace diffibm::three;
+using namespace arborflow::three;
 // delta 和 seed 为当前设备上的 N 个 Point。先在默认 CUDA 流准备数据。
 SurfaceDesign design{{delta, N}, {seed, N}};
 DifferentiableFlow q(options, wall, nullptr, spanMode, design);
@@ -29,7 +29,7 @@ auto stress = q.surfaceLoad();   // stress.total 和 stress.facets 在设备上
 
 ## PyTorch 与 CuPy
 
-[FlowEnv](../../python/diffibm.py) 关键字为 vertex_offset、vertex_direction。两者均为 N×3 连续 FP64 设备数组，与探针使用同一库和设备。指定方向时必须开启 directional=True。C 接口 [diffibm_create_design](../../include/diffibm/three/control.h) 通过 CUDA 事件接收调用方当前流上的输入。原有构造函数及 C 配置结构兼容。不要给 PyTorch 张量开启 requires_grad。一次调用计算一个 Jacobian 向量积，无反向传播图。
+[FlowEnv](../../python/arborflow.py) 关键字为 vertex_offset、vertex_direction。两者均为 N×3 连续 FP64 设备数组，与探针使用同一库和设备。指定方向时必须开启 directional=True。C 接口 [arborflow_create_design](../../include/arborflow/three/control.h) 通过 CUDA 事件接收调用方当前流上的输入。原有构造函数及 C 配置结构兼容。不要给 PyTorch 张量开启 requires_grad。一次调用计算一个 Jacobian 向量积，无反向传播图。
 
 ```python
 # D 是在参考顶点上生成的设计方向，alpha 是当前设计参数
@@ -57,7 +57,7 @@ with FlowEnv(probes, surface=wing, pivot=(.45, .5, .5), directional=True,
 
 ```sh
 export PYTHONPATH="$PWD/python"
-export DIFFIBM_LIBRARY="$PWD/build/libdiffibm_control.so"
+export ARBORFLOW_LIBRARY="$PWD/build/libarborflow_control.so"
 build/test_3d_bending --shape
 python3 tests/vertex_design.py torch build/flexible
 python3 tests/vertex_design.py torch build/flexible --case rigid
@@ -69,7 +69,7 @@ python3 tests/vertex_design.py torch build/flexible --case rigid
 
 ## 闭合薄实体的竞争投影
 
-对输入的闭合三角面，CUDA 选项为 Options::smoothSolid，命令行用 `--smooth-solid`，Python 用 `smooth_solid=True`。C 接口在 wall_type 中并入 DIFFIBM_SMOOTH_SOLID。默认关闭。开放薄膜仍用[弯曲中面单独的几何处理](membrane.md)。如果同时有输运速度过零，另加 `--smooth-upwind` 或 `smooth_upwind=True`。必须在主值、扰动和方向求解中用相同设置。
+对输入的闭合三角面，CUDA 选项为 Options::smoothSolid，命令行用 `--smooth-solid`，Python 用 `smooth_solid=True`。C 接口在 wall_type 中并入 ARBORFLOW_SMOOTH_SOLID。默认关闭。开放薄膜仍用[弯曲中面单独的几何处理](membrane.md)。如果同时有输运速度过零，另加 `--smooth-upwind` 或 `smooth_upwind=True`。必须在主值、扰动和方向求解中用相同设置。
 
 ### 方法与边界条件
 
@@ -117,7 +117,7 @@ RTX 5070 Ti，ArborMesh 1ee029d，封闭运动翼主值，按步检查重划分�
 ```sh
 python3 -B examples/wing.py build/flexible --flexible
 export PYTHONPATH="$PWD/python"
-export DIFFIBM_LIBRARY="$PWD/build/libdiffibm_control.so"
+export ARBORFLOW_LIBRARY="$PWD/build/libarborflow_control.so"
 python3 -B examples/wing_inverse.py build/flexible --check --level 5
 python3 -B examples/wing_inverse.py build/flexible --check --level 4 --validation-level 5
 python3 -B examples/wing_inverse.py build/flexible --noise .01 --validation-level 5

@@ -1,6 +1,6 @@
 # 三维周期山丘 LES
 
-[diffibm_hill_les](../../apps/hill_les.cu)把[低雷诺数山丘](hill.md)的几何、流量约束和壁面观测用于三维脉动流动。用于验证 WALE、平均速度、应力和回流区。当前仍按解析壁面、黏性无滑移及有限宽 BDIM 处理近壁。这里输出的三种摩擦估计不改变流场。网格没有解析到黏性底层时，这些估计可能严重偏差。
+[arborflow_hill_les](../../apps/hill_les.cu)把[低雷诺数山丘](hill.md)的几何、流量约束和壁面观测用于三维脉动流动。用于验证 WALE、平均速度、应力和回流区。当前仍按解析壁面、黏性无滑移及有限宽 BDIM 处理近壁。这里输出的三种摩擦估计不改变流场。网格没有解析到黏性底层时，这些估计可能严重偏差。
 
 ## 计算约定
 
@@ -14,15 +14,15 @@
 ## 运行与复算
 
 ```sh
-out="$HOME/ymt_research_task/DiffIBM/hill"
+out="$HOME/ymt_research_task/ArborFlow/hill"
 mkdir -p "$out"
-build/diffibm_hill_les --roots 48 --level 3 --layers 2 --re 10595 \
+build/arborflow_hill_les --roots 48 --level 3 --layers 2 --re 10595 \
   --substeps 384 --duration 702 --window 9 --sample-rate 4 --history "$out/h192.csv"
-build/diffibm_hill_les --roots 36 --level 3 --layers 2 --re 2800 \
+build/arborflow_hill_les --roots 36 --level 3 --layers 2 --re 2800 \
   --substeps 288 --duration 702 --window 9 --sample-rate 4 --history "$out/d144.csv"
 ```
 
-短时检查用 `build/diffibm_hill_les --roots 8 --substeps 64 --duration 1 --window 1`。默认命令只算一个 9H/U_b 的窗口，不足以得出湍流统计。上例取 N=2n。步长仍需检查。曾在 n=24、N=8 时第一个窗口内出现非有限值和 5 次压力失败，已作为失败算例排除。相同 n 用 N=48 的启动测试通过。
+短时检查用 `build/arborflow_hill_les --roots 8 --substeps 64 --duration 1 --window 1`。默认命令只算一个 9H/U_b 的窗口，不足以得出湍流统计。上例取 N=2n。步长仍需检查。曾在 n=24、N=8 时第一个窗口内出现非有限值和 5 次压力失败，已作为失败算例排除。相同 n 用 N=48 的启动测试通过。
 
 [Fröhlich 等，JFM 526](https://doi.org/10.1017/S0022112004002812)的展长、启动和平均时间为选择参照。[原文表 1](https://tu-dresden.de/ing/maschinenwesen/ism/psm/ressourcen/dateien/forschung/downloads/Froehlich_Mellen_Rodi_Temmerman_Leschziner_JFM_05.pdf?lang=en#page=10)给出的分离和再附位置在 WALE 与动态模型间有差别，比较时应同时看变号和完整分布。原文下壁首层中心 y⁺ 多数约为 0.5，上壁使用壁面函数，与这里双侧 BDIM 有差异。上例用 23 个流经周期启动和 55 个周期平均。此时长并不保证所有统计量收敛，需检查前后半窗及更长统计的变化。
 
@@ -33,7 +33,7 @@ build/diffibm_hill_les --roots 36 --level 3 --layers 2 --re 2800 \
 - [比较工具](../../tools/compare_hill_les.py)检查时间完整和等窗长、站点排列、压力规范及协方差可行性。对每条曲线按物理高度在重叠范围的节点并集上积分分段线性差值的平方。各站的平方和开方后除以参照范数。参考 LES 的竖直网格线弯曲，逐行横向插值后再作高度比较。壁面按等 x 站点取相对二范数，不平滑。所有跨零位置都报告，S 为正转负，R 为负转正。另报去均值后的压力差以区分整体偏置和分布偏差。
 
 ```sh
-ref="$HOME/ymt_research_task/DiffIBM/reference/hill"
+ref="$HOME/ymt_research_task/ArborFlow/reference/hill"
 python3 tools/compare_hill_les.py "$out/h192.csv" "$ref" --re 10595 --discard 207
 python3 tools/compare_hill_les.py "$out/d144.csv" "$ref" --re 2800 --discard 207
 ```
@@ -48,7 +48,7 @@ python3 tools/compare_hill_les.py "$out/d144.csv" "$ref" --re 2800 --discard 207
 
 - [Hickel 等，第 4 页式 (3)](https://arxiv.org/pdf/1511.09356#page=4)令对流源从零增至抵消压力梯度。本文保留分段线性形状和黏性压力长度，但将幅度作为独立未知量。低雷诺数的 Taylor 展开不能描述外部匹配点之间的涡黏度变化。
 - [Hansen、Yang 与 Abkar，第 5 页式 (2.4) 以及第 14 页图 11](https://arxiv.org/pdf/2301.06803#page=5)用两个高度共同求解两个模态，讨论了接近分离时的误差。这里使用动量方程的两个积分约束，不读取 POD 基。
-- [Hayat 与 Park，第 12 页](https://arxiv.org/pdf/2111.02542#page=12)将 ODE 写为积分并采用映射求积。对照 [HORSES3D 的摩擦速度求解](https://github.com/horses-framework/horses3d/blob/a035ac4d220f8784c248483da144a10a5a935723/Solver/src/libs/physics/common/WallFunctionBC.f90#L85-L169)可见，若只求一个非负速度平方，还需要单独决定牵引方向。本试验直接求带符号应力，并保留多解诊断。以下系数和曲率处理是 DiffIBM 的模型假设。
+- [Hayat 与 Park，第 12 页](https://arxiv.org/pdf/2111.02542#page=12)将 ODE 写为积分并采用映射求积。对照 [HORSES3D 的摩擦速度求解](https://github.com/horses-framework/horses3d/blob/a035ac4d220f8784c248483da144a10a5a935723/Solver/src/libs/physics/common/WallFunctionBC.f90#L85-L169)可见，若只求一个非负速度平方，还需要单独决定牵引方向。本试验直接求带符号应力，并保留多解诊断。以下系数和曲率处理是 ArborFlow 的模型假设。
 
 ### 方程与有效范围
 
@@ -82,7 +82,7 @@ e 只用于两个速度尺度在零点的平滑。d 取上限 h 使 G=0 时第�
 
 ```sh
 build/test_3d_wall_layer
-build/diffibm_hill_les --roots 36 --level 3 --layers 2 --re 2800 \
+build/arborflow_hill_les --roots 36 --level 3 --layers 2 --re 2800 \
   --substeps 288 --duration 360 --window 9 --sample-rate 4 --wall-fit --history "$out/d144-fit.csv"
 python3 tools/compare_hill_les.py "$out/d144-fit.csv" "$ref" --re 2800 --discard 207
 ```

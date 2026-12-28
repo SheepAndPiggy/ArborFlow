@@ -4,7 +4,7 @@ import statistics
 import time
 
 import torch
-from diffibm import FlowEnv
+from arborflow import FlowEnv
 from train_spin import episode, trajectory_jvp
 
 

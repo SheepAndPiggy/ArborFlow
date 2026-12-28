@@ -7,9 +7,9 @@
 下面一组命令每 0.25 个对流时间输出一次，至 T=2。压力系数使用周期上游截面 x=0 的平均压力作参考。运行目录需有写入权限。可在启用了 OpenFOAM Foundation 13 的环境中单独运行后两条，贴体参照会新建目录。
 
 ```sh
-run="$HOME/ymt_research_task/DiffIBM/foil"
+run="$HOME/ymt_research_task/ArborFlow/foil"
 mkdir -p "$run"
-build/diffibm_airfoil --roots 32 --level 5 --layers 3 --span-roots 1 \
+build/arborflow_airfoil --roots 32 --level 5 --layers 3 --span-roots 1 \
   --angle 6 --phase-y 0.21 --epsilon-cells 0.5 --probe-gap 1 \
   --substeps 4096 --steps 8192 --report-every 1024 --history "$run/foil.csv"
 python3 tests/reference_airfoil.py "$run/fitted" --scale 4
@@ -113,7 +113,7 @@ T=2，相位 0.21，单展向根，比较 512 和 4,608 个面板中心与分段
 `--stations K` 同时指定每侧面板数和上游压力均值的采样数，默认 512。仅改变观测，不改变流场或壁面支撑。选择 K 时，弦向面板的最大宽度须小于梯度拟合的支持半宽 3h。程序以 πc/(2K) 为上界检查。如需比较不同 K 的压力，注意共同的上游参考也会变动。上下表面差值 ΔCp 自动消去这一常数。
 
 ```sh
-build/diffibm_airfoil --roots 128 --level 5 --layers 3 --span-roots 1 \
+build/arborflow_airfoil --roots 128 --level 5 --layers 3 --span-roots 1 \
   --stations 4608 --phase-y .21 --angle 6 --tip-fit --epsilon-cells .5 --probe-gap 1 \
   --substeps 65536 --steps 131072 --report-every 16384 --history "$run/dense.csv"
 python3 tools/compare_airfoil.py "$run/dense.csv" "$run/fitted/profile.csv" --time 2

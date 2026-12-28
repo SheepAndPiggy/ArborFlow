@@ -1,4 +1,4 @@
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "forest.cuh"
 #include "ibm.cuh"
 #include "membrane.cuh"
@@ -15,7 +15,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 bool finite(Dual x) { return std::isfinite(x.v) && std::isfinite(x.d); }
 bool atRest(const Body& b) {
@@ -564,4 +564,4 @@ template<class T> void Solver<T>::writeSurfaceVtu(const char* path) const {
 }
 template class Solver<double>;
 template class Solver<Dual>;
-} // namespace diffibm::three
+} // namespace arborflow::three

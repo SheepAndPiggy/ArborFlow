@@ -1,7 +1,7 @@
 #pragma once
 #include "solver.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 // Unit density. Pressure has the same gauge as a fixed volume probe.
 // The valid flag applies to that pressure only.
 template<class T> struct SectionReference {
@@ -27,4 +27,4 @@ void sectionCoefficients(const SurfaceSample<T>* samples,const double* stations,
 template<class T>
 void frictionZeros(const WallCoefficients<T>* coefficients,const double* stations,int count,
                    FrictionZero<T>* out);
-} // namespace diffibm::three
+} // namespace arborflow::three

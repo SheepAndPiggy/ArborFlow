@@ -1,5 +1,5 @@
 #pragma once
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "three/ibm.cuh"
 #include "three/sample.cuh"
 #include <algorithm>
@@ -7,7 +7,7 @@
 #include <cub/block/block_reduce.cuh>
 
 namespace channel_model {
-using namespace diffibm::three;
+using namespace arborflow::three;
 enum class Treatment { None, Stress, Profile, Gradient, ProfileGradient };
 constexpr bool usesProfile(Treatment w) {
     return w==Treatment::Profile || w==Treatment::ProfileGradient;

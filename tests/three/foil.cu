@@ -1,4 +1,4 @@
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "three/forest.cuh"
 #include "three/sample.cuh"
 #include "three/ibm.cuh"
@@ -14,7 +14,7 @@
 #include <iomanip>
 #include <vector>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 using namespace trefftz;
 // Each corner probes the interior near its owning facet. The query

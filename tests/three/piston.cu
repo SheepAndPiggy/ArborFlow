@@ -1,4 +1,4 @@
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "three/forest.cuh"
 #include "check.hpp"
 #include <iomanip>
@@ -6,7 +6,7 @@
 #include <string>
 #include <algorithm>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 template<int X,int Z,bool membrane>
 __global__ void piston(Grid g,double eps,const Frame* body,Boundary<double>* b) {

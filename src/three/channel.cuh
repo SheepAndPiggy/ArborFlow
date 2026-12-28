@@ -1,10 +1,10 @@
 #pragma once
 #include "basis.cuh"
-#include <diffibm/three/boundary.cuh>
+#include <arborflow/three/boundary.cuh>
 #include <MeshIR.hpp>
 #include <Morton.hpp>
 
-namespace diffibm::three {
+namespace arborflow::three {
 // Use an open pair of plates as the refinement input. The physical
 // boundary is evaluated separately, including across tangential seams.
 inline mesh::Geometry channelPlates(double shift=0) {
@@ -35,4 +35,4 @@ template<class T>
 void stationaryPlates(Grid g,const Frame*,double eps,const int*,double,Boundary<T>* out) {
     plateGeometry<<<blocks(g.count*nodes),threads>>>(g,eps,out);
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

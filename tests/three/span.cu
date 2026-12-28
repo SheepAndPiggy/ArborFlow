@@ -1,13 +1,13 @@
 #include "three/channel.cuh"
 #include "three/forest.cuh"
 #include "check.hpp"
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include <algorithm>
 #include <iomanip>
 #include <vector>
 
-using namespace diffibm::three;
-using diffibm::Dual;
+using namespace arborflow::three;
+using arborflow::Dual;
 namespace {
 __global__ void seed(Grid g,int repeats,Tangent* u) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;

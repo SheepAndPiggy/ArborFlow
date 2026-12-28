@@ -1,11 +1,11 @@
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include <DeviceArray.hpp>
 #include "check.hpp"
 #include <algorithm>
 #include <iomanip>
 
-using namespace diffibm::three;
-using diffibm::Dual;
+using namespace arborflow::three;
+using arborflow::Dual;
 namespace {
 template<class T>
 __global__ void policy(int tick,double delta,const Probe<T>* state,T* command) {

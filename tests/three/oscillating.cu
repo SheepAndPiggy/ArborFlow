@@ -1,11 +1,11 @@
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "three/channel.cuh"
 #include "three/forest.cuh"
 #include "check.hpp"
 #include <complex>
 #include <iomanip>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 constexpr double nu=.002,delta=.08,omega=2*nu/(delta*delta),half=.25;
 __global__ void sineProfile(Grid g,Point* u) {

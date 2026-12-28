@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <iomanip>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 constexpr Point origin{.379,.483,.497};
 constexpr double base=.125;
@@ -57,7 +57,7 @@ void checkCorner(Options o,const mesh::Geometry& wall) {
     g.cells=cell.data();
     g.locations=nodes;
     g.count=1;
-    gpu::DeviceArray<Boundary<diffibm::Dual>> b(nodes);
+    gpu::DeviceArray<Boundary<arborflow::Dual>> b(nodes);
     model.measure(g,state.data(),1./32,b.data());
     auto v=b.download();
     auto tied=v[0],upper=v[18];
@@ -74,7 +74,7 @@ void checkCorner(Options o,const mesh::Geometry& wall) {
 void checkGeometry(Options o,const mesh::Geometry& wall,const std::vector<double>& mode) {
     o.body.speed=o.body.heave=o.body.spin=o.body.stretch=0;
     MovingSurface model(o,wall,mode);
-    diffibm::Dual m[5];
+    arborflow::Dual m[5];
     gpu::check(cudaMemcpy(m,model.referenceMoments(),sizeof(m),cudaMemcpyDeviceToHost),"bend moment");
     closeTo(m[0].v,.25*.2*.25,1e-14,"reference volume");
     closeTo(m[4].v/m[0].v,(.03+.015)/4,1e-14,"integrated piecewise mode");
@@ -94,7 +94,7 @@ void checkGeometry(Options o,const mesh::Geometry& wall,const std::vector<double
     Topology mesh;
     mesh.assign(model.mesh(),true);
     auto g=mesh.view();
-    gpu::DeviceArray<Boundary<diffibm::Dual>> b(g.count*nodes);
+    gpu::DeviceArray<Boundary<arborflow::Dual>> b(g.count*nodes);
     model.measure(g,state.data(),1./32,b.data());
     std::vector<Cell> cells(g.count);
     gpu::check(cudaMemcpy(cells.data(),g.cells,cells.size()*sizeof(Cell),cudaMemcpyDeviceToHost),"read cells");
@@ -164,7 +164,7 @@ void design(Options o,const mesh::Geometry& box,const std::vector<double>& mode)
     o.body.bend=.89;
     o.smoothUpwind=true;
     MovingSurface model(o,box,mode,change);
-    diffibm::Dual m[5];
+    arborflow::Dual m[5];
     gpu::check(cudaMemcpy(m,model.referenceMoments(),sizeof(m),cudaMemcpyDeviceToHost),"shape moments");
     closeTo(m[0].v,v0*(1+.4*p),1.e-14,"tapered volume");
     closeTo(m[0].d,v0*.4,1.e-14,"volume tangent");
@@ -174,7 +174,7 @@ void design(Options o,const mesh::Geometry& box,const std::vector<double>& mode)
     closeTo(m[4].d,v0*(.4*(shape[0]+shape[2])/4+.25*(shape[2]-shape[0])/6),
             1.e-14,"mode moment tangent");
 
-    auto ref=run<diffibm::Dual>(o,box,mode,change);
+    auto ref=run<arborflow::Dual>(o,box,mode,change);
     closeTo(ref.l.fluidVolume.d,-v0*.4,1.e-13,"fluid volume tangent");
     constexpr double h=1.e-6;
     auto lo=run<double>(o,baked(p-h),mode);
@@ -226,7 +226,7 @@ int main(int argc,char** argv) {
     }
     checkCorner(o,wall);
     checkGeometry(o,wall,mode);
-    auto ref=run<diffibm::Dual>(o,wall,mode);
+    auto ref=run<arborflow::Dual>(o,wall,mode);
     double h=1e-6;
     o.body.bend=.89-h;
     auto lo=run<double>(o,wall,mode);

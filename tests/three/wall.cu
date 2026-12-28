@@ -5,8 +5,8 @@
 #include <algorithm>
 #include <iomanip>
 
-using namespace diffibm::three;
-using diffibm::Dual;
+using namespace arborflow::three;
+using arborflow::Dual;
 namespace {
 constexpr double radius=0.125;
 __global__ void polynomial(Grid g,Tangent* u) {

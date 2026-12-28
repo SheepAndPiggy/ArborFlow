@@ -1,11 +1,11 @@
 #pragma once
 #include "three/forest.cuh"
 #include "three/ibm.cuh"
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include <cfloat>
 
 namespace hill {
-using namespace diffibm::three;
+using namespace arborflow::three;
 constexpr double H=1./9.,ceiling=3.036,bed=1./3.,top=bed+ceiling*H;
 constexpr double target=(ceiling-1)*H;
 struct Profile {double height,slope;};

@@ -8,7 +8,7 @@ import csv
 from pathlib import Path
 
 import torch
-from diffibm import FlowEnv
+from arborflow import FlowEnv
 
 
 def measure(folder, output, roots, level, steps):

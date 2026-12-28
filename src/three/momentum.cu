@@ -1,7 +1,7 @@
 #include "momentum.cuh"
 #include "mortar.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 template<class T>
 __device__ Vec<T> derivative(Grid g,const Vec<T>* u,const Vec<T>* lifts,int k,int axis,T& div) {
@@ -106,4 +106,4 @@ void Momentum<T>::evaluate(Grid g,const Vec<T>* u,const Vec<T>* flow,const T* fl
 }
 template class Momentum<double>;
 template class Momentum<Dual>;
-} // namespace diffibm::three
+} // namespace arborflow::three

@@ -1,9 +1,9 @@
 #pragma once
-#include <diffibm/three/types.cuh>
+#include <arborflow/three/types.cuh>
 #include <math_constants.h>
 #include <type_traits>
 
-namespace diffibm::three::wall_layer {
+namespace arborflow::three::wall_layer {
 // One complete warp per wall station. Lengths are measured into the
 // fluid. U1 and U2 are tangential velocities at 0.6*h and h. G is the
 // tangential pressure gradient minus the imposed body acceleration.
@@ -177,4 +177,4 @@ __device__ inline Result<T> estimate(Input<T> p) {
         return {{},{},{},-1,0.};
     return result;
 }
-} // namespace diffibm::three::wall_layer
+} // namespace arborflow::three::wall_layer

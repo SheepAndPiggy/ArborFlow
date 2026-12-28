@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <iomanip>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 constexpr int count=2048;
 constexpr double eps=.01;

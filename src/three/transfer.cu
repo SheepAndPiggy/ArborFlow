@@ -3,7 +3,7 @@
 #include <OctreeNeighbors.cuh>
 #include <stdexcept>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 __global__ void ranges(Grid old, Grid next, Sources* map) {
     int c=blockIdx.x*blockDim.x+threadIdx.x;
@@ -120,4 +120,4 @@ void transfer(Grid old, Grid next, const Sources* map, const Vec<T>* src, Vec<T>
 }
 template void transfer(Grid,Grid,const Sources*,const Point*,Point*);
 template void transfer(Grid,Grid,const Sources*,const Tangent*,Tangent*);
-} // namespace diffibm::three
+} // namespace arborflow::three

@@ -91,7 +91,7 @@ GPU 计算按三个轴伸缩的周期椭球最近点。双数传播旋转、伸�
 复现 0≤t*≤20 的固定局部加密序列时，把 N 换成根数。无物体时保留初始球面细化区域，仅作为非共形布局，不施加实体力。
 
 ```bash
-build/diffibm_les --case tgv --roots N --level 2 --dt 0.0015915494309189533 --steps 2000 --report-every 20 --history run.csv
+build/arborflow_les --case tgv --roots N --level 2 --dt 0.0015915494309189533 --steps 2000 --report-every 20 --history run.csv
 python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat run.csv
 ```
 
@@ -240,7 +240,7 @@ python3 tools/profile_sqlite.py build/body-profile.sqlite
 三条历史的瞬时闭合缺口均小于 1.5e-15。时间积分与能量首末差的相对偏差约 4.4e-5 到 6.1e-5，同时包含历史采样误差。关闭 SGS 后仍存在离散耗散，不能称为 DNS。这个网格上 Cw=0.5 把峰值时刻推近 DNS 的 8.98，代价是整体耗散曲线误差增大。在 924328 叶的 Cw=0.5 轨迹中，SGS 占比约 7.99%，余下离散项合计约 6.17%。后者来自旧记录的差额，没有分别记录四项。对照动机见 [Dairay 等](https://doi.org/10.1016/j.jcp.2017.02.035) 和 [Fehn 等](https://arxiv.org/abs/1801.08103)。不以粗网格单例拟合默认系数。
 
 ```bash
-build/diffibm_les --case tgv --roots 32 --level 2 --wale .325 --dt 0.0007957747154594767 \
+build/arborflow_les --case tgv --roots 32 --level 2 --wale .325 --dt 0.0007957747154594767 \
   --steps 4000 --report-every 20 --history output/budget.csv
 python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/budget.csv
 ```
@@ -587,7 +587,7 @@ build/test_3d_nearwall annulus 8 4 2560 .0006135923151542565
 
 ## BPX 辅助向量的可选混合精度
 
-默认保持 FP64。另一条编译路径保留双精度压力矩阵、局部块和块逆、BPX 权重、PCG 迭代向量、内积、残差判断以及压力和速度的方向导数。定义 `DIFFIBM_FP32_BPX=ON` 时，只有 [BPX](../../src/three/bpx.cuh) 的八顶点限制、校正、延拓缓冲及其对应的层间加法和插值使用 FP32。对给定层次节点，三个辅助场的存储从 17×8 降至 17×4 字节，不包括索引、物理场和矩阵。数学上的预条件器仍是 DG 块 Jacobi 加连续多层校正，舍入会改变迭代轨迹。未更改原始残差门槛。
+默认保持 FP64。另一条编译路径保留双精度压力矩阵、局部块和块逆、BPX 权重、PCG 迭代向量、内积、残差判断以及压力和速度的方向导数。定义 `ARBORFLOW_FP32_BPX=ON` 时，只有 [BPX](../../src/three/bpx.cuh) 的八顶点限制、校正、延拓缓冲及其对应的层间加法和插值使用 FP32。对给定层次节点，三个辅助场的存储从 17×8 降至 17×4 字节，不包括索引、物理场和矩阵。数学上的预条件器仍是 DG 块 Jacobi 加连续多层校正，舍入会改变迭代轨迹。未更改原始残差门槛。
 
 参考 [Karakus 等的 GPU DG 压力预条件](https://arxiv.org/pdf/1801.00246#page=10)、[混合精度谱元试验](https://arxiv.org/abs/2608.24348)和 [ExaDG 的独立多重网格数值类型](https://github.com/exadg/exadg/blob/c72fc5e292b06781d8277b6eddef71ffe45cbeeb/include/exadg/poisson/preconditioners/multigrid_preconditioner.h)。具体精度划分只针对当前压力路径。只压缩辅助存储并在每次层间运算时扩回双精度，在本机四个压力算例中反而慢 2.5% 至 6.9%，没有采用。
 
@@ -614,7 +614,7 @@ build/test_3d_nearwall annulus 8 4 2560 .0006135923151542565
 两种构建分别通过 40 项三维回归。单精度传递对独立矩阵的正弦输入最大绝对差为 1.64e−7。另用二进制能精确表示的载荷核对全部角点和八分位，最大绝对差 1.12e−16，仍满足原 2e−14 门槛。混合构建的主值和切线压力校正对直接公式的最大差小于 6e−16。30 步柔性翼五档弯曲扰动、两种设备数组库非默认流均通过。两条 2,200 步的周期运动椭球重放，振幅扰动量为 3e−7 和 1e−7，各有 401 次网格改变。混合构建对中心差分的末帧全场导数相对差均低于 1.14e−8，合力历史导数相对差低于 2.41e−8。此选项不保证在更极端系数比或长时混沌轨迹下逐位相同。比较时使用同一套物理量、重新计算的散度和实际迭代数。
 
 ```bash
-cmake -S . -B build-fast -G Ninja -DCMAKE_BUILD_TYPE=Release -DDIFFIBM_FP32_BPX=ON
+cmake -S . -B build-fast -G Ninja -DCMAKE_BUILD_TYPE=Release -DARBORFLOW_FP32_BPX=ON
 cmake --build build-fast -j 6
 ctest --test-dir build-fast --output-on-failure
 build-fast/bench_3d_pressure 16 5

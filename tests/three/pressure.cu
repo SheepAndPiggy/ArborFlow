@@ -1,4 +1,4 @@
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "three/forest.cuh"
 #include "three/channel.cuh"
 #include "three/mixed.cuh"
@@ -6,8 +6,8 @@
 #include <algorithm>
 #include <iomanip>
 
-using namespace diffibm::three;
-using diffibm::Dual;
+using namespace arborflow::three;
+using arborflow::Dual;
 namespace {
 __global__ void pressureGradient(Grid g,double dt,Tangent* v) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;

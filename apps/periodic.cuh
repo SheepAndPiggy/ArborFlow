@@ -1,9 +1,9 @@
 #pragma once
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include <numbers>
 
 namespace benchmark_case {
-using namespace diffibm::three;
+using namespace arborflow::three;
 constexpr double wave=2*std::numbers::pi;
 
 template<class T,bool tgv>

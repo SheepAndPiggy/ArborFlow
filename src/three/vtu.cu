@@ -5,7 +5,7 @@
 #include <iomanip>
 #include <vector>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 enum Field {
     Position,Velocity,Projected,MassFlux,ModifiedPressure,Eddy,Vorticity,QCriterion,
@@ -224,4 +224,4 @@ void writeSnapshot(const char* path,Snapshot<T> s) {
 }
 template void writeSnapshot(const char*,Snapshot<double>);
 template void writeSnapshot(const char*,Snapshot<Dual>);
-} // namespace diffibm::three
+} // namespace arborflow::three

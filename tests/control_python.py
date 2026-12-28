@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 
-from diffibm import FlowEnv
+from arborflow import FlowEnv
 
 
 def surface_result(env, directional):

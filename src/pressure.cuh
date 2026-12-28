@@ -1,7 +1,7 @@
 #pragma once
 #include "dg.cuh"
 
-namespace diffibm {
+namespace arborflow {
 // Pressure basis (1,xi,eta,xi*eta) on [-1,1]^2. q = dt/h * modified pressure.
 struct Modes { double c,x,y,xy; };
 __device__ inline Modes operator+(Modes a, Modes b) {
@@ -114,4 +114,4 @@ private:
     gpu::DeviceArray<double> partial_;
     gpu::DeviceArray<Convergence> state_;
 };
-} // namespace diffibm
+} // namespace arborflow

@@ -5,7 +5,7 @@
 #include <iomanip>
 #include <vector>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 template<class T>
 void copy(T* out,const T* src,size_t count=1) {
@@ -116,4 +116,4 @@ void writeSurfaceSnapshot(const char* path,FacetMesh mesh,size_t vertices,Surfac
 }
 template void writeSurfaceSnapshot(const char*,FacetMesh,size_t,SurfaceView<double>,const Frame*,double,double,double);
 template void writeSurfaceSnapshot(const char*,FacetMesh,size_t,SurfaceView<Dual>,const Frame*,double,double,double);
-} // namespace diffibm::three
+} // namespace arborflow::three

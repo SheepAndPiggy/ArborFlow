@@ -10,7 +10,7 @@ import math
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from diffibm import FlowEnv
+from arborflow import FlowEnv
 
 
 def check(args, xp, array):

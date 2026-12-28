@@ -1,4 +1,4 @@
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "three/forest.cuh"
 #include "three/channel.cuh"
 #include "number.hpp"
@@ -10,7 +10,7 @@
 #include <iomanip>
 #include <iostream>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 using channel_model::Treatment;
 namespace {
 // Change Re_tau through nu only. Fixed driving keeps u_tau and the
@@ -167,7 +167,7 @@ int main(int argc,char** argv) try {
     for(int i=1;i<argc;i++) {
         std::string_view k=argv[i];
         if(k=="--help") {
-            std::cout<<"diffibm_channel [--roots N --level L --layers K --dt DT --steps K]\n"
+            std::cout<<"arborflow_channel [--roots N --level L --layers K --dt DT --steps K]\n"
                        "  [--sample-every S --report-every R --re-tau RE --spalding-initial --history FILE --no-cache]\n"
                        "  [--wall-model] [--wall-profile] [--wall-gradient] [--probe-gap H]\n"
                        "  The default probe gap is 1 with --wall-gradient and 2 otherwise.\n";
@@ -203,6 +203,6 @@ int main(int argc,char** argv) try {
     run(r);
     return 0;
 } catch(const std::exception& e) {
-    std::cerr<<"DiffIBM channel: "<<e.what()<<'\n';
+    std::cerr<<"ArborFlow channel: "<<e.what()<<'\n';
     return 1;
 }

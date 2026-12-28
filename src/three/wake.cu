@@ -1,8 +1,8 @@
 #include "forest.cuh"
-#include <diffibm/three/boundary.cuh>
+#include <arborflow/three/boundary.cuh>
 #include <OctreeNeighbors.cuh>
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 // The reference derivatives are h times the physical gradient. The
 // resulting sensor has velocity units and is invariant under translation.
@@ -88,4 +88,4 @@ bool Forest::refineWake(Grid old,const Vec<T>* u,const Boundary<T>* band,double 
 }
 template bool Forest::refineWake(Grid,const Point*,const Boundary<double>*,double);
 template bool Forest::refineWake(Grid,const Tangent*,const Boundary<Dual>*,double);
-} // namespace diffibm::three
+} // namespace arborflow::three

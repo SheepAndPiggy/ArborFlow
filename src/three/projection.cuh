@@ -1,9 +1,9 @@
 #pragma once
 #include "schur.cuh"
 #include "bpx.cuh"
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 
-namespace diffibm::three {
+namespace arborflow::three {
 struct Sources;
 enum class Stage { Independent, Predictor, Corrector };
 class Projection {
@@ -31,4 +31,4 @@ private:
     int previous_=0, head_=0;
     gpu::DeviceArray<SolveStats> stats_{1};
 };
-} // namespace diffibm::three
+} // namespace arborflow::three

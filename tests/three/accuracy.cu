@@ -1,9 +1,9 @@
-#include <diffibm/three/solver.cuh>
+#include <arborflow/three/solver.cuh>
 #include "three/basis.cuh"
 #include "check.hpp"
 #include <algorithm>
 #include <iomanip>
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 __host__ __device__ Point abc(Point x) {
     double a=2*pi*x.x,b=2*pi*x.y,c=2*pi*x.z;

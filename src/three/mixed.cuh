@@ -1,7 +1,7 @@
 #pragma once
 #include "basis.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 constexpr double rt3=1.7320508075688772935;
 constexpr int modes=8;
 // Q1 in the orthonormal basis (1,sqrt(3)*xi)^3 on [-1,1]^3,
@@ -136,4 +136,4 @@ void reconstructFlux(Grid grid, const Vec<T>* velocity, Vec<T>* flux);
 template<class T>
 void pressureField(Grid g,const Pressure* p,const Pressure* dp,double dt,T* out);
 void applyMixed(Grid grid,const Pressure* p,const double* w,Point* u,Pressure* b);
-} // namespace diffibm::three
+} // namespace arborflow::three

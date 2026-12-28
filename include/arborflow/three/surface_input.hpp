@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace diffibm::three {
+namespace arborflow::three {
 // File I/O only. Section compatibility, motion and measurements run on GPU.
 struct SurfaceInput {
     mesh::Geometry wall;
@@ -30,4 +30,4 @@ inline SurfaceInput readSurface(const char* path,const char* displacement=nullpt
     }
     return input;
 }
-} // namespace diffibm::three
+} // namespace arborflow::three

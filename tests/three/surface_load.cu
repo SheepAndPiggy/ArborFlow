@@ -4,8 +4,8 @@
 #include <array>
 #include <iomanip>
 
-using namespace diffibm::three;
-using diffibm::Dual;
+using namespace arborflow::three;
+using arborflow::Dual;
 namespace {
 constexpr Point pivot{.45,.4,.5};
 constexpr double nu=.01;

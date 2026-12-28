@@ -5,7 +5,7 @@
 #include <array>
 #include <vector>
 
-using namespace diffibm::three;
+using namespace arborflow::three;
 
 namespace {
 constexpr double h=1./64;
@@ -191,7 +191,7 @@ int main() try {
     outward();
     gapTest(true);
     gapTest(false);
-#ifdef DIFFIBM_CHECK_BAND
+#ifdef ARBORFLOW_CHECK_BAND
     gapTest(true,true);
 #endif
 } catch(const std::exception& e) {

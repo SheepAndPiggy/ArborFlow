@@ -2,7 +2,7 @@
 #include "mixed.cuh"
 #include "mortar.cuh"
 
-namespace diffibm::three {
+namespace arborflow::three {
 namespace {
 // Fixed-order device reductions. No host staging of the flow, pressure,
 // geometry or local diagnostics. One block handles many cells.
@@ -249,4 +249,4 @@ const Report* Monitor<T>::collect(Grid g,const Vec<T>* u,const Vec<T>* w,const V
 }
 template class Monitor<double>;
 template class Monitor<Dual>;
-} // namespace diffibm::three
+} // namespace arborflow::three

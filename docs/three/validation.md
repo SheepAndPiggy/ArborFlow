@@ -2,7 +2,7 @@
 
 [编译与算例](../../README.md) · [方程、离散、依据](design.md) · [流体侧壁压](pressure.md) · [湍流通道](channel.md) · [控制实验](control.md) · [验证数据索引](data/README.md)
 
-DiffIBM 以相邻 MeshRefineCUDA 的三维 IBM 八叉树为主网格。叶内用 Q2 间断 Galerkin 有限元求速度，Q1 求压力冲量。粗细面用质量相容的子面算子，细化与合并分别做插值和守恒 L² 投影。动体用 BDIM 的零阶与一阶核矩、变系数压力投影和流体侧延拓。默认开启 WALE。以下数据来自单卡 FP64 计算。
+ArborFlow 以相邻 MeshRefineCUDA 的三维 IBM 八叉树为主网格。叶内用 Q2 间断 Galerkin 有限元求速度，Q1 求压力冲量。粗细面用质量相容的子面算子，细化与合并分别做插值和守恒 L² 投影。动体用 BDIM 的零阶与一阶核矩、变系数压力投影和流体侧延拓。默认开启 WALE。以下数据来自单卡 FP64 计算。
 
 **先看字段的含义。** U 是平滑投影速度，W 是包含近壁修正的动量模板，M 是用于对流的 RT1 质量通量。连续性约束是 U 的弱散度和 M 的单元内散度，非共形面法向量以四个矩匹配。W 的强散度单列。把 M 的小残差写成 W 的逐点无散会高估精度。例如下表最细 Taylor–Green 涡轨迹上，报告时刻的Cw=0.5 时最大 flux_div 为 2.07e−12，fluid_div 则达 1.84。
 
@@ -79,7 +79,7 @@ DiffIBM 以相邻 MeshRefineCUDA 的三维 IBM 八叉树为主网格。叶内用
 各档为固定空间布局，按根数改变时间步。两种系数的对照来自同一空间与时间离散的不同开发阶段。后期增加了能量分项诊断与等价实现优化。最大网格对应 24,956,856 个独立速度节点。两条轨迹各 16,001 次投影、失败 0 次。Cw=0.325 的分子、亚格子和数值耗散积分分别占 89.19%、3.72%、7.09%，瞬时空间预算最大绝对缺口 8.45e−16。此处的数值耗散有四个来源，见[分项定义](design.md#离散动能收支)。这一系数减小了三档的整条曲线误差，但在最粗和最细网格上增大了末时刻的动能偏差。没有从一个自由衰减问题推定壁湍流或控制算例的最优系数，默认仍为 0.5。
 
 ```bash
-build/diffibm_les --case tgv --roots 96 --level 2 --dt .00039788735772973834 \
+build/arborflow_les --case tgv --roots 96 --level 2 --dt .00039788735772973834 \
   --steps 8000 --report-every 40 --wale .325 --history output/tgv96.csv
 python3 tools/compare_tgv.py /path/to/TGV_Re1600.dat output/tgv96.csv
 ```

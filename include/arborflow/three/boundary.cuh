@@ -2,7 +2,7 @@
 #include "types.cuh"
 #include <type_traits>
 
-namespace diffibm::three {
+namespace arborflow::three {
 template<class T> struct Boundary {
     // Unit normal into the fluid. wall is a solenoidal extension at the
     // node, gradient is d_n wall, strain is (grad V + grad V^T) n.
@@ -70,7 +70,7 @@ __device__ Boundary<T> moments(Boundary<T> b,T d,double eps,typename Vec<T>::Sca
     }
     T s,c;
     if constexpr(std::is_same_v<T,double>) sincos(pi*x,&s,&c);
-    else { s=diffibm::sine(pi*x); c=diffibm::cosine(pi*x); }
+    else { s=arborflow::sine(pi*x); c=arborflow::cosine(pi*x); }
     b.mu0=0.5*(1+x+s/pi);
     b.mu1=eps*(0.25*(1-x*x)-(x*s+(1+c)/pi)/(2*pi));
     return b;
@@ -92,4 +92,4 @@ __device__ Boundary<T> membraneMoments(Boundary<T> b,T signedDistance,double eps
 }
 template<class T>
 using BoundaryLauncher=void (*)(Grid,const Frame*,double epsilon,const int* step,double dt,Boundary<T>*);
-} // namespace diffibm::three
+} // namespace arborflow::three

@@ -4,7 +4,7 @@
 #include <array>
 #include <algorithm>
 #include <iomanip>
-using namespace diffibm::three;
+using namespace arborflow::three;
 namespace {
 __global__ void initial(Grid g, Point* u,double* w,double eps) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
