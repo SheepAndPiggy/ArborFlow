@@ -193,8 +193,28 @@ void gradientProfile(const mesh3d::DeviceMesh3D& mesh,Treatment mode) {
     std::cout<<"gradient bottom="<<tau[0]<<" top="<<tau[1]<<" added_momentum="<<volume<<'\n';
 }
 
+// Independent integration of the two fluid-side wall gradients.
+Point boundaryIntegral(Grid grid,const Point* field) {
+    std::vector<Cell> cells(grid.count);
+    std::vector<Point> u(grid.count*nodes);
+    gpu::check(cudaMemcpy(cells.data(),grid.cells,cells.size()*sizeof(Cell),cudaMemcpyDeviceToHost),"wall cells");
+    gpu::check(cudaMemcpy(u.data(),field,u.size()*sizeof(Point),cudaMemcpyDeviceToHost),"wall velocities");
+    Point tau{};
+    for(int c=0;c<grid.count;c++) {
+        auto a=cells[c];
+        int s=a.lo.y==.25 ? 1 : a.lo.y+a.h==.75 ? -1 : 0;
+        if(!s) continue;
+        for(int t=0;t<9;t++) {
+            int i=c*nodes+node(1,s==1?0:2,t%3,t/3);
+            for(int j:{0,2})
+                tau[j]+=nu*a.h*weight(t%3)*weight(t/3)*(-3*u[i][j]+4*u[i+3*s][j]-u[i+6*s][j]);
+        }
+    }
+    return tau;
+}
+
 template<class T>
-Load run(const mesh3d::DeviceMesh3D& mesh,Dual viscosity,int steps,Treatment mode) {
+Load run(const mesh3d::DeviceMesh3D& mesh,Dual viscosity,int steps,Treatment mode,Point* integral=nullptr) {
     Options o;
     o.grid={8,3,2};
     o.dt=.0005;
@@ -203,12 +223,23 @@ Load run(const mesh3d::DeviceMesh3D& mesh,Dual viscosity,int steps,Treatment mod
     o.background={.45,0,-.6};
     o.drive.x=.01;
     channel_model::PlaneStress<T> model;
-    Solver<T> flow(o,mesh,nullptr,stationaryPlates<T>,std::ref(model),
-                   model.reconstruction(mode));
+    int stages=0;
+    auto apply=[&](const Options& options,WallStage<T> stage) {
+        // A Heun step uses the old and predictor states with equal
+        // weights. Their reconstructed slopes need not agree at startup.
+        if constexpr(std::is_same_v<T,double>) if(integral) {
+            auto v=boundaryIntegral(stage.grid,stage.velocity);
+            for(int a:{0,2}) (*integral)[a]+=.5*v[a];
+            ++stages;
+        }
+        model(options,stage);
+    };
+    Solver<T> flow(o,mesh,nullptr,stationaryPlates<T>,apply,model.reconstruction(mode));
     if(mode==Treatment::Stress || mode==Treatment::Enriched)
         model.setup(flow.grid(),32,mode==Treatment::Enriched);
     flow.sampleLoad();
     flow.advance(steps);
+    if(integral) require(stages==2,"unexpected traction stage count");
     Load f;
     gpu::check(cudaMemcpy(&f,flow.sampleLoad(),sizeof(f),cudaMemcpyDeviceToHost),"wall force");
     auto a=flow.report();
@@ -222,8 +253,9 @@ void integrated(Treatment mode) {
     forest.update(shape.view());
     auto mesh=forest.mesh();
     if(mode==Treatment::Stress) stressProfile(mesh);
-    if(usesGradient(mode)) gradientProfile(mesh,mode);
-    auto initial=run<double>(mesh,nu,1,mode);
+    if(usesGradient(mode) && mode!=Treatment::NonEquilibrium) gradientProfile(mesh,mode);
+    Point measured{};
+    auto initial=run<double>(mesh,nu,1,mode,mode==Treatment::NonEquilibrium ? &measured : nullptr);
     double expected=2*shear(.75,nu);
     double fx=.6*expected,fz=-.8*expected;
     if(mode==Treatment::Enriched) {
@@ -240,10 +272,15 @@ void integrated(Treatment mode) {
         fx=2*(nu*.45+.01*b)/a;
         fz=2*(nu*(-.6))/a;
     }
+    if(mode==Treatment::NonEquilibrium) {
+        fx=measured.x;fz=measured.z;
+        require(fx>0 && fz<0,"coupled shear orientation");
+    }
     std::cout<<"one step Fx="<<initial.force.x.v<<" Fz="<<initial.force.z.v
              <<" expected_x="<<fx<<" expected_z="<<fz<<" relative="<<fabs(initial.force.x.v/fx-1)<<'\n';
-    closeTo(initial.force.x.v,fx,expected*1e-4,"streamwise momentum balance");
-    closeTo(initial.force.z.v,fz,expected*1e-4,"spanwise momentum balance");
+    const double tolerance=mode==Treatment::NonEquilibrium ? 1e-10 : expected*1e-4;
+    closeTo(initial.force.x.v,fx,tolerance,"streamwise momentum balance");
+    closeTo(initial.force.z.v,fz,tolerance,"spanwise momentum balance");
     closeTo(initial.force.y.v,0.,1e-10,"normal force");
     auto ad=run<Dual>(mesh,{nu,1.},6,mode);
     double h=1e-8;
@@ -260,6 +297,7 @@ int main() try {
     integrated(Treatment::Stress);
 #if __has_include(<SurfaceQueries3D.cuh>)
     integrated(Treatment::Enriched);
+    integrated(Treatment::NonEquilibrium);
 #endif
     integrated(Treatment::Profile);
     integrated(Treatment::Gradient);

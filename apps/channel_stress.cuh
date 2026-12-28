@@ -1,7 +1,7 @@
 #pragma once
 #include <arborflow/three/solver.cuh>
 #include "three/ibm.cuh"
-#include "three/normal_band.cuh"
+#include "three/tangential_layer.cuh"
 #include "three/sample.cuh"
 #include <algorithm>
 #include <cmath>
@@ -9,12 +9,12 @@
 
 namespace channel_model {
 using namespace arborflow::three;
-enum class Treatment { None, Stress, Enriched, Profile, Gradient, ProfileGradient };
+enum class Treatment { None, Stress, Enriched, NonEquilibrium, Profile, Gradient, ProfileGradient };
 constexpr bool usesProfile(Treatment w) {
     return w==Treatment::Profile || w==Treatment::ProfileGradient;
 }
 constexpr bool usesGradient(Treatment w) {
-    return w==Treatment::Gradient || w==Treatment::ProfileGradient;
+    return w==Treatment::NonEquilibrium || w==Treatment::Gradient || w==Treatment::ProfileGradient;
 }
 
 // Spalding's composite law, y+ = Y(u+). The derivative is used both
@@ -78,9 +78,9 @@ __device__ inline int address(Column a,int row,int j,int t) {
 }
 constexpr double match=.0625; // delta/4
 template<class T>
-__device__ Vec<T> edgeVelocity(Grid g,int n,Column a,int t,const Vec<T>* u) {
+__device__ Vec<T> edgeVelocity(Grid g,int n,Column a,int t,const Vec<T>* u,double distance=match) {
     auto p=g.cells[a.cell[3]].node(node(1,0,t%3,t/3));
-    Vec<T> x{p.x,a.sign==1 ? .25+match : .75-match,p.z};
+    Vec<T> x{p.x,a.sign==1 ? .25+distance : .75-distance,p.z};
     bool ok=true;
     return interpolate<T>(g,n,u,x,nullptr,ok);
 }
@@ -107,17 +107,48 @@ __global__ void partitionPlanes(Grid g,int n,const Column* columns,Layers<T>* ba
 }
 #endif
 
+template<class T>
+__device__ Vec<T> layerInput(Vec<T> edge,Vec<T> seed,T nu) {
+    T squared=dot(seed,seed);
+    T scale=value(squared)>1.e-40 ? root(root(squared))/nu : T(0.);
+    return {edge.x,scale,edge.z};
+}
+
+template<class T>
+__global__ void sampleEdges(Grid g,int n,const Column* columns,const Vec<T>* velocity,T nu,Vec<T>* values,Vec<T>* extra) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=18*n*n) return;
+    auto edge=edgeVelocity(g,n,columns[k/9],k%9,velocity);
+    extra[k]=edgeVelocity(g,n,columns[k/9],k%9,velocity,.6*match);
+    values[k]=layerInput(edge,stress(edge,match,nu),nu);
+}
+
 // Estimate the basis scale from the local matching velocity. A constant
 // imposed acceleration g gives d(tau)/dy=-g, separately on both plates.
 template<class T>
-__global__ void layerStress(int n,const Layers<T>* bands,T nu,Vec<T> drive,double dt,Vec<T>* values) {
+__global__ void layerStress(int n,const Layers<T>* bands,T nu,Vec<T> drive,double factor,Vec<T>* values) {
     int k=(blockIdx.x*blockDim.x+threadIdx.x)/32;
     if(k>=18*n*n) return;
     auto v=values[k];
     auto m=enrichment::matchedMoments(bands[k/9],v.y);
     T x=(v.x*nu+drive.x*m.load)/m.compliance;
     T z=(v.z*nu+drive.z*m.load)/m.compliance;
-    if(threadIdx.x%32==0) values[k]=Vec<T>{x,0.,z}*(-dt*n);
+    if(threadIdx.x%32==0) values[k]=Vec<T>{x,0.,z}*factor;
+}
+template<class T>
+__global__ void twoStress(int n,const Layers<T>* bands,T nu,Vec<T> drive,Vec<T>* values,const Vec<T>* extra) {
+    int k=(blockIdx.x*blockDim.x+threadIdx.x)/32;
+    if(k>=18*n*n) return;
+    auto v=values[k];
+    T scale=v.y;
+    auto u=extra[k];
+    v.y=u.y=0.;
+    // The imposed channel drive represents the mean pressure drop.
+    // No wall-normal component may enter the two tangential balances.
+    drive.y=0.;
+    T ramp=enrichment::rampLength(nu,dot(drive,drive),T(match));
+    auto shear=enrichment::twoHeight(bands[k/9],scale,nu,T(.6*match),ramp,-drive,u,v).shear;
+    if(threadIdx.x%32==0) values[k]=shear;
 }
 template<class T>
 __global__ void correct(WallStage<T> s,const Column* columns,int n,Vec<T>* history,
@@ -126,7 +157,6 @@ __global__ void correct(WallStage<T> s,const Column* columns,int n,Vec<T>* histo
     if(k>=18*n*n) return;
     auto a=columns[k/9];
     int t=k%9;
-    auto edge=edgeVelocity(s.grid,n,a,t,s.velocity);
     Vec<T> jump{},offset{};
     double h=1./n;
     for(int row=0;row<5;row++) for(int j=0;j<3;j++) {
@@ -141,14 +171,11 @@ __global__ void correct(WallStage<T> s,const Column* columns,int n,Vec<T>* histo
     else offset=history[k];
     auto correction=-(jump+offset)*(1/h);
     correction.y=0; // BDIM and pressure retain normal enforcement
-    auto seed=stress(edge,match,nu);
-    if(enriched) {
-        // Compute the nonlinear scale once per trace, not per quadrature
-        // lane. The intermediate buffer carries (u_t1, 1/length, u_t2).
-        T squared=dot(seed,seed);
-        T scale=value(squared)>1.e-40 ? root(root(squared))/nu : T(0.);
-        traction[k]={edge.x,scale,edge.z};
-    } else traction[k]=seed*(-dt/h);
+    if(traction) {
+        auto edge=edgeVelocity(s.grid,n,a,t,s.velocity);
+        auto seed=stress(edge,match,nu);
+        traction[k]=enriched ? layerInput(edge,seed,nu) : seed*(-dt/h);
+    }
     defect[k]=correction*(weight(t%3)*weight(t/3));
 }
 
@@ -168,12 +195,12 @@ __global__ void meanDefect(int count,const Vec<T>* values,Vec<T>* out) {
 }
 template<class T>
 __global__ void impose(int n,const Column* columns,const Vec<T>* mean,
-                       const Vec<T>* traction,Vec<T>* field) {
+                       const Vec<T>* traction,Vec<T>* field,double factor) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=18*n*n) return;
     int c=k/9,t=k%9;
     auto a=columns[c];
-    auto correction=traction[k]+mean[c/(n*n)]*(1./(n*n));
+    auto correction=traction[k]*factor+mean[c/(n*n)]*(1./(n*n));
     // Smooth compact profile sin^2(pi d / 2h). The sum of GLL weights
     // over the two fluid elements is exactly h, including both traces.
     for(int row=3;row<=4;row++) for(int j=0;j<3;j++) {
@@ -235,15 +262,33 @@ __global__ void profile(Grid g,int n,const Column* columns,const Boundary<T>* ba
     }
 }
 
-// A Q2 endpoint gradient is (-3w0 + 4wm - wh)/h. Adjust just the
-// plane mean of wm. Leave both endpoints and the fluctuations intact.
+// Retain projected normal fluctuations at fluid nodes. Only W is
+// reflected. Do not overwrite either the projected state or RT1 flux.
 template<class T>
-__global__ void slopeDefect(Grid g,int n,const Column* columns,const Vec<T>* v,T nu,Vec<T>* out) {
+__global__ void mirror(int n,const Column* columns,const Boundary<T>* b,const Vec<T>* u,Vec<T>* v) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=18*n*n) return;
     auto a=columns[k/9];
     int t=k%9;
-    auto tau=matchingStress(g,n,a,t,v,nu);
+    for(int row=0;row<2;row++) for(int j=0;j<3;j++) {
+        int i=address(a,3+row,j,t),r=address(a,2-row,2-j,t);
+        Vec<T> w=v[i];
+        w.y=u[i].y;
+        if(!row && !j) w={};
+        v[i]=w;
+        v[r]=Vec<T>{-w.x,w.y,-w.z}*b[r].extension;
+    }
+}
+
+// A Q2 endpoint gradient is (-3w0 + 4wm - wh)/h. Adjust just the
+// plane mean of wm. Leave both endpoints and the fluctuations intact.
+template<class T>
+__global__ void slopeDefect(Grid g,int n,const Column* columns,const Vec<T>* v,T nu,Vec<T>* out,const Vec<T>* cache) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=18*n*n) return;
+    auto a=columns[k/9];
+    int t=k%9;
+    auto tau=cache ? cache[k] : matchingStress(g,n,a,t,v,nu);
     auto diff=tau*(1./(n*nu))+v[address(a,3,0,t)]*3.-v[address(a,3,1,t)]*4.+v[address(a,3,2,t)];
     diff.y=0;
     out[k]=diff*(.25*weight(t%3)*weight(t/3));
@@ -263,6 +308,7 @@ __global__ void addSlope(int n,const Column* columns,const Vec<T>* correction,Ve
 
 template<class T> class PlaneStress {
     int n_=0,groups_=0;
+    bool coupled_=false;
     gpu::DeviceArray<T> support_;
     gpu::DeviceArray<Column> columns_;
     gpu::DeviceArray<Layers<T>> bands_;
@@ -302,7 +348,8 @@ public:
     WallProfile<T> reconstruction(Treatment mode) {
         if(mode==Treatment::None || mode==Treatment::Stress || mode==Treatment::Enriched) return {};
         return [this,mode](const Options& o,Grid g,const Boundary<T>* b,const Vec<T>* v,Vec<T>* w) {
-            if(!n_) setup(g,o.grid.roots<<(o.grid.level-1));
+            coupled_=mode==Treatment::NonEquilibrium;
+            if(!n_) setup(g,o.grid.roots<<(o.grid.level-1),coupled_);
             int tasks=blocks(18*n_*n_);
             auto nu=scalar<T>(o.viscosity);
             if(usesProfile(mode)) {
@@ -314,9 +361,20 @@ public:
                     fluidSupport(g,eps,b,support_.data());
                 }
                 recover(g,eps,n_,b,support_.data(),v,w,o.probeGap);
+                if(coupled_) mirror<<<tasks,threads>>>(n_,columns_.data(),b,v,w);
             }
             if(usesGradient(mode)) {
-                slopeDefect<<<tasks,threads>>>(g,n_,columns_.data(),w,nu,defect_.data());
+                if(coupled_) {
+                    // Sample before the gradient update. Cache the same
+                    // traction for this reconstruction and its next
+                    // Heun stage. The near observation uses defect_
+                    // only until twoStress has consumed it.
+                    sampleEdges<<<tasks,threads>>>(g,n_,columns_.data(),w,nu,traction_.data(),defect_.data());
+                    twoStress<<<blocks(32*18*n_*n_),threads>>>(n_,bands_.data(),nu,convert<T>(o.drive),
+                                                               traction_.data(),defect_.data());
+                }
+                slopeDefect<<<tasks,threads>>>(g,n_,columns_.data(),w,nu,defect_.data(),
+                                               coupled_ ? traction_.data() : nullptr);
                 reduce();
                 addSlope<<<tasks,threads>>>(n_,columns_.data(),mean_.data(),w);
             }
@@ -325,12 +383,13 @@ public:
     }
     void operator()(const Options& o,WallStage<T> s) {
         correct<<<blocks(18*n_*n_),threads>>>(s,columns_.data(),n_,history_.data(),o.dt,
-                                              convert<T>(o.drive),scalar<T>(o.viscosity),traction_.data(),defect_.data(),!bands_.empty());
-        if(!bands_.empty())
+                                              convert<T>(o.drive),scalar<T>(o.viscosity),coupled_ ? nullptr : traction_.data(),
+                                              defect_.data(),!bands_.empty());
+        if(!bands_.empty() && !coupled_)
             layerStress<<<blocks(32*18*n_*n_),threads>>>(n_,bands_.data(),scalar<T>(o.viscosity),
-                                                          convert<T>(o.drive),o.dt,traction_.data());
+                                                          convert<T>(o.drive),-o.dt*n_,traction_.data());
         reduce();
-        impose<<<blocks(18*n_*n_),threads>>>(n_,columns_.data(),mean_.data(),traction_.data(),s.candidate);
+        impose<<<blocks(18*n_*n_),threads>>>(n_,columns_.data(),mean_.data(),traction_.data(),s.candidate,coupled_ ? -o.dt*n_ : 1.);
         gpu::check(cudaGetLastError(),"channel stress correction");
     }
 };
