@@ -1,0 +1,12 @@
+height_plus=0 rank=2 error=0 q2=0
+height_plus=1 rank=4 error=1.465494393e-14 q2=4.363688899e-08
+height_plus=10 rank=4 error=4.185096714e-12 q2=0.003476286639
+height_plus=30 rank=4 error=5.520917057e-12 q2=0.06691482558
+height_plus=80 rank=4 error=1.0324408e-11 q2=0.6402030716
+height_plus=160 rank=4 error=1.621874857e-10 q2=1.205693051
+height_plus=320 rank=4 error=4.633201267e-08 q2=1.599456313
+mismatched=60 rms=0.01116315444 max=0.04681964701 q2_rms=0.7584858096 q4_rms=0.2540947169
+tangent_max=1.051053342e-11
+space=Q2 elements=65536 median_ms=0.8239855766
+space=Q4 elements=65536 median_ms=1.97268486
+space=enriched elements=65536 median_ms=2.414983988
