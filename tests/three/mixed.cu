@@ -136,7 +136,7 @@ int main() {
     std::vector<Face> faces(6*n);
     gpu::check(cudaMemcpy(faces.data(),g.faces,faces.size()*sizeof(Face),cudaMemcpyDeviceToHost),
                "read pressure neighbours");
-    for(int pass=0;pass<10;pass++) {
+    for(int pass=0;pass<12;pass++) {
         for(int k=0;k<27*n;k++) {
             w[k]=1.;
             if(pass==1 && k/27<100) w[k]=.5;
@@ -155,13 +155,24 @@ int main() {
                 w[k]=.25+std::lround(48.*x[pass-6])/128.;
             }
             if(pass==9) w[k]=1.e-10;
+            // Vary in all directions. Coincident traces match bitwise,
+            // including the periodic seam. Perturb selected face centres
+            // by one ulp in the second pass to force mixed row storage.
+            if(pass>=10) {
+                auto x=size[k/27].node(k%27);
+                int key=0;
+                for(int a=0;a<3;a++) key+=(a+1)*(std::lround(48*x[a])%48);
+                w[k]=.125+key/512.;
+                if(pass==11 && (k/27)%2 && k%27==14)
+                    w[k]=std::nextafter(w[k],1.);
+            }
         }
         dw.upload(w);
         matrix.prepare(g,dw.data());
         gpu::check(cudaMemcpy(layout.data(),matrix.view().layout,n*sizeof(Stencil),cudaMemcpyDeviceToHost),
                    "read shared pressure rows");
         std::set<int> active;
-        int dense=0,opposing=0;
+        int dense=0,opposing=0,packed=0,unequal=0;
         for(int c=0;c<n;c++) {
             auto& l=layout[c];
             require(l.first>=-1,"unresolved row owner");
@@ -174,10 +185,22 @@ int main() {
                     auto scale=size[c].h*w[27*c+node(f/2,2*(f%2),0,0)];
                     closeTo(l.scale[f%2],scale,0,"shared pressure scale");
                 } else require(j==-2-a.neighbor[0],"dense pressure block neighbour");
+                if(pass>=10 && a.piece<0) {
+                    bool match=true;
+                    for(int t=0;t<9;t++) {
+                        int k=node(f/2,2*(f%2),t%3,t/3);
+                        int l=node(f/2,2-2*(f%2),t%3,t/3);
+                        match &= w[27*c+k]==w[27*a.neighbor[0]+l];
+                    }
+                    require(bool(l.dense&(1u<<(6+f)))==match,"incorrect tensor face selection");
+                    if(match) ++packed;
+                    else ++unequal;
+                }
                 if(f%2==1 && j>=0 && l.next[f-1]>=0 && l.scale[0]!=l.scale[1]) ++opposing;
             }
             if(l.first>=0) { dense++; active.insert(l.first); }
         }
+        if(pass>=10) require(packed>0 && (pass==10 ? !unequal : unequal>0),"face coverage");
         if(pass>=6 && pass<=8) require(opposing>0,"missing distinct opposing scales");
         if(pass>=4 && pass<=8) require(dense==n && int(active.size())==n,"mixed centre mistaken for a pure phase");
         if(pass==0 || pass==3) require(dense>int(active.size()),"expected repeated pure-phase block layouts");

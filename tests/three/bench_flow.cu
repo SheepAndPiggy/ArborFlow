@@ -93,24 +93,26 @@ template<class T> void bench(Options cfg,std::string scene,int steps,const char*
     std::sort(wall.begin(),wall.end());
     std::cout<<"median "<<scene<<" roots="<<cfg.grid.roots<<" level="<<cfg.grid.level
              <<" tangent="<<std::is_same_v<T,arborflow::Dual><<" steps="<<steps<<" leaves="<<cells
-             <<" gpu_ms="<<device[2]<<" wall_ms="<<wall[2]
+             <<" dt="<<cfg.dt<<" gpu_ms="<<device[2]<<" wall_ms="<<wall[2]
              <<" min="<<wall[0]<<" max="<<wall[4]<<'\n';
 }
 }
 int main(int argc,char** argv) {
     std::cout<<std::setprecision(10)<<std::unitbuf;
-    if(argc<6) throw std::invalid_argument("bench_3d_flow case roots level tangent steps [mesh.vtu] [--commuting-transfer] [--smooth-solid]");
+    if(argc<6) throw std::invalid_argument("bench_3d_flow case roots level tangent steps [mesh.vtu] [--commuting-transfer] [--smooth-solid] [--dt=seconds]");
     Options cfg;
+    cfg.dt=.0004;
     while(argc>6) {
         std::string flag=argv[argc-1];
         if(flag=="--commuting-transfer") cfg.commutingTransfer=true;
         else if(flag=="--smooth-solid") cfg.smoothSolid=true;
+        else if(flag.starts_with("--dt=")) cfg.dt=std::stod(flag.substr(5));
         else break;
         --argc;
     }
     cfg.grid.roots=std::stoi(argv[2]);
     cfg.grid.level=std::stoi(argv[3]);
-    cfg.dt=.0004;
+    if(!(cfg.dt>0 && std::isfinite(cfg.dt))) throw std::invalid_argument("invalid time step");
     int steps=std::stoi(argv[5]);
     if(steps<=0) throw std::invalid_argument("positive step count required");
     const char* file=argc>6 ? argv[6] : nullptr;

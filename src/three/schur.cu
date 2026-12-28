@@ -23,10 +23,14 @@ __global__ void classify(Grid grid,const double* w,Stencil* stencil,int* total,i
         auto& face=grid.face(c,f);
         double a=w[27*c+node(axis,l,0,0)];
         bool same=face.piece<0;
+        bool matching=same;
         if(i<9 && same) {
             int j=face.neighbor[0];
-            same=a==w[27*c+node(axis,l,i%3,i/3)] && a==w[27*j+node(axis,2-l,i%3,i/3)];
+            double u=w[27*c+node(axis,l,i%3,i/3)];
+            matching=u==w[27*j+node(axis,2-l,i%3,i/3)];
+            same=a==u && matching;
         }
+        matching=__all_sync(0xffffffff,matching);
         same=__all_sync(0xffffffff,same);
         constant=constant && same;
         if(reusable) {
@@ -43,7 +47,7 @@ __global__ void classify(Grid grid,const double* w,Stencil* stencil,int* total,i
             } else quadrant=true;
             shape=3*shape+(face.piece<0 ? 0 : face.piece==4 ? 2 : 1);
         }
-        if(!same && face.piece!=4) bits|=1u<<f;
+        if(!same && face.piece!=4) bits|=1u<<(matching ? f+6 : f);
         if(i==0) {
             if(same) stencil[c].scale[f&1]=a*grid.cells[c].h;
             int j=face.neighbor[0];
@@ -61,7 +65,7 @@ __global__ void classify(Grid grid,const double* w,Stencil* stencil,int* total,i
             int owner=atomicCAS(owners+id,-1,c);
             if(owner!=-1) { stencil[c].first=-2-owner; return; }
         }
-        stencil[c].first=atomicAdd(total,2+__popc(bits));
+        stencil[c].first=atomicAdd(total,2+__popc(bits&63)+(__popc(bits>>6)+3)/4);
     }
 }
 // Product of two tangential test functions integrated on a GLL plane.
@@ -114,7 +118,7 @@ __global__ void assemble(Matrix a,const double* w,Block* data) {
             double own=gram(w,c,axis,side*2,i,j);
             double off=0;
             if(face.piece==-1) {
-                double other=gram(w,face.neighbor[0],axis,2-2*side,i,j);
+                double other=stencil.factored(f) ? own : gram(w,face.neighbor[0],axis,2-2*side,i,j);
                 double l=u ? -rt3 : -3*s, r=u ? -3*rt3 : -3*s;
                 d+=h/6*(own*l*(v ? -rt3 : -3*s)+other*r*(v ? -3*rt3 : -3*s));
                 off=h/6*(own*l*(v ? -3*rt3 : 3*s)+other*r*(v ? -rt3 : 3*s));
@@ -129,6 +133,12 @@ __global__ void assemble(Matrix a,const double* w,Block* data) {
                     double small=gram(w,face.neighbor[q],axis,2-2*side,i,j,q,q);
                     d+=h/12*small*(u ? -6*rt3 : -6*s)*(v ? -6*rt3 : -6*s);
                 }
+            }
+            if(stencil.factored(f) && !u && !v) {
+                int k=stencil.slot(f),b=1<<axis;
+                int m=tangentialMode(i,b);
+                int t=tangentialMode(j,b);
+                data[stencil.packedBlock(k)].gram(k%4,m,t)=h*own;
             }
             if(stencil.dense&(1u<<f)) data[stencil.offset(f)].col[j][i]=off;
         }

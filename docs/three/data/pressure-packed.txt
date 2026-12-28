@@ -1,0 +1,300 @@
+variant=old
+roots=8 level=4 beta=0.5 leaves=6840 run=-1 setup_ms=0.654911995 solve_ms=3.9036479 iterations=55 weak=3.62419554e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=0 setup_ms=0.29648 solve_ms=3.89120007 iterations=55 weak=3.62419554e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=1 setup_ms=0.298720002 solve_ms=3.88095999 iterations=55 weak=3.62419554e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=2 setup_ms=0.296447992 solve_ms=3.88403201 iterations=55 weak=3.62419554e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=3 setup_ms=0.291552007 solve_ms=3.89734411 iterations=55 weak=3.62419554e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=4 setup_ms=0.292768002 solve_ms=3.89222407 iterations=55 weak=3.62419554e-11 fails=0
+median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.296447992 matrix_bytes=11520640 owner_bytes=886464 solve_ms=3.89120007 range=3.88095999,3.89734411
+variant=old
+roots=8 level=5 beta=0.5 leaves=24536 run=-1 setup_ms=1.24563205 solve_ms=13.0706244 iterations=76 weak=3.51353156e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=0 setup_ms=0.82415998 solve_ms=12.9280005 iterations=76 weak=3.51353156e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=1 setup_ms=0.827520013 solve_ms=12.9382401 iterations=76 weak=3.51353156e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=2 setup_ms=0.827232003 solve_ms=12.9402876 iterations=76 weak=3.51353156e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=3 setup_ms=0.823199987 solve_ms=12.9157124 iterations=76 weak=3.51353156e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=4 setup_ms=0.824032009 solve_ms=12.9331198 iterations=76 weak=3.51353156e-11 fails=0
+median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.82415998 matrix_bytes=47310976 owner_bytes=886464 solve_ms=12.9331198 range=12.9157124,12.9402876
+variant=old
+roots=12 level=5 beta=0.5 leaves=55712 run=-1 setup_ms=2.09734392 solve_ms=27.3587513 iterations=83 weak=3.84560016e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=0 setup_ms=1.73231995 solve_ms=27.3530884 iterations=83 weak=3.84560016e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=1 setup_ms=1.72822404 solve_ms=27.3643513 iterations=83 weak=3.84560016e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=2 setup_ms=1.73231995 solve_ms=27.2896004 iterations=83 weak=3.84560016e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=3 setup_ms=1.738464 solve_ms=29.0170879 iterations=83 weak=3.84560016e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=4 setup_ms=1.687904 solve_ms=28.6586876 iterations=83 weak=3.84560016e-11 fails=0
+median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.73231995 matrix_bytes=108881408 owner_bytes=839808 solve_ms=27.3643513 range=27.2896004,29.0170879
+variant=old
+roots=16 level=5 beta=0.5 leaves=98400 run=-1 setup_ms=3.52672005 solve_ms=52.216671 iterations=93 weak=4.41966665e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=0 setup_ms=3.16592002 solve_ms=52.2291183 iterations=93 weak=4.41966665e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=1 setup_ms=3.17923188 solve_ms=52.2301445 iterations=93 weak=4.41966665e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=2 setup_ms=3.18230391 solve_ms=52.2362862 iterations=93 weak=4.41966665e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=3 setup_ms=4.73935986 solve_ms=54.1736946 iterations=93 weak=4.41966665e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=4 setup_ms=3.18547201 solve_ms=52.2168312 iterations=93 weak=4.41966665e-11 fails=0
+median roots=16 level=5 beta=0.5 leaves=98400 setup_ms=3.18230391 matrix_bytes=196547072 owner_bytes=839808 solve_ms=52.2301445 range=52.2168312,54.1736946
+variant=old
+roots=8 level=6 beta=0.5 leaves=95376 run=-1 setup_ms=4.07734394 solve_ms=51.2804146 iterations=92 weak=4.3945661e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=0 setup_ms=3.17203212 solve_ms=52.1881599 iterations=92 weak=4.3945661e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=1 setup_ms=3.16960001 solve_ms=51.5338554 iterations=92 weak=4.3945661e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=2 setup_ms=3.1798079 solve_ms=51.7048302 iterations=92 weak=4.3945661e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=3 setup_ms=3.16899204 solve_ms=51.5379219 iterations=92 weak=4.3945661e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=4 setup_ms=3.17308807 solve_ms=52.1574402 iterations=92 weak=4.3945661e-11 fails=0
+median roots=8 level=6 beta=0.5 leaves=95376 setup_ms=3.17203212 matrix_bytes=196571904 owner_bytes=886464 solve_ms=51.7048302 range=51.5338554,52.1881599
+variant=old
+rep=0 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761915745e-13 device_ms=9.616600037 wall_ms=9.617345833
+rep=1 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761915745e-13 device_ms=9.845816294 wall_ms=9.846329583
+rep=2 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761915745e-13 device_ms=9.595426559 wall_ms=9.595781667
+rep=3 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761915745e-13 device_ms=9.845170975 wall_ms=9.845540417
+rep=4 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761915745e-13 device_ms=9.590333303 wall_ms=9.59064725
+median body roots=8 level=4 tangent=0 steps=12 leaves=6574 dt=0.0004 gpu_ms=9.616600037 wall_ms=9.617345833 min=9.59064725 max=9.846329583
+variant=old
+rep=0 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023954523e-13 device_ms=20.48932266 wall_ms=20.4905775
+rep=1 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023954523e-13 device_ms=20.93789291 wall_ms=20.93881267
+rep=2 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023954523e-13 device_ms=20.53196208 wall_ms=20.53281633
+rep=3 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023954523e-13 device_ms=20.95251211 wall_ms=20.953186
+rep=4 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023954523e-13 device_ms=20.55459722 wall_ms=20.55534633
+median body roots=8 level=4 tangent=1 steps=6 leaves=6546 dt=0.0004 gpu_ms=20.55459722 wall_ms=20.55534633 min=20.4905775 max=20.953186
+variant=old
+rep=0 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071656948e-13 device_ms=34.03098679 wall_ms=34.0320495
+rep=1 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071656948e-13 device_ms=33.69253922 wall_ms=33.69321437
+rep=2 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071656948e-13 device_ms=33.53508759 wall_ms=33.53568413
+rep=3 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071656948e-13 device_ms=33.72826004 wall_ms=33.728799
+rep=4 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071656948e-13 device_ms=33.53726959 wall_ms=33.53771063
+median body roots=8 level=5 tangent=0 steps=8 leaves=24382 dt=0.0004 gpu_ms=33.69253922 wall_ms=33.69321437 min=33.53568413 max=34.0320495
+variant=old
+rep=0 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446435718e-13 device_ms=68.71088155 wall_ms=68.71210417
+rep=1 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446435718e-13 device_ms=68.31200663 wall_ms=68.3127505
+rep=2 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446435718e-13 device_ms=68.10771688 wall_ms=68.10819483
+rep=3 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446435718e-13 device_ms=68.09428406 wall_ms=68.095548
+rep=4 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446435718e-13 device_ms=68.05593363 wall_ms=68.05684233
+median body roots=12 level=5 tangent=0 steps=6 leaves=54760 dt=0.0001 gpu_ms=68.10771688 wall_ms=68.10819483 min=68.05684233 max=68.71210417
+variant=old
+rep=0 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257464507e-13 device_ms=61.4585673 wall_ms=61.46136033
+rep=1 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257464507e-13 device_ms=61.42328389 wall_ms=61.42429317
+rep=2 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257464507e-13 device_ms=60.98609924 wall_ms=60.986698
+rep=3 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257464507e-13 device_ms=61.08256022 wall_ms=61.08350667
+rep=4 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257464507e-13 device_ms=61.62208557 wall_ms=61.62286633
+median fixed-body roots=12 level=5 tangent=0 steps=6 leaves=55712 dt=0.0001 gpu_ms=61.42328389 wall_ms=61.42429317 min=60.986698 max=61.62286633
+variant=build
+roots=8 level=4 beta=0.5 leaves=6840 run=-1 setup_ms=0.694239974 solve_ms=3.95078397 iterations=55 weak=3.62422312e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=0 setup_ms=0.271104008 solve_ms=3.94342399 iterations=55 weak=3.62422312e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=1 setup_ms=0.272287995 solve_ms=3.94444799 iterations=55 weak=3.62422312e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=2 setup_ms=0.271295995 solve_ms=3.95264006 iterations=55 weak=3.62422312e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=3 setup_ms=0.267935991 solve_ms=3.93932796 iterations=55 weak=3.62422312e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=4 setup_ms=0.270240009 solve_ms=3.94137597 iterations=55 weak=3.62422312e-11 fails=0
+median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.271104008 matrix_bytes=6752896 owner_bytes=886464 solve_ms=3.94342399 range=3.93932796,3.95264006
+variant=build
+roots=8 level=5 beta=0.5 leaves=24536 run=-1 setup_ms=1.13174403 solve_ms=11.7509117 iterations=76 weak=3.5133482e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=0 setup_ms=0.722847998 solve_ms=11.716608 iterations=76 weak=3.5133482e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=1 setup_ms=0.723968029 solve_ms=11.6991997 iterations=76 weak=3.5133482e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=2 setup_ms=0.72281599 solve_ms=11.7278719 iterations=76 weak=3.5133482e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=3 setup_ms=0.723872006 solve_ms=11.7452803 iterations=76 weak=3.5133482e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=4 setup_ms=0.726751983 solve_ms=11.7237759 iterations=76 weak=3.5133482e-11 fails=0
+median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.723872006 matrix_bytes=28158080 owner_bytes=886464 solve_ms=11.7237759 range=11.6991997,11.7452803
+variant=build
+roots=12 level=5 beta=0.5 leaves=55712 run=-1 setup_ms=1.84947205 solve_ms=26.8006725 iterations=83 weak=3.84541217e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=0 setup_ms=1.57769597 solve_ms=26.7939835 iterations=83 weak=3.84541217e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=1 setup_ms=1.57177603 solve_ms=26.7704315 iterations=83 weak=3.84541217e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=2 setup_ms=1.57667196 solve_ms=26.7970562 iterations=83 weak=3.84541217e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=3 setup_ms=1.57376003 solve_ms=26.8144646 iterations=83 weak=3.84541217e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=4 setup_ms=1.57465601 solve_ms=26.7745285 iterations=83 weak=3.84541217e-11 fails=0
+median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.57465601 matrix_bytes=77983744 owner_bytes=839808 solve_ms=26.7939835 range=26.7704315,26.8144646
+variant=build
+roots=16 level=5 beta=0.5 leaves=98400 run=-1 setup_ms=3.08540797 solve_ms=48.533535 iterations=93 weak=4.40523131e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=0 setup_ms=2.7744 solve_ms=48.4884491 iterations=93 weak=4.40523131e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=1 setup_ms=2.77577591 solve_ms=48.4812813 iterations=93 weak=4.40523131e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=2 setup_ms=2.7747519 solve_ms=48.385025 iterations=93 weak=4.40523131e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=3 setup_ms=2.77372789 solve_ms=48.3870735 iterations=93 weak=4.40523131e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=4 setup_ms=2.77587199 solve_ms=48.4218864 iterations=93 weak=4.40523131e-11 fails=0
+median roots=16 level=5 beta=0.5 leaves=98400 setup_ms=2.7747519 matrix_bytes=118264320 owner_bytes=839808 solve_ms=48.4218864 range=48.385025,48.4884491
+variant=build
+roots=8 level=6 beta=0.5 leaves=95376 run=-1 setup_ms=3.18089604 solve_ms=47.1905594 iterations=92 weak=4.62649103e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=0 setup_ms=2.76604795 solve_ms=47.0271988 iterations=92 weak=4.62649103e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=1 setup_ms=2.76758409 solve_ms=47.068161 iterations=92 weak=4.62649103e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=2 setup_ms=2.77046394 solve_ms=47.0353928 iterations=92 weak=4.62649103e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=3 setup_ms=2.76851201 solve_ms=47.0568962 iterations=92 weak=4.62649103e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=4 setup_ms=2.77168012 solve_ms=47.0906868 iterations=92 weak=4.62649103e-11 fails=0
+median roots=8 level=6 beta=0.5 leaves=95376 setup_ms=2.76851201 matrix_bytes=118289152 owner_bytes=886464 solve_ms=47.0568962 range=47.0271988,47.0906868
+variant=build
+rep=0 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761989116e-13 device_ms=9.657570521 wall_ms=9.65811175
+rep=1 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761989116e-13 device_ms=9.834770838 wall_ms=9.835240417
+rep=2 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761989116e-13 device_ms=9.596906662 wall_ms=9.59732725
+rep=3 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761989116e-13 device_ms=9.598384221 wall_ms=9.59881075
+rep=4 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761989116e-13 device_ms=9.820381165 wall_ms=9.820715583
+median body roots=8 level=4 tangent=0 steps=12 leaves=6574 dt=0.0004 gpu_ms=9.657570521 wall_ms=9.65811175 min=9.59732725 max=9.835240417
+variant=build
+rep=0 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023876405e-13 device_ms=20.61995188 wall_ms=20.62159867
+rep=1 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023876405e-13 device_ms=20.85183462 wall_ms=20.85286083
+rep=2 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023876405e-13 device_ms=20.61574936 wall_ms=20.61674383
+rep=3 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023876405e-13 device_ms=20.61817551 wall_ms=20.61907
+rep=4 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023876405e-13 device_ms=20.6686554 wall_ms=20.66947
+median body roots=8 level=4 tangent=1 steps=6 leaves=6546 dt=0.0004 gpu_ms=20.61995188 wall_ms=20.62159867 min=20.61674383 max=20.85286083
+variant=build
+rep=0 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071737792e-13 device_ms=32.63217163 wall_ms=32.6331895
+rep=1 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071737792e-13 device_ms=32.06534576 wall_ms=32.06613675
+rep=2 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071737792e-13 device_ms=32.14461899 wall_ms=32.14519488
+rep=3 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071737792e-13 device_ms=31.75943565 wall_ms=31.75986612
+rep=4 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071737792e-13 device_ms=31.76952362 wall_ms=31.77000712
+median body roots=8 level=5 tangent=0 steps=8 leaves=24382 dt=0.0004 gpu_ms=32.06534576 wall_ms=32.06613675 min=31.75986612 max=32.6331895
+variant=build
+rep=0 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446276205e-13 device_ms=66.42791239 wall_ms=66.4294625
+rep=1 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446276205e-13 device_ms=66.58388774 wall_ms=66.58492333
+rep=2 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446276205e-13 device_ms=66.2352651 wall_ms=66.23601683
+rep=3 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446276205e-13 device_ms=65.73866272 wall_ms=65.73948583
+rep=4 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446276205e-13 device_ms=66.1703949 wall_ms=66.17097367
+median body roots=12 level=5 tangent=0 steps=6 leaves=54760 dt=0.0001 gpu_ms=66.2352651 wall_ms=66.23601683 min=65.73948583 max=66.58492333
+variant=build
+rep=0 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257518289e-13 device_ms=59.45022583 wall_ms=59.45150017
+rep=1 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257518289e-13 device_ms=60.31387838 wall_ms=60.3147225
+rep=2 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257518289e-13 device_ms=60.3628184 wall_ms=60.363702
+rep=3 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257518289e-13 device_ms=60.25771586 wall_ms=60.25848633
+rep=4 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257518289e-13 device_ms=59.89364624 wall_ms=59.89438817
+median fixed-body roots=12 level=5 tangent=0 steps=6 leaves=55712 dt=0.0001 gpu_ms=60.25771586 wall_ms=60.25848633 min=59.45150017 max=60.363702
+variant=build
+roots=8 level=4 beta=0.5 leaves=6840 run=-1 setup_ms=0.639711976 solve_ms=3.95059204 iterations=55 weak=3.62422312e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=0 setup_ms=0.225984007 solve_ms=4.0130558 iterations=55 weak=3.62422312e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=1 setup_ms=0.225503996 solve_ms=4.13184023 iterations=55 weak=3.62422312e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=2 setup_ms=0.318783998 solve_ms=3.99974394 iterations=55 weak=3.62422312e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=3 setup_ms=0.270527989 solve_ms=3.94956803 iterations=55 weak=3.62422312e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=4 setup_ms=0.268543988 solve_ms=4.01203203 iterations=55 weak=3.62422312e-11 fails=0
+median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.268543988 matrix_bytes=6752896 owner_bytes=886464 solve_ms=4.01203203 range=3.94956803,4.13184023
+variant=build
+roots=8 level=5 beta=0.5 leaves=24536 run=-1 setup_ms=1.02207994 solve_ms=13.0964165 iterations=76 weak=3.5133482e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=0 setup_ms=0.675520003 solve_ms=11.7176323 iterations=76 weak=3.5133482e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=1 setup_ms=0.724735975 solve_ms=11.7411842 iterations=76 weak=3.5133482e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=2 setup_ms=0.725823998 solve_ms=11.7299204 iterations=76 weak=3.5133482e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=3 setup_ms=0.723807991 solve_ms=11.7268476 iterations=76 weak=3.5133482e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=4 setup_ms=0.724704027 solve_ms=11.7155838 iterations=76 weak=3.5133482e-11 fails=0
+median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.724704027 matrix_bytes=28158080 owner_bytes=886464 solve_ms=11.7268476 range=11.7155838,11.7411842
+variant=build
+roots=12 level=5 beta=0.5 leaves=55712 run=-1 setup_ms=1.92367995 solve_ms=26.3219833 iterations=83 weak=3.84541217e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=0 setup_ms=1.58076799 solve_ms=26.8052483 iterations=83 weak=3.84541217e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=1 setup_ms=1.57462394 solve_ms=26.7796478 iterations=83 weak=3.84541217e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=2 setup_ms=1.57360005 solve_ms=26.7929592 iterations=83 weak=3.84541217e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=3 setup_ms=1.57177603 solve_ms=26.7642555 iterations=83 weak=3.84541217e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=4 setup_ms=1.57564795 solve_ms=26.7632637 iterations=83 weak=3.84541217e-11 fails=0
+median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.57462394 matrix_bytes=77983744 owner_bytes=839808 solve_ms=26.7796478 range=26.7632637,26.8052483
+variant=build
+roots=16 level=5 beta=0.5 leaves=98400 run=-1 setup_ms=4.04739189 solve_ms=48.4765129 iterations=93 weak=4.40523131e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=0 setup_ms=2.77577591 solve_ms=48.4280319 iterations=93 weak=4.40523131e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=1 setup_ms=2.77270389 solve_ms=48.3901443 iterations=93 weak=4.40523131e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=2 setup_ms=2.78089595 solve_ms=48.3829765 iterations=93 weak=4.40523131e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=3 setup_ms=2.77577591 solve_ms=48.3778572 iterations=93 weak=4.40523131e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=4 setup_ms=2.77379203 solve_ms=48.3819504 iterations=93 weak=4.40523131e-11 fails=0
+median roots=16 level=5 beta=0.5 leaves=98400 setup_ms=2.77577591 matrix_bytes=118264320 owner_bytes=839808 solve_ms=48.3829765 range=48.3778572,48.4280319
+variant=build
+roots=8 level=6 beta=0.5 leaves=95376 run=-1 setup_ms=3.14963198 solve_ms=47.2774086 iterations=92 weak=4.62649103e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=0 setup_ms=2.76758409 solve_ms=47.064064 iterations=92 weak=4.62649103e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=1 setup_ms=2.76585603 solve_ms=47.0804482 iterations=92 weak=4.62649103e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=2 setup_ms=2.77065611 solve_ms=47.0149117 iterations=92 weak=4.62649103e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=3 setup_ms=2.76348805 solve_ms=47.0558739 iterations=92 weak=4.62649103e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=4 setup_ms=2.76860809 solve_ms=47.0405121 iterations=92 weak=4.62649103e-11 fails=0
+median roots=8 level=6 beta=0.5 leaves=95376 setup_ms=2.76758409 matrix_bytes=118289152 owner_bytes=886464 solve_ms=47.0558739 range=47.0149117,47.0804482
+variant=build
+rep=0 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761989116e-13 device_ms=9.649634679 wall_ms=9.650309
+rep=1 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761989116e-13 device_ms=9.828365326 wall_ms=9.828894167
+rep=2 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761989116e-13 device_ms=9.586226781 wall_ms=9.586570333
+rep=3 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761989116e-13 device_ms=9.801080068 wall_ms=9.801451167
+rep=4 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761989116e-13 device_ms=9.69122378 wall_ms=9.6915705
+median body roots=8 level=4 tangent=0 steps=12 leaves=6574 dt=0.0004 gpu_ms=9.69122378 wall_ms=9.6915705 min=9.586570333 max=9.828894167
+variant=build
+rep=0 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023876405e-13 device_ms=20.62435786 wall_ms=20.6256925
+rep=1 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023876405e-13 device_ms=20.90323257 wall_ms=20.9042875
+rep=2 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023876405e-13 device_ms=20.55555725 wall_ms=20.556231
+rep=3 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023876405e-13 device_ms=20.64014943 wall_ms=20.641105
+rep=4 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023876405e-13 device_ms=20.61772792 wall_ms=20.6183365
+median body roots=8 level=4 tangent=1 steps=6 leaves=6546 dt=0.0004 gpu_ms=20.62435786 wall_ms=20.6256925 min=20.556231 max=20.9042875
+variant=build
+rep=0 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071737792e-13 device_ms=32.49729919 wall_ms=32.4985075
+rep=1 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071737792e-13 device_ms=31.78792763 wall_ms=31.78866175
+rep=2 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071737792e-13 device_ms=31.7724762 wall_ms=31.7730155
+rep=3 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071737792e-13 device_ms=31.75842476 wall_ms=31.75902887
+rep=4 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071737792e-13 device_ms=32.15195084 wall_ms=32.152481
+median body roots=8 level=5 tangent=0 steps=8 leaves=24382 dt=0.0004 gpu_ms=31.78792763 wall_ms=31.78866175 min=31.75902887 max=32.4985075
+variant=build
+rep=0 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446276205e-13 device_ms=66.66293844 wall_ms=66.664437
+rep=1 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446276205e-13 device_ms=66.55599976 wall_ms=66.5570685
+rep=2 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446276205e-13 device_ms=66.25030518 wall_ms=66.2511575
+rep=3 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446276205e-13 device_ms=65.82166545 wall_ms=65.822467
+rep=4 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446276205e-13 device_ms=66.28078206 wall_ms=66.28163083
+median body roots=12 level=5 tangent=0 steps=6 leaves=54760 dt=0.0001 gpu_ms=66.28078206 wall_ms=66.28163083 min=65.822467 max=66.664437
+variant=build
+rep=0 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257518289e-13 device_ms=59.58977254 wall_ms=59.59143867
+rep=1 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257518289e-13 device_ms=59.47270203 wall_ms=59.47398433
+rep=2 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257518289e-13 device_ms=59.44333394 wall_ms=59.44421117
+rep=3 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257518289e-13 device_ms=60.1772817 wall_ms=60.17943467
+rep=4 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257518289e-13 device_ms=60.25021871 wall_ms=60.25409767
+median fixed-body roots=12 level=5 tangent=0 steps=6 leaves=55712 dt=0.0001 gpu_ms=59.58977254 wall_ms=59.59143867 min=59.44421117 max=60.25409767
+variant=old
+roots=8 level=4 beta=0.5 leaves=6840 run=-1 setup_ms=0.646752 solve_ms=3.780128 iterations=55 weak=3.62419554e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=0 setup_ms=0.246976003 solve_ms=4.08576012 iterations=55 weak=3.62419554e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=1 setup_ms=0.257407993 solve_ms=3.78060794 iterations=55 weak=3.62419554e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=2 setup_ms=0.249632001 solve_ms=4.09395218 iterations=55 weak=3.62419554e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=3 setup_ms=0.301663995 solve_ms=3.96492791 iterations=55 weak=3.62419554e-11 fails=0
+roots=8 level=4 beta=0.5 leaves=6840 run=4 setup_ms=0.304511994 solve_ms=3.90758395 iterations=55 weak=3.62419554e-11 fails=0
+median roots=8 level=4 beta=0.5 leaves=6840 setup_ms=0.257407993 matrix_bytes=11520640 owner_bytes=886464 solve_ms=3.96492791 range=3.78060794,4.09395218
+variant=old
+roots=8 level=5 beta=0.5 leaves=24536 run=-1 setup_ms=1.12057602 solve_ms=12.9130564 iterations=76 weak=3.51353156e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=0 setup_ms=0.832224011 solve_ms=12.997632 iterations=76 weak=3.51353156e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=1 setup_ms=0.832288027 solve_ms=13.0324478 iterations=76 weak=3.51353156e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=2 setup_ms=0.828064024 solve_ms=12.9218559 iterations=76 weak=3.51353156e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=3 setup_ms=0.831200004 solve_ms=12.9648638 iterations=76 weak=3.51353156e-11 fails=0
+roots=8 level=5 beta=0.5 leaves=24536 run=4 setup_ms=0.82911998 solve_ms=12.9382401 iterations=76 weak=3.51353156e-11 fails=0
+median roots=8 level=5 beta=0.5 leaves=24536 setup_ms=0.831200004 matrix_bytes=47310976 owner_bytes=886464 solve_ms=12.9648638 range=12.9218559,13.0324478
+variant=old
+roots=12 level=5 beta=0.5 leaves=55712 run=-1 setup_ms=2.01561594 solve_ms=28.4417286 iterations=83 weak=3.84560016e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=0 setup_ms=1.738464 solve_ms=27.3704967 iterations=83 weak=3.84560016e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=1 setup_ms=1.738464 solve_ms=27.3776646 iterations=83 weak=3.84560016e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=2 setup_ms=1.73743999 solve_ms=27.5476475 iterations=83 weak=3.84560016e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=3 setup_ms=1.73763204 solve_ms=27.2824326 iterations=83 weak=3.84560016e-11 fails=0
+roots=12 level=5 beta=0.5 leaves=55712 run=4 setup_ms=1.73948801 solve_ms=27.4288635 iterations=83 weak=3.84560016e-11 fails=0
+median roots=12 level=5 beta=0.5 leaves=55712 setup_ms=1.738464 matrix_bytes=108881408 owner_bytes=839808 solve_ms=27.3776646 range=27.2824326,27.5476475
+variant=old
+roots=16 level=5 beta=0.5 leaves=98400 run=-1 setup_ms=3.92969608 solve_ms=52.2245445 iterations=93 weak=4.41966665e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=0 setup_ms=3.17772794 solve_ms=52.3038712 iterations=93 weak=4.41966665e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=1 setup_ms=3.18281603 solve_ms=52.2024956 iterations=93 weak=4.41966665e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=2 setup_ms=3.17820811 solve_ms=55.270401 iterations=93 weak=4.41966665e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=3 setup_ms=3.23145604 solve_ms=52.8261108 iterations=93 weak=4.41966665e-11 fails=0
+roots=16 level=5 beta=0.5 leaves=98400 run=4 setup_ms=3.1773119 solve_ms=52.2567673 iterations=93 weak=4.41966665e-11 fails=0
+median roots=16 level=5 beta=0.5 leaves=98400 setup_ms=3.17820811 matrix_bytes=196547072 owner_bytes=839808 solve_ms=52.3038712 range=52.2024956,55.270401
+variant=old
+roots=8 level=6 beta=0.5 leaves=95376 run=-1 setup_ms=3.62857604 solve_ms=51.835392 iterations=92 weak=4.3945661e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=0 setup_ms=3.17644811 solve_ms=52.2250252 iterations=92 weak=4.3945661e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=1 setup_ms=3.1771841 solve_ms=51.6024323 iterations=92 weak=4.3945661e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=2 setup_ms=3.16796803 solve_ms=51.8594551 iterations=92 weak=4.3945661e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=3 setup_ms=3.171808 solve_ms=52.2506256 iterations=92 weak=4.3945661e-11 fails=0
+roots=8 level=6 beta=0.5 leaves=95376 run=4 setup_ms=3.17001605 solve_ms=51.573761 iterations=92 weak=4.3945661e-11 fails=0
+median roots=8 level=6 beta=0.5 leaves=95376 setup_ms=3.171808 matrix_bytes=196571904 owner_bytes=886464 solve_ms=51.8594551 range=51.573761,52.2506256
+variant=old
+rep=0 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761915745e-13 device_ms=9.616218567 wall_ms=9.616926583
+rep=1 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761915745e-13 device_ms=9.97936821 wall_ms=9.979870333
+rep=2 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761915745e-13 device_ms=9.54542923 wall_ms=9.54582875
+rep=3 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761915745e-13 device_ms=9.826317469 wall_ms=9.8267545
+rep=4 leaves=6546..6574 changes=2 pcg=1055 energy=0.0007072386598 dE=0 flux_div=5.761915745e-13 device_ms=9.875421524 wall_ms=9.87586525
+median body roots=8 level=4 tangent=0 steps=12 leaves=6574 dt=0.0004 gpu_ms=9.826317469 wall_ms=9.8267545 min=9.54582875 max=9.979870333
+variant=old
+rep=0 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023954523e-13 device_ms=20.51045863 wall_ms=20.5119045
+rep=1 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023954523e-13 device_ms=20.97704061 wall_ms=20.97808183
+rep=2 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023954523e-13 device_ms=20.47362645 wall_ms=20.4744185
+rep=3 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023954523e-13 device_ms=21.31668218 wall_ms=21.31752283
+rep=4 leaves=6546..6546 changes=0 pcg=1112 energy=0.0007009867352 dE=0.0001856468778 flux_div=6.023954523e-13 device_ms=20.51830928 wall_ms=20.519252
+median body roots=8 level=4 tangent=1 steps=6 leaves=6546 dt=0.0004 gpu_ms=20.51830928 wall_ms=20.519252 min=20.4744185 max=21.31752283
+variant=old
+rep=0 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071656948e-13 device_ms=33.99615479 wall_ms=33.99728588
+rep=1 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071656948e-13 device_ms=33.62365723 wall_ms=33.62457975
+rep=2 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071656948e-13 device_ms=33.76779556 wall_ms=33.76853938
+rep=3 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071656948e-13 device_ms=33.92399597 wall_ms=33.92477088
+rep=4 leaves=24158..24382 changes=8 pcg=1031 energy=0.0006040453036 dE=0 flux_div=6.071656948e-13 device_ms=34.00629425 wall_ms=34.00698837
+median body roots=8 level=5 tangent=0 steps=8 leaves=24382 dt=0.0004 gpu_ms=33.92399597 wall_ms=33.92477088 min=33.62457975 max=34.00698837
+variant=old
+rep=0 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446435718e-13 device_ms=68.95060221 wall_ms=68.952203
+rep=1 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446435718e-13 device_ms=68.89321391 wall_ms=68.894699
+rep=2 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446435718e-13 device_ms=68.74688212 wall_ms=68.74791433
+rep=3 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446435718e-13 device_ms=69.11158752 wall_ms=69.11252467
+rep=4 leaves=54718..54760 changes=2 pcg=816 energy=0.0005701351242 dE=0 flux_div=6.446435718e-13 device_ms=68.86357117 wall_ms=68.86454
+median body roots=12 level=5 tangent=0 steps=6 leaves=54760 dt=0.0001 gpu_ms=68.89321391 wall_ms=68.894699 min=68.74791433 max=69.11252467
+variant=old
+rep=0 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257464507e-13 device_ms=61.82373556 wall_ms=61.82572767
+rep=1 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257464507e-13 device_ms=61.78355408 wall_ms=61.78488583
+rep=2 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257464507e-13 device_ms=60.98280843 wall_ms=60.98388783
+rep=3 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257464507e-13 device_ms=61.35086568 wall_ms=61.35189317
+rep=4 leaves=55712..55712 changes=0 pcg=773 energy=0.03083271591 dE=0 flux_div=6.257464507e-13 device_ms=61.33318075 wall_ms=61.33431283
+median fixed-body roots=12 level=5 tangent=0 steps=6 leaves=55712 dt=0.0001 gpu_ms=61.35086568 wall_ms=61.35189317 min=60.98388783 max=61.82572767
