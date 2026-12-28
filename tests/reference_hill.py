@@ -128,6 +128,22 @@ def field(path, group):
 
 def export(case, nx, ny, t):
     folder = case/str(t)
+    if not folder.is_dir():
+        # OpenFOAM may raise write precision during long integrations,
+        # e.g. write 108.0000000002 instead of the requested time 108.
+        matches = []
+        for candidate in case.iterdir():
+            if not candidate.is_dir():
+                continue
+            try:
+                time = float(candidate.name)
+            except ValueError:
+                continue
+            if math.isclose(time, t, rel_tol=0., abs_tol=1.e-8):
+                matches.append(candidate)
+        if len(matches) != 1:
+            raise ValueError(f"expected one reference time near {t}, found {matches}")
+        folder = matches[0]
     # blockMesh uses x-fastest numbering for this single hex block.
     # The bottom pressure has zeroGradient and takes the owner value.
     p = field(folder/"p", "internalField").reshape(ny, nx)[0]
