@@ -5,15 +5,41 @@
 
 namespace arborflow::three::sharp {
 namespace {
-// Block Jacobi of the normal equations. Retain separate contributions
-// from repeated subfaces in the preconditioner only. The operator always
-// sums the whole velocity row before applying its transpose.
+// Exact block of E^T A E, where E adds three dependent pressure modes.
+// Only the centre incidence contributes the 8x8 identity. Duplicate
+// subfaces and periodic self incidences contribute their slope terms.
 template<class T>
-__global__ void diagonal(Coupling<T> g,double* R,Iteration* info) {
+__device__ double recoveredBlock(Coupling<T> g,NormalBlocks a,int c,int i,int j) {
+    int first=g.start[c],last=g.start[c+1];
+    double sum=0.;
+    for(int l=first;l<last;l++) {
+        auto left=g.link[l];
+        auto x=value(g.recovery[left.reverse].w[i]);
+        for(int r=first;r<last;r++) {
+            auto right=g.link[r];
+            auto b=a.find(left.peer,right.peer,extended);
+            if(!b)continue;
+            auto y=value(g.recovery[right.reverse].w[j]);
+            if(l==first && r==first)sum+=b[i+extended*j];
+            for(int d=0;d<3;d++) {
+                if(l==first)sum+=b[i+extended*(np+d)]*y[d];
+                if(r==first)sum+=x[d]*b[np+d+extended*j];
+                for(int e=0;e<3;e++)sum+=x[d]*b[np+d+extended*(np+e)]*y[e];
+            }
+        }
+    }
+    return sum;
+}
+
+// Without a static cache the cheaper diagonal retains separate subface
+// contributions. This approximation affects only the preconditioner.
+template<class T>
+__global__ void diagonal(Coupling<T> g,NormalBlocks aCache,double* R,Iteration* info) {
     int c=blockIdx.x,i=threadIdx.x/8,j=threadIdx.x%8;
     __shared__ double a[8][8];
     double sum=0.;
-    for(int r=g.start[c];r<g.start[c+1];r++) {
+    if(g.square && aCache.values)sum=recoveredBlock(g,aCache,c,i,j);
+    else for(int r=g.start[c];r<g.start[c+1];r++) {
         auto& b=g.block[g.link[r].reverse];
         for(int k=0;k<nodes;k++)sum+=dot(value(b.a[i][k]),value(b.a[j][k]));
     }
@@ -169,12 +195,17 @@ Projection<T>::Projection(Coupling<T> op,bool cache):op_(op) {
     int n=op.space.domain.count;
     inverse_.resizeDiscard(64ull*n);
     iteration_.fillBytes(0);
-    diagonal<<<n,64>>>(op,inverse_.data(),iteration_.data());
+    if(cache)matrix_.build(op);
+    diagonal<<<n,64>>>(op,matrix_.view(),inverse_.data(),iteration_.data());
     if(iteration_.download()[0].status)throw std::runtime_error("rank-deficient pressure diagonal");
     r_.resizeDiscard(np*n);p_.resizeDiscard(np*n);z_.resizeDiscard(np*n);x_.resizeDiscard(np*n);
     ap_.resizeDiscard(np*n);q_.resizeDiscard(np*n);rhs_.resizeDiscard(np*n);
     partial_.resizeDiscard(std::min(blocks(n),512));
-    if(cache)matrix_.build(op);
+    if(op.square) {
+        expanded_.resizeDiscard(extended*n);
+        extendedRhs_.resizeDiscard(extended*n);
+        if(cache)product_.resizeDiscard(extended*n);
+    }
     if(!cache || std::is_same_v<T,Dual>)work_.resizeDiscard(nodes*n);
     correction_.resizeDiscard(nodes*n);
 }
@@ -189,7 +220,7 @@ void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int li
     for(int pass=0;pass<passes;pass++) {
         // On pass two u.d already includes -dK*q. Differentiating K^T u
         // adds dK^T*u. Both passes use the same primal pressure operator.
-        divergence(op_,u,rhs_.data());
+        divergence(op_,u,rhs_.data(),extendedRhs_.data());
         start<<<1,threads>>>(n,rhs_.data(),bc,r_.data(),x_.data(),info,pass);
         precondition<true><<<parts,threads>>>(op_.space.domain,inverse_.data(),r_.data(),z_.data(),partial_.data(),info);
         residual<true><<<1,threads>>>(parts,partial_.data(),info,rtol,atol);
@@ -197,10 +228,14 @@ void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int li
         auto& state=stats_[pass];
         state=iteration_.download()[0];
         for(int j=0;j<limit && state.status==0;j++) {
-            if(matrix_.bytes())matrix_.multiply(p_.data(),ap_.data());
+            if(matrix_.bytes() && op_.square) {
+                expandPressure(op_,p_.data(),expanded_.data());
+                matrix_.multiply(expanded_.data(),product_.data());
+                restrictPressure(op_,product_.data(),ap_.data());
+            } else if(matrix_.bytes())matrix_.multiply(p_.data(),ap_.data());
             else {
-                gradient(op_,p_.data(),work_.data());
-                divergence(op_,work_.data(),ap_.data());
+                gradient(op_,p_.data(),work_.data(),expanded_.data());
+                divergence(op_,work_.data(),ap_.data(),expanded_.data());
             }
             stepLength<<<1,threads>>>(n,matrix_.bytes()?nullptr:work_.data(),p_.data(),ap_.data(),info);
             axpy<<<blocks(dofs),threads>>>(dofs,p_.data(),ap_.data(),x_.data(),r_.data(),info);
@@ -214,12 +249,12 @@ void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int li
                 " steps="+std::to_string(state.steps)+" residual="+std::to_string(state.remaining));
         fixGauge<<<1,threads>>>(n,x_.data(),q_.data(),bool(pass));
         if(!pass) {
-            gradient(op_,q_.data(),correction_.data());
+            gradient(op_,q_.data(),correction_.data(),extendedRhs_.data());
             correct<<<blocks(nodes*n),threads>>>(nodes*n,u,correction_.data());
         } else {
             // Only K*dq remains. Applying the dual gradient to (q,dq)
             // here would subtract dK*q a second time.
-            gradient(op_,x_.data(),work_.data());
+            gradient(op_,x_.data(),work_.data(),expanded_.data());
             correct<<<blocks(nodes*n),threads>>>(nodes*n,u,work_.data());
         }
         gpu::check(cudaGetLastError(),"sharp pressure correction");

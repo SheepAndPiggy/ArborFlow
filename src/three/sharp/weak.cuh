@@ -24,7 +24,7 @@ template<class T> struct Term {
 
 template<class T> struct Moments {
     Vec<T> v[nodes+1];
-    T prescribed[np];
+    T prescribed[extended];
 };
 
 template<class T>
@@ -71,6 +71,9 @@ template<class T> struct Sum {
                     if(k&2)h=h*p.y;
                     if(k&4)h=h*p.z;
                     b=b+h;
+                } else if(k<extended) {
+                    T xi=p[k-np];
+                    b=b+q.prescribed*xi*xi;
                 }
             }
         }
@@ -89,7 +92,7 @@ template<class T> struct Sum {
             if constexpr(append)value=value+out.v[i];
             out.v[i]=value;
         }
-        if(i<np) {
+        if(i<extended) {
             T value=b+tmp[i].prescribed;
             if constexpr(append)value=value+out.prescribed[i];
             out.prescribed[i]=value;
@@ -101,7 +104,7 @@ template<class T> struct Sum {
 // Sum all the physical pieces, including internal volume pyramids in
 // nonconvex aggregates. Map the resulting weak moments by L^{-1}.
 template<class T>
-__global__ void collect(Space<T> s,const Moments<T>* data,Vec<T>* rhs,T* prescribed) {
+__global__ void collect(Space<T> s,const Moments<T>* data,Vec<T>* rhs,T* prescribed,int width) {
     int c=blockIdx.x,k=threadIdx.x;
     auto& m=s.domain;
     auto& g=m.groups[c];
@@ -114,10 +117,15 @@ __global__ void collect(Space<T> s,const Moments<T>* data,Vec<T>* rhs,T* prescri
             int id=cell.face[r];
             auto& q=data[2*(abs(id)-1)+(id<0)];
             if(k<=nodes)v=v+q.v[k];
-            if(k<np)b=b+q.prescribed[k];
+            if(k<width)b=b+q.prescribed[k];
         }
     }
-    if(k<np)prescribed[c*np+k]=b;
+    if(k<width)prescribed[c*width+k]=b;
+    __syncwarp();
+    if(k>=np && k<width) {
+        auto centre=a.chart.local(g.centre);
+        prescribed[c*width+k]=b-2.*centre[k-np]*prescribed[c*width+(1<<(k-np))];
+    }
     extern __shared__ double buf[];
     auto raw=reinterpret_cast<Vec<T>*>(buf);
     raw[k]=v;

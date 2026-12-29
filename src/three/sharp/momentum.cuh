@@ -210,8 +210,9 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
 // in the orthonormal material frame. The two plates are fixed, no slip.
 template<class T> class Momentum {
 public:
-    explicit Momentum(Space<T> s):s_(s),field_(s.domain.count),moments_(2ull*s.domain.mesh.faceCount),
-        bc_(np*s.domain.count),exchange_(s.domain.mesh.faceCount) {}
+    explicit Momentum(Coupling<T> op):op_(op),s_(op.space),field_(s_.domain.count),
+        moments_(2ull*s_.domain.mesh.faceCount),bc_(np*s_.domain.count),
+        extendedBc_(op.square ? extended*s_.domain.count:0),exchange_(s_.domain.mesh.faceCount) {}
     template<class Data>
     void initialize(Vec<T>* u,Data data,double time) {
         assemble<true>(u,data,time,time,{});
@@ -231,13 +232,16 @@ private:
         weak::volume<initial><<<2*faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,moments_.data());
         weak::surface<initial,rate><<<faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,target,
                                                              moments_.data(),exchange_.data());
-        weak::collect<<<s_.domain.count,32,32*sizeof(Vec<T>)>>>(s_,moments_.data(),y,bc_.data());
+        auto bc=op_.square ? extendedBc_.data():bc_.data();
+        weak::collect<<<s_.domain.count,32,32*sizeof(Vec<T>)>>>(s_,moments_.data(),y,bc,op_.width());
+        if(op_.square)restrictPressure(op_,bc,bc_.data());
         gpu::check(cudaGetLastError(),"sharp weak momentum");
     }
+    Coupling<T> op_;
     Space<T> s_;
     gpu::DeviceArray<Field<T>> field_;
     gpu::DeviceArray<weak::Moments<T>> moments_;
-    gpu::DeviceArray<T> bc_;
+    gpu::DeviceArray<T> bc_,extendedBc_;
     gpu::DeviceArray<Exchange<T>> exchange_;
 };
 

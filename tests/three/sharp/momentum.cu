@@ -34,7 +34,7 @@ void budget(Fixture<double>& grid,bool bench) {
     auto& m=s.domain;
     int n=m.count;
     Projection<double> solver(grid.op,true);
-    Momentum<double> residual(s);
+    Momentum<double> residual(grid.op);
     gpu::DeviceArray<Point> v(n*nodes),r(n*nodes);
     perturb<<<n,32>>>(s,v.data());
     solver.project(v.data(),nullptr,1.e-12,1.e-12);
@@ -90,18 +90,18 @@ void budget(Fixture<double>& grid,bool bench) {
     }
 }
 
-void steady(int roots,bool cubic,bool periodic,bool bench) {
+void steady(int roots,bool cubic,bool periodic,bool bench,bool recovery=false) {
     using P=octree::PeriodicAxes;
     auto normal=periodic ? Point{0.,1.,0.}:Point{2./7,3./7,6./7};
     Channel channel{.173,periodic?.871:1.19};
-    Fixture<double> grid(roots,normal,{channel.lo,.26,.41,.63,.82,channel.hi},cubic,periodic?P::X|P::Z:P::None);
+    Fixture<double> grid(roots,normal,{channel.lo,.26,.41,.63,.82,channel.hi},cubic,periodic?P::X|P::Z:P::None,recovery);
     auto s=grid.space;
     auto& m=s.domain;
     int n=m.count;
     std::cout<<"groups="<<n<<" pieces="<<m.mesh.count<<" faces="<<m.mesh.faceCount
              <<" cubic="<<cubic<<" periodic="<<periodic<<'\n';
     Projection<double> solver(grid.op,true);
-    Momentum<double> op(s);
+    Momentum<double> op(grid.op);
     gpu::DeviceArray<Point> v(n*nodes),r(n*nodes);
     gpu::DeviceArray<double> d(n*np);
     op.initialize(v.data(),channel,0.);
@@ -158,6 +158,7 @@ int main(int argc,char**) {
     std::cout<<std::unitbuf<<std::setprecision(9);
     steady(2,false,true,false);
     steady(2,true,false,false);
+    steady(2,true,false,false,true);
     if(argc>1) {
         steady(4,true,false,true);
         steady(8,true,false,true);

@@ -22,11 +22,22 @@ __global__ void initial(Space<T> m,int mode,T* p,Vec<T>* v) {
     int c=blockIdx.x,i=threadIdx.x;
     auto& a=m.mass[c];
     auto n=m.frame->e[2];
+    T z=dot(a.chart.origin,n);
+    Vec<T> b{};
+    for(int j=0;j<3;j++) {
+        auto g=a.chart.grad.e[j];
+        b[j]=dot(g,n)/dot(g,g);
+    }
     if(i<np) {
-        T x=i==0 ? dot(a.chart.origin,n):T(0.);
-        for(int j=0;j<3;j++)if(i==(1<<j)) {
-            auto g=a.chart.grad.e[j];
-            x=dot(g,n)/dot(g,g);
+        T x=i==0 ? z:T(0.);
+        for(int j=0;j<3;j++)if(i==(1<<j))x=b[j];
+        if(mode==3) {
+            // p=(n.x)^2/2. The three pure squares are not supplied.
+            x=i ? z*x:.5*z*z;
+            auto m0=a.chart.local(m.domain.groups[c].centre);
+            for(int j=0;j<3;j++)if(i==(1<<j))x=x+m0[j]*b[j]*b[j];
+            for(int j=0;j<3;j++)for(int k=j+1;k<3;k++)
+                if(i==((1<<j)|(1<<k)))x=b[j]*b[k];
         }
         if(mode==0)x=i==0?1.:0.;
         if(mode==2)x=sin(.364*(np*c+i));
@@ -35,10 +46,13 @@ __global__ void initial(Space<T> m,int mode,T* p,Vec<T>* v) {
     if(i<nodes) {
         Vec<T> u{};
         if(i>=a.first()) {
-            if(mode==1) {
-                // Riesz representative of uniform acceleration in direction n.
-                for(int j=a.first();j<=i;j++)
-                    u.z=u.z+a.inverse(i,j,2)*a.integral[a.power(j,2)];
+            if(mode==1 || mode==3) {
+                for(int j=a.first();j<=i;j++) {
+                    int e=a.power(j,2);
+                    T s=a.integral[e];
+                    if(mode==3)s=z*s+b.x*a.integral[e+1]+b.y*a.integral[e+5]+b.z*a.integral[e+25];
+                    u.z=u.z+a.inverse(i,j,2)*s;
+                }
             } else for(int j=0;j<3;j++)u[j]=cos((c*nodes+i)*.323+j*.7);
         }
         v[c*nodes+i]=u;
@@ -49,6 +63,18 @@ template<> double val(Dual a){return a.v;}
 template<class T> double derivOf(T){return 0.;}
 template<> double derivOf(Dual a){return a.d;}
 
+template<class T>
+__global__ void squareErrors(Coupling<T> op,const T* pressure,Vec<T>* delta) {
+    int c=blockIdx.x;
+    auto z=curvature(op,c,pressure);
+    auto& a=op.space.mass[c].chart;
+    for(int j=0;j<3;j++) {
+        auto g=a.grad.e[j];
+        T h=dot(g,op.space.frame->e[2])/dot(g,g);
+        delta[c][j]=.5*h*h-z[j];
+    }
+}
+
 template<class T> struct Result {
     std::vector<Vec<T>> velocity;
     std::vector<T> pressure;
@@ -57,7 +83,7 @@ template<class T> struct Result {
 
 template<class T>
 Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool periodic=false,
-               bool bench=false,bool cache=false) {
+               bool bench=false,bool cache=false,bool recovery=false) {
     using P=octree::PeriodicAxes;
     octree::OcTreeData tree({{0,0,0},{1,1,1}},{1./roots,1./roots,1./roots},periodic?P::X|P::Z:P::None);
     auto g=tree.deviceView();
@@ -76,17 +102,23 @@ Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool peri
     auto space=basis.build(groups,slab,{1.,0.,0.},slab.layers/2,cubic);
     using Clock=std::chrono::steady_clock;
     auto start=Clock::now();
-    auto op=matrix.build(space);
+    auto op=matrix.build(space,recovery);
     int N=groups.count;
     Projection<T> solver(op,cache);
     double setup=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
     std::cout<<"groups="<<N<<" cubic="<<cubic<<" blocks="<<op.blocks<<" dual="<<std::is_same_v<T,Dual>
-             <<" cache="<<cache<<'\n';
+             <<" cache="<<cache<<" recovery="<<recovery<<'\n';
     Result<T> outputs;
     gpu::DeviceArray<T> q(np*N),div(np*N);
     gpu::DeviceArray<Vec<T>> v(nodes*N),w(nodes*N);
-    for(int mode=0;mode<3;mode++) {
+    for(int mode=0;mode<(recovery?4:3);mode++) {
         initial<<<N,32>>>(space,mode,q.data(),v.data());
+        if(mode==3) {
+            gpu::DeviceArray<Vec<T>> delta(N);
+            squareErrors<<<N,1>>>(op,q.data(),delta.data());
+            for(auto e:delta.download())for(int j=0;j<3;j++)
+                require(std::abs(val(e[j]))<1.e-10 && std::abs(derivOf(e[j]))<1.e-8,"pressure slope support");
+        }
         gradient(op,q.data(),w.data());
         divergence(op,v.data(),div.data());
         auto p=q.download(),b=div.download();
@@ -103,8 +135,8 @@ Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool peri
             power-=val(d)*val(a);norm+=fabs(val(a)*val(d));
             dotTangent-=derivOf(a)*val(d)+val(a)*derivOf(d);
             dmag+=fabs(derivOf(a)*val(d))+fabs(val(a)*derivOf(d));
-            du+=std::pow(val(d)-(mode==1?val(a):0.),2);
-            dn+=std::pow(derivOf(d)-(mode==1?derivOf(a):0.),2);
+            du+=std::pow(val(d)-(mode%2?val(a):0.),2);
+            dn+=std::pow(derivOf(d)-(mode%2?derivOf(a):0.),2);
             velocity+=val(a)*val(a);
         }
         std::cout<<"mode="<<mode<<" pair="<<double(power/(1.+norm))<<" gradient="<<sqrt(double(du))
@@ -115,7 +147,7 @@ Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool peri
             require(du<1.e-18 && dn<1.e-13,"constant pressure");
             continue;
         }
-        if(mode==1)require(du<1.e-17 && dn<1.e-12,"uniform pressure force");
+        if(mode%2)require(du<1.e-17 && dn<1.e-12,"linear or quadratic pressure balance");
         else {
             // A random exact gradient detects nulls beyond the pressure gauge.
             v.swap(w);
@@ -165,7 +197,8 @@ Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool peri
         }
     }
     if(bench) {
-        std::cout<<"groups="<<N<<" build_ms="<<setup<<" cache_bytes="<<solver.cacheBytes()<<" K_bytes="<<op.blocks*sizeof(Block<T>)
+        auto bytes=sizeof(Block<T>)+(recovery ? sizeof(Block<T,3>)+sizeof(Weights<T>):0);
+        std::cout<<"groups="<<N<<" build_ms="<<setup<<" cache_bytes="<<solver.cacheBytes()<<" K_bytes="<<op.blocks*bytes
                  <<" projection_ms";
         for(int i=0;i<7;i++) {
             initial<<<N,32>>>(space,2,q.data(),v.data());
@@ -180,12 +213,13 @@ Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool peri
     }
     return outputs;
 }
-void geometryDerivative(bool cache) {
+void geometryDerivative(bool cache,bool recovery=false) {
     auto ad=test<Dual>(2,{{2./7,-3./7},{3./7,2./7},6./7},{{.173,.1},{.26,.1},{.83,.1},{1.19,.1}},
-                       true,false,false,cache);
-    auto solve=[](double t) {
+                       true,false,false,cache,recovery);
+    auto solve=[recovery](double t) {
         double x=cos(t),y=sin(t),r=.1*t;
-        return test<double>(2,{(2*x-3*y)/7,(3*x+2*y)/7,6./7},{.173+r,.26+r,.83+r,1.19+r},true);
+        return test<double>(2,{(2*x-3*y)/7,(3*x+2*y)/7,6./7},{.173+r,.26+r,.83+r,1.19+r},
+                            true,false,false,false,recovery);
     };
     for(double h:{1.e-5,2.e-6}) {
         auto a=solve(-h),b=solve(h);
@@ -204,10 +238,10 @@ void geometryDerivative(bool cache) {
     }
 }
 
-void compare(int n,bool bench) {
+void compare(int n,bool bench,bool recovery=false) {
     std::vector<double> cuts{.09,.3,11./14+1.e-6,1.254};
-    auto a=test<double>(n,{2./7,3./7,6./7},cuts,true,false,bench,false);
-    auto b=test<double>(n,{2./7,3./7,6./7},cuts,true,false,bench,true);
+    auto a=test<double>(n,{2./7,3./7,6./7},cuts,true,false,bench,false,recovery);
+    auto b=test<double>(n,{2./7,3./7,6./7},cuts,true,false,bench,true,recovery);
     require(a.groups==b.groups,"different meshes in cache comparison");
     double u=0.,p=0.;
     for(std::size_t i=0;i<a.velocity.size();i++)for(int j=0;j<3;j++)
@@ -227,4 +261,8 @@ int main(int argc,char**) {
     geometryDerivative(true);
     compare(4,argc>1);
     if(argc>1)compare(8,true);
+    test<double>(2,{0,1,0},{.09,.27,.73,.91},true,true,false,true,true);
+    geometryDerivative(true,true);
+    compare(4,argc>1,true);
+    if(argc>1)compare(8,true,true);
 }

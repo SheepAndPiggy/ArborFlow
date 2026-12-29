@@ -22,18 +22,20 @@ __device__ Axes<T> directions(const Chart<T>& a,const Axes<T>& frame) {
     return {{frame.project(a.grad.e[0]),frame.project(a.grad.e[1]),frame.project(a.grad.e[2])}};
 }
 
-// Q1 pressure in the same chart as the velocity of this group.
+// Pressure in the same chart as the velocity. The three dependent
+// terms use slopes measured at the physical centroid m.
 template<class T>
-__device__ T pressureValue(const T* p,Vec<T> x) {
+__device__ T pressureValue(const T* p,Vec<T> x,Vec<T> q,Vec<T> m) {
     return p[0]+p[1]*x.x+x.y*(p[2]+p[3]*x.x)
-           +x.z*(p[4]+p[5]*x.x+x.y*(p[6]+p[7]*x.x));
+           +x.z*(p[4]+p[5]*x.x+x.y*(p[6]+p[7]*x.x))
+           +q.x*x.x*(x.x-2.*m.x)+q.y*x.y*(x.y-2.*m.y)+q.z*x.z*(x.z-2.*m.z);
 }
 
 template<class T>
-__device__ Vec<T> pressureGradient(const T* p,Vec<T> x,const Axes<T>& d) {
-    return d.e[0]*(p[1]+p[3]*x.y+x.z*(p[5]+p[7]*x.y))
-          +d.e[1]*(p[2]+p[3]*x.x+x.z*(p[6]+p[7]*x.x))
-          +d.e[2]*(p[4]+p[5]*x.x+x.y*(p[6]+p[7]*x.x));
+__device__ Vec<T> pressureGradient(const T* p,Vec<T> x,const Axes<T>& d,Vec<T> q,Vec<T> m) {
+    return d.e[0]*(p[1]+p[3]*x.y+x.z*(p[5]+p[7]*x.y)+2.*q.x*(x.x-m.x))
+          +d.e[1]*(p[2]+p[3]*x.x+x.z*(p[6]+p[7]*x.x)+2.*q.y*(x.y-m.y))
+          +d.e[2]*(p[4]+p[5]*x.x+x.y*(p[6]+p[7]*x.x)+2.*q.z*(x.z-m.z));
 }
 
 // Tensor Horner interpolation with derivatives. The extra factor s on

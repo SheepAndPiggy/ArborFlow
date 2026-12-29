@@ -6,6 +6,8 @@
 #include <stdexcept>
 
 namespace arborflow::three::sharp {
+template<class T>
+void fitPressure(Space<T> s,const int* start,const Link* links,Weights<T>* w);
 namespace {
 template<class T,bool fill>
 __global__ void incidence(Partition<T> m,int* count,const int* start,Link* links,int* reverse) {
@@ -65,7 +67,7 @@ __device__ T linear(int i,Vec<T> a) {
 // 6 by 6 on a triangle integrates degree ten products including
 // cubic normal modes times trilinear pressures in different frames.
 constexpr int nq=36;
-template<class T>
+template<int N,class T>
 __device__ void samples(int i,T* tab,const Facet<T>& f,bool right,int tri,
                         const Chart<T>& local,const Chart<T>& peer) {
     constexpr double x[]={.033765242898423975,.16939530676686776,.38069040695840155,
@@ -79,24 +81,30 @@ __device__ void samples(int i,T* tab,const Facet<T>& f,bool right,int tri,
     auto here=local.local(pt),other=peer.local(pt+(f.vertex(0,!right)-origin));
     T weight=dot(f.normal,cross(u,v))*(.5*(1.-x[a])*w[a]*w[b]);
     for(int k=0;k<36;k++)tab[nq*k+i]=monomial(k,here)*weight;
-    for(int k=0;k<np;k++) {
-        tab[(36+k)*nq+i]=linear(k,here);
-        tab[(44+k)*nq+i]=linear(k,other);
+    for(int k=0;k<N;k++) {
+        if constexpr(N==np) {
+            tab[(36+k)*nq+i]=linear(k,here);
+            tab[(36+N+k)*nq+i]=linear(k,other);
+        } else {
+            tab[(36+k)*nq+i]=here[k]*here[k];
+            tab[(36+N+k)*nq+i]=other[k]*other[k];
+        }
     }
 }
 
-template<class T>
-__global__ void assemble(Space<T> s,const int* start,const Link* links,Block<T>* blocks) {
+template<class T,int N>
+__global__ void assemble(Space<T> s,const int* start,const Link* links,Block<T,N>* blocks) {
     int c=blockIdx.x,i=threadIdx.x,k=i%nodes,j=i/nodes;
     auto& a=s.mass[c];
     auto& frame=*s.frame;
-    bool active=j<np && k>=a.first();
+    bool active=j<N && k>=a.first();
     Vec<T> self{};
     if(active) {
         int exp=(j&1)+5*((j>>1)&1)+25*(j>>2);
-        for(int d=0;d<3;d++)if(j&(1<<d)) {
-            int p=exp-(d==0 ? 1:d==1 ? 5:25);
-            auto vector=frame.project(a.chart.grad.e[d]);
+        for(int d=0;d<3;d++)if(N==np ? bool(j&(1<<d)):j==d) {
+            int axis=d==0 ? 1:d==1 ? 5:25;
+            int p=N==np ? exp-axis:axis;
+            auto vector=frame.project(a.chart.grad.e[d])*(N==np?1.:2.);
             for(int b=0;b<3;b++)self[b]=self[b]+vector[b]*a.integral[p+a.power(k,b)];
         }
     }
@@ -109,10 +117,10 @@ __global__ void assemble(Space<T> s,const int* start,const Link* links,Block<T>*
         auto normal=frame.project(f.normal)*(id>0?1.:-1.);
         T here=0.,there=0.,hereN=0.,thereN=0.;
         for(int tri=2;tri<f.polygon.count;tri++) {
-            if(i<nq)samples(i,tab,f,id<0,tri,a.chart,s.mass[r.peer].chart);
+            if(i<nq)samples<N>(i,tab,f,id<0,tri,a.chart,s.mass[r.peer].chart);
             __syncthreads();
             if(active)for(int q=0;q<nq;q++) {
-                T left=tab[(36+j)*nq+q],right=tab[(44+j)*nq+q];
+                T left=tab[(36+j)*nq+q],right=tab[(36+N+j)*nq+q];
                 here=here+tab[k*nq+q]*left;
                 there=there+tab[k*nq+q]*right;
                 if(a.cubic) {
@@ -122,25 +130,25 @@ __global__ void assemble(Space<T> s,const int* start,const Link* links,Block<T>*
             }
             __syncthreads();
         }
-        if(j<np) {
+        if(j<N) {
             for(int b=0;b<3;b++)self[b]=self[b]-normal[b]*(a.cubic && b==2 ? hereN:here);
             blocks[pos].a[j][k]={normal.x*there,normal.y*there,normal.z*(a.cubic?thereN:there)};
         }
     }
-    if(j<np)blocks[start[c]].a[j][k]=self;
+    if(j<N)blocks[start[c]].a[j][k]=self;
 }
 
-template<class T>
-__global__ void whiten(int count,const int* start,const Mass<T>* mass,Block<T>* blocks) {
+template<class T,int N>
+__global__ void whiten(int count,const int* start,const Mass<T>* mass,Block<T,N>* blocks) {
     int c=blockIdx.x,i=threadIdx.x,k=i%nodes,j=i/nodes;
     if(c>=count)return;
     auto& a=mass[c];
     extern __shared__ double storage[];
     auto data=reinterpret_cast<Vec<T>*>(storage);
     for(int pos=start[c];pos<start[c+1];pos++) {
-        if(j<np)data[i]=blocks[pos].a[j][k];
+        if(j<N)data[i]=blocks[pos].a[j][k];
         __syncthreads();
-        if(j<np) {
+        if(j<N) {
             Vec<T> y{};
             for(int b=a.first();b<=k;b++) {
                 auto v=data[j*nodes+b];
@@ -154,11 +162,21 @@ __global__ void whiten(int count,const int* start,const Mass<T>* mass,Block<T>* 
     }
     // The diagonal constant column is fixed by the exact pressure gauge.
     // This avoids subtracting ill-scaled face integrals after whitening.
-    if(!j) {
+    if(N==np && !j) {
         Vec<T> v{};
         for(int pos=start[c]+1;pos<start[c+1];pos++)v=v-blocks[pos].a[0][k];
         blocks[start[c]].a[0][k]=v;
     }
+}
+
+template<class T>
+__global__ void centreSquares(Space<T> s,const Link* links,const Block<T>* base,Block<T,3>* extra) {
+    int r=blockIdx.x,i=threadIdx.x;
+    if(i>=nodes*3)return;
+    int c=links[r].peer,j=i/nodes,k=i%nodes;
+    auto m=s.mass[c].chart.local(s.domain.groups[c].centre);
+    auto& a=extra[r].a[j][k];
+    a=a-base[r].a[1<<j][k]*(2.*m[j]);
 }
 
 template<class V,class T>
@@ -167,7 +185,7 @@ __device__ Vec<V> column(Vec<T> x) {
     else return x;
 }
 
-template<class T,class V>
+template<int N,class T,class V>
 __global__ void forward(Coupling<T> g,const V* q,Vec<V>* out) {
     int c=blockIdx.x*4+threadIdx.x/32,i=threadIdx.x%32;
     if(c>=g.space.domain.count || i>=nodes)return;
@@ -175,7 +193,9 @@ __global__ void forward(Coupling<T> g,const V* q,Vec<V>* out) {
     for(int pos=g.start[c];pos<g.start[c+1];pos++) {
         int peer=g.link[pos].peer;
         for(int j=0;j<np;j++)
-            v=v+column<V>(g.block[pos].a[j][i])*q[peer*np+j];
+            v=v+column<V>(g.block[pos].a[j][i])*q[peer*N+j];
+        if constexpr(N==extended)for(int j=0;j<3;j++)
+            v=v+column<V>(g.square[pos].a[j][i])*q[peer*N+np+j];
     }
     out[c*nodes+i]=v;
 }
@@ -188,22 +208,22 @@ __device__ T sumLane(T x) {
     } else return {sumLane(x.v),sumLane(x.d)};
 }
 
-template<class T,class V>
+template<int N,class T,class V>
 __global__ void transpose(Coupling<T> g,const Vec<V>* u,V* out) {
     int c=blockIdx.x,j=threadIdx.x/32,k=threadIdx.x%32;
     V v=0.;
     if(k<nodes)for(int row=g.start[c];row<g.start[c+1];row++) {
         auto ref=g.link[row];
-        auto col=column<V>(g.block[ref.reverse].a[j][k]);
+        auto col=column<V>(j<np ? g.block[ref.reverse].a[j][k]:g.square[ref.reverse].a[j-np][k]);
         v=v+dot(col,u[ref.peer*nodes+k]);
     }
     v=sumLane(v);
-    if(!k)out[c*np+j]=v;
+    if(!k)out[c*N+j]=v;
 }
 }
 
 template<class T>
-Coupling<T> Gradient<T>::build(Space<T> space) {
+Coupling<T> Gradient<T>::build(Space<T> space,bool quadratic) {
     int n=space.domain.count;
     if(n<1 || n>INT_MAX/64 || 2LL*space.domain.mesh.faceCount+n>INT_MAX-256)throw std::invalid_argument("coupling size");
     count_.resizeDiscard(n+1); start_.resizeDiscard(n+1);
@@ -221,26 +241,47 @@ Coupling<T> Gradient<T>::build(Space<T> space) {
     pairLinks<<<blocks(rows),threads>>>(rows,link_.data(),reverse_.data());
     assemble<<<n,224,52*nq*sizeof(T)>>>(space,start_.data(),link_.data(),block_.data());
     whiten<<<n,224,nodes*np*sizeof(Vec<T>)>>>(n,start_.data(),space.mass,block_.data());
+    Coupling<T> op{space,start_.data(),link_.data(),block_.data(),rows};
+    if(quadratic) {
+        square_.resizeDiscard(rows);recovery_.resizeDiscard(rows);
+        assemble<<<n,96,42*nq*sizeof(T)>>>(space,start_.data(),link_.data(),square_.data());
+        whiten<<<n,96,nodes*3*sizeof(Vec<T>)>>>(n,start_.data(),space.mass,square_.data());
+        centreSquares<<<rows,96>>>(space,link_.data(),block_.data(),square_.data());
+        fitPressure(space,start_.data(),link_.data(),recovery_.data());
+        op.square=square_.data();op.recovery=recovery_.data();
+    }
     gpu::check(cudaGetLastError(),"assemble DG pressure action");
-    return {space,start_.data(),link_.data(),block_.data(),rows};
+    return op;
 }
 
 template<class T,class V>
-void gradient(Coupling<T> op,const V* p,Vec<V>* g) {
-    forward<<<(op.space.domain.count+3)/4,128>>>(op,p,g);
+void gradient(Coupling<T> op,const V* p,Vec<V>* g,V* scratch) {
+    int n=op.space.domain.count;
+    if(op.square) {
+        gpu::DeviceArray<V> tmp(scratch?0:extended*n);
+        if(!scratch)scratch=tmp.data();
+        expandPressure(op,p,scratch);
+        forward<extended><<<(n+3)/4,128>>>(op,scratch,g);
+    } else forward<np><<<(n+3)/4,128>>>(op,p,g);
     gpu::check(cudaGetLastError(),"sharp pressure gradient");
 }
 template<class T,class V>
-void divergence(Coupling<T> op,const Vec<V>* u,V* b) {
-    transpose<<<op.space.domain.count,256>>>(op,u,b);
+void divergence(Coupling<T> op,const Vec<V>* u,V* b,V* scratch) {
+    int n=op.space.domain.count;
+    if(op.square) {
+        gpu::DeviceArray<V> tmp(scratch?0:extended*n);
+        if(!scratch)scratch=tmp.data();
+        transpose<extended><<<n,extended*32>>>(op,u,scratch);
+        restrictPressure(op,scratch,b);
+    } else transpose<np><<<n,np*32>>>(op,u,b);
     gpu::check(cudaGetLastError(),"sharp negative divergence");
 }
 
 template class Gradient<double>;
 template class Gradient<Dual>;
 #define SHARP_APPLY(T,V) \
-template void gradient(Coupling<T>,const V*,Vec<V>*); \
-template void divergence(Coupling<T>,const Vec<V>*,V*);
+template void gradient(Coupling<T>,const V*,Vec<V>*,V*); \
+template void divergence(Coupling<T>,const Vec<V>*,V*,V*);
 SHARP_APPLY(double,double)
 SHARP_APPLY(Dual,double)
 SHARP_APPLY(Dual,Dual)

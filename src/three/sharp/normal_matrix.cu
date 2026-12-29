@@ -29,8 +29,8 @@ __global__ void connect(Coupling<T> op,const Key* first,Key* key,int2* path) {
     }
 }
 
-template<class T>
-__global__ void contract(const Block<T>* b,const Key* keys,const int* offsets,const int2* path,
+template<int N,class T>
+__global__ void contract(Coupling<T> op,const Key* keys,const int* offsets,const int2* path,
                          int* rows,int* col,double* data) {
     int i=blockIdx.x,k=threadIdx.x;
     if(!k) {
@@ -39,10 +39,28 @@ __global__ void contract(const Block<T>* b,const Key* keys,const int* offsets,co
     }
     double s=0.;
     for(int j=offsets[i];j<offsets[i+1];j++) {
-        auto a=b[path[j].x].a[k%np],v=b[path[j].y].a[k/np];
+        int x=path[j].x,y=path[j].y;
+        auto a=k%N<np ? op.block[x].a[k%N]:op.square[x].a[k%N-np];
+        auto v=k/N<np ? op.block[y].a[k/N]:op.square[y].a[k/N-np];
         for(int t=0;t<nodes;t++)s+=dot(value(a[t]),value(v[t]));
     }
-    data[std::size_t(i)*64+k]=s;
+    data[std::size_t(i)*N*N+k]=s;
+}
+
+__global__ void quadraticProduct(const int* offsets,const int* col,const double* values,
+                                 const double* x,double* y) {
+    int i=blockIdx.x,k=threadIdx.x;
+    constexpr int n=extended;
+    __shared__ double sum[n*n];
+    double v=0.;
+    for(int j=offsets[i];j<offsets[i+1];j++)
+        v+=values[std::size_t(j)*n*n+k]*x[col[j]*n+k/n];
+    sum[k]=v;
+    __syncthreads();
+    if(k<n) {
+        for(int j=1;j<n;j++)v+=sum[j*n+k];
+        y[i*n+k]=v;
+    }
 }
 
 __global__ void product(const int* offsets,const int* col,const double* values,
@@ -101,16 +119,23 @@ void NormalMatrix::build(Coupling<T> op) {
     offsets.resizeDiscard(rows+1);
     prefix(offsets,work);
     columns_.resizeDiscard(rows);
-    entries_.resizeDiscard(std::size_t(rows)*64);
+    width_=op.width();
+    entries_.resizeDiscard(std::size_t(rows)*width_*width_);
     offsets_.resizeDiscard(n+1);offsets_.fillBytes(0);
-    contract<<<rows,64>>>(op.block,a.data(),offsets.data(),sorted.data(),offsets_.data(),columns_.data(),
-                          entries_.data());
+    if(op.square)
+        contract<extended><<<rows,extended*extended>>>(op,a.data(),offsets.data(),sorted.data(),
+                                                       offsets_.data(),columns_.data(),entries_.data());
+    else contract<np><<<rows,64>>>(op,a.data(),offsets.data(),sorted.data(),offsets_.data(),columns_.data(),
+                                   entries_.data());
     prefix(offsets_,work);
     gpu::check(cudaGetLastError(),"assemble pressure cache");
 }
 
 void NormalMatrix::multiply(const double* p,double* out) const {
-    product<<<int(offsets_.size())-1,threads>>>(offsets_.data(),columns_.data(),entries_.data(),p,out);
+    if(width_==extended)
+        quadraticProduct<<<int(offsets_.size())-1,extended*extended>>>(offsets_.data(),columns_.data(),
+                                                                      entries_.data(),p,out);
+    else product<<<int(offsets_.size())-1,threads>>>(offsets_.data(),columns_.data(),entries_.data(),p,out);
     gpu::check(cudaGetLastError(),"cached pressure product");
 }
 

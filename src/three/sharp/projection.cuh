@@ -28,6 +28,8 @@ private:
     gpu::DeviceArray<Point> work_;
     gpu::DeviceArray<Iteration> iteration_{1};
     gpu::DeviceArray<T> q_,rhs_;
+    gpu::DeviceArray<T> extendedRhs_;
+    gpu::DeviceArray<double> expanded_,product_;
     gpu::DeviceArray<Vec<T>> correction_;
     Iteration stats_[2]{};
 };

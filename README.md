@@ -8,6 +8,7 @@
 
 ## 选择入口
 
+- [斜切平板](docs/three/sharp-slab.md)使用 ArborMesh 的 `FacePatches3D`、真实流体片和多层 DG 空间。用 `test_sharp_spatial duration recover` 检查非定常压力和壁面剪切，用 `test_sharp_spatial isolate recover` 检查纯梯度体力产生的虚假流动。去掉 `recover` 可比较原 Q1 压力。当前为单卡研究入口。
 - 检验固定通道内壁带与核心的有限元耦合时，运行 [arborflow_resolved_channel](docs/three/resolved-channel.md)。壁带与核心共同求解三维非定常动量和压力，可在 GPU 上累计[两壁的冲量及方向导数](docs/three/resolved-channel.md#可微的壁面冲量)。这个平板通道算例使用真实无滑移边界，关闭经验壁面模型和自适应。
 - 快速检查编译与动态网格可先直接运行 `build/arborflow_les`。需要真实物面和变形时用下面的[有限翼示例](#运行示例)。物面将越过周期缝时开启 [--periodic-surface](docs/three/periodic.md)。
 - 评估近壁力时，先核对流体侧采样与内侧压力支撑，再对照[同一时间窗内的应力法和动量法](docs/three/pressure.md#运动翼同窗合力比较)。光滑低雷诺数球面另有 [Stokes 曲率恢复](docs/three/stokes.md)。使用 WALE 时还要检查局部壁面单位、SGS 耗散和网格敏感性。

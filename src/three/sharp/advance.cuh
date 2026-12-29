@@ -20,7 +20,7 @@ __global__ void combine(int n,const Vec<T>* old,Vec<T>* stage,const Vec<T>* rhs,
 template<class T> class Advance {
 public:
     Advance(Coupling<T> op,Transport<T> p,bool cache=true)
-        :n_(op.space.domain.count*nodes),p_(p),momentum_(op.space),pressure_(op,cache),
+        :n_(op.space.domain.count*nodes),p_(p),momentum_(op),pressure_(op,cache),
          state_(n_),stage_(n_),rhs_(n_) {
         if(!(scalar(p.viscosity)>=0. && scalar(p.cw)>=0. &&
              std::isfinite(scalar(p.viscosity)+scalar(p.cw))))

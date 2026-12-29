@@ -26,7 +26,8 @@ template<class T> struct Fixture {
     Space<T> space;
     Coupling<T> op;
 
-    Fixture(int roots,Vec<T> normal,const std::vector<T>& cuts,bool cubic,P periodic=P::None)
+    Fixture(int roots,Vec<T> normal,const std::vector<T>& cuts,bool cubic,P periodic=P::None,
+            bool quadratic=false)
         :tree({{0,0,0},{1,1,1}},{1./roots,1./roots,1./roots},periodic) {
         auto g=tree.deviceView();
         gpu::DeviceArray<std::uint8_t> flags(g.count);
@@ -37,7 +38,7 @@ template<class T> struct Fixture {
         auto pieces=mesh.build(g,patches.build(g),slab);
         auto groups=agg.build(g,slab,pieces);
         space=basis.build(groups,slab,{1.,0.,0.},slab.layers/2,cubic);
-        op=matrix.build(space);
+        op=matrix.build(space,quadratic);
     }
 };
 template<class T>

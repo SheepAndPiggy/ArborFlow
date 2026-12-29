@@ -57,8 +57,9 @@ enum Metric {
 __device__ double square(double x) {return x*x;}
 
 // Independent five-point rule (distinct from residual quadrature).
-__global__ void assess(Space<double> s,const Field<double>* field,const double* p,
+__global__ void assess(Coupling<double> op,const Field<double>* field,const double* p,
                        double t,Wave wave,double* result) {
+    auto s=op.space;
     int id=blockIdx.x,tid=threadIdx.x;
     bool right=id%2;
     auto& f=s.domain.mesh.faces[id/2];
@@ -69,6 +70,8 @@ __global__ void assess(Space<double> s,const Field<double>* field,const double* 
     auto& a=s.mass[group];
     auto d=directions(a.chart,*s.frame);
     auto pressure=p+np*group;
+    auto extra=curvature(op,group,p);
+    auto pivot=a.chart.local(s.domain.groups[group].centre);
     bool wall=f.boundary==Boundary::Lower || f.boundary==Boundary::Upper;
     constexpr double x[]={.046910077030668,.23076534494715845,.5,.7692346550528415,.953089922969332};
     constexpr double w[]={.11846344252809454,.23931433524968323,.28444444444444444,.23931433524968323,.11846344252809454};
@@ -90,7 +93,7 @@ __global__ void assess(Space<double> s,const Field<double>* field,const double* 
             auto ref=wave.exact(location);
             Point grad;
             double exact=wave.pressure(location,grad);
-            double error=pressureValue(pressure,y)-exact*wave.pressureScale;
+            double error=pressureValue(pressure,y,extra,pivot)-exact*wave.pressureScale;
             if(r==5) {
                 auto shear=strain(sol.grad).column(2)*2.;
                 auto want=strain(ref.grad).column(2)*(2.*amp);
@@ -102,7 +105,7 @@ __global__ void assess(Space<double> s,const Field<double>* field,const double* 
                 data[pwe1]+=areaWeight*error;
                 data[pwe2]+=areaWeight*square(error);
                 data[grad2]+=areaWeight*square(grad.z);
-                data[gradError]+=areaWeight*square(pressureGradient(pressure,y,d).z-grad.z*wave.pressureScale);
+                data[gradError]+=areaWeight*square(pressureGradient(pressure,y,d,extra,pivot).z-grad.z*wave.pressureScale);
                 data[wall2]+=areaWeight*dot(want,want);
                 data[wallError]+=areaWeight*dot(diff,diff);
                 data[wallSlip]+=areaWeight*dot(sol.u,sol.u);
@@ -135,10 +138,10 @@ __global__ void assess(Space<double> s,const Field<double>* field,const double* 
 
 struct Error {double u,v,p,div,wall,pWall,dp,sign;};
 
-Error solve(int roots,bool cubic,int steps,double end,bool scaled,Wave wave={}) {
+Error solve(int roots,bool cubic,int steps,double end,bool scaled,bool quadratic,Wave wave={}) {
     auto cuts=scaled ? std::vector<double>{low,low+.18/roots,low+.5/roots,high-.5/roots,high-.18/roots,high}
                      : std::vector<double>{low,.427,.533,.877,1.007,high};
-    Fixture<double> grid(roots,normal,cuts,cubic);
+    Fixture<double> grid(roots,normal,cuts,cubic,octree::PeriodicAxes::None,quadratic);
     auto s=grid.space;
     auto& m=s.domain;
     Advance<double> solver(grid.op,{nu,0.});
@@ -154,7 +157,7 @@ Error solve(int roots,bool cubic,int steps,double end,bool scaled,Wave wave={}) 
     reconstruct(s,solver.velocity(),field.data());
     gpu::DeviceArray<double> result(metrics);
     result.fillBytes(0);
-    assess<<<m.mesh.faceCount*2,32>>>(s,field.data(),p,end,wave,result.data());
+    assess<<<m.mesh.faceCount*2,32>>>(grid.op,field.data(),p,end,wave,result.data());
     auto r=result.download();
     auto variance=[&](int i,int j,int a){return r[j]-r[i]*r[i]/r[a];};
     double gauge=r[pe1]/r[volume];
@@ -163,7 +166,7 @@ Error solve(int roots,bool cubic,int steps,double end,bool scaled,Wave wave={}) 
             sqrt((r[pwe2]-2.*gauge*r[pwe1]+gauge*gauge*r[area])/variance(pw1,pw2,area)),
             sqrt(r[gradError]/r[grad2]),r[wrongSign]/r[area]};
     std::cout<<"roots="<<roots<<" cubic="<<cubic<<" scaled="<<scaled<<" groups="<<m.count<<" steps="<<steps<<" t="<<end
-             <<" flow="<<wave.velocityScale<<" grad="<<wave.pressureScale
+             <<" flow="<<wave.velocityScale<<" grad="<<wave.pressureScale<<" recovery="<<quadratic
              <<" u="<<e.u<<" v="<<e.v<<" p="<<e.p<<" div="<<e.div<<" shear="<<e.wall
              <<" wall_p="<<e.pWall<<" dpdn="<<e.dp<<" reverse="<<r[reverse]/r[area]
              <<" wrong_sign="<<e.sign<<" slip="<<sqrt(r[wallSlip]/r[area])
@@ -176,36 +179,45 @@ Error solve(int roots,bool cubic,int steps,double end,bool scaled,Wave wave={}) 
 
 int main(int argc,char** argv) {
     std::cout<<std::unitbuf<<std::setprecision(8);
+    bool recovery=argc>1 && std::string_view(argv[argc-1])=="recover";
+    if(recovery)--argc;
     if(argc==2 && std::string_view(argv[1])=="isolate") {
         for(bool cubic:{false,true})for(Wave wave: {Wave{1.,0.},Wave{0.,1.}}) {
-            auto e=solve(8,cubic,200,.04,true,wave);
-            require(e.u<.006 && e.wall<(wave.pressureScale==0. ? .002:.045),"gradient control regression");
+            auto e=solve(8,cubic,200,.04,true,recovery,wave);
+            double limit=wave.pressureScale==0. ? .002 : recovery ? .016:.045;
+            require(e.u<(recovery?.002:.006) && e.wall<limit,"gradient control regression");
         }
         return 0;
     }
     if(argc==2 && std::string_view(argv[1])=="duration") {
         for(bool cubic:{false,true}) {
-            auto a=solve(8,cubic,200,.04,true);
-            auto b=solve(8,cubic,400,.04,true);
+            auto a=solve(8,cubic,200,.04,true,recovery);
+            auto b=solve(8,cubic,400,.04,true,recovery);
             std::cout<<"dt_changes u="<<a.u-b.u<<" p="<<a.p-b.p<<" shear="<<a.wall-b.wall
                      <<" wall_p="<<a.pWall-b.pWall<<" dpdn="<<a.dp-b.dp<<'\n';
             require(std::abs(a.u-b.u)+std::abs(a.p-b.p)+std::abs(a.wall-b.wall)
                     +std::abs(a.pWall-b.pWall)+std::abs(a.dp-b.dp)<1.e-6,"temporal change in spatial errors");
+            if(recovery)require(b.pWall<.0025 && b.dp<.03 && b.wall<.016,"extended pressure and shear");
         }
         return 0;
     }
+    bool converged=true;
     for(bool cubic:{false,true}) {
         for(bool scaled:{false,true}) {
             Error prev{};
             for(int n=2;n<=(argc>1?16:4);n*=2) {
-                auto e=solve(n,cubic,argc>1 ? 16:4,.0004,scaled);
-                if(n>2)require(e.u<prev.u*.5 && e.v<prev.v*.5 && e.p<prev.p*.5 && e.div<prev.div*.6
-                              && e.wall<prev.wall && e.pWall<prev.pWall*.5 && e.dp<prev.dp*.8,
-                              "oblique spatial convergence");
+                auto e=solve(n,cubic,argc>1 ? 16:4,.0004,scaled,recovery);
+                if(n>2 && !(e.u<prev.u*.5 && e.v<prev.v*.5 && e.p<prev.p*.5 && e.div<prev.div*.6
+                         && e.wall<prev.wall && e.pWall<prev.pWall*.5 && e.dp<prev.dp*.8)) {
+                    converged=false;
+                    std::cout<<"refinement check failed: shear="<<e.wall/prev.wall
+                             <<" wall_p="<<e.pWall/prev.pWall<<" dpdn="<<e.dp/prev.dp<<'\n';
+                }
                 if(n==4)require(e.wall<.01 && e.pWall<.065 && e.sign<.002,"coarse wall error");
                 if(n==16)require(e.wall<.004 && e.pWall<.0045 && e.sign<.0002,"fine wall error");
                 prev=e;
             }
         }
     }
+    require(converged,"oblique spatial convergence");
 }

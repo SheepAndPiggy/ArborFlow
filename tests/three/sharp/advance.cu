@@ -110,8 +110,8 @@ template<class T> struct Result {
 };
 
 template<class T>
-Result<T> solve(Vec<T> n,T a,T b,T c,T d,T viscosity,T cw) {
-    Fixture<T> g(2,n,{a,b,c,d},true);
+Result<T> solve(Vec<T> n,T a,T b,T c,T d,T viscosity,T cw,bool recovery) {
+    Fixture<T> g(2,n,{a,b,c,d},true,octree::PeriodicAxes::None,recovery);
     auto& m=g.space.domain;
     Advance<T> solver(g.op,{viscosity,cw});
     Vortex<T> v{a,d};
@@ -132,12 +132,12 @@ struct Error {
     double relative() const {return sqrt(diff/exact);}
 };
 
-void derivative() {
+void derivative(bool recovery) {
     auto ad=solve<Dual>({{2./7,-3./7},{3./7,2./7},6./7},{low,.1},{.26,.1},{.83,.1},{high,.1},
-                        {nu,.001},{.5,.2});
-    auto run=[](double t) {
+                        {nu,.001},{.5,.2},recovery);
+    auto run=[recovery](double t) {
         double x=cos(t),y=sin(t),r=.1*t;
-        return solve<double>({(2*x-3*y)/7,(3*x+2*y)/7,6./7},low+r,.26+r,.83+r,high+r,nu+.001*t,.5+.2*t);
+        return solve<double>({(2*x-3*y)/7,(3*x+2*y)/7,6./7},low+r,.26+r,.83+r,high+r,nu+.001*t,.5+.2*t,recovery);
     };
     for(double h:{1.e-5,2.e-6}) {
         auto a=run(-h),b=run(h);
@@ -156,7 +156,7 @@ void derivative() {
                 wall.add(shear,a.flux[i].momentum[j]/a.faces[i].area,b.flux[i].momentum[j]/b.faces[i].area,h);
             }
         }
-        std::cout<<"h="<<h<<" du="<<u.relative()<<" dp="<<p.relative()<<" dflux="<<f.relative()
+        std::cout<<"recovery="<<recovery<<" h="<<h<<" du="<<u.relative()<<" dp="<<p.relative()<<" dflux="<<f.relative()
                  <<" dwall_shear="<<wall.relative()<<'\n';
         require(wall.relative()<1.e-4,"wall shear derivative");
         require(u.relative()<1.e-5 && p.relative()<1.e-4 && f.relative()<1.e-4,"full-step derivative");
@@ -167,5 +167,6 @@ void derivative() {
 int main() {
     std::cout<<std::unitbuf<<std::setprecision(9);
     timeOrder();
-    derivative();
+    derivative(false);
+    derivative(true);
 }
