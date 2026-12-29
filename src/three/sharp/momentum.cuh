@@ -1,0 +1,240 @@
+#pragma once
+#include "field.cuh"
+#include "weak.cuh"
+#include <stdexcept>
+
+namespace arborflow::three::sharp {
+
+template<class T> struct Transport {
+    T viscosity,cw; // cw=0 disables WALE
+};
+
+template<class T> struct Exchange {
+    // From left to right, or outward from the fluid at a boundary.
+    // The pressure impulse from the joint projection is separate.
+    Vec<T> momentum;
+    T mass,upwind;
+};
+
+namespace weak {
+template<class T>
+__device__ T effective(Transport<T> p,const Field<T>& f,const three::Gradient<T>& g) {
+    if(value(p.cw)==0.)return p.viscosity;
+    return p.viscosity+f.filter2*wale(g,strain(g).square(),1.,p.cw);
+}
+
+template<class T>
+__device__ Vec<T> apply(Symmetric<T> a,Vec<T> b) {
+    return a.column(0)*b.x+a.column(1)*b.y+a.column(2)*b.z;
+}
+
+template<class T>
+__device__ void volumeTerm(Term<T>& q,const Field<T>& f,const Axes<T>& d,bool cubic,Transport<T> p) {
+    auto s=evaluate(f,q.x,d,cubic);
+    auto tau=strain(s.grad).scaled(2.*effective(p,f,s.grad));
+    // Mean-subtracted skew pair. The matching surface term makes the
+    // constant test reduce to the net common flux on every free cell.
+    for(int i=0;i<3;i++) {
+        q.mean=q.mean+s.grad.col[i]*(.5*s.u[i]);
+        q.flux[i]=(s.u-f.mean)*(.5*dot(s.u,d.e[i]))-apply(tau,d.e[i]);
+    }
+    q.source=q.source-q.mean;
+}
+
+template<bool initial,class T,class Data>
+__global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data,
+                       double time,Moments<T>* out) {
+    int id=blockIdx.x,tid=threadIdx.x;
+    bool right=id%2;
+    auto& f=s.domain.mesh.faces[id/2];
+    int cell=right ? f.right:f.left;
+    if(cell<0)return;
+    int c=s.domain.group[cell];
+    auto& a=s.mass[c];
+    auto d=directions(a.chart,*s.frame);
+    auto centre=s.domain.mesh.cells[cell].centre;
+    auto v=f.vertex(0,right);
+    T h=dot(v-centre,f.normal)*(right ? -1.:1.);
+    Sum<T> sum;
+    extern __shared__ double buf[];
+    auto tmp=reinterpret_cast<Term<T>*>(buf);
+    TriangleRule q(tid);
+    for(int i=2;i<f.polygon.count;i++) {
+        auto b=f.vertex(i-1,right),e=f.vertex(i,right);
+        T jac=q.w*h*dot(f.normal,cross(b-v,e-v));
+        auto ray=q.point(v,b,e)-centre;
+        #pragma unroll 1
+        for(int k=0;k<8;k++) {
+            TriangleRule radial(k);
+            auto x=centre+ray*radial.r;
+            Term<T> term{};
+            term.x=a.chart.local(x);
+            if constexpr(initial)term.source=data.velocity(s.frame->project(x),time);
+            else {
+                term.source=data.force(s.frame->project(x),time);
+                volumeTerm(term,field[c],d,a.cubic,p);
+            }
+            term.weight(jac*radial.radial,a.cubic);
+            sum.template add<initial>(tmp,term);
+        }
+    }
+    sum.template store<false>(out[id],tmp);
+}
+
+template<class T>
+__device__ Term<T> surfaceTerm(const Field<T>& f,Vec<T> x,const Axes<T>& d,Vec<T> u,
+                             Vec<T> n,T h,Vec<T> flux,Vec<T> jump,T mu) {
+    Term<T> q{};
+    q.x=x;
+    q.mean=(u+f.mean)*(-.5*h);
+    q.source=-q.mean-flux;
+    for(int i=0;i<3;i++) {
+        auto v=d.e[i];
+        q.flux[i]=(jump*dot(n,v)+n*dot(jump,v))*mu;
+    }
+    return q;
+}
+
+template<class T>
+__device__ Exchange<T> numericalFlux(Space<T> s,const Field<T>* field,Transport<T> p,int c,int r,
+                                     Vec<T> uB,Vec<T> x,Vec<T> y,Vec<T> n,Term<T>& a,Term<T>& b) {
+    auto& l=field[c];
+    auto dl=directions(s.mass[c].chart,*s.frame);
+    auto u=evaluate(l,x,dl,s.mass[c].cubic);
+    T mu=effective(p,l,u.grad);
+    auto stress=apply(strain(u.grad),n)*(2.*mu);
+    auto v=uB;
+    T eta=l.penalty*mu,mur=mu;
+    Axes<T> dr{};
+    if(r>=0) {
+        auto& right=field[r];
+        dr=directions(s.mass[r].chart,*s.frame);
+        auto z=evaluate(right,y,dr,s.mass[r].cubic);
+        v=z.u;
+        mur=effective(p,right,z.grad);
+        stress=stress*.5+apply(strain(z.grad),n)*mur;
+        T other=right.penalty*mur;
+        if(value(other)>value(eta))eta=other;
+    }
+    // At a prescribed boundary the advecting velocity is the datum,
+    // not a blend with the interior. At an interface h matches K^T.
+    T h=dot(r>=0 ? (u.u+v)*.5:v,n);
+    Vec<T> j=u.u-v;
+    T alpha=normalPenalty(u.u,v),speed=.5*upwindSpeed(h,alpha,false);
+    auto up=j*speed+n*(alpha*dot(j,n));
+    auto flux=(u.u+v)*(.5*h)+up-stress+(j+n*dot(j,n))*eta;
+    a=surfaceTerm(l,x,dl,u.u,n,h,flux,j,r>=0 ? .5*mu:mu);
+    if(r>=0)b=surfaceTerm(field[r],y,dr,v,-n,-h,-flux,-j,.5*mur);
+    return {flux,h,dot(up,j)};
+}
+
+template<bool initial,class T,class Data>
+__global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data data,
+                        double time,double target,Moments<T>* out,Exchange<T>* exchange) {
+    int id=blockIdx.x,tid=threadIdx.x;
+    auto& m=s.domain;
+    auto& f=m.mesh.faces[id];
+    bool flip=f.left<0;
+    int c=m.group[flip ? f.right:f.left];
+    int r=m.other(c,flip ? -id-1:id+1);
+    bool wall=f.boundary==Boundary::Lower || f.boundary==Boundary::Upper;
+    if(r==-2 || (initial && f.boundary!=Boundary::Box)) {
+        if(!tid)exchange[id]={};
+        return;
+    }
+    auto n=s.frame->project(f.normal)*(flip ? -1.:1.);
+    auto v=f.vertex(0,flip);
+    Sum<T> left,right;
+    Exchange<T> local{};
+    extern __shared__ double buf[];
+    auto tmp=reinterpret_cast<Term<T>*>(buf);
+    TriangleRule q(tid);
+    for(int i=2;i<f.polygon.count;i++) {
+        auto b=f.vertex(i-1,flip),e=f.vertex(i,flip);
+        auto point=q.point(v,b,e);
+        T w=q.w*dot(f.normal,cross(b-v,e-v));
+        auto x=s.mass[c].chart.local(point);
+        Term<T> a{},z{};
+        a.x=x;
+        if constexpr(!initial) {
+            Exchange<T> trace{};
+            if(wall) {
+                // Trace of every active test is zero. Only measure the
+                // physical stress; no second wall forcing or penalty.
+                auto d=directions(s.mass[c].chart,*s.frame);
+                auto u=evaluate(field[c],x,d,s.mass[c].cubic);
+                trace.momentum=apply(strain(u.grad),n)*(-2.*p.viscosity);
+            } else {
+                Vec<T> g{},y{};
+                if(r<0)g=data.velocity(s.frame->project(point),time);
+                else y=s.mass[r].chart.local(point+(f.vertex(0,!flip)-v));
+                trace=numericalFlux(s,field,p,c,r,g,x,y,n,a,z);
+            }
+            local.momentum=local.momentum+trace.momentum*w;
+            local.mass=local.mass+trace.mass*w;
+            local.upwind=local.upwind+trace.upwind*w;
+        }
+        if(!wall) {
+            if(r<0)a.prescribed=dot(n,data.velocity(s.frame->project(point),target));
+            a.weight(w,s.mass[c].cubic);
+            left.template add<initial>(tmp,a);
+            if(r>=0) {
+                z.weight(w,s.mass[r].cubic);
+                right.template add<initial>(tmp,z);
+            }
+        }
+    }
+    if(!wall)left.template store<true>(out[2*id+int(flip)],tmp);
+    if(r>=0)right.template store<true>(out[2*id+1],tmp);
+    auto shared=reinterpret_cast<Exchange<T>*>(buf);
+    shared[tid]=local;
+    __syncthreads();
+    if(!tid) {
+        Exchange<T> total{};
+        for(int i=0;i<nq;i++) {
+            total.momentum=total.momentum+shared[i].momentum;
+            total.mass=total.mass+shared[i].mass;
+            total.upwind=total.upwind+shared[i].upwind;
+        }
+        exchange[id]=total;
+    }
+}
+} // namespace weak
+
+// Data supplies velocity(x,t) for initialization and box boundaries,
+// and force(x,t) for the volume. x and all returned vectors are expressed
+// in the orthonormal material frame. The two plates are fixed, no slip.
+template<class T> class Momentum {
+public:
+    explicit Momentum(Space<T> s):s_(s),field_(s.domain.count),moments_(2ull*s.domain.mesh.faceCount),
+        bc_(np*s.domain.count),exchange_(s.domain.mesh.faceCount) {}
+    template<class Data>
+    void initialize(Vec<T>* u,Data data,double time) {
+        assemble<true>(u,data,time,time,{});
+    }
+    template<class Data>
+    void residual(const Vec<T>* u,Vec<T>* rhs,Data data,double time,double target,Transport<T> p) {
+        reconstruct(s_,u,field_.data());
+        assemble<false>(rhs,data,time,target,p);
+    }
+    const T* prescribed() const {return bc_.data();}
+    const Exchange<T>* exchanges() const {return exchange_.data();}
+private:
+    template<bool initial,class Data>
+    void assemble(Vec<T>* y,Data data,double time,double target,Transport<T> p) {
+        int faces=s_.domain.mesh.faceCount;
+        constexpr auto bytes=weak::nq*sizeof(weak::Term<T>);
+        weak::volume<initial><<<2*faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,moments_.data());
+        weak::surface<initial><<<faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,target,
+                                                        moments_.data(),exchange_.data());
+        weak::collect<<<s_.domain.count,32,32*sizeof(Vec<T>)>>>(s_,moments_.data(),y,bc_.data());
+        gpu::check(cudaGetLastError(),"sharp weak momentum");
+    }
+    Space<T> s_;
+    gpu::DeviceArray<Field<T>> field_;
+    gpu::DeviceArray<weak::Moments<T>> moments_;
+    gpu::DeviceArray<T> bc_;
+    gpu::DeviceArray<Exchange<T>> exchange_;
+};
+
+} // namespace arborflow::three::sharp

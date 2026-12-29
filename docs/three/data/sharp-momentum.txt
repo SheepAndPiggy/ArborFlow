@@ -1,0 +1,26 @@
+groups=46 pieces=50 faces=177 cubic=0 periodic=1
+weak_L2=5.71526121e-17 mass=0 wall_area=2 max_shear_error=9.32587341e-15 acceleration_L2=5.88356181e-13 max_pressure_error=1.42472151e-13
+nu=0 cw=0 work=-0.463182619 upwind=0.463182619 balance=5.6378513e-18 cell_mass=3.41827261e-14 free_momentum=1.04083409e-17
+nu=0.017 cw=0 work=-12.2763839 upwind=0.463182619 balance=-11.8132013 cell_mass=3.41827261e-14 free_momentum=2.49800181e-16
+nu=0.017 cw=0.5 work=-16.8594958 upwind=0.463182619 balance=-16.3963132 cell_mass=3.41827261e-14 free_momentum=4.4408921e-16
+groups=39 pieces=66 faces=263 cubic=1 periodic=0
+weak_L2=5.650244e-16 mass=-2.12503626e-17 wall_area=0.792022875 max_shear_error=1.66533454e-14 acceleration_L2=1.24562195e-12 max_pressure_error=4.77886744e-13
+nu=0 cw=0 work=-0.452216391 upwind=0.452216391 balance=1.57209315e-17 cell_mass=2.31689667e-14 free_momentum=9.54097912e-18
+nu=0.017 cw=0 work=-14.1131641 upwind=0.452216391 balance=-13.6609477 cell_mass=2.31689667e-14 free_momentum=1.11022302e-16
+nu=0.017 cw=0.5 work=-20.7879903 upwind=0.452216391 balance=-20.3357739 cell_mass=2.31689667e-14 free_momentum=1.66533454e-16
+groups=232 pieces=353 faces=1247 cubic=1 periodic=0
+weak_L2=6.63374739e-16 mass=4.26091454e-17 wall_area=0.792022875 max_shear_error=8.77076189e-14 acceleration_L2=3.41523214e-12 max_pressure_error=5.63751386e-13
+nu=0 cw=0 work=-0.940870955 upwind=0.940870955 balance=3.62665627e-17 cell_mass=1.0973427e-14 free_momentum=4.66206934e-18
+residual_ms 8.684885 8.580036 8.702001 8.524041 8.905991
+nu=0.017 cw=0 work=-38.2083386 upwind=0.940870955 balance=-37.2674676 cell_mass=1.0973427e-14 free_momentum=1.11022302e-16
+residual_ms 8.860551 8.712467 8.520355 8.553846 8.692386
+nu=0.017 cw=0.5 work=-46.1633346 upwind=0.940870955 balance=-45.2224637 cell_mass=1.0973427e-14 free_momentum=1.94289029e-16
+residual_ms 9.565872 8.854803 8.667598 8.777105 8.966232
+groups=1594 pieces=2100 faces=6894 cubic=1 periodic=0
+weak_L2=2.54889713e-16 mass=1.99967538e-17 wall_area=0.792022875 max_shear_error=2.66897615e-13 acceleration_L2=8.15028679e-12 max_pressure_error=1.67605474e-12
+nu=0 cw=0 work=-1.760472 upwind=1.760472 balance=1.68051337e-17 cell_mass=3.27418214e-15 free_momentum=1.32814766e-18
+residual_ms 42.799519 42.958069 43.033905 43.140907 43.12282
+nu=0.017 cw=0 work=-114.760032 upwind=1.760472 balance=-112.99956 cell_mass=3.27418214e-15 free_momentum=6.9388939e-17
+residual_ms 40.367986 40.665368 40.486136 40.657776 40.312332
+nu=0.017 cw=0.5 work=-126.979451 upwind=1.760472 balance=-125.218979 cell_mass=3.27418214e-15 free_momentum=8.32667268e-17
+residual_ms 43.214359 43.168249 43.45186 43.191174 44.008345

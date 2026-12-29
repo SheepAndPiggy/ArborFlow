@@ -184,12 +184,13 @@ endif()
 # The sharp discretization does not require cuFFT or a layered grid.
 if(EXISTS "${ARBOR}/include/FacePatches3D.hpp")
     add_library(arborflow_sharp STATIC src/three/sharp/slab.cu src/three/sharp/groups.cu src/three/sharp/modal.cu
-        src/three/sharp/coupling.cu src/three/sharp/projection.cu src/three/sharp/normal_matrix.cu)
+        src/three/sharp/coupling.cu src/three/sharp/projection.cu src/three/sharp/normal_matrix.cu
+        src/three/sharp/field.cu)
     target_link_libraries(arborflow_sharp PUBLIC arborflow3)
     target_include_directories(arborflow_sharp PRIVATE src)
     target_compile_options(arborflow_sharp PRIVATE -Xcompiler=-Wall,-Wextra -lineinfo)
     if(BUILD_TESTING)
-        foreach(name geometry mass projection)
+        foreach(name geometry mass projection momentum)
             add_executable(test_sharp_${name} tests/three/sharp/${name}.cu)
             target_include_directories(test_sharp_${name} PRIVATE src tests)
             target_link_libraries(test_sharp_${name} PRIVATE arborflow_sharp)
