@@ -128,7 +128,7 @@ __device__ Exchange<T> numericalFlux(Space<T> s,const Field<T>* field,Transport<
     return {flux,h,dot(up,j)};
 }
 
-template<bool initial,class T,class Data>
+template<bool initial,bool rate,class T,class Data>
 __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data data,
                         double time,double target,Moments<T>* out,Exchange<T>* exchange) {
     int id=blockIdx.x,tid=threadIdx.x;
@@ -175,7 +175,11 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
             local.upwind=local.upwind+trace.upwind*w;
         }
         if(!wall) {
-            if(r<0)a.prescribed=dot(n,data.velocity(s.frame->project(point),target));
+            if(r<0) {
+                auto xB=s.frame->project(point);
+                if constexpr(rate)a.prescribed=dot(n,data.rate(xB,target));
+                else a.prescribed=dot(n,data.velocity(xB,target));
+            }
             a.weight(w,s.mass[c].cubic);
             left.template add<initial>(tmp,a);
             if(r>=0) {
@@ -212,21 +216,21 @@ public:
     void initialize(Vec<T>* u,Data data,double time) {
         assemble<true>(u,data,time,time,{});
     }
-    template<class Data>
+    template<bool rate=false,class Data>
     void residual(const Vec<T>* u,Vec<T>* rhs,Data data,double time,double target,Transport<T> p) {
         reconstruct(s_,u,field_.data());
-        assemble<false>(rhs,data,time,target,p);
+        assemble<false,rate>(rhs,data,time,target,p);
     }
     const T* prescribed() const {return bc_.data();}
     const Exchange<T>* exchanges() const {return exchange_.data();}
 private:
-    template<bool initial,class Data>
+    template<bool initial,bool rate=false,class Data>
     void assemble(Vec<T>* y,Data data,double time,double target,Transport<T> p) {
         int faces=s_.domain.mesh.faceCount;
         constexpr auto bytes=weak::nq*sizeof(weak::Term<T>);
         weak::volume<initial><<<2*faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,moments_.data());
-        weak::surface<initial><<<faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,target,
-                                                        moments_.data(),exchange_.data());
+        weak::surface<initial,rate><<<faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,target,
+                                                             moments_.data(),exchange_.data());
         weak::collect<<<s_.domain.count,32,32*sizeof(Vec<T>)>>>(s_,moments_.data(),y,bc_.data());
         gpu::check(cudaGetLastError(),"sharp weak momentum");
     }

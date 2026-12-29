@@ -1,0 +1,80 @@
+#pragma once
+#include "momentum.cuh"
+#include "projection.cuh"
+
+namespace arborflow::three::sharp {
+namespace weak {
+template<class T>
+__global__ void combine(int n,const Vec<T>* old,Vec<T>* stage,const Vec<T>* rhs,double dt,double w) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k<n) {
+        auto u=w==1. ? old[k]:stage[k];
+        stage[k]=old[k]*(1.-w)+(u+rhs[k]*dt)*w;
+    }
+}
+} // namespace weak
+
+// Fixed geometry SSPRK3 for the coupled system. Each substep enforces
+// the normal data at its own target time. An unsuccessful projection
+// leaves the last accepted state unchanged.
+template<class T> class Advance {
+public:
+    Advance(Coupling<T> op,Transport<T> p,bool cache=true)
+        :n_(op.space.domain.count*nodes),p_(p),momentum_(op.space),pressure_(op,cache),
+         state_(n_),stage_(n_),rhs_(n_) {
+        if(!(scalar(p.viscosity)>=0. && scalar(p.cw)>=0. &&
+             std::isfinite(scalar(p.viscosity)+scalar(p.cw))))
+            throw std::invalid_argument("invalid sharp transport parameters");
+    }
+    template<class Data>
+    void initialize(Data data,double t) {
+        if(!std::isfinite(t))throw std::invalid_argument("invalid initial time");
+        momentum_.initialize(stage_.data(),data,t);
+        project(stage_.data());
+        stage_.swap(state_);
+        ready_=true;
+    }
+    template<class Data>
+    void step(Data data,double t,double dt) {
+        if(!ready_)throw std::logic_error("initialize before stepping");
+        if(!(dt>0. && std::isfinite(t+dt)))throw std::invalid_argument("invalid sharp time step");
+        for(int i=0;i<3;i++) {
+            double w=i==0 ? 1.:i==1 ? .25:2./3.;
+            double at=i==0 ? t:i==1 ? t+dt:t+.5*dt;
+            double target=i==1 ? t+.5*dt:t+dt;
+            momentum_.residual(i ? stage_.data():state_.data(),rhs_.data(),data,at,target,p_);
+            weak::combine<<<blocks(n_),threads>>>(n_,state_.data(),stage_.data(),rhs_.data(),dt,w);
+            project(stage_.data());
+        }
+        stage_.swap(state_);
+    }
+    // Instantaneous pressure is the multiplier for the acceleration,
+    // K^T du/dt = db/dt. Data::rate supplies the outer velocity derivative.
+    // Both returned pressure and acceleration are valid until the next call.
+    template<class Data>
+    const T* pressure(Data data,double t) {
+        if(!ready_)throw std::logic_error("initialize before sampling pressure");
+        if(!std::isfinite(t))throw std::invalid_argument("invalid sample time");
+        momentum_.template residual<true>(state_.data(),rhs_.data(),data,t,t,p_);
+        project(rhs_.data());
+        return pressure_.impulse();
+    }
+    const Vec<T>* velocity() const {return state_.data();}
+    const Vec<T>* acceleration() const {return rhs_.data();}
+    const Exchange<T>* exchanges() const {return momentum_.exchanges();}
+    Iteration stats(bool derivative=false) const {return pressure_.stats(derivative);}
+private:
+    static double scalar(double x){return x;}
+    static double scalar(Dual x){return x.v;}
+    void project(Vec<T>* u) {
+        pressure_.project(u,momentum_.prescribed(),1.e-11,1.e-12,4096);
+    }
+    int n_;
+    bool ready_=false;
+    Transport<T> p_;
+    Momentum<T> momentum_;
+    Projection<T> pressure_;
+    gpu::DeviceArray<Vec<T>> state_,stage_,rhs_;
+};
+
+} // namespace arborflow::three::sharp
