@@ -56,7 +56,7 @@ template<class T> std::vector<T> read(const T* p,int n) {
     gpu::check(cudaMemcpy(v.data(),p,v.size()*sizeof(T),cudaMemcpyDeviceToHost),"test data");
     return v;
 }
-struct Errors {double u,p,tau;};
+struct Errors {double u,p,tau,shearImpulse=0.,normalImpulse=0.;};
 // Independent volume/face quadrature off the GLL nodes, to distinguish
 // interpolation error from collocation error. We integrate the represented
 // polynomial itself, not a new interpolation of the pointwise errors.
@@ -120,7 +120,9 @@ Errors test(Layout l,int steps,double duration,Errors* gauss=nullptr) {
     gpu::DeviceArray<Point> seed(total);
     exact<mode,true><<<blocks(total),threads>>>(m,0.,seed.data());
     flow.initialize(seed.data());
-    flow.advance(steps);
+    gpu::DeviceArray<Point> impulse(l.wallNodes());
+    flow.advance(steps,{impulse.data(),impulse.size()});
+    auto loads=impulse.download();
     auto layers=read(m.layers,l.layers());
     auto v=read(flow.velocity(),total);
     auto q=read(flow.impulse(),n);
@@ -128,6 +130,13 @@ Errors test(Layout l,int steps,double duration,Errors* gauss=nullptr) {
     long double du=0,norm=0,dp=0,pnorm=0,dtau=0,tnorm=0;
     double a=mode==Mode::Spatial ? .2*cos(3*duration) : mode==Mode::Steady ? 1. : sin(11*duration+.3);
     double amp=.125*sin(1+2*(duration-.5*phys.dt));
+    double beta=mode==Mode::Spatial ? .2*sin(3*duration)/3 :
+                mode==Mode::Steady ? duration : (cos(.3)-cos(11*duration+.3))/11;
+    double gamma=mode==Mode::Spatial ? .125*(cos(1.)-cos(1.+2*duration))/2 : 0.;
+    // Remove one spatially constant pressure gauge over both plates.
+    double gauge=0,di=0,ni=0,dj=0,nj=0;
+    for(int i=0;i<l.wallNodes();i++)
+        gauge+=(i<l.wallNodes()/2?-1.:1.)*weight(i%3)*weight(i/3%3)*loads[i].y/(8*l.plane());
     for(int c=0;c<n;c++) {
         auto cell=layers[m.layerIndex(c)];
         for(int j=0;j<nodes;j++) {
@@ -156,19 +165,28 @@ Errors test(Layout l,int steps,double duration,Errors* gauss=nullptr) {
             }
             if(cell.fixed(j)) {
                 double h=cell.h.x*cell.h.z*weight(j%3)*weight(j/9);
+                int slot=(cell.wall>0?l.wallNodes()/2:0)+9*(c-cell.first)+3*(j/9)+j%3;
+                double normal=gamma*sx*sz;
+                dj+=h*std::pow(loads[slot].y-cell.wall*gauge-normal,2);
+                nj+=h*normal*normal;
                 Point tau=mode==Mode::Spatial ? Point{8*sx*cz,0,8*cx*sz} :
                                                   Point{-2.*cell.wall,0,-.8*cell.wall};
                 for(int i:{0,2}) {
                     double actual=i==0 ? stress[k].tau.xy : stress[k].tau.yz;
                     dtau+=h*std::pow(actual-viscosity*a*tau[i],2);
                     tnorm+=h*std::pow(viscosity*a*tau[i],2);
+                    double truth=-cell.wall*viscosity*beta*tau[i];
+                    di+=h*std::pow(loads[slot][i]-truth,2);
+                    ni+=h*truth*truth;
                 }
             }
         }
     }
-    Errors e{sqrt(double(du/norm)),pnorm>0?sqrt(double(dp/pnorm)):0.,sqrt(double(dtau/tnorm))};
+    Errors e{sqrt(double(du/norm)),pnorm>0?sqrt(double(dp/pnorm)):0.,sqrt(double(dtau/tnorm)),
+             sqrt(di/ni),sqrt(nj>0?dj/nj:dj)};
     std::cout<<"mode="<<int(mode)<<" elements="<<n<<" steps="<<steps<<" dt="<<phys.dt
-             <<" velocity="<<e.u<<" pressure="<<e.p<<" wall="<<e.tau<<'\n';
+             <<" velocity="<<e.u<<" pressure="<<e.p<<" wall="<<e.tau
+             <<" shear_impulse="<<e.shearImpulse<<" normal_impulse="<<e.normalImpulse<<'\n';
     if(gauss) {
         *gauss=offNode(m,layers,v,q,phys.dt,a,amp);
         std::cout<<"gauss_u="<<gauss->u<<" gauss_p="<<gauss->p<<" gauss_tau="<<gauss->tau<<'\n';
@@ -186,8 +204,10 @@ void tangentTest() {
     seed.upload(input);
     Solver<Dual> ad(l,{{viscosity,.003},{.5,.02},{{.1,.7},0.,0.},.0005});
     ad.initialize(seed.data());
-    ad.advance(4);
+    gpu::DeviceArray<Tangent> buffer(l.wallNodes());
+    ad.advance(4,{buffer.data(),buffer.size()});
     auto y=read(ad.velocity(),n);
+    auto load=buffer.download();
     auto perturb=[&](double h) {
         std::vector<Point> field(n);
         for(int k=0;k<n;k++) for(int j=0;j<3;j++)field[k][j]=input[k][j].v+h*input[k][j].d;
@@ -195,18 +215,23 @@ void tangentTest() {
         init.upload(field);
         Solver<double> q(l,{viscosity+.003*h,.5+.02*h,{.1+.7*h,0,0},.0005});
         q.initialize(init.data());
-        q.advance(4);
-        return read(q.velocity(),n);
+        gpu::DeviceArray<Point> impulse(l.wallNodes());
+        q.advance(4,{impulse.data(),impulse.size()});
+        return std::pair{read(q.velocity(),n),impulse.download()};
     };
     for(double h:{1.e-5,1.e-6}) {
         auto lo=perturb(-h),hi=perturb(h);
-        double err=0,norm=0;
-        for(int k=0;k<n;k++)for(int j=0;j<3;j++) {
-            double d=(hi[k][j]-lo[k][j])/(2*h);
-            err+=std::pow(y[k][j].d-d,2); norm+=d*d;
-        }
-        std::cout<<"h="<<h<<" tangent_rel="<<sqrt(err/norm)<<'\n';
-        if(h<2.e-6)require(sqrt(err/norm)<1.e-6,"channel tangent");
+        auto error=[&](const auto& dual,const auto& left,const auto& right) {
+            double err=0,norm=0;
+            for(std::size_t k=0;k<dual.size();k++)for(int j=0;j<3;j++) {
+                double d=(right[k][j]-left[k][j])/(2*h);
+                err+=std::pow(dual[k][j].d-d,2); norm+=d*d;
+            }
+            return sqrt(err/norm);
+        };
+        double vel=error(y,lo.first,hi.first),wall=error(load,lo.second,hi.second);
+        std::cout<<"h="<<h<<" tangent_rel="<<vel<<" impulse_tangent_rel="<<wall<<'\n';
+        if(h<2.e-6)require(vel<1.e-6 && wall<1.e-6,"channel tangent");
     }
 }
 }
@@ -214,7 +239,8 @@ int main(int argc,char**) {
     std::cout<<std::setprecision(10)<<std::unitbuf;
     Layout l{5,4,2,2,2,1.25};
     auto steady=test<Mode::Steady>(l,20,.04);
-    require(steady.u<1.e-11 && steady.tau<1.e-10,"steady pressure-driven shear");
+    require(steady.u<1.e-11 && steady.tau<1.e-10 && steady.shearImpulse<1.e-10 &&
+            steady.normalImpulse<1.e-10,"steady pressure-driven shear");
     double last=0.;
     for(int steps:{40,80,160}) {
         auto e=test<Mode::Temporal>(l,steps,.1);
@@ -228,6 +254,8 @@ int main(int argc,char**) {
         auto e=test<Mode::Spatial>(g,std::max(20*r,10*r*r),.06,&gauss);
         if(r>1) std::cout<<"orders "<<log2(prev.u/e.u)<<' '<<log2(prev.p/e.p)<<' '<<log2(prev.tau/e.tau)<<'\n';
         if(r>=4) require(prev.u/e.u>3.6 && prev.p/e.p>2 && prev.tau/e.tau>2.8,"spatial orders");
+        if(r>=4) require(prev.shearImpulse/e.shearImpulse>2.8 && prev.normalImpulse/e.normalImpulse>2.8,
+                         "wall impulse orders");
         if(r>=4) require(lastGauss.u/gauss.u>3.6 && lastGauss.p/gauss.p>2 && lastGauss.tau/gauss.tau>2.8,
                          "off-node spatial orders");
         prev=e;

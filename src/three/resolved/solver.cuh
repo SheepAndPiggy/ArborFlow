@@ -1,6 +1,7 @@
 #pragma once
 #include "operators.cuh"
 #include "poisson.cuh"
+#include <span>
 
 namespace arborflow::three::resolved {
 
@@ -48,7 +49,11 @@ public:
     // Device array of 27 velocities per element in the order of mesh().
     // Boundary traces and the initial divergence are constrained here.
     void initialize(const Vec<T>* initial);
-    void advance(int steps);
+    // Optional device output: time-integrated fluid traction on the plates
+    // per unit area over this call. layout.wallNodes() entries in order
+    // [lower/upper][z cell][x cell][z node][x node]. Pressure uses the
+    // projection gauge. Empty span skips all boundary diagnostics.
+    void advance(int steps,std::span<Vec<T>> wallImpulse={});
     Mesh mesh() const {return grid_.view();}
     Physics<T> physics() const {return physics_;}
     const Vec<T>* velocity() const {return state_.data();}

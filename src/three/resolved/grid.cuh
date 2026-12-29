@@ -13,6 +13,7 @@ struct Layout {
     __host__ __device__ int fineLayers() const { return 2*band*pieces; }
     __host__ __device__ int layers() const { return 2*(fineLayers()+core); }
     __host__ __device__ int plane() const { return nx*nz; }
+    __host__ __device__ int wallNodes() const { return 2*4*plane()*9; }
     __host__ __device__ int split() const { return 8*fineLayers()*plane(); }
     __host__ __device__ int count() const { return split()+2*core*plane(); }
     __host__ __device__ int leaves() const { return split()/pieces+2*core*plane(); }

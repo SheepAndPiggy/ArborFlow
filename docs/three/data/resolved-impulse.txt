@@ -1,0 +1,66 @@
+# test_resolved_conservation bench
+elements=720 cw=0 transport=3.6637359813e-15 mass=7.7889084071e-16 moment=7.7195194681e-16 momentum=2.5760643618e-16 work=-163.6595835 molecular=56.222911852 sgs=0 div_loss=26.471986897 faces=80.964684753 budget=-2.191323914e-18
+elements=720 rk_state=6.6613381478e-16 rk_momentum=2.3736516848e-11 without_reaction=0.65209432154 pressure_y=19.455097527 load_balance=5.6046512917e-12
+elements=2496 cw=0.5 transport=1.7208456882e-15 mass=2.7747444099e-16 moment=3.3653635434e-16 momentum=1.1287845658e-14 work=-10300.790415 molecular=1245.1562616 sgs=4772.8848074 div_loss=59.81956622 faces=4222.9297795 budget=1.6122378518e-17
+elements=2496 rk_state=8.881784197e-16 rk_momentum=1.0149596007e-12 without_reaction=2.6896348553 pressure_y=17.049573947 load_balance=1.0145842499e-12
+elements=12720 steps=32 trial=0 plain_ms=2.4848639965 impulse_ms=2.493983984
+elements=12720 steps=32 trial=1 plain_ms=2.4811520576 impulse_ms=2.4980480671
+elements=12720 steps=32 trial=2 plain_ms=2.5570559502 impulse_ms=2.4944000244
+elements=12720 steps=32 trial=3 plain_ms=2.4794559479 impulse_ms=2.4981439114
+elements=12720 steps=32 trial=4 plain_ms=2.4684159756 impulse_ms=2.4970560074
+elements=12720 steps=32 trial=5 plain_ms=2.5735681057 impulse_ms=2.4973759651
+elements=12720 steps=32 trial=6 plain_ms=2.4824640751 impulse_ms=2.4994881153
+elements=12720 steps=32 trial=7 plain_ms=2.4799039364 impulse_ms=2.497535944
+elements=33920 steps=32 trial=0 plain_ms=6.2944369316 impulse_ms=6.2415361404
+elements=33920 steps=32 trial=1 plain_ms=6.2755198479 impulse_ms=6.2426562309
+elements=33920 steps=32 trial=2 plain_ms=6.1993432045 impulse_ms=6.2447991371
+elements=33920 steps=32 trial=3 plain_ms=6.1993918419 impulse_ms=6.3334078789
+elements=33920 steps=32 trial=4 plain_ms=6.3497600555 impulse_ms=6.2518401146
+elements=33920 steps=32 trial=5 plain_ms=6.3351678848 impulse_ms=6.2490558624
+elements=33920 steps=32 trial=6 plain_ms=6.1944317818 impulse_ms=6.2497282028
+elements=33920 steps=32 trial=7 plain_ms=6.1996479034 impulse_ms=6.3807997704
+elements=81408 steps=32 trial=0 plain_ms=15.960351944 impulse_ms=16.046207428
+elements=81408 steps=32 trial=1 plain_ms=15.948320389 impulse_ms=16.034751892
+elements=81408 steps=32 trial=2 plain_ms=15.997280121 impulse_ms=16.107423782
+elements=81408 steps=32 trial=3 plain_ms=15.954303741 impulse_ms=16.037088394
+elements=81408 steps=32 trial=4 plain_ms=15.952863693 impulse_ms=16.060640335
+elements=81408 steps=32 trial=5 plain_ms=15.994142532 impulse_ms=16.100128174
+elements=81408 steps=32 trial=6 plain_ms=15.910207748 impulse_ms=16.005727768
+elements=81408 steps=32 trial=7 plain_ms=15.941663742 impulse_ms=16.037216187
+# test_resolved_advance large
+mode=0 elements=1360 steps=20 dt=0.002 velocity=9.017593471e-17 pressure=0 wall=2.793535622e-15 shear_impulse=3.499074635e-15 normal_impulse=5.621702328e-17
+mode=1 elements=1360 steps=40 dt=0.0025 velocity=9.153041634e-10 pressure=0 wall=8.10114783e-08 shear_impulse=7.845632521e-07 normal_impulse=3.894525316e-17
+mode=1 elements=1360 steps=80 dt=0.00125 velocity=1.064076313e-10 pressure=0 wall=9.823588038e-09 shear_impulse=9.797254876e-08 normal_impulse=2.758060269e-17
+mode=1 elements=1360 steps=160 dt=0.000625 velocity=1.280708399e-11 pressure=0 wall=1.210454446e-09 shear_impulse=1.22405039e-08 normal_impulse=5.956435766e-17
+mode=2 elements=576 steps=20 dt=0.003 velocity=0.00900134334 pressure=0.1732537756 wall=0.03685174316 shear_impulse=0.04099900107 normal_impulse=0.08398541948
+gauss_u=0.02769222248 gauss_p=0.1484720834 gauss_tau=0.03594742393
+mode=2 elements=4608 steps=40 dt=0.0015 velocity=0.001820946014 pressure=0.03384457607 wall=0.005247405034 shear_impulse=0.004437519317 normal_impulse=0.01340372413
+gauss_u=0.003692685171 gauss_p=0.02474141637 gauss_tau=0.004724267797
+orders 2.305452171 2.355890241 2.812056806
+mode=2 elements=36864 steps=160 dt=0.000375 velocity=0.0004308743481 pressure=0.007813958942 wall=0.0006027521158 shear_impulse=0.0004320508335 normal_impulse=0.003160389618
+gauss_u=0.000520398831 gauss_p=0.005235111342 gauss_tau=0.0004221534738
+orders 2.079349035 2.114799066 3.121967437
+mode=2 elements=294912 steps=640 dt=9.375e-05 velocity=9.706668813e-05 pressure=0.001897638891 wall=0.0001218322369 shear_impulse=8.71280067e-05 normal_impulse=0.0007903642794
+gauss_u=8.298568558e-05 gauss_p=0.001222469558 gauss_tau=7.884393993e-05
+orders 2.150219037 2.041848192 2.306668888
+h=1e-05 tangent_rel=3.721767643e-06 impulse_tangent_rel=2.54587295e-05
+h=1e-06 tangent_rel=1.720432315e-10 impulse_tangent_rel=1.269536714e-08
+# test_resolved_oscillation
+layers=16 first_height=0.02576968255 dt=0.000625 steps=400 velocity=0.0005763976304 wall=0.02714821426 impulse=0.000420695785 transverse=1.064613728e-15
+layers=32 first_height=0.01202712218 dt=0.00015625 steps=1600 velocity=0.0001006435788 wall=0.006234845918 impulse=2.560793141e-05 transverse=1.549347843e-15
+layers=64 first_height=0.00581318326 dt=3.90625e-05 steps=6400 velocity=1.497992297e-05 wall=0.001494872404 impulse=1.584083736e-06 transverse=3.039652021e-15
+velocity orders 2.517809275 2.748153019 wall orders 2.122431492 2.06033156 impulse orders 4.038114741 4.014870213
+# Diagnostic only. Instantaneous pressure projected from acceleration at final time.
+# Without matching the reactions on shared edges
+mode=2 elements=576 steps=20 dt=0.003 velocity=0.00900134334 pressure=0.1732537756 wall=0.03685174316 weak=0.05782158613
+mode=2 elements=4608 steps=40 dt=0.0015 velocity=0.001820946014 pressure=0.03384457607 wall=0.005247405034 weak=0.0105868094
+mode=2 elements=36864 steps=160 dt=0.000375 velocity=0.0004308743481 pressure=0.007813958942 wall=0.0006027521158 weak=0.002256974157
+mode=2 elements=294912 steps=640 dt=9.375e-05 velocity=9.706668813e-05 pressure=0.001897638891 wall=0.0001218322369 weak=0.0005539233155
+# Matching the reactions on shared edges
+mode=2 elements=576 steps=20 dt=0.003 velocity=0.00900134334 pressure=0.1732537756 wall=0.03685174316 weak=0.04523586019
+mode=2 elements=4608 steps=40 dt=0.0015 velocity=0.001820946014 pressure=0.03384457607 wall=0.005247405034 weak=0.005872226239
+mode=2 elements=36864 steps=160 dt=0.000375 velocity=0.0004308743481 pressure=0.007813958942 wall=0.0006027521158 weak=0.0006160642488
+mode=2 elements=294912 steps=640 dt=9.375e-05 velocity=9.706668813e-05 pressure=0.001897638891 wall=0.0001218322369 weak=0.0001223763232
+# test_resolved_statistics with p=0.75*y+C
+layers=22 shear_max=1.088018564e-14 pressure_jump_max=2.2286617e-12
+layers=14 shear_max=3.885780586e-15 pressure_jump_max=1.677991079e-12

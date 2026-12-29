@@ -32,6 +32,7 @@
 
 ## 湍流与性能
 
+- 固定壁面三维通道先看[当前投影和守恒](../resolved-channel.md#r2-法向相容与联合动量)。[初版压力](resolved-pressure.txt)、[约束后复测](resolved-orthogonal.txt)、[非节点精度](resolved-refinement.txt)、[整步收支](resolved-step.txt)、[壁面冲量](resolved-impulse.txt)和[同卡耗时](resolved-speed.txt)采用不同测试，计时范围见各节。
 - Taylor–Green 涡的[各代试验](dns-comparison.txt)包含早期方案。比较当前 WALE 设计时按[六条记录表](../validation.md#taylorgreen-涡)选择所需配置，同时查看[能量收支](energy-budget.txt)。参照文件和校验方式见 [compare_tgv.py](../../../tools/compare_tgv.py)。
 - 槽道的[分窗统计](channel-comparison.txt)包含相邻半窗和整段。原始文件按 n 和处理方法区分。例如 [64 档平均冲量](channel64-close.csv)和[64 档平均梯度](channel64-mean-gradient.csv)都用间距 1。对照前使用 [compare_channel.py](../../../tools/compare_channel.py) 验证外部参考文件及时间窗。各列定义见[槽道说明](../channel.md)。
 - 完整步和局部算子计时用途不同。按[计时边界](../validation.md#gpu-性能与计时边界)阅读[完整步](flow-ordered.txt)、[大网格](flow-large.txt)、[Nsight](nsys-ordered.txt)、[静止缓存调用计数](static-reuse.txt)、[动量优化](momentum-screen.txt)及[压力校正](projection-operators.txt)。硬件计时取决于显卡、功耗、驱动与共享负载。带跟踪或共享计算的记录不能直接和空闲 GPU 的事件时间相除。

@@ -6,6 +6,7 @@
 
 ## 选择入口
 
+- 检验固定通道内壁带与核心的有限元耦合时，运行 [arborflow_resolved_channel](docs/three/resolved-channel.md)。壁带与核心共同求解三维非定常动量和压力，可在 GPU 上累计[两壁的冲量及方向导数](docs/three/resolved-channel.md#可微的壁面冲量)。这个平板通道算例使用真实无滑移边界，关闭经验壁面模型和自适应。
 - 快速检查编译与动态网格可先直接运行 `build/arborflow_les`。需要真实物面和变形时用下面的[有限翼示例](#运行示例)。物面将越过周期缝时开启 [--periodic-surface](docs/three/periodic.md)。
 - 评估近壁力时，先核对流体侧采样与内侧压力支撑，再对照[同一时间窗内的应力法和动量法](docs/three/pressure.md#运动翼同窗合力比较)。光滑低雷诺数球面另有 [Stokes 曲率恢复](docs/three/stokes.md)。使用 WALE 时还要检查局部壁面单位、SGS 耗散和网格敏感性。
 - 刚性零厚度薄膜有[有效壁与真实中面两种恢复方式](docs/three/sheet.md)，后者使用 `--membrane-shift`。可另选 [--membrane-moment](docs/three/moments.md) 在投影中按 GLL 离散积分补偿数值膜层，并逐侧核对压力、剪切和导数。

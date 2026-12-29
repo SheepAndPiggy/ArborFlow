@@ -79,7 +79,13 @@ void checkStep(Layout l,double nu,double cw,const Point* initial) {
             if(j==1)state[i][a]=base[i][a]+.25*(state[i][a]-base[i][a]+dt*k[i][a]);
         }
     }
-    solver.advance(1);
+    gpu::DeviceArray<Point> impulse(l.wallNodes());
+    std::span<Point> output{impulse.data(),impulse.size()};
+    bool rejected=false;
+    try {solver.advance(1,output.first(output.size()-1));}
+    catch(const std::invalid_argument&) {rejected=true;}
+    require(rejected && solver.step()==0,"wrong wall span accepted");
+    solver.advance(1,output);
     auto actual=read(solver.velocity(),n);
     Integral change;
     double stateDefect=0;
@@ -90,16 +96,49 @@ void checkStep(Layout l,double nu,double cw,const Point* initial) {
         require(d<1.e-11,"projected derivative RK step disagrees with projected states");
         stateDefect=std::max(stateDefect,d);
     }
-    double defect=0,raw=0;
+    auto traction=impulse.download();
+    Integral applied;
+    for(int i=0;i<l.wallNodes();i++) {
+        double area=w(i%9)*layers[0].h.x*layers[0].h.z;
+        for(int a=0;a<3;a++)applied.x[a]+=area*traction[i][a]/dt;
+        // Check both periodic seams without reading the mesh face table.
+        int nx=2*l.nx,nz=2*l.nz,x=i/9%nx,z=i/(9*nx)%nz;
+        if(i%3==2) {
+            int other=i-2+9*(x+1==nx ? 1-nx : 1);
+            closeTo(traction[i].x,traction[other].x,0.,"wall reaction x trace");
+        }
+        if(i/3%3==2) {
+            int other=i-6+9*nx*(z+1==nz ? 1-nz : 1);
+            closeTo(traction[i].z,traction[other].z,0.,"wall reaction z trace");
+        }
+    }
+    double defect=0,raw=0,balance=0;
     for(int a=0;a<3;a++) {
         auto d=change.x[a]-2*l.lx*l.lz*drive[a]-wall.x[a]+(a==1?pressure:0.);
         raw=std::max(raw,double(fabsl(d)));
         closeTo(double(d+eliminated.x[a]),0.,1.e-9,"RK momentum balance");
+        closeTo(double(change.x[a]+applied.x[a]),2*l.lx*l.lz*drive[a],1.e-9,"wall reaction");
+        balance=std::max(balance,double(fabsl(change.x[a]+applied.x[a]-2*l.lx*l.lz*drive[a])));
         defect=std::max(defect,double(fabsl(d+eliminated.x[a])));
     }
     std::cout<<"elements="<<l.count()<<" rk_state="<<stateDefect<<" rk_momentum="<<defect
-             <<" without_reaction="<<raw<<" pressure_y="<<double(pressure)<<'\n';
+             <<" without_reaction="<<raw<<" pressure_y="<<double(pressure)<<" load_balance="<<balance<<'\n';
     require(raw>1.e-4 && fabsl(pressure)>1.e-4,"inactive wall budget test");
+    solver.advance(2,output);
+    auto rest=impulse.download();
+    auto reference=read(solver.velocity(),n);
+    solver.initialize(initial);
+    solver.advance(3,output);
+    auto total=impulse.download();
+    for(int i=0;i<l.wallNodes();i++)for(int a=0;a<3;a++)
+        closeTo(total[i][a],traction[i][a]+rest[i][a],1.e-13,"impulse not additive");
+    solver.advance(0,output);
+    for(auto x:impulse.download())closeTo(square(x),0.,0.,"zero-step impulse");
+    solver.initialize(initial);
+    solver.advance(3);
+    auto plain=read(solver.velocity(),n);
+    for(int i=0;i<n;i++)for(int a=0;a<3;a++)
+        closeTo(plain[i][a],reference[i][a],0.,"reaction altered the velocity");
 }
 
 // Sum the two volume balances separately. The reference exchange uses
@@ -228,9 +267,53 @@ void check(Layout l,double nu,double cw) {
     require(maxMoment<1.e-12 && maxMass<1.e-12 && defect<1.e-10 && std::abs(budget)<1.e-11,"nonconservative coupling");
     checkStep(l,nu,cw,u.data());
 }
+
+void benchmark(Layout l) {
+    Solver<double> flow(l,{1./182.088,.5,{1.,0.,0.},.000125});
+    gpu::DeviceArray<Point> seed,wall(l.wallNodes());
+    std::span<Point> output{wall.data(),wall.size()};
+    std::mt19937 generator(997);
+    std::uniform_real_distribution<double> rnd(-1.,1.);
+    std::vector<Point> input(l.count()*nodes);
+    for(auto& p:input)p={rnd(generator),rnd(generator),rnd(generator)};
+    seed.upload(input);
+    cudaEvent_t a,b;
+    gpu::check(cudaEventCreate(&a),"start");
+    gpu::check(cudaEventCreate(&b),"finish");
+    constexpr int steps=32;
+    auto time=[&](bool loads) {
+        flow.initialize(seed.data());
+        gpu::check(cudaEventRecord(a),"start step");
+        flow.advance(steps,loads ? output : std::span<Point>{});
+        gpu::check(cudaEventRecord(b),"end step");
+        gpu::check(cudaEventSynchronize(b),"wait for step");
+        float ms;
+        gpu::check(cudaEventElapsedTime(&ms,a,b),"time step");
+        return ms/steps;
+    };
+    time(false);
+    time(true);
+    for(int i=0;i<8;i++) {
+        std::array<float,2> ms;
+        for(int j=0;j<2;j++) {
+            int on=(i+j)%2;
+            ms[on]=time(on);
+        }
+        std::cout<<"elements="<<l.count()<<" steps="<<steps<<" trial="<<i
+                 <<" plain_ms="<<ms[0]<<" impulse_ms="<<ms[1]<<'\n';
+    }
+    for(auto p:wall.download())require(std::isfinite(square(p)),"nonfinite benchmark impulse");
+    cudaEventDestroy(a);
+    cudaEventDestroy(b);
 }
-int main() {
+}
+int main(int argc,char**) {
     std::cout<<std::setprecision(11)<<std::unitbuf;
     check({4,5,2,1,2,1.},.003,0.);
     check({6,4,4,2,3,1.25},.005,.5);
+    if(argc>1) {
+        benchmark({12,10,5,3,2,1.18});
+        benchmark({20,16,5,3,2,1.18});
+        benchmark({32,24,5,3,2,1.18});
+    }
 }

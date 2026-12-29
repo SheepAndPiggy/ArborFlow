@@ -12,17 +12,28 @@ __global__ void poiseuille(Mesh m,Point* u) {
 }
 void check(Layout l) {
     constexpr double dt=1.e-6;
-    Solver<double> flow(l,{.5,.5,{1.,0.,0.},dt});
-    gpu::DeviceArray<Point> u(l.count()*nodes);
+    // A constant normal body force is exactly balanced by p=0.75*y+C.
+    Solver<double> flow(l,{.5,.5,{1.,.75,0.},dt});
+    gpu::DeviceArray<Point> u(l.count()*nodes),wall(l.wallNodes());
     poiseuille<<<blocks(int(u.size())),threads>>>(flow.mesh(),u.data());
     flow.initialize(u.data());
     Statistics stats(l);
     auto initial=stats.report(flow,0.);
     closeTo(initial.bulk,2./3,2.e-13,"initial integral");
-    double worst=0;
+    double worst=0,pressure=0;
     for(int n:{3,2}) {
         for(int k=0;k<n;k++) {
-            flow.advance(1);
+            flow.advance(1,{wall.data(),wall.size()});
+            auto load=wall.download();
+            for(int i=0;i<l.wallNodes();i++) {
+                closeTo(load[i].x/dt,1.,1.e-10,"Poiseuille traction");
+                closeTo(load[i].z/dt,0.,1.e-10,"spurious spanwise traction");
+                if(i>=l.wallNodes()/2)continue;
+                // Opposite wall normals cancel the single pressure gauge.
+                double sum=(load[i].y+load[i+l.wallNodes()/2].y)/dt;
+                closeTo(sum,1.5,1.e-10,"hydrostatic pressure difference");
+                pressure=std::max(pressure,std::abs(sum-1.5));
+            }
             stats.collect(flow);
         }
         auto report=stats.report(flow,n*dt);
@@ -40,6 +51,7 @@ void check(Layout l) {
             double v=a.y*(2.-a.y);
             closeTo(a.u,v,2.e-12,"plane velocity");
             closeTo(a.uu,v*v,2.e-12,"second moment");
+            closeTo(a.vv,0.,1.e-22,"hydrostatic velocity");
             closeTo(a.viscous,1.-a.y,2.e-12,"reflected shear");
             closeTo(a.sgs,0.,1.e-13,"spurious SGS");
             closeTo(a.uv,0.,1.e-13,"spurious Reynolds shear");
@@ -49,7 +61,7 @@ void check(Layout l) {
         closeTo(rows.front().y,0.,1.e-14,"wall ordinate");
         closeTo(rows.back().y,1.,1.e-14,"centre ordinate");
     }
-    std::cout<<"layers="<<l.layers()<<" shear_max="<<worst<<'\n';
+    std::cout<<"layers="<<l.layers()<<" shear_max="<<worst<<" pressure_jump_max="<<pressure<<'\n';
 }
 }
 int main() {
