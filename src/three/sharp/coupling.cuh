@@ -31,7 +31,7 @@ template<class T> struct Coupling {
 // Coefficients of xi_d^2 - 2*m_d*xi_d, with m the volume centroid in
 // these coordinates. No new independent pressure unknowns are added.
 template<class T,class V>
-__device__ Vec<V> curvature(Coupling<T> g,int c,const V* p) {
+__device__ Vec<V> curvature(const Coupling<T>& g,int c,const V* p) {
     Vec<V> sum{};
     if(g.recovery)for(int r=g.start[c];r<g.start[c+1];r++) {
         auto& w=g.recovery[r];

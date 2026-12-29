@@ -226,3 +226,5 @@ Nsight Systems 的 `cuda_gpu_kern_sum` 显示，初始 `test_sharp_momentum benc
 `test_sharp_loads angles` 另检查三个主轴、两个朝向、两个偏移。逐面压力、压力法向梯度、剪切的最大绝对偏差分别不超过 9.75e−13、6.92e−11、2.87e−14。贴壁组的两种力最大分量偏差小于 2.39e−14。转角、各层截距、流速与压力联合扰动的合力导数与独立中心差分最大绝对差 1.56e−9。默认档在增加角度扫描前运行 memcheck、initcheck 和 synccheck，另对压力基准、面迹、组收支及 Dual 体力积分运行 racecheck。两块无限平板之间形成了彼此隔绝的流体，两个压力常数必须分别给出物理基准。这不适用于绕后缘连通的有限翼两侧。
 
 [非多项式空间核对](data/sharp-reaction.txt)在每个贴壁组内先对直接力与反力作差，再将切向模长或法向绝对值相加，分别除以总面积乘解析剪切均方根或去均值压力均方根。每轴 16 根时，固定层厚与缩放层厚的切向差距分别为 2.40% 与 0.0668%（二次）、3.11% 与 0.0803%（三次）。[1393 组延长试验](data/sharp-reaction-duration.txt)中，三次基在 t=0.04 的切向差距为 0.292%，法向差距为 0.00984%。该差距衡量两种离散载荷的一致性，不能当作解析误差。
+
+在 SM 89 上，扩大到多个时刻的 Dual 载荷采样后，两台节点均复现 `pressureIntegral` 读取按值传入的 Coupling 时发生非法局部内存访问。Compute Sanitizer 将第一处错误定位在读取 `s.mass[c].chart`。现在传递只读引用，并对发起该调用的内核使用 [CUDA 的 __grid_constant__](https://docs.nvidia.com/cuda/archive/12.9.1/cuda-c-programming-guide/index.html#grid-constant)，避免把参数复制到每线程局部存储。两卡原失败计算完成，memcheck、initcheck 和 synccheck 复查通过。这个现象不足以判断所有编译器版本的行为。

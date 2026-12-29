@@ -36,7 +36,7 @@ __global__ void gauge(Coupling<T> op,const T* pressure,T target,T* shift) {
 // Three Gauss points on each Duffy axis cover a trilinear pressure
 // in a rotated chart and its normal derivative over any planar facet.
 template<class T>
-__device__ void pressureIntegral(Coupling<T> op,const T* pressure,int c,const Facet<T>& f,
+__device__ void pressureIntegral(const Coupling<T>& op,const T* pressure,int c,const Facet<T>& f,
                                 bool right,Vec<T> n,T& p,T& slope) {
     auto& s=op.space;
     auto& a=s.mass[c].chart;
@@ -61,7 +61,7 @@ __device__ void pressureIntegral(Coupling<T> op,const T* pressure,int c,const Fa
 }
 
 template<class T>
-__global__ void traces(Coupling<T> op,const T* pressure,const T* shift,
+__global__ void traces(const __grid_constant__ Coupling<T> op,const T* pressure,const T* shift,
                        const Exchange<T>* exchange,FaceLoad<T>* loads) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     auto& m=op.space.domain;
