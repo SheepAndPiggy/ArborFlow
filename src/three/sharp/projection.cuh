@@ -1,5 +1,5 @@
 #pragma once
-#include "coupling.cuh"
+#include "normal_matrix.cuh"
 
 namespace arborflow::three::sharp {
 
@@ -12,7 +12,8 @@ struct Iteration {
 // spaces. One connected liquid component with prescribed boundary velocity.
 template<class T> class Projection {
 public:
-    explicit Projection(Coupling<T> op);
+    explicit Projection(Coupling<T> op,bool cache=false);
+    std::size_t cacheBytes() const {return matrix_.bytes();}
     // velocity: mass-orthonormal coefficients. prescribed: test integrals
     // of the outward velocity at the physical boundaries, not point values.
     void project(Vec<T>* velocity,const T* prescribed=nullptr,double rtol=1.e-10,
@@ -21,6 +22,7 @@ public:
     Iteration stats(bool derivative=false) const {return stats_[derivative];}
 private:
     Coupling<T> op_;
+    NormalMatrix matrix_;
     gpu::DeviceArray<double> inverse_,r_,z_,p_,ap_,x_;
     gpu::DeviceArray<double2> partial_;
     gpu::DeviceArray<Point> work_;

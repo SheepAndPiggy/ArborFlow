@@ -56,7 +56,8 @@ template<class T> struct Result {
 };
 
 template<class T>
-Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool periodic=false,bool bench=false) {
+Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool periodic=false,
+               bool bench=false,bool cache=false) {
     using P=octree::PeriodicAxes;
     octree::OcTreeData tree({{0,0,0},{1,1,1}},{1./roots,1./roots,1./roots},periodic?P::X|P::Z:P::None);
     auto g=tree.deviceView();
@@ -77,9 +78,10 @@ Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool peri
     auto start=Clock::now();
     auto op=matrix.build(space);
     int N=groups.count;
-    std::cout<<"groups="<<N<<" cubic="<<cubic<<" blocks="<<op.blocks<<" dual="<<std::is_same_v<T,Dual><<"\n";
-    Projection<T> solver(op);
+    Projection<T> solver(op,cache);
     double setup=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+    std::cout<<"groups="<<N<<" cubic="<<cubic<<" blocks="<<op.blocks<<" dual="<<std::is_same_v<T,Dual>
+             <<" cache="<<cache<<'\n';
     Result<T> outputs;
     gpu::DeviceArray<T> q(np*N),div(np*N);
     gpu::DeviceArray<Vec<T>> v(nodes*N),w(nodes*N);
@@ -163,7 +165,7 @@ Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool peri
         }
     }
     if(bench) {
-        std::cout<<"groups="<<N<<" build_ms="<<setup<<" K_bytes="<<op.blocks*sizeof(Block<T>)
+        std::cout<<"groups="<<N<<" build_ms="<<setup<<" cache_bytes="<<solver.cacheBytes()<<" K_bytes="<<op.blocks*sizeof(Block<T>)
                  <<" projection_ms";
         for(int i=0;i<7;i++) {
             initial<<<N,32>>>(space,2,q.data(),v.data());
@@ -178,8 +180,9 @@ Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool peri
     }
     return outputs;
 }
-void geometryDerivative() {
-    auto ad=test<Dual>(2,{{2./7,-3./7},{3./7,2./7},6./7},{{.173,.1},{.26,.1},{.83,.1},{1.19,.1}},true);
+void geometryDerivative(bool cache) {
+    auto ad=test<Dual>(2,{{2./7,-3./7},{3./7,2./7},6./7},{{.173,.1},{.26,.1},{.83,.1},{1.19,.1}},
+                       true,false,false,cache);
     auto solve=[](double t) {
         double x=cos(t),y=sin(t),r=.1*t;
         return test<double>(2,{(2*x-3*y)/7,(3*x+2*y)/7,6./7},{.173+r,.26+r,.83+r,1.19+r},true);
@@ -200,13 +203,28 @@ void geometryDerivative() {
         require(dv<1.e-8*nv && dp<1.e-8*nq,"projection shape derivative");
     }
 }
+
+void compare(int n,bool bench) {
+    std::vector<double> cuts{.09,.3,11./14+1.e-6,1.254};
+    auto a=test<double>(n,{2./7,3./7,6./7},cuts,true,false,bench,false);
+    auto b=test<double>(n,{2./7,3./7,6./7},cuts,true,false,bench,true);
+    require(a.groups==b.groups,"different meshes in cache comparison");
+    double u=0.,p=0.;
+    for(std::size_t i=0;i<a.velocity.size();i++)for(int j=0;j<3;j++)
+        u=std::max(u,std::abs(a.velocity[i][j]-b.velocity[i][j]));
+    for(std::size_t i=0;i<a.pressure.size();i++)
+        p=std::max(p,std::abs(a.pressure[i]-b.pressure[i]));
+    std::cout<<"cache_velocity_max="<<u<<" cache_pressure_max="<<p<<'\n';
+    require(u<1.e-8 && p<1.e-7,"cache accuracy");
+}
 }
 
 int main(int argc,char**) {
     std::cout<<std::unitbuf<<std::setprecision(9);
     test<double>(2,{0,1,0},{.09,.27,.73,.91},false,true);
     test<double>(2,{2./7,3./7,6./7},{.17,.26,.49,.83,.91,1.19},true);
-    geometryDerivative();
-    test<double>(4,{2./7,3./7,6./7},{.09,.3,11./14+1.e-6,1.254},true,false,argc>1);
-    if(argc>1)test<double>(8,{2./7,3./7,6./7},{.09,.3,11./14+1.e-6,1.254},true,false,true);
+    geometryDerivative(false);
+    geometryDerivative(true);
+    compare(4,argc>1);
+    if(argc>1)compare(8,true);
 }

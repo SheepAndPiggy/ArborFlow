@@ -118,10 +118,11 @@ __global__ void updateDirection(int n,const double* z,double* p,const Iteration*
     if(k<n && !info->status)p[k]=z[k]+info->beta*p[k];
 }
 
-__global__ void stepLength(int n,const Point* v,Iteration* info) {
+__global__ void stepLength(int n,const Point* v,const double* p,const double* ap,Iteration* info) {
     if(info->status)return;
     double2 a{};
-    for(int i=threadIdx.x;i<n;i+=threads)a.x+=dot(v[i],v[i]);
+    if(v)for(int i=threadIdx.x;i<n*nodes;i+=threads)a.x+=dot(v[i],v[i]);
+    else for(int i=threadIdx.x;i<n*np;i+=threads)a.x+=p[i]*ap[i];
     auto sum=reduce(a);
     if(!threadIdx.x) {
         if(!(sum.x>0. && isfinite(sum.x)))info->status=-5;
@@ -164,7 +165,7 @@ __global__ void correct(int n,Vec<T>* u,const Vec<V>* g) {
 }
 
 template<class T>
-Projection<T>::Projection(Coupling<T> op):op_(op) {
+Projection<T>::Projection(Coupling<T> op,bool cache):op_(op) {
     int n=op.space.domain.count;
     inverse_.resizeDiscard(64ull*n);
     iteration_.fillBytes(0);
@@ -173,7 +174,9 @@ Projection<T>::Projection(Coupling<T> op):op_(op) {
     r_.resizeDiscard(np*n);p_.resizeDiscard(np*n);z_.resizeDiscard(np*n);x_.resizeDiscard(np*n);
     ap_.resizeDiscard(np*n);q_.resizeDiscard(np*n);rhs_.resizeDiscard(np*n);
     partial_.resizeDiscard(std::min(blocks(n),512));
-    work_.resizeDiscard(nodes*n);correction_.resizeDiscard(nodes*n);
+    if(cache)matrix_.build(op);
+    if(!cache || std::is_same_v<T,Dual>)work_.resizeDiscard(nodes*n);
+    correction_.resizeDiscard(nodes*n);
 }
 
 template<class T>
@@ -194,9 +197,12 @@ void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int li
         auto& state=stats_[pass];
         state=iteration_.download()[0];
         for(int j=0;j<limit && state.status==0;j++) {
-            gradient(op_,p_.data(),work_.data());
-            divergence(op_,work_.data(),ap_.data());
-            stepLength<<<1,threads>>>(n*nodes,work_.data(),info);
+            if(matrix_.bytes())matrix_.multiply(p_.data(),ap_.data());
+            else {
+                gradient(op_,p_.data(),work_.data());
+                divergence(op_,work_.data(),ap_.data());
+            }
+            stepLength<<<1,threads>>>(n,matrix_.bytes()?nullptr:work_.data(),p_.data(),ap_.data(),info);
             axpy<<<blocks(dofs),threads>>>(dofs,p_.data(),ap_.data(),x_.data(),r_.data(),info);
             precondition<false><<<parts,threads>>>(op_.space.domain,inverse_.data(),r_.data(),z_.data(),partial_.data(),info);
             residual<false><<<1,threads>>>(parts,partial_.data(),info,rtol,atol);

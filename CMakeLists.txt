@@ -184,7 +184,7 @@ endif()
 # The sharp discretization does not require cuFFT or a layered grid.
 if(EXISTS "${ARBOR}/include/FacePatches3D.hpp")
     add_library(arborflow_sharp STATIC src/three/sharp/slab.cu src/three/sharp/groups.cu src/three/sharp/modal.cu
-        src/three/sharp/coupling.cu src/three/sharp/projection.cu)
+        src/three/sharp/coupling.cu src/three/sharp/projection.cu src/three/sharp/normal_matrix.cu)
     target_link_libraries(arborflow_sharp PUBLIC arborflow3)
     target_include_directories(arborflow_sharp PRIVATE src)
     target_compile_options(arborflow_sharp PRIVATE -Xcompiler=-Wall,-Wextra -lineinfo)

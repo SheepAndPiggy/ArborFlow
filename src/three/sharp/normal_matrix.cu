@@ -1,0 +1,119 @@
+#include "normal_matrix.cuh"
+#include <cub/device/device_radix_sort.cuh>
+#include <cub/device/device_scan.cuh>
+#include <cub/device/device_run_length_encode.cuh>
+#include <climits>
+#include <stdexcept>
+
+namespace arborflow::three::sharp {
+namespace {
+using Key=unsigned long long;
+
+template<class T>
+__global__ void pathCounts(Coupling<T> op,Key* count) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=op.space.domain.count)return;
+    Key degree=op.start[i+1]-op.start[i];
+    count[i]=degree*degree;
+}
+
+// For each velocity block row m form paths from pressure i to j. Radix
+// sorting (i,j) retains the order of duplicate paths across subfaces.
+template<class T>
+__global__ void connect(Coupling<T> op,const Key* first,Key* key,int2* path) {
+    int m=blockIdx.x,n=op.start[m+1]-op.start[m];
+    for(int t=threadIdx.x;t<n*n;t+=blockDim.x) {
+        int i=op.start[m]+t/n,j=op.start[m]+t%n;
+        key[first[m]+t]=(Key(op.link[i].peer)<<32)|unsigned(op.link[j].peer);
+        path[first[m]+t]={i,j};
+    }
+}
+
+template<class T>
+__global__ void contract(const Block<T>* b,const Key* keys,const int* offsets,const int2* path,
+                         int* rows,int* col,double* data) {
+    int i=blockIdx.x,k=threadIdx.x;
+    if(!k) {
+        atomicAdd(rows+(keys[i]>>32),1);
+        col[i]=int(unsigned(keys[i]));
+    }
+    double s=0.;
+    for(int j=offsets[i];j<offsets[i+1];j++) {
+        auto a=b[path[j].x].a[k%np],v=b[path[j].y].a[k/np];
+        for(int t=0;t<nodes;t++)s+=dot(value(a[t]),value(v[t]));
+    }
+    data[std::size_t(i)*64+k]=s;
+}
+
+__global__ void product(const int* offsets,const int* col,const double* values,
+                        const double* x,double* y) {
+    int i=blockIdx.x,k=threadIdx.x;
+    double v=0.;
+    for(int j=offsets[i]+k/64;j<offsets[i+1];j+=threads/64)
+        v+=values[std::size_t(j)*64+k%64]*x[col[j]*8+(k/8)%8];
+    __shared__ double sum[threads];
+    sum[k]=v;
+    for(int n=threads/2;n>=8;n/=2) {
+        __syncthreads();
+        if(k<n)sum[k]+=sum[k+n];
+    }
+    if(k<8)y[i*8+k]=sum[k];
+}
+
+template<class T>
+void prefix(gpu::DeviceArray<T>& a,gpu::DeviceArray<std::byte>& work) {
+    size_t n=0;
+    gpu::check(cub::DeviceScan::ExclusiveSum(nullptr,n,a.data(),a.data(),int(a.size())),"size matrix scan");
+    work.resizeDiscard(n);
+    gpu::check(cub::DeviceScan::ExclusiveSum(work.data(),n,a.data(),a.data(),int(a.size())),"matrix scan");
+}
+}
+
+template<class T>
+void NormalMatrix::build(Coupling<T> op) {
+    int n=op.space.domain.count;
+    gpu::DeviceArray<std::byte> work;
+    gpu::DeviceArray<Key> first(n+1);
+    first.fillBytes(0);
+    pathCounts<<<blocks(n),threads>>>(op,first.data());
+    prefix(first,work);
+    Key total;
+    gpu::check(cudaMemcpy(&total,first.data()+n,sizeof(total),cudaMemcpyDeviceToHost),"matrix path count");
+    if(total>=INT_MAX)throw std::overflow_error("too many pressure paths");
+    int length=int(total);
+    gpu::DeviceArray<Key> a(length),b(length);
+    gpu::DeviceArray<int2> path(length),sorted(length);
+    connect<<<n,threads>>>(op,first.data(),a.data(),path.data());
+    size_t bytes=0;
+    gpu::check(cub::DeviceRadixSort::SortPairs(nullptr,bytes,a.data(),b.data(),path.data(),sorted.data(),
+                                              length),"size pressure sort");
+    work.resizeDiscard(bytes);
+    gpu::check(cub::DeviceRadixSort::SortPairs(work.data(),bytes,a.data(),b.data(),path.data(),
+                                              sorted.data(),length),"pressure sort");
+    gpu::DeviceArray<int> offsets(length+1),counts(1);
+    offsets.fillBytes(0);
+    gpu::check(cub::DeviceRunLengthEncode::Encode(nullptr,bytes,b.data(),a.data(),offsets.data(),
+                                                 counts.data(),length),"size pressure compression");
+    work.resizeDiscard(bytes);
+    gpu::check(cub::DeviceRunLengthEncode::Encode(work.data(),bytes,b.data(),a.data(),offsets.data(),
+                                                 counts.data(),length),"pressure compression");
+    int rows=counts.download()[0];
+    offsets.resizeDiscard(rows+1);
+    prefix(offsets,work);
+    columns_.resizeDiscard(rows);
+    entries_.resizeDiscard(std::size_t(rows)*64);
+    offsets_.resizeDiscard(n+1);offsets_.fillBytes(0);
+    contract<<<rows,64>>>(op.block,a.data(),offsets.data(),sorted.data(),offsets_.data(),columns_.data(),
+                          entries_.data());
+    prefix(offsets_,work);
+    gpu::check(cudaGetLastError(),"assemble pressure cache");
+}
+
+void NormalMatrix::multiply(const double* p,double* out) const {
+    product<<<int(offsets_.size())-1,threads>>>(offsets_.data(),columns_.data(),entries_.data(),p,out);
+    gpu::check(cudaGetLastError(),"cached pressure product");
+}
+
+template void NormalMatrix::build(Coupling<double>);
+template void NormalMatrix::build(Coupling<Dual>);
+} // namespace arborflow::three::sharp
