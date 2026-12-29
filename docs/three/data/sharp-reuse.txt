@@ -1,0 +1,28 @@
+move7
+steps=16 every=1 speed=0 refine=0 dual=0 groups=37..38 events=0 max_u=1.04404485e-10 max_p=3.69220743e-09 dpdn=4.87025318e-08 shear=3.64571467e-12 p_jump=1.66778591e-10 momentum=1.33372465e-12 energy=8.6356287e-23 du=0 dp=0 d_shear=0 ms_step=15.0727146 ms_rezone=3.87202769
+steps=16 every=4 speed=1 refine=1 dual=0 groups=38..115 events=0 max_u=1.53989177e-09 max_p=6.18863717e-09 dpdn=3.70282085e-07 shear=2.13667858e-11 p_jump=2.60115485e-10 momentum=4.55929915e-13 energy=4.25340644e-15 du=0 dp=0 d_shear=0 ms_step=19.2898652 ms_rezone=5.57640525
+steps=16 every=4 speed=1 refine=0 dual=1 groups=37..40 events=0 max_u=5.4840613e-11 max_p=6.64758204e-09 dpdn=4.07922016e-08 shear=3.25673581e-12 p_jump=3.11928261e-11 momentum=4.53752819e-13 energy=7.09520875e-15 du=8.78237927e-10 dp=2.32470541e-08 d_shear=2.52186364e-11 ms_step=35.3842785 ms_rezone=8.117392
+steps=64 every=0 speed=1 refine=0 dual=0 groups=38..38 events=0 max_u=2.46767051e-11 max_p=2.42879139e-09 dpdn=6.08038135e-08 shear=8.37565076e-13 p_jump=0 momentum=0 energy=0 du=0 dp=0 d_shear=0 ms_step=14.9311991 ms_rezone=0
+steps=64 every=1 speed=1 refine=0 dual=0 groups=36..40 events=0 max_u=3.58229002e-11 max_p=6.84059387e-09 dpdn=4.63091965e-08 shear=9.4023758e-13 p_jump=2.13390194e-10 momentum=3.76903238e-13 energy=4.54238697e-15 du=0 dp=0 d_shear=0 ms_step=15.4858101 ms_rezone=3.4458173
+steps=64 every=4 speed=1 refine=0 dual=0 groups=37..38 events=0 max_u=2.05089279e-11 max_p=3.59739261e-09 dpdn=4.93796506e-08 shear=9.79571459e-13 p_jump=1.93267624e-10 momentum=3.51979576e-13 energy=4.20234052e-15 du=0 dp=0 d_shear=0 ms_step=15.4319863 ms_rezone=3.56905831
+steps=64 every=16 speed=1 refine=0 dual=0 groups=37..38 events=0 max_u=2.9109118e-11 max_p=3.41404416e-09 dpdn=6.08038135e-08 shear=8.65089937e-13 p_jump=2.90356184e-10 momentum=1.42654271e-13 energy=1.57817823e-15 du=0 dp=0 d_shear=0 ms_step=15.2075654 ms_rezone=3.62819325
+reuse1
+steps=16 every=1 speed=0 refine=0 dual=0 groups=37..38 events=0 max_u=1.04404485e-10 max_p=3.69220743e-09 dpdn=4.87025318e-08 shear=3.64571467e-12 p_jump=1.66778591e-10 momentum=1.33372465e-12 energy=8.6356287e-23 du=0 dp=0 d_shear=0 ms_step=15.1609213 ms_rezone=3.75082044
+steps=16 every=4 speed=1 refine=1 dual=0 groups=38..115 events=0 max_u=1.53989177e-09 max_p=6.18863717e-09 dpdn=3.70282085e-07 shear=2.13667858e-11 p_jump=2.60115485e-10 momentum=4.55929915e-13 energy=4.25340644e-15 du=0 dp=0 d_shear=0 ms_step=19.3334391 ms_rezone=5.4039315
+steps=16 every=4 speed=1 refine=0 dual=1 groups=37..40 events=0 max_u=5.4840613e-11 max_p=6.64758204e-09 dpdn=4.07922016e-08 shear=3.25673581e-12 p_jump=3.11928261e-11 momentum=4.53752819e-13 energy=7.09520875e-15 du=8.78237927e-10 dp=2.32470541e-08 d_shear=2.52186364e-11 ms_step=35.3265734 ms_rezone=8.036315
+steps=64 every=0 speed=1 refine=0 dual=0 groups=38..38 events=0 max_u=2.46767051e-11 max_p=2.42879139e-09 dpdn=6.08038135e-08 shear=8.37565076e-13 p_jump=0 momentum=0 energy=0 du=0 dp=0 d_shear=0 ms_step=14.910522 ms_rezone=0
+steps=64 every=1 speed=1 refine=0 dual=0 groups=36..40 events=0 max_u=3.58229002e-11 max_p=6.84059387e-09 dpdn=4.63091965e-08 shear=9.4023758e-13 p_jump=2.13390194e-10 momentum=3.76903238e-13 energy=4.54238697e-15 du=0 dp=0 d_shear=0 ms_step=15.4803593 ms_rezone=3.28207184
+steps=64 every=4 speed=1 refine=0 dual=0 groups=37..38 events=0 max_u=2.05089279e-11 max_p=3.59739261e-09 dpdn=4.93796506e-08 shear=9.79571459e-13 p_jump=1.93267624e-10 momentum=3.51979576e-13 energy=4.20234052e-15 du=0 dp=0 d_shear=0 ms_step=15.4410504 ms_rezone=3.40465531
+steps=64 every=16 speed=1 refine=0 dual=0 groups=37..38 events=0 max_u=2.9109118e-11 max_p=3.41404416e-09 dpdn=6.08038135e-08 shear=8.65089937e-13 p_jump=2.90356184e-10 momentum=1.42654271e-13 energy=1.57817823e-15 du=0 dp=0 d_shear=0 ms_step=15.2061984 ms_rezone=3.35624675
+alloc_before
+Time (%),Total Time (ns),Num Calls,Avg (ns),Med (ns),Min (ns),Max (ns),StdDev (ns),Name
+62.2,4871161713,1635084,2979.2,2864.0,2554,4187983,8278.3,cudaLaunchKernel
+35.2,2754526874,18852,146113.2,83124.0,4647,3779015,259966.7,cudaMemcpy
+1.3,104067175,4784,21753.2,2924.0,1192,81676119,1181008.8,cudaMalloc
+1.0,78062220,4784,16317.4,2784.0,1422,1423189,65803.8,cudaFree
+alloc_after
+Time (%),Total Time (ns),Num Calls,Avg (ns),Med (ns),Min (ns),Max (ns),StdDev (ns),Name
+62.4,4842188461,1635084,2961.4,2864.0,2524,4321859,6950.4,cudaLaunchKernel
+36.1,2806060463,18852,148846.8,83094.0,4667,4271854,262737.1,cudaMemcpy
+1.0,74689860,1585,47122.9,2524.0,1502,63171080,1586931.6,cudaMalloc
+0.2,17929961,1585,11312.3,2634.0,1252,1296591,52255.7,cudaFree

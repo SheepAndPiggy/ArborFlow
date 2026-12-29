@@ -18,11 +18,20 @@ struct NormalBlocks {
     }
 };
 
+// Scratch does not contain geometry between calls. The two frames of a
+// moving solve can share this storage; a static solve can release it.
+struct MatrixWork {
+    gpu::DeviceArray<std::byte> scan;
+    gpu::DeviceArray<unsigned long long> first,key,sortedKey;
+    gpu::DeviceArray<int2> path,sorted;
+    gpu::DeviceArray<int> offsets,counts;
+};
+
 // Optional static-geometry cache of the primal normal matrix. The
 // pressure RHS, correction and tangents still use the original pair.
 class NormalMatrix {
 public:
-    template<class T> void build(Coupling<T> op);
+    template<class T> void build(Coupling<T> op,MatrixWork& scratch);
     void multiply(const double* p,double* out) const;
     NormalBlocks view() const {return {offsets_.data(),columns_.data(),entries_.data()};}
     std::size_t bytes() const {

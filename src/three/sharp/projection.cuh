@@ -12,7 +12,8 @@ struct Iteration {
 // spaces. One connected liquid component with prescribed boundary velocity.
 template<class T> class Projection {
 public:
-    explicit Projection(Coupling<T> op,bool cache=false);
+    explicit Projection(Coupling<T> op,bool cache=false,MatrixWork* scratch=nullptr);
+    void rebuild(Coupling<T> op,MatrixWork* scratch);
     std::size_t cacheBytes() const {return matrix_.bytes();}
     // velocity: mass-orthonormal coefficients. prescribed: test integrals
     // of the outward velocity at the physical boundaries, not point values.
@@ -22,6 +23,7 @@ public:
     Iteration stats(bool derivative=false) const {return stats_[derivative];}
 private:
     Coupling<T> op_;
+    bool cache_;
     NormalMatrix matrix_;
     gpu::DeviceArray<double> inverse_,r_,z_,p_,ap_,x_;
     gpu::DeviceArray<double2> partial_;

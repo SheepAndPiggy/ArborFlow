@@ -191,11 +191,20 @@ __global__ void correct(int n,Vec<T>* u,const Vec<V>* g) {
 }
 
 template<class T>
-Projection<T>::Projection(Coupling<T> op,bool cache):op_(op) {
+Projection<T>::Projection(Coupling<T> op,bool cache,MatrixWork* scratch):cache_(cache) {
+    rebuild(op,scratch);
+}
+
+template<class T>
+void Projection<T>::rebuild(Coupling<T> op,MatrixWork* scratch) {
+    op_=op;
     int n=op.space.domain.count;
     inverse_.resizeDiscard(64ull*n);
     iteration_.fillBytes(0);
-    if(cache)matrix_.build(op);
+    if(cache_) {
+        MatrixWork local;
+        matrix_.build(op,scratch ? *scratch:local);
+    }
     diagonal<<<n,64>>>(op,matrix_.view(),inverse_.data(),iteration_.data());
     if(iteration_.download()[0].status)throw std::runtime_error("rank-deficient pressure diagonal");
     r_.resizeDiscard(np*n);p_.resizeDiscard(np*n);z_.resizeDiscard(np*n);x_.resizeDiscard(np*n);
@@ -204,9 +213,9 @@ Projection<T>::Projection(Coupling<T> op,bool cache):op_(op) {
     if(op.square) {
         expanded_.resizeDiscard(extended*n);
         extendedRhs_.resizeDiscard(extended*n);
-        if(cache)product_.resizeDiscard(extended*n);
+        if(cache_)product_.resizeDiscard(extended*n);
     }
-    if(!cache || std::is_same_v<T,Dual>)work_.resizeDiscard(nodes*n);
+    if(!cache_ || std::is_same_v<T,Dual>)work_.resizeDiscard(nodes*n);
     correction_.resizeDiscard(nodes*n);
 }
 

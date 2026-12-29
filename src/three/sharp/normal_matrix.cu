@@ -88,10 +88,11 @@ void prefix(gpu::DeviceArray<T>& a,gpu::DeviceArray<std::byte>& work) {
 }
 
 template<class T>
-void NormalMatrix::build(Coupling<T> op) {
+void NormalMatrix::build(Coupling<T> op,MatrixWork& scratch) {
     int n=op.space.domain.count;
-    gpu::DeviceArray<std::byte> work;
-    gpu::DeviceArray<Key> first(n+1);
+    auto& work=scratch.scan;
+    auto& first=scratch.first;
+    first.resizeDiscard(n+1);
     first.fillBytes(0);
     pathCounts<<<blocks(n),threads>>>(op,first.data());
     prefix(first,work);
@@ -99,8 +100,10 @@ void NormalMatrix::build(Coupling<T> op) {
     gpu::check(cudaMemcpy(&total,first.data()+n,sizeof(total),cudaMemcpyDeviceToHost),"matrix path count");
     if(total>=INT_MAX)throw std::overflow_error("too many pressure paths");
     int length=int(total);
-    gpu::DeviceArray<Key> a(length),b(length);
-    gpu::DeviceArray<int2> path(length),sorted(length);
+    auto& a=scratch.key;auto& b=scratch.sortedKey;
+    auto& path=scratch.path;auto& sorted=scratch.sorted;
+    a.resizeDiscard(length);b.resizeDiscard(length);
+    path.resizeDiscard(length);sorted.resizeDiscard(length);
     connect<<<n,threads>>>(op,first.data(),a.data(),path.data());
     size_t bytes=0;
     gpu::check(cub::DeviceRadixSort::SortPairs(nullptr,bytes,a.data(),b.data(),path.data(),sorted.data(),
@@ -108,7 +111,8 @@ void NormalMatrix::build(Coupling<T> op) {
     work.resizeDiscard(bytes);
     gpu::check(cub::DeviceRadixSort::SortPairs(work.data(),bytes,a.data(),b.data(),path.data(),
                                               sorted.data(),length),"pressure sort");
-    gpu::DeviceArray<int> offsets(length+1),counts(1);
+    auto& offsets=scratch.offsets;auto& counts=scratch.counts;
+    offsets.resizeDiscard(length+1);counts.resizeDiscard(1);
     offsets.fillBytes(0);
     gpu::check(cub::DeviceRunLengthEncode::Encode(nullptr,bytes,b.data(),a.data(),offsets.data(),
                                                  counts.data(),length),"size pressure compression");
@@ -139,6 +143,6 @@ void NormalMatrix::multiply(const double* p,double* out) const {
     gpu::check(cudaGetLastError(),"cached pressure product");
 }
 
-template void NormalMatrix::build(Coupling<double>);
-template void NormalMatrix::build(Coupling<Dual>);
+template void NormalMatrix::build(Coupling<double>,MatrixWork&);
+template void NormalMatrix::build(Coupling<Dual>,MatrixWork&);
 } // namespace arborflow::three::sharp

@@ -20,12 +20,21 @@ __global__ void combine(int n,const Vec<T>* old,Vec<T>* stage,const Vec<T>* rhs,
 // leaves the last accepted state unchanged.
 template<class T> class Advance {
 public:
-    Advance(Coupling<T> op,Transport<T> p,bool cache=true)
-        :n_(op.space.domain.count*nodes),p_(p),momentum_(op),pressure_(op,cache),
+    Advance(Coupling<T> op,Transport<T> p,bool cache=true,MatrixWork* scratch=nullptr)
+        :n_(op.space.domain.count*nodes),p_(p),momentum_(op),pressure_(op,cache,scratch),
          state_(n_),stage_(n_),rhs_(n_) {
         if(!(scalar(p.viscosity)>=0. && scalar(p.cw)>=0. &&
              std::isfinite(scalar(p.viscosity)+scalar(p.cw))))
             throw std::invalid_argument("invalid sharp transport parameters");
+    }
+    // Called on the inactive frame. Invalidate all state and recompute
+    // the operators, retaining only storage capacity.
+    void rebind(Coupling<T> op,MatrixWork& scratch) {
+        ready_=false;
+        n_=op.space.domain.count*nodes;
+        momentum_.bind(op);
+        pressure_.rebuild(op,&scratch);
+        state_.resizeDiscard(n_);stage_.resizeDiscard(n_);rhs_.resizeDiscard(n_);
     }
     template<class Data>
     void initialize(Data data,double t) {

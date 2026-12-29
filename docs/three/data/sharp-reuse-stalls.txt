@@ -1,0 +1,16 @@
+move6
+steps=16 every=1 speed=0 refine=0 dual=0 groups=37..38 ms_step=15.2630321 ms_rezone=5.23720587
+steps=16 every=4 speed=1 refine=1 dual=0 groups=38..115 ms_step=20.2333646 ms_rezone=1562.61749
+steps=16 every=4 speed=1 refine=0 dual=1 groups=37..40 ms_step=35.6076816 ms_rezone=73.6501615
+steps=64 every=0 speed=1 refine=0 dual=0 groups=38..38 ms_step=15.0957376 ms_rezone=0
+steps=64 every=1 speed=1 refine=0 dual=0 groups=36..40 ms_step=15.6048678 ms_rezone=5.26651273
+steps=64 every=4 speed=1 refine=0 dual=0 groups=37..38 ms_step=15.7634378 ms_rezone=136.592501
+steps=64 every=16 speed=1 refine=0 dual=0 groups=37..38 ms_step=15.4881071 ms_rezone=1184.04549
+reuse2
+steps=16 every=1 speed=0 refine=0 dual=0 groups=37..38 ms_step=14.9625291 ms_rezone=13.1384826
+steps=16 every=4 speed=1 refine=1 dual=0 groups=38..115 ms_step=20.5008951 ms_rezone=999.878173
+steps=16 every=4 speed=1 refine=0 dual=1 groups=37..40 ms_step=35.9869171 ms_rezone=289.527351
+steps=64 every=0 speed=1 refine=0 dual=0 groups=38..38 ms_step=15.0515796 ms_rezone=0
+steps=64 every=1 speed=1 refine=0 dual=0 groups=36..40 ms_step=15.6792023 ms_rezone=9.58352395
+steps=64 every=4 speed=1 refine=0 dual=0 groups=37..38 ms_step=15.5693754 ms_rezone=33.909293
+steps=64 every=16 speed=1 refine=0 dual=0 groups=37..38 ms_step=15.3650618 ms_rezone=49.4214785

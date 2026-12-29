@@ -204,7 +204,8 @@ private:
         auto part=a.groups.build(tree,slab,a.region.fluid);
         auto space=a.modes.build(part,slab,tangent_,bulk_,cubic_);
         a.op=a.gradient.build(space,recovery_);
-        a.flow.emplace(a.op,transport_);
+        if(a.flow)a.flow->rebind(a.op,matrixWork_);
+        else a.flow.emplace(a.op,transport_,true,&matrixWork_);
     }
     template<class Data>
     motion::Relative<T,Data> relative(Frame& f,Data data,const Translation<T>* poses,double first,double last) {
@@ -221,6 +222,7 @@ private:
     int active_=0;
     double time_=0.;
     Frame frames_[2];
+    MatrixWork matrixWork_;
     gpu::DeviceArray<Translation<T>> trial_{3},current_{1};
     gpu::DeviceArray<Vec<T>> delta_{1};
     gpu::DeviceArray<octree::MortonCode> codes_;

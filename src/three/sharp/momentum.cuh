@@ -256,9 +256,15 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
 // in the orthonormal material frame. The two plates are fixed, no slip.
 template<class T> class Momentum {
 public:
-    explicit Momentum(Coupling<T> op,bool compact=true):op_(op),s_(op.space),compact_(compact),field_(s_.domain.count),
-        moments_(2ull*s_.domain.mesh.faceCount),bc_(np*s_.domain.count),
-        extendedBc_(op.square ? extended*s_.domain.count:0),exchange_(s_.domain.mesh.faceCount) {}
+    explicit Momentum(Coupling<T> op,bool compact=true):compact_(compact) {bind(op);}
+    void bind(Coupling<T> op) {
+        op_=op;s_=op.space;
+        field_.resizeDiscard(s_.domain.count);
+        moments_.resizeDiscard(2ull*s_.domain.mesh.faceCount);
+        bc_.resizeDiscard(np*s_.domain.count);
+        extendedBc_.resizeDiscard(op.square ? extended*s_.domain.count:0);
+        exchange_.resizeDiscard(s_.domain.mesh.faceCount);
+    }
     template<class Data>
     void initialize(Vec<T>* u,Data data,double time) {
         assemble<true>(u,data,time,time,{});
