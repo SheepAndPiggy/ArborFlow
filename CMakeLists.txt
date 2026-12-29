@@ -180,6 +180,21 @@ if(BUILD_TESTING)
     target_include_directories(test_3d_traction PRIVATE apps)
 endif()
 
+# Conforming and cut faces share ArborMesh's complete background table.
+# The sharp discretization does not require cuFFT or a layered grid.
+if(EXISTS "${ARBOR}/include/FacePatches3D.hpp")
+    add_library(arborflow_sharp STATIC src/three/sharp/slab.cu)
+    target_link_libraries(arborflow_sharp PUBLIC arborflow3)
+    target_include_directories(arborflow_sharp PRIVATE src)
+    target_compile_options(arborflow_sharp PRIVATE -Xcompiler=-Wall,-Wextra -lineinfo)
+    if(BUILD_TESTING)
+        add_executable(test_sharp_geometry tests/three/sharp/geometry.cu)
+        target_include_directories(test_sharp_geometry PRIVATE src tests)
+        target_link_libraries(test_sharp_geometry PRIVATE arborflow_sharp)
+        add_test(NAME sharp_geometry COMMAND test_sharp_geometry)
+    endif()
+endif()
+
 # A physical no-slip channel using fixed, wall-normal subelements on
 # octree leaves. Keep the legacy periodic IBM targets independent.
 if(TARGET CUDA::cufft AND EXISTS "${ARBOR}/include/PeriodicPairs3D.hpp")
