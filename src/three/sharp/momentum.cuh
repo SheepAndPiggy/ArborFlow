@@ -57,7 +57,7 @@ __device__ Vec<T> boxSample(int i,const Mass<T>& a,T& weight) {
 
 template<bool initial,class T,class Data>
 __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data,
-                       double time,Moments<T>* out,bool compact) {
+                       double time,Moments<T>* out,bool compact,Vec<T>* integrated) {
     int id=blockIdx.x,tid=threadIdx.x;
     bool right=id%2;
     auto& f=s.domain.mesh.faces[id/2];
@@ -73,8 +73,10 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
     if(box && piece.face[0]!=(right ? -1:1)*(id/2+1)) {
         if(tid<=nodes)out[id].v[tid]={};
         if(tid<extended)out[id].prescribed[tid]=0.;
+        if(!tid && integrated)integrated[id]={};
         return;
     }
+    Vec<T> force{};
     auto centre=piece.centre;
     auto v=f.vertex(0,right);
     T h=dot(v-centre,f.normal)*(right ? -1.:1.);
@@ -106,6 +108,7 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
             if constexpr(initial)term.source=data.velocity(s.frame->project(x),time);
             else {
                 term.source=data.force(s.frame->project(x),time);
+                if(integrated)force=force+term.source*w;
                 volumeTerm(term,field[c],d,a.cubic,p);
             }
             term.weight(w,a.cubic);
@@ -113,6 +116,15 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
         }
     }
     sum.template store<false>(out[id],tmp);
+    if(integrated) {
+        tmp[tid].source=force;
+        __syncthreads();
+        if(!tid) {
+            Vec<T> total{};
+            for(int i=0;i<nq;i++)total=total+tmp[i].source;
+            integrated[id]=total;
+        }
+    }
 }
 
 template<class T>
@@ -252,18 +264,20 @@ public:
         assemble<true>(u,data,time,time,{});
     }
     template<bool rate=false,class Data>
-    void residual(const Vec<T>* u,Vec<T>* rhs,Data data,double time,double target,Transport<T> p) {
+    void residual(const Vec<T>* u,Vec<T>* rhs,Data data,double time,double target,
+                  Transport<T> p,Vec<T>* integrated=nullptr) {
         reconstruct(s_,u,field_.data());
-        assemble<false,rate>(rhs,data,time,target,p);
+        assemble<false,rate>(rhs,data,time,target,p,integrated);
     }
+    Coupling<T> coupling() const {return op_;}
     const T* prescribed() const {return bc_.data();}
     const Exchange<T>* exchanges() const {return exchange_.data();}
 private:
     template<bool initial,bool rate=false,class Data>
-    void assemble(Vec<T>* y,Data data,double time,double target,Transport<T> p) {
+    void assemble(Vec<T>* y,Data data,double time,double target,Transport<T> p,Vec<T>* integrated=nullptr) {
         int faces=s_.domain.mesh.faceCount;
         constexpr auto bytes=weak::nq*sizeof(weak::Term<T>);
-        weak::volume<initial><<<2*faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,moments_.data(),compact_);
+        weak::volume<initial><<<2*faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,moments_.data(),compact_,integrated);
         weak::surface<initial,rate><<<faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,target,
                                                              moments_.data(),exchange_.data());
         auto bc=op_.square ? extendedBc_.data():bc_.data();

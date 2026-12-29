@@ -138,6 +138,30 @@ __global__ void assess(Coupling<double> op,const Field<double>* field,const doub
 
 struct Error {double u,v,p,div,wall,pWall,dp,sign;};
 
+// Sum local absolute differences so that a cancellation between the two
+// walls, or between adjacent groups, cannot hide traction errors.
+void checkReaction(Space<double> s,const Loads<double>& load,const std::vector<double>& r) {
+    auto b=copy(load.cells(),s.domain.count);
+    auto g=copy(s.domain.groups,s.domain.count);
+    double free=0.,normal=0.,shear=0.;
+    for(int i=0;i<s.domain.count;i++) {
+        Point d{};
+        for(int j=0;j<3;j++) {
+            auto& a=b[i];
+            d[j]=a.body[j]-a.rate[j]-a.openFlux[j]-a.wall[j];
+            if(!g[i].wall)free=std::max(free,std::abs(d[j]));
+        }
+        if(g[i].wall) {
+            shear+=std::hypot(d.x,d.y);
+            normal+=std::abs(d.z);
+        }
+    }
+    shear/=nu*std::sqrt(r[area]*r[wall2]);
+    normal/=std::sqrt(r[area]*r[pw2]-r[pw1]*r[pw1]);
+    std::cout<<" free="<<free<<" shear_gap="<<shear<<" pressure_gap="<<normal;
+    require(free<1.e-10 && std::isfinite(shear+normal),"local momentum budget");
+}
+
 Error solve(int roots,bool cubic,int steps,double end,bool scaled,bool quadratic,Wave wave={}) {
     auto cuts=scaled ? std::vector<double>{low,low+.18/roots,low+.5/roots,high-.5/roots,high-.18/roots,high}
                      : std::vector<double>{low,.427,.533,.877,1.007,high};
@@ -152,7 +176,8 @@ Error solve(int roots,bool cubic,int steps,double end,bool scaled,bool quadratic
     for(int j=0;j<steps;j++)solver.step(wave,j*dt,dt);
     gpu::check(cudaDeviceSynchronize(),"end MMS");
     double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
-    auto p=solver.pressure(wave,end);
+    Loads<double> load;
+    auto p=solver.pressure(wave,end,&load);
     gpu::DeviceArray<Field<double>> field(m.count);
     reconstruct(s,solver.velocity(),field.data());
     gpu::DeviceArray<double> result(metrics);
@@ -170,7 +195,9 @@ Error solve(int roots,bool cubic,int steps,double end,bool scaled,bool quadratic
              <<" u="<<e.u<<" v="<<e.v<<" p="<<e.p<<" div="<<e.div<<" shear="<<e.wall
              <<" wall_p="<<e.pWall<<" dpdn="<<e.dp<<" reverse="<<r[reverse]/r[area]
              <<" wrong_sign="<<e.sign<<" slip="<<sqrt(r[wallSlip]/r[area])
-             <<" it="<<solver.stats().steps<<" ms_step="<<(steps?ms/steps:0.)<<'\n';
+             <<" it="<<solver.stats().steps<<" ms_step="<<(steps?ms/steps:0.);
+    checkReaction(s,load,r);
+    std::cout<<'\n';
     require(r[wallSlip]<1.e-20 && r[reverse]>.01*r[area] && std::isfinite(e.u+e.v+e.p+e.wall+e.pWall+e.dp),
             "nonfinite error, wall slip or no sign change");
     return e;

@@ -45,6 +45,15 @@ template<class T> struct Mass {
     __device__ T entry(int i,int j,int component) const {
         return integral[power(i,component)+power(j,component)];
     }
+    // Integration weights for mass-orthonormal velocity coefficients.
+    __device__ Vec<T> meanTest(int i) const {
+        T a=0.,b=0.;
+        for(int j=first();j<=i;j++) {
+            a=a+inverse(i,j,0)*integral[power(j,0)];
+            if(cubic)b=b+inverse(i,j,2)*integral[power(j,2)];
+        }
+        return {a,a,cubic?b:a};
+    }
 };
 
 template<class T> struct Space {

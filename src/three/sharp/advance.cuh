@@ -1,5 +1,5 @@
 #pragma once
-#include "momentum.cuh"
+#include "loads.cuh"
 #include "projection.cuh"
 
 namespace arborflow::three::sharp {
@@ -52,11 +52,16 @@ public:
     // K^T du/dt = db/dt. Data::rate supplies the outer velocity derivative.
     // Both returned pressure and acceleration are valid until the next call.
     template<class Data>
-    const T* pressure(Data data,double t) {
+    const T* pressure(Data data,double t,Loads<T>* loads=nullptr,T meanPressure=0.) {
         if(!ready_)throw std::logic_error("initialize before sampling pressure");
         if(!std::isfinite(t))throw std::invalid_argument("invalid sample time");
-        momentum_.template residual<true>(state_.data(),rhs_.data(),data,t,t,p_);
+        auto op=momentum_.coupling();
+        auto force=loads ? loads->prepare(op.space.domain.mesh.faceCount):nullptr;
+        momentum_.template residual<true>(state_.data(),rhs_.data(),data,t,t,p_,force);
         project(rhs_.data());
+        // A prescribed volume mean fixes only the reported absolute load.
+        // The solver's own pressure gauge and state remain unchanged.
+        if(loads)loads->assemble(op,pressure_.impulse(),rhs_.data(),momentum_.exchanges(),meanPressure);
         return pressure_.impulse();
     }
     const Vec<T>* velocity() const {return state_.data();}

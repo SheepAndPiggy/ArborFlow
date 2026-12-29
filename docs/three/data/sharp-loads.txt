@@ -1,0 +1,73 @@
+side=below groups=99 faces=36 area=1.038327983 p=8.965050924e-13 dpdn=2.673228305e-11 shear=1.172624281e-14 free=1.994931997e-17 wall=8.295284185e-15 d_balance=1.904318717e-13
+side=above groups=75 faces=36 area=1.038327983 p=2.604964855e-13 dpdn=1.914912673e-11 shear=1.074379301e-14 free=4.206704429e-17 wall=1.16087695e-14 d_balance=1.32893696e-13
+side=below groups=99 faces=36 area=1.038326685 p=8.522973993e-13 dpdn=2.596611814e-11 shear=1.191700818e-14 free=1.647987302e-17 wall=8.090809584e-15 d_balance=0
+side=above groups=75 faces=36 area=1.038326685 p=2.345831862e-13 dpdn=1.660491189e-11 shear=1.122680508e-14 free=3.426078865e-17 wall=1.247266179e-14 d_balance=0
+side=below groups=99 faces=36 area=1.038326685 p=8.524084216e-13 dpdn=2.596611814e-11 shear=1.191700818e-14 free=3.382710778e-17 wall=8.098864868e-15 d_balance=0
+side=below groups=99 faces=36 area=1.038329281 p=8.331252355e-13 dpdn=2.57657784e-11 shear=1.170618507e-14 free=1.016947756e-17 wall=8.262924138e-15 d_balance=0
+side=above groups=75 faces=36 area=1.038329281 p=2.522149156e-13 dpdn=1.96422878e-11 shear=1.246355449e-14 free=3.805549625e-17 wall=1.512331926e-14 d_balance=0
+side=below groups=99 faces=36 area=1.038329281 p=8.331252355e-13 dpdn=2.57657784e-11 shear=1.170618507e-14 free=2.158536411e-17 wall=8.262714921e-15 d_balance=0
+h=1e-05 pressure_jump=1.4287095 shear=2.482009928e-05 d_force_error=5.53839738e-10
+side=below groups=99 faces=36 area=1.038327723 p=8.646486305e-13 dpdn=2.580829994e-11 shear=1.177725452e-14 free=1.521271173e-17 wall=8.225744474e-15 d_balance=0
+side=above groups=75 faces=36 area=1.038327723 p=2.121497422e-13 dpdn=1.554081863e-11 shear=1.019514605e-14 free=3.361026735e-17 wall=1.633415625e-14 d_balance=0
+side=below groups=99 faces=36 area=1.038327723 p=8.647596528e-13 dpdn=2.580829994e-11 shear=1.177725452e-14 free=5.03069808e-17 wall=8.226719409e-15 d_balance=0
+side=below groups=99 faces=36 area=1.038328242 p=8.561901188e-13 dpdn=2.607980498e-11 shear=1.181921314e-14 free=4.076600169e-17 wall=8.21844305e-15 d_balance=0
+side=above groups=75 faces=36 area=1.038328242 p=1.960827334e-13 dpdn=1.08682785e-11 shear=9.76649317e-15 free=2.385244779e-17 wall=9.495876307e-15 d_balance=0
+side=below groups=99 faces=36 area=1.038328242 p=8.558570519e-13 dpdn=2.607980498e-11 shear=1.181921314e-14 free=5.551115123e-17 wall=8.219021573e-15 d_balance=0
+h=2e-06 pressure_jump=1.4287095 shear=2.482009928e-05 d_force_error=1.555583995e-09
+side=below groups=58 faces=34 area=1.038327983 p=3.459385556e-13 dpdn=3.126038317e-11 shear=8.855329664e-15 free=7.892991816e-17 wall=7.979727989e-15 d_balance=0
+side=above groups=100 faces=34 area=1.038327983 p=5.177698548e-13 dpdn=1.771663372e-11 shear=7.902641215e-15 free=1.3008732e-17 wall=7.347001154e-15 d_balance=0
+side=below groups=58 faces=34 area=1.038327983 p=3.459385556e-13 dpdn=3.126038317e-11 shear=8.855329664e-15 free=2.038300084e-16 wall=7.986666883e-15 d_balance=0
+axis=0 sign=-1 offset=-0.04 ok
+side=below groups=69 faces=37 area=1.038327983 p=4.683059496e-13 dpdn=1.238786851e-11 shear=1.110285366e-14 free=2.919214349e-17 wall=7.077671782e-15 d_balance=0
+side=above groups=98 faces=37 area=1.038327983 p=1.783399817e-13 dpdn=1.423977602e-11 shear=1.203372254e-14 free=1.744549058e-17 wall=1.010357163e-14 d_balance=0
+side=below groups=69 faces=37 area=1.038327983 p=4.685279942e-13 dpdn=1.238786851e-11 shear=1.110285366e-14 free=6.591949209e-17 wall=7.077671782e-15 d_balance=0
+axis=0 sign=-1 offset=0.017 ok
+side=below groups=97 faces=36 area=1.038327983 p=3.177458296e-13 dpdn=2.924527287e-11 shear=1.653466589e-14 free=9.216989016e-18 wall=8.285039321e-15 d_balance=0
+side=above groups=90 faces=36 area=1.038327983 p=7.788526768e-13 dpdn=1.094088709e-11 shear=9.946430073e-15 free=2.662563366e-17 wall=6.883382753e-15 d_balance=0
+side=below groups=97 faces=36 area=1.038327983 p=3.177458296e-13 dpdn=2.924527287e-11 shear=1.653466589e-14 free=3.295974604e-17 wall=8.326672685e-15 d_balance=0
+axis=0 sign=1 offset=-0.04 ok
+side=below groups=96 faces=37 area=1.038327983 p=7.117639811e-13 dpdn=2.398686805e-11 shear=1.127568904e-14 free=1.72248385e-17 wall=6.831341048e-15 d_balance=0
+side=above groups=75 faces=37 area=1.038327983 p=2.324425374e-13 dpdn=2.035738245e-11 shear=1.938228224e-14 free=4.315124646e-17 wall=8.118505868e-15 d_balance=0
+side=below groups=96 faces=37 area=1.038327983 p=7.116529588e-13 dpdn=2.398686805e-11 shear=1.127568904e-14 free=3.779799824e-17 wall=6.834810495e-15 d_balance=0
+axis=0 sign=1 offset=0.017 ok
+side=below groups=75 faces=28 area=1.038327983 p=5.114866863e-13 dpdn=5.098038658e-11 shear=1.476986936e-14 free=3.266159045e-17 wall=1.411717965e-14 d_balance=0
+side=above groups=78 faces=28 area=1.038327983 p=3.959436945e-13 dpdn=6.282530052e-12 shear=6.50797775e-15 free=1.959695427e-17 wall=1.273331755e-14 d_balance=0
+side=below groups=75 faces=28 area=1.038327983 p=5.115977086e-13 dpdn=5.098038658e-11 shear=1.476986936e-14 free=8.123384777e-17 wall=1.41137102e-14 d_balance=0
+axis=1 sign=-1 offset=-0.04 ok
+side=below groups=73 faces=29 area=1.038327983 p=9.740125373e-13 dpdn=2.372996244e-11 shear=1.295453545e-14 free=2.439793701e-17 wall=5.950101523e-15 d_balance=0
+side=above groups=75 faces=29 area=1.038327983 p=2.109805386e-13 dpdn=1.517622139e-11 shear=1.08569024e-14 free=1.778091563e-17 wall=9.299960975e-15 d_balance=0
+side=below groups=73 faces=29 area=1.038327983 p=9.741235596e-13 dpdn=2.372996244e-11 shear=1.295453545e-14 free=6.102702978e-17 wall=5.95357097e-15 d_balance=0
+axis=1 sign=-1 offset=0.017 ok
+side=below groups=75 faces=28 area=1.038327983 p=4.581890423e-13 dpdn=3.328748388e-11 shear=1.423497821e-14 free=1.734723476e-17 wall=1.097733016e-14 d_balance=0
+side=above groups=78 faces=28 area=1.038327983 p=3.086732259e-13 dpdn=1.664565707e-11 shear=6.993483483e-15 free=2.428612866e-17 wall=1.283695372e-14 d_balance=0
+side=below groups=75 faces=28 area=1.038327983 p=4.5807802e-13 dpdn=3.328748388e-11 shear=1.423497821e-14 free=3.816391647e-17 wall=1.093569679e-14 d_balance=0
+axis=1 sign=1 offset=-0.04 ok
+side=below groups=73 faces=29 area=1.038327983 p=9.208189766e-13 dpdn=2.394517917e-11 shear=1.29950304e-14 free=2.428612866e-17 wall=6.106226635e-15 d_balance=0
+side=above groups=75 faces=29 area=1.038327983 p=1.890328172e-13 dpdn=1.474734224e-11 shear=1.077734907e-14 free=1.744210245e-17 wall=7.240735789e-15 d_balance=0
+side=below groups=73 faces=29 area=1.038327983 p=9.210410212e-13 dpdn=2.394517917e-11 shear=1.29950304e-14 free=4.839099228e-17 wall=6.106226635e-15 d_balance=0
+axis=1 sign=1 offset=0.017 ok
+side=below groups=74 faces=35 area=1.038327983 p=5.838732275e-13 dpdn=6.807349129e-11 shear=2.213702312e-14 free=2.061508787e-17 wall=2.383510056e-14 d_balance=0
+side=above groups=99 faces=35 area=1.038327983 p=4.357243732e-13 dpdn=1.347882916e-11 shear=1.68385271e-14 free=1.303075486e-17 wall=7.13665238e-15 d_balance=0
+side=below groups=74 faces=35 area=1.038327983 p=5.839842498e-13 dpdn=6.807349129e-11 shear=2.213702312e-14 free=5.59448321e-17 wall=2.37865283e-14 d_balance=0
+axis=2 sign=-1 offset=-0.04 ok
+side=below groups=82 faces=36 area=1.038327983 p=8.919393002e-13 dpdn=2.379174635e-11 shear=8.320221682e-15 free=2.751163013e-17 wall=7.029099525e-15 d_balance=0
+side=above groups=97 faces=36 area=1.038327983 p=2.429896562e-13 dpdn=8.352679659e-12 shear=2.862651522e-14 free=1.561251128e-17 wall=1.285148203e-14 d_balance=0
+side=below groups=82 faces=36 area=1.038327983 p=8.917172556e-13 dpdn=2.379174635e-11 shear=8.320221682e-15 free=6.435078707e-17 wall=7.036038419e-15 d_balance=0
+axis=2 sign=-1 offset=0.017 ok
+side=below groups=97 faces=35 area=1.038327983 p=4.292122213e-13 dpdn=6.916456297e-11 shear=2.077353047e-14 free=2.103352215e-17 wall=1.997013666e-14 d_balance=0
+side=above groups=75 faces=35 area=1.038327983 p=6.124788177e-13 dpdn=1.48994983e-11 shear=1.122502969e-14 free=2.743031496e-17 wall=1.10397802e-14 d_balance=0
+side=below groups=97 faces=35 area=1.038327983 p=4.292122213e-13 dpdn=6.916456297e-11 shear=2.077353047e-14 free=6.765421556e-17 wall=1.997013666e-14 d_balance=0
+axis=2 sign=1 offset=-0.04 ok
+side=below groups=96 faces=35 area=1.038327983 p=3.934630399e-13 dpdn=7.326139695e-12 shear=1.447817831e-14 free=1.820104397e-17 wall=5.570928918e-15 d_balance=0
+side=above groups=61 faces=35 area=1.038327983 p=2.895080009e-13 dpdn=1.245195613e-11 shear=1.426154117e-14 free=1.48467935e-17 wall=7.147060721e-15 d_balance=0
+side=below groups=96 faces=35 area=1.038327983 p=3.934630399e-13 dpdn=7.326139695e-12 shear=1.447817831e-14 free=4.60650398e-17 wall=5.576648084e-15 d_balance=0
+axis=2 sign=1 offset=0.017 ok
+# Compute Sanitizer (same kernels before the angle sweep)
+memcheck
+========= ERROR SUMMARY: 0 errors
+initcheck
+========= ERROR SUMMARY: 0 errors
+synccheck
+========= ERROR SUMMARY: 0 errors
+focus-race
+========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
