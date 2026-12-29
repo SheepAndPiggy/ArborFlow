@@ -1,8 +1,10 @@
-#include "statistics.cuh"
+#include "planes.cuh"
 #include "number.hpp"
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
+#include <limits>
 #include <iomanip>
 #include <iostream>
 
@@ -14,6 +16,7 @@ struct Case {
     double dt=.000125,re=182.088,cw=.5,initialCentre=18.;
     int steps=100,sample=10,report=100;
     const char* history=nullptr;
+    const char* planes=nullptr;
 };
 
 // Initial perturbations only. Cross-plane modes form a streamfunction,
@@ -38,6 +41,12 @@ void run(const Case& c) {
     if(c.steps<=0 || c.sample<=0 || c.report<=0 || c.steps%c.report || c.report%c.sample)
         throw std::invalid_argument("positive steps and complete sample/report windows required");
     if(!std::isfinite(c.initialCentre))throw std::invalid_argument("nonfinite initial velocity");
+    if(c.planes && c.history) {
+        namespace fs=std::filesystem;
+        if(fs::weakly_canonical(c.planes)==fs::weakly_canonical(c.history) ||
+           (fs::exists(c.planes) && fs::exists(c.history) && fs::equivalent(c.planes,c.history)))
+            throw std::invalid_argument("history and planes need separate files");
+    }
     auto l=c.grid;
     Solver<double> flow(l,{1./c.re,c.cw,{1.,0.,0.},c.dt});
     channel_stats::Statistics stats(l);
@@ -53,6 +62,17 @@ void run(const Case& c) {
         output.open(c.history);
         output<<"step,t_outer,samples,y_delta,y_plus,u,v,w,uu,vv,ww,uv,viscous_xy,sgs_xy,u_flux_y,load_ratio,bulk_plus,weak_div,flux_div,div_rms\n"<<std::setprecision(16);
     }
+    int bins=l.layers()+1+channel_stats::extraPlanes;
+    gpu::DeviceArray<channel_stats::Moments> moments;
+    gpu::DeviceArray<Point> impulse;
+    std::ofstream planes;
+    if(c.planes) {
+        moments.resizeDiscard(bins);
+        impulse.resizeDiscard(l.wallNodes());
+        planes.exceptions(std::ios::failbit|std::ios::badbit);
+        planes.open(c.planes);
+        planes<<"t,bin,y,u,v,w,uu,vv,ww,uv,p,mv,sy,load,fy,area\n"<<std::setprecision(16);
+    }
     auto first=stats.report(flow,0.);
     Layer wall;
     gpu::check(cudaMemcpy(&wall,flow.mesh().layers,sizeof(wall),cudaMemcpyDeviceToHost),"wall pitch");
@@ -65,12 +85,40 @@ void run(const Case& c) {
     using Clock=std::chrono::steady_clock;
     auto start=Clock::now();
     for(int j=0;j<c.steps/c.report;j++) {
+        if(c.planes)moments.fillBytes(0);
         for(int k=0;k<c.report/c.sample;k++) {
-            flow.advance(c.sample);
-            stats.collect(flow);
+            flow.advance(c.sample,{impulse.data(),impulse.size()});
+            auto stress=stats.collect(flow);
+            if(c.planes) {
+                channel_stats::sampleMoments<<<bins,threads>>>(flow.mesh(),flow.velocity(),flow.transport(),
+                    stress,flow.impulse(),c.re,c.dt,impulse.data(),c.sample,moments.data());
+                gpu::check(cudaGetLastError(),"sample channel moments");
+            }
         }
         auto a=stats.report(flow,c.dt*c.report);
         auto fields=stats.finish();
+        if(c.planes) {
+            channel_stats::meanMoments<<<blocks(bins),threads>>>(moments.data(),bins,c.report/c.sample);
+            gpu::check(cudaGetLastError(),"average channel moments");
+            auto rows=moments.download();
+            double roundoff=64*std::numeric_limits<double>::epsilon()*(1.+std::abs(a.bulk))/(c.dt*c.report);
+            for(int i=0;i<bins;i++) {
+                int bin=i-channel_stats::extraPlanes;
+                auto r=rows[i];
+                if(!(std::abs(r.area-1.)<1.e-9 && std::isfinite(r.y+r.u+r.v+r.w+r.uu+r.vv+r.ww+
+                    r.uv+r.p+r.mv+r.sy+r.load+r.fy)))throw std::runtime_error("invalid Gauss plane");
+                if(!bin && (std::abs(r.load-a.drag)>1.e-8+roundoff || std::abs(r.fy)>1.e-8+roundoff))
+                    throw std::runtime_error("wall impulse disagrees with momentum balance");
+                planes<<flow.time()<<','<<bin<<','<<r.y<<','<<r.u<<','<<r.v<<','<<r.w<<','
+                      <<r.uu<<','<<r.vv<<','<<r.ww<<','<<r.uv<<',';
+                if(bin>=0)planes<<r.p<<','<<r.mv<<','<<r.sy;
+                else planes<<",,";
+                if(!bin)planes<<','<<r.load<<','<<r.fy;
+                else planes<<",,";
+                planes<<','<<r.area<<'\n';
+            }
+            planes.flush();
+        }
         double time=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
         std::cout<<"step="<<flow.step()<<" t="<<flow.time()<<" bulk="<<a.bulk<<" energy="<<a.energy
                  <<" wall="<<fields.front().viscous<<" load="<<a.drag<<" max="<<a.speed
@@ -99,7 +147,8 @@ int main(int argc,char** argv) try {
         if(k=="--help") {
             std::cout<<"arborflow_resolved_channel [--nx X --nz Z --core C --band B --pieces P --ratio Q]\n"
                        "  [--lx L --lz W --re-tau Re --cw C --initial-centre U --dt T --steps N]\n"
-                       "  [--sample-every S --report-every R --history FILE]\n"
+                       "  [--sample-every S --report-every R --history FILE --planes FILE]\n"
+                       "Optional planes report Gauss moments, wall probes, pressure and wall impulse.\n"
                        "X,Z are core elements. C,B count roots per half. P normal pieces per fine leaf.\n"
                        "Lengths in half heights, velocities in nominal friction units.\n";
             return 0;
@@ -121,6 +170,7 @@ int main(int argc,char** argv) try {
         else if(k=="--sample-every")c.sample=cli::number<int>(argv[i]);
         else if(k=="--report-every")c.report=cli::number<int>(argv[i]);
         else if(k=="--history")c.history=argv[i];
+        else if(k=="--planes")c.planes=argv[i];
         else throw std::invalid_argument("unknown resolved channel option");
     }
     run(c);

@@ -1,4 +1,4 @@
-#include "resolved/statistics.cuh"
+#include "resolved/planes.cuh"
 #include "check.hpp"
 #include <iomanip>
 
@@ -9,6 +9,55 @@ __global__ void poiseuille(Mesh m,Point* u) {
     if(k>=m.links.count*nodes)return;
     auto y=m.layer(k/nodes).point(k/nodes,k%nodes).y;
     u[k]={y*(2.-y),0.,0.};
+}
+
+// Integration fixture only. Squaring the tangential Q2 variation produces
+// a quartic that the three GLL nodes per direction cannot integrate exactly.
+__global__ void polynomial(Mesh m,Point* u,Pressure* q) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=m.links.count*nodes)return;
+    auto cell=m.layer(k/nodes);
+    auto p=cell.point(k/nodes,k%nodes);
+    double centre=cell.lo+.5*cell.h.y,sign=centre<1.?1.:-1.;
+    double d=1.+sign*(p.y-1.);
+    double a=p.x*p.z/(m.layout.lx*m.layout.lz);
+    u[k]={d*(2.-d)*a*a,sign*d*d*a*a,2.*d*(2.-d)*a*a};
+    if(k%nodes==0) {
+        Pressure v{};
+        v.v[0]=(1.+sign*(centre-1.))*2./3.;
+        v.v[2]=sign*cell.h.y/(3.*rt3);
+        q[k/nodes]=v;
+    }
+}
+
+void checkMoments(Layout l) {
+    ChannelGrid grid(l);
+    int n=nodes*l.count(),bins=l.layers()+1+extraPlanes;
+    gpu::DeviceArray<Point> u(n),flux(n),load(l.wallNodes());
+    gpu::DeviceArray<Stress<double>> stress(n);
+    gpu::DeviceArray<Pressure> q(l.count());
+    gpu::DeviceArray<Moments> rows(bins);
+    flux.fillBytes(0);load.fillBytes(0);stress.fillBytes(0);rows.fillBytes(0);
+    polynomial<<<blocks(n),threads>>>(grid.view(),u.data(),q.data());
+    for(int i=0;i<3;i++)
+        sampleMoments<<<bins,threads>>>(grid.view(),u.data(),flux.data(),stress.data(),
+                                        q.data(),10.,1.,load.data(),1,rows.data());
+    meanMoments<<<blocks(bins),threads>>>(rows.data(),bins,3);
+    auto data=rows.download();
+    constexpr double fractions[]={0.,1./32,1./16,1./8,1./4,3./4};
+    for(int i=0;i<bins;i++) {
+        auto r=data[i];
+        if(i<extraPlanes)closeTo(r.y,fractions[i]*data[extraPlanes+2].y,1.e-13,"probe distance");
+        else closeTo(r.p,r.y,1.e-13,"pressure ordinate");
+        double a=i==0?.2:r.y*(2.-r.y),b=i==0?0.:r.y*r.y;
+        closeTo(r.area,1.,1.e-13,"Gauss area");
+        closeTo(r.u,a/9,1.e-13,"Gauss mean");
+        closeTo(r.v,b/9,1.e-13,"Gauss reflection");
+        closeTo(r.uu,a*a/25,1.e-13,"Gauss uu");
+        closeTo(r.vv,b*b/25,1.e-13,"Gauss vv");
+        closeTo(r.ww,4*a*a/25,1.e-13,"Gauss ww");
+        closeTo(r.uv,a*b/25,1.e-13,"Gauss uv");
+    }
 }
 void check(Layout l) {
     constexpr double dt=1.e-6;
@@ -68,4 +117,5 @@ int main() {
     std::cout<<std::setprecision(10);
     check({5,3,3,2,2,1.2});
     check({6,8,1,1,3,1.});
+    checkMoments({3,5,2,2,2,1.2});
 }

@@ -146,3 +146,30 @@ flow.advance(100, {impulse.data(), impulse.size()});
 |81408|15.954|16.042|0.55%|
 
 在本地 CUDA 13.4 上，77 个 CTest 用例通过。test_resolved_conservation 和带静压的 test_resolved_statistics 通过四项 Compute Sanitizer。test_resolved_advance 通过完整的 memcheck、initcheck 和 synccheck。最初无界限的 racecheck 跟踪因主机内存耗尽被终止，限制内存后的不筛选复测也收到终止信号。按 [NVIDIA Compute Sanitizer 文档](https://docs.nvidia.com/compute-sanitizer/ComputeSanitizer/index.html) 以 `--tool racecheck --kernel-name kns=arborflow --force-synchronization-limit 16 --racecheck-num-workers 6` 复测默认三档和切线，全程完成，0 错误、0 警告，最大常驻内存 2801824 KiB。该项覆盖项目内核，不包含 cuFFT 内部实现。racecheck 检查共享内存，跨线程写出的全局面值还要核对相邻边缘逐项相等。
+
+## 单元内取样和压力核对
+
+`--history` 保持原始 GLL 统计。`--planes` 额外在 GPU 上计算 Gauss 面积积分、壁面斜率、第一层内部剖面、平均压力与两个壁面冲量分量。先在真实有限元空间内求速度，再平方或作乘积。Q2×Q2 在切向上可达四次，三点 GLL 只保证三次精度，每个方向三点 Gauss–Legendre 可精确积分到五次。参见 [Teukolsky 的 GLL 质量矩阵分析](https://arxiv.org/abs/1412.2276)和 [ExaDG 的面内取样](https://github.com/exadg/exadg/blob/c72fc5e292b06781d8277b6eddef71ffe45cbeeb/include/exadg/postprocessor/statistics_manager.cpp#L176-L202)及[累积原始矩](https://github.com/exadg/exadg/blob/c72fc5e292b06781d8277b6eddef71ffe45cbeeb/include/exadg/postprocessor/statistics_manager.cpp#L450-L485)。该选项不改变推进所用的质量矩阵、非线性通量或自由度数。
+
+|planes 列|含义|
+|---|---|
+|t、bin、y|窗末外尺度时间，取样编号，距壁 d/δ。非负编号对应原始剖面的 GLL 高度。|
+|bin = −6|壁面向内斜率 ∂(u,v,w)⁺/∂d⁺ 及其二阶矩，使用与速度相同的列名。上壁反射时先把 v 改成向内为正。|
+|bin = −5 至 −1|从物面向内，分别距第一单元厚度的 1/32、1/16、1/8、1/4、3/4。|
+|u、v、w、uu、vv、ww、uv|除斜率行外为速度和原始二阶矩。每个统计窗的采样次数与时间间隔取对应 history 行。|
+|p、mv、sy|仅非负编号有值，依次为压力、法向 RT1 输运速度乘法向动量速度、法向黏性应力（包括 SGS）。p 使用末阶段压力冲量，时刻比速度早半步。|
+|load、fy|仅编号 0 有值。流体施于两壁的 x、y 向冲量除以总壁面积和窗长。fy 按全局 y 方向，抵消两壁的常压项。|
+|area|归一化取样面积，应为 1。|
+
+比较平均压力时减去两壁平均压力，以原始 DNS 均速文件的 P 列作基准。另检查 p+mv−sy 相对壁面值的最大绝对偏差，未计入面惩罚、散度稳定化及采样时刻差。此项与压力投影的代数残差不同。
+
+无滑移与不可压条件在静止光滑壁面给出法向速度的一阶系数为零。[Smits 等](https://doi.org/10.1017/jfm.2021.736)的[式 2.1–2.10](https://arxiv.org/pdf/2106.05053#page=3)给出脉动渐近行为。最靠壁的两个额外探针单列 DNS 参考值，先对非零处的 v′rms/d² 和 −⟨u′v′⟩/d³ 作线性插值，再乘回相应幂次。不对求解器输出作幂次拟合，也不改变主表中原始列的线性插值。
+
+```sh
+build/arborflow_resolved_channel --nx 32 --nz 24 --steps 128000 --sample-every 40 --report-every 800 --history base.csv --planes detail.csv
+python3 -B tools/compare_resolved_channel.py /path/to/dns base.csv --planes detail.csv --start 6 --end 16
+```
+
+四次多项式积分测试在切向使用 (x/Lx)²(z/Lz)²。其面均值和平方均值应为 1/9 和 1/25。在非均匀层、两壁和粗细交界上检查压力、面积、原始矩及壁面斜率。另用三套构建对同一 240 步诊断做逐字节比较，原始 history 与关掉诊断时一致。
+
+[重复计时原始记录](data/resolved-planes-speed.txt)来自单张 RTX PRO 6000 Blackwell Server Edition，81408 单元，FP64，默认物理参数，nx=32，nz=24，40 步采一次样，每 80 步报告一次，每次 400 步。A 只写 history，B 同时写 history 和 planes，按 ABBA ABBA 启动八次独立进程。各自舍去首窗，从累计墙钟差计算每窗平均步耗时，16 窗中位数从 6.670 增至 6.887 ms/步，增加 3.26%。统计包含额外的每阶段牵引、Gauss 面积积分和诊断写盘。八个 history 文件完全相同。

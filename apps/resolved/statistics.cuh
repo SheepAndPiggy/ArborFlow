@@ -16,6 +16,13 @@ struct Plane {
     }
 };
 
+// Number layers away from either plate. Core storage runs from the
+// symmetry plane back to the 2:1 interface.
+__device__ inline int layerId(Layout l,int top,int depth) {
+    int f=l.fineLayers();
+    return depth<f ? top*f+depth : 2*f+top*l.core+f+l.core-1-depth;
+}
+
 // Horizontal GLL quadrature. Average both sides of every interior face,
 // weighted equally even when the two traces have different node counts.
 __global__ void sample(Mesh m,const Point* velocity,const Point* flux,const Stress<double>* stress,
@@ -29,9 +36,7 @@ __global__ void sample(Mesh m,const Point* velocity,const Point* flux,const Stre
     for(int top=0;top<2;top++) for(int t=0;t<traces;t++) {
         int offset=bin/2-(t || bin==2*n);
         int j=bin-2*offset;
-        int id=offset<l.fineLayers()?top*l.fineLayers()+offset :
-               2*l.fineLayers()+top*l.core+n-1-offset;
-        auto& cell=m.layers[id];
+        auto& cell=m.layers[layerId(l,top,offset)];
         for(int i=threadIdx.x;i<9*cell.nx*cell.nz;i+=threads) {
             int k=nodes*(cell.first+i/9)+node(1,top?2-j:j,i%3,i/3%3);
             double odd=top?-1.:1.;
@@ -125,12 +130,14 @@ class Statistics {
 public:
     explicit Statistics(Layout l) : n_(l.layers()+1),groups_(std::min(blocks(l.count()),512)),
                                     rows_(n_),partial_(groups_) {}
-    void collect(Solver<double>& flow) {
+    const Stress<double>* collect(Solver<double>& flow) {
         if(!count_)rows_.fillBytes(0);
         ++count_;
-        sample<<<n_,threads>>>(flow.mesh(),flow.velocity(),flow.transport(),flow.stress(),
+        auto stress=flow.stress();
+        sample<<<n_,threads>>>(flow.mesh(),flow.velocity(),flow.transport(),stress,
                                 flow.physics().nu,rows_.data());
         gpu::check(cudaGetLastError(),"sample resolved planes");
+        return stress;
     }
     Budget report(Solver<double>& flow,double duration) {
         auto m=flow.mesh();
