@@ -1,6 +1,5 @@
-#include "cylinder.cuh"
+#include "cylinder_wake.cuh"
 #include "number.hpp"
-#include <OctreeNeighbors.cuh>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -19,6 +18,7 @@ struct Options {
 };
 struct Trace {
     double pressure,shear,weight,x,y,cp,cf;
+    int before,after;
 };
 struct Monitor {
     Point force,reaction;
@@ -46,6 +46,7 @@ __device__ Trace trace(octree::OcTreeDeviceView tree,Coupling<double> op,const F
         int start=mesh.leafStart[j];
         if(start==mesh.leafStart[j+1] || mesh.cells[start].layer!=0 || box.hi[2]<=z)return {};
         int c=s.domain.group[start];
+        if(z==tree.grid.origin[2])out.before=c;
         auto& m=s.mass[c];
         if(m.wall!=-1)return {};
         auto slope=curvature(op,c,p);
@@ -73,7 +74,7 @@ __global__ void sampleWall(octree::OcTreeDeviceView tree,Coupling<double> op,con
     auto a=trace(tree,op,field,p,angle,-1),b=trace(tree,op,field,p,angle,1);
     double pressure=.5*(a.pressure+b.pressure),stress=.5*(a.shear+b.shear);
     wall[i]={pressure,stress,.5*(a.weight+b.weight),cx+radius*cos(angle),cy+radius*sin(angle),
-             pressure/q,stress/q};
+             pressure/q,stress/q,a.before,b.before};
 }
 
 __global__ void monitor(Partition<double> m,const FaceLoad<double>* loads,const Balance<double>* balance,
@@ -139,6 +140,8 @@ void run(Options o) {
     gpu::DeviceArray<Point> previous(m.count*nodes);
     gpu::DeviceArray<Monitor> status(1);
     gpu::DeviceArray<Trace> wall(stations);
+    gpu::DeviceArray<WakePoint> line(probes);
+    gpu::DeviceArray<Wake> wake(1);
     gpu::DeviceArray<Field<double>> field(m.count);
     gpu::check(cudaMemcpy(previous.data(),flow.velocity(),previous.size()*sizeof(Point),cudaMemcpyDeviceToDevice),
                "save previous cylinder state");
@@ -152,7 +155,8 @@ void run(Options o) {
              <<tree.grid.rootCount[1]<<"x"<<tree.grid.rootCount[2]<<" leaves="<<tree.count
              <<" groups="<<m.count<<" wall_depth="<<o.depth<<" support="<<o.threshold
              <<" recovery="<<o.recovery<<" predict="<<o.predict<<" dt="<<o.dt<<'\n';
-    out<<"step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step,stage_iterations,predicted_stages\n"
+    out<<"step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step,"
+         "stage_iterations,predicted_stages,wake_length,wake_pockets,wake_group_change,wake_du\n"
        <<std::setprecision(16);
     double elapsed=0.;
     for(int start=0;start<o.steps;start+=o.report) {
@@ -170,26 +174,33 @@ void run(Options o) {
         auto p=flow.pressure(problem,i*o.dt,&loads);
         reconstruct(op.space,flow.velocity(),field.data());
         sampleWall<<<blocks(stations),threads>>>(tree,op,field.data(),p,q,wall.data());
+        centreline<<<blocks(probes),threads>>>(tree,op.space,field.data(),grid.radiusTable.data(),
+                                               int(grid.radiusTable.size())-1,line.data());
+        measureWake<<<1,threads>>>(line.data(),wake.data());
         monitor<<<1,threads>>>(m,loads.faces(),loads.cells(),flow.exchanges(),flow.velocity(),
                                previous.data(),wall.data(),scale,status.data());
         auto v=status.download()[0];
+        auto w=wake.download()[0];
+        if(w.pockets<0)throw std::runtime_error("invalid centreline sample");
         if(v.invalid)throw std::runtime_error("wall trace has incomplete coverage");
         if(!std::isfinite(v.energy+v.delta+v.force.x+v.force.y+v.mass+v.reaction.x+v.reaction.y) || fabs(v.mass)>1.e-8 ||
            fabs(v.inlet+height*span*U)>1.e-9)throw std::runtime_error("invalid channel cylinder state");
         out<<i<<','<<i*o.dt<<','<<v.force.x<<','<<v.force.y<<','
            <<v.dp<<','<<v.reaction.x<<','<<v.reaction.y
            <<','<<-v.inlet<<','<<v.mass<<','<<v.delta<<','<<v.energy<<','<<flow.stats().steps
-           <<','<<elapsed/i<<','<<iterations/o.report<<','<<accepted/o.report<<'\n';
+           <<','<<elapsed/i<<','<<iterations/o.report<<','<<accepted/o.report
+           <<','<<w.length<<','<<w.pockets<<','<<w.crossesGroup<<','<<w.jump<<'\n';
         out.flush();
         if(i==o.steps && !o.wall.empty()) {
             auto f=wall.download();
             std::ofstream profile;
             profile.exceptions(std::ios::badbit|std::ios::failbit);
             profile.open(o.wall);
-            profile<<"theta_deg,x,y,p,cp_outlet,cf_ccw\n"<<std::setprecision(16);
+            profile<<"theta_deg,x,y,p,cp_outlet,cf_ccw,group_before,group_after\n"<<std::setprecision(16);
             for(int j=0;j<stations;j++) {
                 profile<<j*360./stations<<','<<f[j].x<<','<<f[j].y<<','
-                       <<f[j].pressure<<','<<f[j].cp<<','<<f[j].cf<<'\n';
+                       <<f[j].pressure<<','<<f[j].cp<<','<<f[j].cf<<','
+                       <<f[j].before<<','<<f[j].after<<'\n';
             }
         }
     }

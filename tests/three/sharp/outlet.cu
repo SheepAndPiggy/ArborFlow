@@ -1,4 +1,4 @@
-#include "sharp/cylinder.cuh"
+#include "sharp/cylinder_wake.cuh"
 #include "fixture.cuh"
 #include "check.hpp"
 #include <algorithm>
@@ -8,6 +8,51 @@ using namespace sharp_test;
 using namespace cylinder;
 using arborflow::Dual;
 namespace {
+// Along the diagnostic ray the wall factor is positive. Elsewhere
+// u=(x-xr)(1+z^2) is exactly in both the radial and outer spaces.
+__global__ void artificialWake(Space<double> s,Field<double>* field,double xr) {
+    int c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c>=s.domain.count)return;
+    auto& m=s.mass[c];
+    auto& f=field[c];
+    f.lift=m.lift;
+    int k=m.first();
+    auto& a=m.chart;
+    int z=fabs(a.grad.e[1].z)>0.?1:2;
+    double h=1./a.grad.e[z].z;
+    int stride=z==1?3:9;
+    for(int i=0;i<3;i++) {
+        double b=i==0?1.+a.origin.z*a.origin.z:i==1?2.*a.origin.z*h:h*h;
+        f.coefficient[k+i*stride].x=(a.origin.x-xr)*b;
+        for(int j=0;j<3;j++)if(j!=z) {
+            auto v=a.grad.e[j];
+            f.coefficient[k+i*stride+(j==0?1:j==1?3:9)].x=b*v.x/dot(v,v);
+        }
+    }
+}
+void testWake() {
+    Domain<double> domain(4,1,{radius,.067,.084,3.},.4,true);
+    auto s=domain.op.space;
+    gpu::DeviceArray<Field<double>> field(s.domain.count);
+    gpu::DeviceArray<WakePoint> line(probes);
+    gpu::DeviceArray<Wake> stats(1);
+    for(double d:{-.1,.084637,.5}) {
+        field.fillBytes(0);
+        artificialWake<<<blocks(s.domain.count),threads>>>(s,field.data(),cx+radius+d);
+        centreline<<<blocks(probes),threads>>>(domain.tree.deviceView(),s,field.data(),
+                                               domain.radiusTable.data(),3,line.data());
+        measureWake<<<1,threads>>>(line.data(),stats.data());
+        auto w=stats.download()[0];
+        require(w.pockets==int(d>0.),"wake count");
+        closeTo(w.length,d<0.?0.:d>.4?-1.:d,1.e-12,"wake exit");
+        if(d>0. && d<.4) {
+            closeTo(w.jump,spacing*(1.+span*span/3.),1.e-12,"span integration");
+            require(!w.crossesGroup,"smooth zero on group change");
+        }
+        std::cout<<"wake="<<d<<" length="<<w.length<<" pockets="<<w.pockets<<" du="<<w.jump<<'\n';
+    }
+}
+
 template<class T> struct Hydrostatic {
     T g;
     __device__ Vec<T> velocity(Vec<T>,double) const {return {};}
@@ -82,6 +127,7 @@ void test(T r,T g,bool recovery) {
 
 int main() {
     std::cout<<std::unitbuf<<std::setprecision(10);
+    testWake();
     test<double>(radius,.37,false);
     test<double>(radius,.37,true);
     test<Dual>({.0501,.02},{.37,-.21},true);
