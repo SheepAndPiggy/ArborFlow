@@ -1,5 +1,5 @@
 #pragma once
-#include "slab.cuh"
+#include "rings.cuh"
 
 namespace arborflow::three::sharp {
 
@@ -34,7 +34,10 @@ public:
     // volume in this layer, not to the volume of an uncut leaf alone.
     Partition<T> build(octree::OcTreeDeviceView tree,Slab<T> slab,Mesh<T> mesh,
                        double threshold=.2,int maxRings=4);
+    Partition<T> build(octree::OcTreeDeviceView tree,Rings<T> rings,Mesh<T> mesh,
+                       double threshold=.2,int maxRings=4);
 private:
+    Partition<T> aggregate(octree::OcTreeDeviceView,Vec<T>,const T*,Mesh<T>,double,int);
     gpu::DeviceArray<Group<T>> groups_;
     gpu::DeviceArray<int> group_,member_,label_,next_,root_,prefix_,sorted_,id_,counts_;
     gpu::DeviceArray<std::byte> scratch_;

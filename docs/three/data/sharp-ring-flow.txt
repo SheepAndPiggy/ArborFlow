@@ -1,0 +1,21 @@
+n=4 axis=0 groups=180 speed=0 recovery=1 steps=2 dt=0.0001 u=3.14940068e-14 p_rms=3.23052973e-14 dpdn_rms=1.16263061e-12 shear=5.29214955e-15 peak_abs=7.27770321e-15 gap=8.69229911e-15 free=2.16840434e-18 iter=187 ms_step=26.282847
+n=8 axis=2 groups=444 speed=0 recovery=1 steps=2 dt=0.0001 u=2.28894197e-14 p_rms=3.39066152e-14 dpdn_rms=4.26964758e-12 shear=6.99606292e-15 peak_abs=1.42436754e-14 gap=8.91273855e-15 free=1.68051337e-18 iter=257 ms_step=41.269408
+n=4 axis=2 groups=180 speed=8 recovery=1 steps=4 dt=0.0001 u=0.00463601786 p_rms=5.23372206e-07 dpdn_rms=3.19650588e-05 shear=0.0132163246 peak_abs=0.000106923619 gap=0.0321670023 free=2.60208521e-18 iter=188 ms_step=25.1152018
+n=8 axis=2 groups=446 speed=8 recovery=1 steps=4 dt=0.0001 u=0.00150523726 p_rms=7.86835525e-07 dpdn_rms=1.04952631e-05 shear=0.011251263 peak_abs=9.62316713e-05 gap=0.0183608176 free=1.40946282e-18 iter=266 ms_step=37.8373493
+n=8 axis=2 groups=444 speed=8 recovery=1 steps=4 dt=2.5e-05 u=0.000963148212 p_rms=1.77425577e-07 dpdn_rms=2.24722022e-06 shear=0.0108806383 peak_abs=9.68905386e-05 gap=0.0192229325 free=1.95156391e-18 iter=257 ms_step=100.709685
+n=8 axis=2 groups=444 speed=8 recovery=1 steps=4 dt=2.5e-05 u=0.000963149905 p_rms=1.77493662e-07 dpdn_rms=2.24631808e-06 shear=0.010880923 peak_abs=9.6893736e-05 gap=0.019223616 free=1.30104261e-18 iter=257 ms_step=38.7657368
+n=8 axis=2 groups=444 speed=8 recovery=1 steps=4 dt=2.5e-05 u=0.00096314652 p_rms=1.77357565e-07 dpdn_rms=2.24812364e-06 shear=0.0108803537 peak_abs=9.68873413e-05 gap=0.0192222491 free=1.13841228e-18 iter=257 ms_step=39.3636622
+h=1e-05 axial=-0.000869967016 fd=-0.000869967021 pressure=0.00106780205 fd=0.00106780202
+n=8 axis=2 groups=444 speed=8 recovery=1 steps=4 dt=2.5e-05 u=0.000963148551 p_rms=1.77439188e-07 dpdn_rms=2.24703967e-06 shear=0.0108806953 peak_abs=9.68911781e-05 gap=0.0192230692 free=1.51788304e-18 iter=256 ms_step=39.42791
+n=8 axis=2 groups=444 speed=8 recovery=1 steps=4 dt=2.5e-05 u=0.000963147873 p_rms=1.7741197e-07 dpdn_rms=2.24740134e-06 shear=0.0108805814 peak_abs=9.68898991e-05 gap=0.0192227958 free=8.67361738e-19 iter=257 ms_step=39.4778072
+h=2e-06 axial=-0.000869967016 fd=-0.00086996702 pressure=0.00106780205 fd=0.00106780185
+n=8 axis=2 groups=510 speed=8 recovery=1 steps=32 dt=1.25e-05 u=0.00212335964 p_rms=4.2345636e-07 dpdn_rms=1.84355451e-06 shear=0.00217004819 peak_abs=2.23880909e-05 gap=0.002695337 free=7.37257477e-18 iter=351 ms_step=42.6468262
+n=12 axis=2 groups=908 speed=8 recovery=1 steps=32 dt=1.25e-05 u=0.000817851794 p_rms=1.77328945e-07 dpdn_rms=1.88901721e-06 shear=0.00115774683 peak_abs=1.07170425e-05 gap=0.00115828799 free=9.75781955e-19 iter=445 ms_step=62.0227437
+n=16 axis=2 groups=1410 speed=8 recovery=1 steps=32 dt=1.25e-05 u=0.000358170198 p_rms=8.75718502e-08 dpdn_rms=2.32038812e-07 shear=0.000618478432 peak_abs=6.33140934e-06 gap=0.000482975426 free=2.52077005e-18 iter=493 ms_step=80.6576302
+n=24 axis=2 groups=2762 speed=8 recovery=1 steps=32 dt=1.25e-05 u=0.000135515621 p_rms=4.91733601e-08 dpdn_rms=1.99143637e-07 shear=0.00034004492 peak_abs=3.97545669e-06 gap=0.00021416374 free=3.15096256e-18 iter=720 ms_step=151.054895
+memcheck
+========= ERROR SUMMARY: 0 errors
+initcheck
+========= ERROR SUMMARY: 0 errors
+synccheck
+========= ERROR SUMMARY: 0 errors

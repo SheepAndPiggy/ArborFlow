@@ -92,6 +92,46 @@ __device__ void samples(int i,T* tab,const Facet<T>& f,bool right,int tri,
     }
 }
 
+// Use a common trace with pointwise normals on curved patches. A batch
+// of 32 fits the shared buffer used for planar pressure integration.
+template<int N,class T>
+__device__ void curvedTrace(const Mass<T>& a,const Chart<T>& peer,const Facet<T>& f,
+                            T* tab,bool right,bool active,Vec<T>& self,Vec<T>& other) {
+    constexpr int batch=32;
+    int i=threadIdx.x,j=i/nodes,k=i%nodes;
+    Vec<T> shift{f.shift.x,f.shift.y,f.shift.z};
+    for(int offset=0;offset<f.tiles*TriangleRule::count;offset+=batch) {
+        if(i<batch) {
+            auto q=f.samples[offset+i];
+            auto x=a.chart.local(right?q.x-shift:q.x);
+            auto y=peer.local(right?q.x:q.x-shift);
+            auto n=q.normal*(right ? -.5:.5);
+            for(int h=0;h<nodes;h++) {
+                T phi=a.lift.active() && h>=9 ? monomial(h-9,x)*a.lift.factor(x):monomial(h,x);
+                tab[h*batch+i]=phi*q.weight;
+            }
+            for(int h=0;h<3;h++)tab[(nodes+h)*batch+i]=n[h];
+            for(int h=0;h<N;h++) {
+                if constexpr(N==np) {
+                    tab[(30+h)*batch+i]=linear(h,x);
+                    tab[(30+N+h)*batch+i]=linear(h,y);
+                } else {
+                    tab[(30+h)*batch+i]=x[h]*x[h];
+                    tab[(30+N+h)*batch+i]=y[h]*y[h];
+                }
+            }
+        }
+        __syncthreads();
+        if(active)for(int q=0;q<batch;q++) {
+            Vec<T> n{tab[27*batch+q],tab[28*batch+q],tab[29*batch+q]};
+            auto w=n*tab[k*batch+q];
+            self=self-w*tab[(30+j)*batch+q];
+            other=other+w*tab[(30+N+j)*batch+q];
+        }
+        __syncthreads();
+    }
+}
+
 template<class T,int N>
 __global__ void assemble(Space<T> s,const int* start,const Link* links,Block<T,N>* blocks) {
     int c=blockIdx.x,i=threadIdx.x,k=i%nodes,j=i/nodes;
@@ -105,7 +145,7 @@ __global__ void assemble(Space<T> s,const int* start,const Link* links,Block<T,N
             int axis=d==0 ? 1:d==1 ? 5:25;
             int p=N==np ? exp-axis:axis;
             auto vector=frame.project(a.chart.grad.e[d])*(N==np?1.:2.);
-            for(int b=0;b<3;b++)self[b]=self[b]+vector[b]*a.integral[p+a.power(k,b)];
+            for(int b=0;b<3;b++)self[b]=self[b]+vector[b]*a.testMoment(k,b,p);
         }
     }
     extern __shared__ double storage[];
@@ -114,6 +154,12 @@ __global__ void assemble(Space<T> s,const int* start,const Link* links,Block<T,N
         auto r=links[pos];
         int id=r.incidence;
         auto& f=s.domain.mesh.faces[abs(id)-1];
+        if(f.tiles) {
+            Vec<T> other{};
+            curvedTrace<N>(a,s.mass[r.peer].chart,f,tab,id<0,active,self,other);
+            if(j<N)blocks[pos].a[j][k]=other;
+            continue;
+        }
         auto normal=frame.project(f.normal)*(id>0?1.:-1.);
         T here=0.,there=0.,hereN=0.,thereN=0.;
         for(int tri=2;tri<f.polygon.count;tri++) {

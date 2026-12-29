@@ -1,0 +1,6 @@
+n=4 axis=0 groups=180 wall=72 mass=6.66133815e-16 energy=1.17008834e-08 derivative=0 mean=4.08811873e-13 dmean=0 ibp=3.71599453e-15 dibp=0 slip=3.74310948e-13 dslip=0
+n=8 axis=2 groups=444 wall=130 mass=9.99200722e-16 energy=2.41576972e-08 derivative=4.51246536e-07 mean=7.62612196e-13 dmean=2.44480061e-11 ibp=4.36953804e-15 dibp=1.03250741e-13 slip=6.24177833e-13 dslip=1.17275881e-11
+n=8 axis=2 groups=522 wall=144 mass=7.77156117e-16 energy=7.14798332e-10 derivative=0 mean=1.34892097e-14 dmean=0 ibp=2.70877071e-15 dibp=0 slip=1.27178347e-12 dslip=0
+n=12 axis=2 groups=828 wall=184 mass=6.66133815e-16 energy=6.8509598e-10 derivative=0 mean=2.27456942e-14 dmean=0 ibp=3.10168558e-15 dibp=0 slip=8.32006302e-13 dslip=0
+n=16 axis=2 groups=1428 wall=270 mass=8.8817842e-16 energy=3.88920784e-10 derivative=0 mean=2.85327317e-14 dmean=0 ibp=2.49279763e-15 dibp=0 slip=2.95550321e-12 dslip=0
+n=24 axis=2 groups=2618 wall=392 mass=6.66133815e-16 energy=2.03545625e-10 derivative=0 mean=6.17284002e-14 dmean=0 ibp=4.83467433e-15 dibp=0 slip=2.45692511e-12 dslip=0

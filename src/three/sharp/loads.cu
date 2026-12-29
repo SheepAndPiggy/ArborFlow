@@ -37,7 +37,7 @@ __global__ void gauge(Coupling<T> op,const T* pressure,T target,T* shift) {
 // in a rotated chart and its normal derivative over any planar facet.
 template<class T>
 __device__ void pressureIntegral(const Coupling<T>& op,const T* pressure,int c,const Facet<T>& f,
-                                bool right,Vec<T> n,T& p,T& slope) {
+                                bool right,Vec<T> n,T& p,T& slope,Vec<T>& force) {
     auto& s=op.space;
     auto& a=s.mass[c].chart;
     auto d=directions(a,*s.frame);
@@ -47,7 +47,20 @@ __device__ void pressureIntegral(const Coupling<T>& op,const T* pressure,int c,c
     constexpr double x[]={.11270166537925831,.5,.8872983346207417};
     constexpr double w[]={5./18.,4./9.,5./18.};
     auto q=pressure+np*c;
-    p=0.;slope=0.;
+    p=0.;slope=0.;force={};
+    if(f.tiles) {
+        Vec<T> shift{f.shift.x,f.shift.y,f.shift.z};
+        for(int k=0;k<f.tiles*TriangleRule::count;k++) {
+            auto sample=f.samples[k];
+            auto x=a.local(right?sample.x-shift:sample.x);
+            auto normal=sample.normal*(f.left<0?-1.:1.);
+            T value=sample.weight*pressureValue(q,x,extra,m);
+            p=p+value;
+            force=force+normal*value;
+            slope=slope+sample.weight*dot(pressureGradient(q,x,d,extra,m),normal);
+        }
+        return;
+    }
     for(int k=2;k<f.polygon.count;k++) {
         auto b=f.vertex(k-1,right)-v,e=f.vertex(k,right)-v;
         T det=dot(f.normal,cross(b,e));
@@ -58,6 +71,7 @@ __device__ void pressureIntegral(const Coupling<T>& op,const T* pressure,int c,c
             slope=slope+weight*dot(pressureGradient(q,point,d,extra,m),n);
         }
     }
+    force=n*p;
 }
 
 template<class T>
@@ -73,18 +87,21 @@ __global__ void traces(const __grid_constant__ Coupling<T> op,const T* pressure,
     if(r==-2) {loads[i]={};return;}
     auto n=op.space.frame->project(f.normal)*(flip ? -1.:1.);
     T p,g;
-    pressureIntegral(op,pressure,c,f,flip,n,p,g);
+    Vec<T> force;
+    pressureIntegral(op,pressure,c,f,flip,n,p,g,force);
     if(r>=0) {
         T other,slope;
-        pressureIntegral(op,pressure,r,f,true,n,other,slope);
+        Vec<T> peer;
+        pressureIntegral(op,pressure,r,f,true,n,other,slope,peer);
         p=.5*(p+other);g=.5*(g+slope);
+        force=(force+peer)*.5;
     }
     auto flux=exchange[i].momentum;
     Vec<T> shear{};
     if(f.boundary==Boundary::Lower || f.boundary==Boundary::Upper)
-        shear=(flux-n*dot(flux,n))*(1./f.area);
-    p=p+(*shift)*f.area;
-    loads[i]={flux+n*p,shear,p/f.area,g/f.area};
+        shear=exchange[i].shear*(1./f.area);
+    T datum=(*shift)*f.area;
+    loads[i]={flux+force+n*datum,shear,(p+datum)/f.area,g/f.area};
 }
 
 template<class T>

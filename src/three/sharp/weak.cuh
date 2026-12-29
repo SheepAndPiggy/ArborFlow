@@ -10,8 +10,12 @@ namespace arborflow::three::sharp::weak {
 template<class T> struct Term {
     Vec<T> x,source,flux[3],mean;
     T prescribed;
-    __device__ void weight(T w,bool cubic) {
-        if(cubic) {
+    __device__ void weight(T w,bool cubic,CurvedWall<T> lift={}) {
+        if(lift.active()) {
+            T h=lift.factor(x);
+            source=source*h+flux[0]*(2.*lift.b*x.x)+flux[2]*(1.+2.*lift.a*x.z);
+            for(auto& v:flux)v=v*h;
+        } else if(cubic) {
             source.z=source.z*x.z+flux[2].z;
             for(auto& v:flux)v.z=v.z*x.z;
         }
@@ -44,12 +48,12 @@ template<class T> struct Sum {
     Vec<T> v{};
     T b{};
     template<bool loadOnly=false,bool integrateMean=false>
-    __device__ void add(Term<T>* samples,const Term<T>& term) {
+    __device__ void add(Term<T>* samples,const Term<T>& term,bool lift=false) {
         int i=threadIdx.x,k=i%32;
         samples[i]=term;
         __syncthreads();
         if(k<=nodes) {
-            int x=k%3,y=k/3%3,z=k/9;
+            int x=k%3,y=k/3%3,z=k/9-int(lift && k>=9);
             #pragma unroll 1
             for(int j=i-k;j<i-k+32;j++) {
                 auto& q=samples[j];
@@ -136,7 +140,7 @@ __global__ void collect(Space<T> s,const Moments<T>* data,Vec<T>* rhs,T* prescri
         for(int j=a.first();j<=k;j++) {
             #pragma unroll
             for(int d=0;d<3;d++) {
-                T r=raw[j][d]+raw[nodes][d]*(a.integral[a.power(j,d)]/g.volume);
+                T r=raw[j][d]+raw[nodes][d]*(a.testMoment(j,d)/g.volume);
                 x[d]=x[d]+a.inverse(k,j,d)*r;
             }
         }

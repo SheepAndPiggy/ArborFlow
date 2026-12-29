@@ -15,6 +15,7 @@ template<class T> struct Exchange {
     // The pressure impulse from the joint projection is separate.
     Vec<T> momentum;
     T mass,upwind;
+    Vec<T> shear{};
 };
 
 namespace weak {
@@ -68,9 +69,12 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
     auto d=directions(a.chart,*s.frame);
     auto& piece=s.domain.mesh.cells[cell];
     bool box=compact && a.rectangular;
+    int axis=s.domain.mesh.axis;
+    bool extrude=axis>=0 && !box;
     // A single rectangular piece can be integrated once, without
     // pyramids. Its remaining incidences still receive surface terms.
-    if(box && piece.face[0]!=(right ? -1:1)*(id/2+1)) {
+    if((box && piece.face[0]!=(right ? -1:1)*(id/2+1)) ||
+       (extrude && value(f.normal[axis])*(right ? -1.:1.)<.5)) {
         if(tid<=nodes)out[id].v[tid]={};
         if(tid<extended)out[id].prescribed[tid]=0.;
         if(!tid && integrated)integrated[id]={};
@@ -84,15 +88,26 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
     extern __shared__ double buf[];
     auto tmp=reinterpret_cast<Term<T>*>(buf);
     TriangleRule q(tid);
-    for(int i=2;i<(box ? 3:f.polygon.count);i++) {
-        auto b=f.vertex(i-1,right),e=f.vertex(i,right);
-        T jac=h*dot(f.normal,cross(b-v,e-v));
-        auto ray=q.point(v,b,e)-centre;
+    int patches=box?1:extrude?f.tiles:f.polygon.count-2;
+    for(int i=0;i<patches;i++) {
+        Vec<T> b{},e{},ray{};
+        T jac=0.;
+        if(!box && !extrude) {
+            b=f.vertex(i+1,right);e=f.vertex(i+2,right);
+            jac=h*dot(f.normal,cross(b-v,e-v));
+            ray=q.point(v,b,e)-centre;
+        }
         #pragma unroll 1
-        for(int k=0;k<(compact && !box ? (tetraPoints+nq-1)/nq:8);k++) {
+        for(int k=0;k<(compact && !box && !extrude ? (tetraPoints+nq-1)/nq:8);k++) {
             Vec<T> x;
             T w;
-            if(!compact) {
+            if(extrude) {
+                auto node=f.samples[i*nq+tid];
+                Gauss8 gauss(k);
+                x=node.x;
+                x[axis]=x[axis]-(right?f.shift[axis]:0.)-piece.height*gauss.point;
+                w=node.weight*(piece.height*gauss.w);
+            } else if(!compact) {
                 Gauss8 radial(k);
                 x=centre+ray*radial.point;
                 w=jac*(q.w*radial.w*radial.point*radial.point);
@@ -111,8 +126,8 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
                 if(integrated)force=force+term.source*w;
                 volumeTerm(term,field[c],d,a.cubic,p);
             }
-            term.weight(w,a.cubic);
-            sum.template add<initial>(tmp,term);
+            term.weight(w,a.cubic,a.lift);
+            sum.template add<initial>(tmp,term,a.lift.active());
         }
     }
     sum.template store<false>(out[id],tmp);
@@ -188,17 +203,27 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
         if(!tid)exchange[id]={};
         return;
     }
-    auto n=s.frame->project(f.normal)*(flip ? -1.:1.);
     auto v=f.vertex(0,flip);
+    Vec<T> shift{f.shift.x,f.shift.y,f.shift.z};
     Sum<T> left,right;
     Exchange<T> local{};
     extern __shared__ double buf[];
     auto tmp=reinterpret_cast<Term<T>*>(buf);
     TriangleRule q(tid);
-    for(int i=2;i<f.polygon.count;i++) {
-        auto b=f.vertex(i-1,flip),e=f.vertex(i,flip);
-        auto point=q.point(v,b,e);
-        T w=q.w*dot(f.normal,cross(b-v,e-v));
+    for(int i=0;i<(f.tiles?f.tiles:f.polygon.count-2);i++) {
+        Vec<T> point,n;
+        T w;
+        if(f.tiles) {
+            auto node=f.samples[i*nq+tid];
+            w=node.weight;
+            point=flip?node.x-shift:node.x;
+            n=node.normal*(flip ? -1.:1.);
+        } else {
+            auto b=f.vertex(i+1,flip),e=f.vertex(i+2,flip);
+            point=q.point(v,b,e);
+            w=q.w*dot(f.normal,cross(b-v,e-v));
+            n=s.frame->project(f.normal)*(flip ? -1.:1.);
+        }
         auto x=s.mass[c].chart.local(point);
         Term<T> a{},z{};
         a.x=x;
@@ -210,10 +235,11 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
                 auto d=directions(s.mass[c].chart,*s.frame);
                 auto u=evaluate(field[c],x,d,s.mass[c].cubic);
                 trace.momentum=apply(strain(u.grad),n)*(-2.*p.viscosity);
+                local.shear=local.shear+(trace.momentum-n*dot(n,trace.momentum))*w;
             } else {
                 Vec<T> g{},y{};
                 if(r<0)g=data.velocity(s.frame->project(point),time);
-                else y=s.mass[r].chart.local(point+(f.vertex(0,!flip)-v));
+                else y=s.mass[r].chart.local(point-shift);
                 trace=numericalFlux(s,field,p,c,r,g,x,y,n,a,z);
             }
             local.momentum=local.momentum+trace.momentum*w;
@@ -226,11 +252,11 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
                 if constexpr(rate)a.prescribed=dot(n,data.rate(xB,target));
                 else a.prescribed=dot(n,data.velocity(xB,target));
             }
-            a.weight(w,s.mass[c].cubic);
-            left.template add<initial>(tmp,a);
+            a.weight(w,s.mass[c].cubic,s.mass[c].lift);
+            left.template add<initial>(tmp,a,s.mass[c].lift.active());
             if(r>=0) {
-                z.weight(w,s.mass[r].cubic);
-                right.template add<initial>(tmp,z);
+                z.weight(w,s.mass[r].cubic,s.mass[r].lift);
+                right.template add<initial>(tmp,z,s.mass[r].lift.active());
             }
         }
     }
@@ -245,6 +271,7 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
             total.momentum=total.momentum+shared[i].momentum;
             total.mass=total.mass+shared[i].mass;
             total.upwind=total.upwind+shared[i].upwind;
+            total.shear=total.shear+shared[i].shear;
         }
         exchange[id]=total;
     }

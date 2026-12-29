@@ -30,10 +30,11 @@ __global__ void expand(Space<T> s,const Vec<T>* u,Field<T>* field) {
     if(i<3) {
         T sum=0.;
         for(int j=a.first();j<nodes;j++)
-            sum=sum+out.coefficient[j][i]*a.integral[a.power(j,i)];
+            sum=sum+out.coefficient[j][i]*a.testMoment(j,i);
         out.mean[i]=sum/group.volume;
     }
     if(i==3) {
+        out.lift=a.lift;
         T area=0.;
         for(int j=0;j<group.count;j++) {
             auto& cell=m.mesh.cells[m.member[group.first+j]];

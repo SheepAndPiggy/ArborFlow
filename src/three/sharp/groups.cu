@@ -6,19 +6,25 @@
 namespace arborflow::three::sharp {
 namespace {
 template<class T>
-__global__ void seeds(octree::OcTreeDeviceView tree,Slab<T> slab,Mesh<T> m,double threshold,
+__global__ void seeds(octree::OcTreeDeviceView tree,Vec<T> normal,const T* cut,Mesh<T> m,double threshold,
                       int* label,int* root,int* counts) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=m.count)return;
     auto& a=m.cells[i];
     auto b=octree::cellBox(tree.grid,tree.codes[a.leaf],tree.levels[a.leaf]);
+    if(m.axis>=0) {
+        auto radial=a.centre-m.centre;
+        radial[m.axis]=0.;
+        double norm=sqrt(value(dot(radial,radial)));
+        if(norm>0.)normal=radial*(1./norm);
+    }
     double size=1.,projection=0.;
     for(int j=0;j<3;j++) {
         double h=b.hi[j]-b.lo[j];
         size*=h;
-        projection+=fabs(value(slab.normal[j]))/h;
+        projection+=fabs(value(normal[j]))/h;
     }
-    double width=value(slab.cut[a.layer+1])-value(slab.cut[a.layer]);
+    double width=value(cut[a.layer+1])-value(cut[a.layer]);
     double support=size*fmin(1.,width*projection);
     bool good=value(a.volume)>=threshold*support;
     label[i]=good?i:-1;
@@ -96,15 +102,27 @@ __global__ void gather(Partition<T> m,Group<T>* out,int* error) {
 template<class T>
 Partition<T> Aggregates<T>::build(octree::OcTreeDeviceView tree,Slab<T> slab,Mesh<T> mesh,
                                   double threshold,int maxRings) {
+    if(mesh.axis>=0 || slab.layers<1)throw std::invalid_argument("expected plane layers");
+    return aggregate(tree,slab.normal,slab.cut,mesh,threshold,maxRings);
+}
+template<class T>
+Partition<T> Aggregates<T>::build(octree::OcTreeDeviceView tree,Rings<T> rings,Mesh<T> mesh,
+                                  double threshold,int maxRings) {
+    if(mesh.axis!=rings.axis || rings.axis<0 || rings.layers<2)throw std::invalid_argument("expected rings");
+    return aggregate(tree,{},rings.radius,mesh,threshold,maxRings);
+}
+template<class T>
+Partition<T> Aggregates<T>::aggregate(octree::OcTreeDeviceView tree,Vec<T> normal,const T* cut,
+                                      Mesh<T> mesh,double threshold,int maxRings) {
     if(!(threshold>=0. && threshold<=1.) || maxRings<0 || !mesh.count ||
-       !slab.cut || !tree.count || slab.layers<1)throw std::invalid_argument("invalid aggregate request");
+       !cut || !tree.count)throw std::invalid_argument("invalid aggregate request");
     int n=mesh.count;
     group_.resizeDiscard(n);member_.resizeDiscard(n);
     label_.resizeDiscard(n);next_.resizeDiscard(n);
     root_.resizeDiscard(n+1);prefix_.resizeDiscard(n+1);
     sorted_.resizeDiscard(n);id_.resizeDiscard(n);
     counts_.resizeDiscard(1);counts_.fillBytes(0);
-    seeds<<<blocks(n),threads>>>(tree,slab,mesh,threshold,label_.data(),root_.data(),counts_.data());
+    seeds<<<blocks(n),threads>>>(tree,normal,cut,mesh,threshold,label_.data(),root_.data(),counts_.data());
     gpu::check(cudaMemsetAsync(root_.data()+n,0,sizeof(int)),"root sentinel");
     int missing=counts_.download()[0],rounds=0;
     while(missing && rounds<maxRings) {

@@ -10,6 +10,7 @@ template<class T> struct Field {
     Vec<T> coefficient[nodes];
     Vec<T> mean;
     T filter2,penalty;
+    CurvedWall<T> lift;
 };
 
 template<class T> struct Sample {
@@ -45,7 +46,7 @@ template<class T>
 __device__ Sample<T> evaluate(const Field<T>& f,Vec<T> x,const Axes<T>& d,bool cubic) {
     Vec<T> u{},dx{},dy{},dz{};
     #pragma unroll 1
-    for(int k=2;k>=0;k--) {
+    for(int k=2;k>=int(f.lift.active());k--) {
         Vec<T> p{},px{},py{};
         #pragma unroll
         for(int j=2;j>=0;j--) {
@@ -60,7 +61,14 @@ __device__ Sample<T> evaluate(const Field<T>& f,Vec<T> x,const Axes<T>& d,bool c
         dx=px+dx*x.z;
         dy=py+dy*x.z;
     }
-    if(cubic) {
+    if(f.lift.active()) {
+        auto w=f.lift;
+        T h=w.factor(x);
+        dx=dx*h+u*(2.*w.b*x.x);
+        dy=dy*h;
+        dz=dz*h+u*(1.+2.*w.a*x.z);
+        u=u*h;
+    } else if(cubic) {
         dz.z=u.z+x.z*dz.z;
         u.z=u.z*x.z;dx.z=dx.z*x.z;dy.z=dy.z*x.z;
     }

@@ -1,0 +1,16 @@
+n=24 groups=2762 threshold=0.2 depth=0.005 it=1 rayleigh=2962.34494 norm_ratio=7290.33879 rk3_ceiling=0.000848228475
+n=24 groups=2762 threshold=0.2 depth=0.005 it=16 rayleigh=153162.561 norm_ratio=153166.656 rk3_ceiling=1.64057411e-05
+n=24 groups=2762 threshold=0.2 depth=0.005 it=32 rayleigh=153367.9 norm_ratio=153370.566 rk3_ceiling=1.63837761e-05
+n=24 groups=2762 threshold=0.2 depth=0.005 it=48 rayleigh=153511.791 norm_ratio=153513.625 rk3_ceiling=1.63684191e-05
+n=24 groups=2680 threshold=0.3 depth=0.005 it=1 rayleigh=2576.24362 norm_ratio=5964.10012 rk3_ceiling=0.000975352371
+n=24 groups=2680 threshold=0.3 depth=0.005 it=16 rayleigh=94383.2143 norm_ratio=94405.8749 rk3_ceiling=2.66227988e-05
+n=24 groups=2680 threshold=0.3 depth=0.005 it=32 rayleigh=95033.6376 norm_ratio=95038.7856 rk3_ceiling=2.64405887e-05
+n=24 groups=2680 threshold=0.3 depth=0.005 it=48 rayleigh=95310.4368 norm_ratio=95314.2497 rk3_ceiling=2.63638004e-05
+n=24 groups=2558 threshold=0.4 depth=0.005 it=1 rayleigh=2063.27966 norm_ratio=4076.10845 rk3_ceiling=0.0012178404
+n=24 groups=2558 threshold=0.4 depth=0.005 it=16 rayleigh=62439.6984 norm_ratio=62440.3533 rk3_ceiling=4.02427524e-05
+n=24 groups=2558 threshold=0.4 depth=0.005 it=32 rayleigh=62446.1539 norm_ratio=62446.1767 rk3_ceiling=4.02385923e-05
+n=24 groups=2558 threshold=0.4 depth=0.005 it=48 rayleigh=62447.9006 norm_ratio=62447.9334 rk3_ceiling=4.02374668e-05
+n=24 groups=2398 threshold=0.5 depth=0.005 it=1 rayleigh=1834.47433 norm_ratio=3526.41455 rk3_ceiling=0.00136973589
+n=24 groups=2398 threshold=0.5 depth=0.005 it=16 rayleigh=31055.6479 norm_ratio=31056.4187 rk3_ceiling=8.09110581e-05
+n=24 groups=2398 threshold=0.5 depth=0.005 it=32 rayleigh=31082.4304 norm_ratio=31082.8433 rk3_ceiling=8.08413401e-05
+n=24 groups=2398 threshold=0.5 depth=0.005 it=48 rayleigh=31111.1914 norm_ratio=31111.679 rk3_ceiling=8.07666056e-05

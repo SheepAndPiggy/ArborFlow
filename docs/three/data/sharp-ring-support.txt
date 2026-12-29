@@ -1,0 +1,30 @@
+n=24 axis=2 groups=2762 speed=8 recovery=1 threshold=0.2 steps=32 dt=1.25e-05 u=0.000135515621 p_rms=4.91733601e-08 dpdn_rms=1.99143637e-07 shear=0.00034004492 peak_abs=3.97545669e-06 gap=0.00021416374 free=3.15096256e-18 iter=720 ms_step=147.239732
+n=24 axis=2 groups=2762 speed=8 recovery=1 threshold=0.2 steps=8 dt=5e-05 u=0.000706163614 p_rms=8.40974732e-06 dpdn_rms=0.000605359237 shear=0.0172825117 peak_abs=0.000366658854 gap=0.0388987955 free=1.19262239e-17 iter=772 ms_step=153.494401
+n=24 axis=2 groups=2680 speed=8 recovery=1 threshold=0.3 steps=32 dt=1.25e-05 u=0.000136825643 p_rms=5.06325651e-08 dpdn_rms=1.99489968e-07 shear=0.000341550815 peak_abs=3.97545669e-06 gap=0.000213360482 free=3.13741004e-18 iter=633 ms_step=136.028072
+n=24 axis=2 groups=2680 speed=8 recovery=1 threshold=0.3 steps=8 dt=5e-05 u=0.00013682732 p_rms=1.13773274e-06 dpdn_rms=0.00036369206 shear=0.000341579595 peak_abs=3.97520738e-06 gap=0.000213225104 free=2.98833224e-18 iter=642 ms_step=136.840093
+n=24 axis=2 groups=2558 speed=8 recovery=1 threshold=0.4 steps=32 dt=1.25e-05 u=0.000160123907 p_rms=5.34957031e-08 dpdn_rms=1.02876713e-07 shear=0.000382237224 peak_abs=4.01882613e-06 gap=0.000243496667 free=3.05609487e-18 iter=594 ms_step=128.693576
+n=24 axis=2 groups=2558 speed=8 recovery=1 threshold=0.4 steps=8 dt=5e-05 u=0.000160123929 p_rms=5.34953896e-08 dpdn_rms=1.0281538e-07 shear=0.000382251523 peak_abs=4.01854481e-06 gap=0.000243456863 free=3.03576608e-18 iter=593 ms_step=131.26866
+n=24 axis=2 groups=2398 speed=8 recovery=1 threshold=0.5 steps=32 dt=1.25e-05 u=0.000164142221 p_rms=5.46339168e-08 dpdn_rms=1.509744e-07 shear=0.000560721228 peak_abs=1.78340526e-05 gap=0.000269531211 free=3.12385751e-18 iter=573 ms_step=128.310928
+n=24 axis=2 groups=2398 speed=8 recovery=1 threshold=0.5 steps=8 dt=5e-05 u=0.0001641423 p_rms=5.46344392e-08 dpdn_rms=1.50920092e-07 shear=0.000560847081 peak_abs=1.7837018e-05 gap=0.000269419805 free=2.9951085e-18 iter=572 ms_step=130.405371
+n=4 groups=192 depth=0.03 it=1 rayleigh=175.224229 norm_ratio=249.403809 rk3_ceiling=0.0143401705
+n=4 groups=192 depth=0.03 it=8 rayleigh=985.292011 norm_ratio=989.408112 rk3_ceiling=0.00255025444
+n=8 groups=510 depth=0.015 it=1 rayleigh=753.55127 norm_ratio=1955.43177 rk3_ceiling=0.00333453798
+n=8 groups=510 depth=0.015 it=16 rayleigh=30520.5679 norm_ratio=30523.9525 rk3_ceiling=8.23295731e-05
+n=8 groups=510 depth=0.015 it=32 rayleigh=30693.9957 norm_ratio=30696.5636 rk3_ceiling=8.18643929e-05
+n=8 groups=510 depth=0.015 it=48 rayleigh=30852.8218 norm_ratio=30855.1273 rk3_ceiling=8.14429662e-05
+n=8 groups=510 depth=0.015 it=64 rayleigh=30982.4505 norm_ratio=30984.1515 rk3_ceiling=8.11022139e-05
+n=12 groups=908 depth=0.01 it=1 rayleigh=1073.00517 norm_ratio=2095.7258 rk3_ceiling=0.00234178306
+n=12 groups=908 depth=0.01 it=16 rayleigh=32516.7971 norm_ratio=32546.1443 rk3_ceiling=7.72753024e-05
+n=12 groups=908 depth=0.01 it=32 rayleigh=33105.9172 norm_ratio=33107.9086 rk3_ceiling=7.59001876e-05
+n=12 groups=908 depth=0.01 it=48 rayleigh=33166.5451 norm_ratio=33166.9014 rk3_ceiling=7.57614433e-05
+n=12 groups=908 depth=0.01 it=64 rayleigh=33179.0659 norm_ratio=33179.165 rk3_ceiling=7.57328531e-05
+n=16 groups=1410 depth=0.0075 it=1 rayleigh=1434.43989 norm_ratio=2665.04798 rk3_ceiling=0.00175172578
+n=16 groups=1410 depth=0.0075 it=16 rayleigh=38858.7676 norm_ratio=38861.2529 rk3_ceiling=6.46635363e-05
+n=16 groups=1410 depth=0.0075 it=32 rayleigh=38905.7333 norm_ratio=38905.9739 rk3_ceiling=6.45854766e-05
+n=16 groups=1410 depth=0.0075 it=48 rayleigh=38917.863 norm_ratio=38918.0234 rk3_ceiling=6.4565347e-05
+n=16 groups=1410 depth=0.0075 it=64 rayleigh=38927.2762 norm_ratio=38927.4107 rk3_ceiling=6.45497341e-05
+n=24 groups=2762 depth=0.005 it=1 rayleigh=2962.34494 norm_ratio=7290.33879 rk3_ceiling=0.000848228475
+n=24 groups=2762 depth=0.005 it=16 rayleigh=153162.561 norm_ratio=153166.656 rk3_ceiling=1.64057411e-05
+n=24 groups=2762 depth=0.005 it=32 rayleigh=153367.9 norm_ratio=153370.566 rk3_ceiling=1.63837761e-05
+n=24 groups=2762 depth=0.005 it=48 rayleigh=153511.791 norm_ratio=153513.625 rk3_ceiling=1.63684191e-05
+n=24 groups=2762 depth=0.005 it=64 rayleigh=153608.438 norm_ratio=153609.639 rk3_ceiling=1.63581204e-05

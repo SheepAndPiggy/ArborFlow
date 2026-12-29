@@ -1,0 +1,84 @@
+#include "ring_fixture.cuh"
+#include "three/sharp/momentum.cuh"
+#include "check.hpp"
+#include <iomanip>
+#include <string_view>
+
+using namespace sharp_test;
+namespace {
+constexpr double nu=.0012;
+struct Quiet {
+    __device__ Point force(Point,double) const {return {};}
+    __device__ Point velocity(Point,double) const {return {};}
+};
+__global__ void seed(Space<double> s,Point* x) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=s.domain.count*nodes)return;
+    x[i]=i%nodes<s.mass[i/nodes].first()?Point{}:Point{sin(.31*i),sin(.83*i),cos(.62*i)};
+}
+__global__ void difference(int n,Point* y,const Point* x) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i<n)y[i]=x[i]-y[i];
+}
+__global__ void normalize(int n,Point* v,const Point* y,double2* stats) {
+    int i=threadIdx.x;
+    __shared__ Point partial[threads];
+    Point a{};
+    for(int k=i;k<n;k+=threads) {
+        a.x+=dot(v[k],v[k]);a.y+=dot(v[k],y[k]);a.z+=dot(y[k],y[k]);
+    }
+    partial[i]=a;
+    for(int w=threads/2;w;w/=2) {
+        __syncthreads();
+        if(i<w)partial[i]=partial[i]+partial[i+w];
+    }
+    __syncthreads();
+    auto b=partial[0];
+    if(!i)*stats={b.y/b.x,sqrt(b.z/b.x)};
+    for(int k=i;k<n;k+=threads)v[k]=y[k]*(1./sqrt(b.z));
+}
+
+// A power iteration on the projected constant-viscosity stiffness.
+// Subtract two residuals of the very same vector so all advective and
+// normal-jump terms cancel. This probes the actual production operator.
+double spectrum(int n,int count,double threshold=.2) {
+    double h=.12/n;
+    RingSpace<double> g(n,2,.5,.5,{.1871,.1871+h,.1871+3*h,.421-3*h,.421-h,.421},true,2,threshold);
+    arborflow::three::sharp::Gradient<double> matrix;
+    auto op=matrix.build(g.s,true);
+    Projection<double> pressure(op,true);
+    Momentum<double> momentum(op);
+    int size=g.s.domain.count*nodes;
+    gpu::DeviceArray<Point> v(size),inviscid(size),viscous(size);
+    gpu::DeviceArray<double2> stats(1);
+    seed<<<blocks(size),threads>>>(g.s,v.data());
+    pressure.project(v.data());
+    double previous=0.;
+    for(int i=1;i<=count;i++) {
+        momentum.residual(v.data(),inviscid.data(),Quiet{},0.,0.,{0.,0.});
+        momentum.residual(v.data(),viscous.data(),Quiet{},0.,0.,{nu,0.});
+        difference<<<blocks(size),threads>>>(size,viscous.data(),inviscid.data());
+        pressure.project(viscous.data(),nullptr,1.e-10,1.e-11,4096);
+        normalize<<<1,threads>>>(size,v.data(),viscous.data(),stats.data());
+        if(i==1 || i==count || i%16==0) {
+            auto a=stats.download()[0];
+            std::cout<<"n="<<n<<" groups="<<g.s.domain.count<<" threshold="<<threshold
+                     <<" depth="<<h<<" it="<<i<<" rayleigh="<<a.x
+                     <<" norm_ratio="<<a.y<<" rk3_ceiling="<<2.5127453266/a.x<<'\n';
+            require(a.x>0 && std::isfinite(a.y) && a.x>=previous*(1.-1.e-8)
+                    && a.x<=a.y*(1.+1.e-10),"non-dissipative or non-symmetric projected diffusion");
+            previous=a.x;
+        }
+    }
+    return previous;
+}
+}
+int main(int argc,char** argv) {
+    std::cout<<std::unitbuf<<std::setprecision(9);
+    if(argc>1 && std::string_view(argv[1])=="support") {
+        for(double threshold:{.2,.3,.4,.5})spectrum(24,48,threshold);
+        return 0;
+    }
+    spectrum(4,8);
+    if(argc>1)for(int n:{8,12,16,24})spectrum(n,64);
+}

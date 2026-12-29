@@ -34,4 +34,17 @@ template<class T> struct Annulus {
         cut=mesh.build(t,patches.build(t),rings);
     }
 };
+
+template<class T> struct RingSpace {
+    Annulus<T> channel;
+    Aggregates<T> groups;
+    ModalSpace<T> modal;
+    Space<T> s;
+    RingSpace(int n,int axis,T x,T y,const std::vector<T>& radii,bool refine=true,int axial=2,
+              double threshold=.2)
+        :channel(n,axis,x,y,radii,refine,axial) {
+        auto g=groups.build(channel.tree.deviceView(),channel.rings,channel.cut,threshold);
+        s=modal.build(g,channel.rings,channel.rings.layers/2);
+    }
+};
 } // namespace sharp_test

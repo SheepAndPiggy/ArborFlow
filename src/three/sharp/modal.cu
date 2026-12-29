@@ -154,7 +154,8 @@ __global__ void factors(Mass<T>* data,int* err) {
 
 template<class T>
 Space<T> ModalSpace<T>::build(Partition<T> part,Slab<T> slab,Vec<T> t,int bulk,bool cubic) {
-    if(part.count<=0 || bulk<0 || bulk>=slab.layers)throw std::invalid_argument("invalid modal domain");
+    if(part.mesh.axis>=0 || part.count<=0 || bulk<0 || bulk>=slab.layers)
+        throw std::invalid_argument("invalid modal domain");
     mass_.resizeDiscard(part.count);mass_.fillBytes(0);
     frame_.resizeDiscard(1);errors_.resizeDiscard(1);errors_.fillBytes(0);
     axes<<<1,1>>>(slab.normal,t,frame_.data(),errors_.data());
@@ -162,6 +163,10 @@ Space<T> ModalSpace<T>::build(Partition<T> part,Slab<T> slab,Vec<T> t,int bulk,b
     charts<<<blocks(part.count),threads>>>(part,slab,frame_.data(),bulk,cubic,mass_.data(),errors_.data());
     if(errors_.download()[0])throw std::runtime_error("empty polynomial support");
     integrate<<<part.count,192,17*TriangleRule::count*sizeof(T)>>>(part,mass_.data());
+    return finish(part);
+}
+template<class T>
+Space<T> ModalSpace<T>::finish(Partition<T> part) {
     factors<<<part.count,32,nodes*nodes*sizeof(T)>>>(mass_.data(),errors_.data());
     gpu::check(cudaGetLastError(),"sharp physical mass");
     if(errors_.download()[0])throw std::runtime_error("ill-conditioned aggregate mass");

@@ -188,12 +188,13 @@ if(EXISTS "${ARBOR}/include/FacePatches3D.hpp")
         src/three/sharp/normal_matrix.cu
         src/three/sharp/field.cu src/three/sharp/recovery.cu src/three/sharp/loads.cu
         src/three/sharp/overlap.cu src/three/sharp/sweep.cu src/three/sharp/remap.cu
-        src/three/sharp/rings.cu)
+        src/three/sharp/rings.cu src/three/sharp/ring_modal.cu)
     target_link_libraries(arborflow_sharp PUBLIC arborflow3)
     target_include_directories(arborflow_sharp PRIVATE src)
     target_compile_options(arborflow_sharp PRIVATE -Xcompiler=-Wall,-Wextra -lineinfo)
     if(BUILD_TESTING)
-        foreach(name geometry mass projection momentum advance spatial loads overlap remap translation oscillation rings)
+        foreach(name geometry mass projection momentum advance spatial loads overlap remap translation oscillation
+                     rings ring_mass ring_flow viscous)
             add_executable(test_sharp_${name} tests/three/sharp/${name}.cu)
             target_include_directories(test_sharp_${name} PRIVATE src tests)
             target_link_libraries(test_sharp_${name} PRIVATE arborflow_sharp)
