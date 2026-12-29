@@ -50,6 +50,7 @@ template<class T> struct Mesh {
     const Facet<T>* faces;
     int count,faceCount;
     bool contact; // plane on a grid vertex: derivative needs a one-sided check
+    const int* leafStart; // fluid-piece range [leafStart[i],leafStart[i+1])
 };
 
 template<class T> class SlabMesh {

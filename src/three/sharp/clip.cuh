@@ -21,15 +21,15 @@ __device__ T distance(Vec<T> n,Vec<T> p,T cut) {
     return fabs(value(d))<=uncertainty(n,p,cut) ? T(0.):d;
 }
 
-template<class T>
-__device__ Vec<T> corner(const surface::BoxD& b,int id) {
+template<class T,class Box>
+__device__ Vec<T> corner(const Box& b,int id) {
     Vec<T> v;
     for(int a=0;a<3;a++)v[a]=(id>>a)&1 ? b.hi[a] : b.lo[a];
     return v;
 }
 
-template<class T>
-__device__ void extremes(const surface::BoxD& b,Vec<T> n,Vec<T>& lo,Vec<T>& hi) {
+template<class T,class Box>
+__device__ void extremes(const Box& b,Vec<T> n,Vec<T>& lo,Vec<T>& hi) {
     int low=(value(n.x)<0)+2*(value(n.y)<0)+4*(value(n.z)<0);
     lo=corner<T>(b,low);
     hi=corner<T>(b,low^7);
@@ -66,8 +66,8 @@ __device__ void half(const Polygon<T>& in,Polygon<T>& out,Vec<T> n,T d,int sign,
     }
 }
 
-template<class T>
-__device__ void rectangle(Polygon<T>& p,const surface::BoxD& b,int axis,int sign) {
+template<class T,class Box>
+__device__ void rectangle(Polygon<T>& p,const Box& b,int axis,int sign) {
     int j=(axis+(sign>0?1:2))%3,k=3-axis-j;
     p.count=4;
     p.point[0]=corner<T>(b,0);
@@ -79,8 +79,8 @@ __device__ void rectangle(Polygon<T>& p,const surface::BoxD& b,int axis,int sign
 // Build a convex section by enumerating each vertex and edge exactly once.
 // Sort on the best-conditioned coordinate projection. Ordering is discrete,
 // while coordinates, areas and volume moments retain their tangents.
-template<class T>
-__device__ void section(Polygon<T>& p,const surface::BoxD& b,Vec<T> n,T d,int* error) {
+template<class T,class Box>
+__device__ void section(Polygon<T>& p,const Box& b,Vec<T> n,T d,int* error) {
     p.count=0;
     for(int i=0;i<8;i++) {
         auto x=corner<T>(b,i);

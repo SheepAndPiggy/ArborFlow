@@ -219,7 +219,7 @@ Mesh<T> SlabMesh<T>::build(Tree tree,Table table,Slab<T> slab) {
     gpu::check(cudaGetLastError(),"clip wall layers");
     auto status=status_.download();
     if(status[0])throw std::runtime_error("invalid clipped geometry, flags="+std::to_string(status[0]));
-    return {cells_.data(),faces_.data(),count,total-count,status[1]!=0};
+    return {cells_.data(),faces_.data(),count,total-count,status[1]!=0,start_.data()};
 }
 
 template class SlabMesh<double>;

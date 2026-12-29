@@ -1,0 +1,46 @@
+#pragma once
+#include "slab.cuh"
+#include <LeafMap3D.hpp>
+
+namespace arborflow::three::sharp {
+using Offset=unsigned long long;
+
+// All input device views, including cut coordinates, stay alive until the
+// overlay is no longer used. Planes must have a common unit normal.
+template<class T> struct Region {
+    octree::OcTreeDeviceView tree;
+    Slab<T> slab;
+    Mesh<T> fluid;
+};
+template<class T> struct Bounds {
+    Vec<T> lo,hi;
+};
+template<class T> struct Intersection {
+    Bounds<T> box;
+    T lower,upper;
+    Vec<T> shift; // includes any periodic image: old point + shift = new point
+    int source,target;
+};
+template<class T> struct Overlay {
+    Region<T> old,current;
+    const Intersection<T>* pairs;
+    const Offset* start; // target piece -> range of pairs
+    int count;
+    bool contact; // change of a clipping or transport active set
+};
+
+// Conservative transfer requires both source and destination coverage.
+// This builder only computes the common volume; coverage is checked
+// separately, so a partial overlap cannot silently become a remap.
+template<class T> class Overlaps {
+public:
+    Overlay<T> build(Region<T> old,Region<T> current,Vec<T> shift);
+private:
+    mesh3d::LeafMap3D leafMap_;
+    gpu::DeviceArray<Offset> counts_,start_;
+    gpu::DeviceArray<int> status_;
+    gpu::DeviceArray<std::byte> temp_;
+    gpu::DeviceArray<Intersection<T>> pairs_;
+};
+
+} // namespace arborflow::three::sharp

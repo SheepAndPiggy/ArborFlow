@@ -1,0 +1,26 @@
+old=215 new=309 pairs=554 event=0 volume=4.3368087e-18 first=5.2041704e-18 dv=4.1633363e-17 dx=4.1633363e-17
+old=53 new=250 pairs=309 event=0 volume=2.7755576e-17 first=1.3877788e-17 dv=1.0408341e-16 dx=8.3266727e-17
+old=53 new=257 pairs=316 event=0 volume=1.7347235e-17 first=1.5612511e-17 dv=1.6653345e-16 dx=1.3530843e-16
+old=53 new=258 pairs=317 event=0 volume=1.7347235e-17 first=1.5612511e-17 dv=1.0061396e-16 dx=6.9388939e-17
+old=120 new=250 pairs=591 event=0 volume=1.1275703e-17 first=1.1275703e-17 dv=1.9428903e-16 dx=1.8041124e-16
+old=120 new=257 pairs=609 event=0 volume=1.0408341e-17 first=1.0408341e-17 dv=1.3877788e-16 dx=1.110223e-16
+old=120 new=258 pairs=610 event=0 volume=8.6736174e-18 first=6.0715322e-18 dv=8.3266727e-17 dx=8.3266727e-17
+old=215 new=250 pairs=444 event=0 volume=5.2041704e-18 first=3.469447e-18 dv=5.8980598e-17 dx=4.8572257e-17
+old=215 new=257 pairs=464 event=0 volume=4.3368087e-18 first=3.469447e-18 dv=6.9388939e-17 dx=6.2450045e-17
+old=215 new=258 pairs=459 event=0 volume=5.2041704e-18 first=4.3368087e-18 dv=6.2450045e-17 dx=5.2041704e-17
+old=100 new=132 pairs=568 event=0 volume=1.7347235e-17 first=1.3877788e-17 dv=3.469447e-18 dx=2.6020852e-18
+old=120 new=144 pairs=168 event=1 volume=2.1684043e-19 first=2.1684043e-19 dv=0 dx=0
+old=1123 new=687 pairs=3247 event=0 volume=2.0816682e-17 first=3.8163916e-17 dv=6.9388939e-18 dx=3.3827108e-17
+leaves=545 gcl=2.1684043e-18 first=2.6020852e-18 tangent=3.469447e-17
+leaves=545 gcl=8.6736174e-19 first=2.1684043e-18 tangent=1.517883e-17
+leaves=545 gcl=1.7347235e-18 first=1.3010426e-18 tangent=0
+leaves=545 gcl=1.7347235e-18 first=1.7347235e-18 tangent=1.7347235e-18
+source=44077 target=54488 pairs=114829 ms 0.4203786 0.4217968 0.4291209 0.4239901 0.4289005 0.4244718 0.4327393
+memcheck
+========= ERROR SUMMARY: 0 errors
+initcheck
+========= ERROR SUMMARY: 0 errors
+synccheck
+========= ERROR SUMMARY: 0 errors
+racecheck
+========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)

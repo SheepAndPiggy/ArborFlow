@@ -1,0 +1,206 @@
+#include "overlap.cuh"
+#include "clip.cuh"
+#include <OctreeNeighbors.cuh>
+#include <cub/device/device_scan.cuh>
+#include <climits>
+#include <cmath>
+#include <stdexcept>
+#include <type_traits>
+
+namespace arborflow::three::sharp {
+namespace {
+using Tree=octree::OcTreeDeviceView;
+using Box=surface::BoxD;
+
+__device__ Box leafBox(Tree tree,int i) {
+    return octree::cellBox(tree.grid,tree.codes[i],tree.levels[i]);
+}
+
+template<class T>
+__device__ bool overlap(const Box& a,const Box& b,Vec<T> shift) {
+    for(int d=0;d<3;d++)
+        if(a.hi[d]+value(shift[d])<=b.lo[d] || a.lo[d]+value(shift[d])>=b.hi[d])return false;
+    return true;
+}
+
+// Find the first root with its upper edge strictly above the query,
+// or the first root whose lower edge is at or above its upper end.
+__device__ int limit(const octree::GridGeometry& g,int d,double x,double shift,bool first) {
+    int lo=0,hi=g.rootCount[d];
+    while(lo<hi) {
+        int k=(lo+hi)/2;
+        double v=octree::worldCoordinate(g,d,(k+first)*octree::unitsPerRoot(g))+shift;
+        if(first ? v<=x:v<x)lo=k+1;
+        else hi=k;
+    }
+    return lo;
+}
+
+template<class T> struct Query {
+    Region<T> from,to;
+    int target;
+    Box box;
+    Intersection<T>* pairs;
+    int* event;
+    Offset count=0;
+
+    __device__ void compare(T x,T y) const {
+        double scale=fabs(tangent(x))+fabs(tangent(y));
+        if(value(x)==value(y) && fabs(tangent(x)-tangent(y))>8.*DBL_EPSILON*scale)
+            atomicExch(event,1);
+    }
+
+    // Both leaf boxes are already known to overlap. Their intersection
+    // is another box, cut by the tighter of each pair of slab limits.
+    __device__ void visit(int leaf,const Box& source,Vec<T> shift) {
+        int first=from.fluid.leafStart[leaf],end=from.fluid.leafStart[leaf+1];
+        if(first==end)return;
+        Bounds<T> b;
+        for(int d=0;d<3;d++) {
+            T lo=source.lo[d]+shift[d],hi=source.hi[d]+shift[d];
+            compare(lo,T(box.lo[d]));compare(hi,T(box.hi[d]));
+            b.lo[d]=value(lo)>box.lo[d] ? lo:T(box.lo[d]);
+            b.hi[d]=value(hi)<box.hi[d] ? hi:T(box.hi[d]);
+        }
+        auto n=to.slab.normal;
+        Vec<T> x,y;
+        clip::extremes(b,n,x,y);
+        int k=to.fluid.cells[target].layer;
+        T lower=to.slab.cut[k],upper=to.slab.cut[k+1];
+        if(value(clip::distance(n,x,upper))>=0. || value(clip::distance(n,y,lower))<=0.)return;
+        T delta=dot(n,shift);
+        for(int j=first;j<end;j++) {
+            int l=from.fluid.cells[j].layer;
+            T a=from.slab.cut[l]+delta,z=from.slab.cut[l+1]+delta;
+            // Identical material interfaces can differ by an addition
+            // roundoff when each pose is built independently.
+            double eps=4.*DBL_EPSILON*(fabs(value(delta))+fabs(value(a))+fabs(value(z))+
+                                     fabs(value(lower))+fabs(value(upper)));
+            compare(a,upper);compare(z,lower);
+            if(value(a)>=value(upper)-eps)break;
+            if(value(z)<=value(lower)+eps)continue;
+            compare(a,lower);compare(z,upper);
+            T lo=value(a)>value(lower)+eps?a:lower;
+            T hi=value(z)<value(upper)-eps?z:upper;
+            if(value(clip::distance(n,x,hi))>=0. || value(clip::distance(n,y,lo))<=0.)continue;
+            if constexpr(std::is_same_v<T,Dual>)for(int v=0;v<8;v++) {
+                auto vertex=clip::corner<T>(b,v);
+                T p=dot(vertex,n);
+                compare(p,lo);compare(p,hi);
+            }
+            if(pairs)pairs[count]={b,lo,hi,shift,j,target};
+            ++count;
+        }
+    }
+
+    // Traverse only overlapping Morton subtrees. The end of a subtree
+    // determines the next sibling or ancestor, so no per-thread stack.
+    __device__ void traverse(Vec<T> shift) {
+        auto& tree=from.tree;
+        auto& grid=tree.grid;
+        int lo[3],hi[3];
+        for(int d=0;d<3;d++) {
+            lo[d]=limit(grid,d,box.lo[d],value(shift[d]),true);
+            hi[d]=limit(grid,d,box.hi[d],value(shift[d]),false);
+            if(lo[d]>=hi[d])return;
+        }
+        unsigned units=octree::unitsPerRoot(grid);
+        for(int z=lo[2];z<hi[2];z++)for(int y=lo[1];y<hi[1];y++)for(int x=lo[0];x<hi[0];x++) {
+            auto code=morton::encode(x*units,y*units,z*units);
+            auto end=octree::lastDescendant(grid,code,octree::kBaseLevel)+1;
+            auto level=octree::kBaseLevel;
+            while(code<end) {
+                auto b=octree::cellBox(grid,code,level);
+                if(overlap(b,box,shift)) {
+                    auto leaf=octree::findLeaf(tree.codes,tree.count,code);
+                    if(tree.levels[leaf]>level) {++level;continue;}
+                    visit(leaf,b,shift);
+                }
+                code=octree::lastDescendant(grid,code,level)+1;
+                while(level>octree::kBaseLevel &&
+                      !(code & octree::lastDescendant(grid,0,level-1)))--level;
+            }
+        }
+    }
+};
+
+template<class T,bool fill>
+__global__ void search(Region<T> from,Region<T> to,Vec<T> shift,mesh3d::LeafMapView3D map,
+                       Offset* counts,const Offset* start,Intersection<T>* pairs,int* status) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=to.fluid.count)return;
+    auto leaf=to.fluid.cells[i].leaf;
+    Query<T> q{from,to,i,leafBox(to.tree,leaf),fill?pairs+start[i]:nullptr,status};
+    if(map.newCount) {
+        auto a=map.oldForNew(leaf);
+        for(unsigned k=a.begin;k<a.end;k++)q.visit(k,leafBox(from.tree,k),shift);
+    } else {
+        unsigned mask=0;
+        Vec<T> image{};
+        auto& grid=from.tree.grid;
+        for(int d=0;d<3;d++)if(grid.isPeriodic(d)) {
+            double length=grid.upper[d]-grid.origin[d];
+            shift[d]=shift[d]-length*trunc(value(shift[d])/length);
+            if(value(shift[d])!=0.) {
+                mask|=1u<<d;
+                image[d]=value(shift[d])<0.?length:-length;
+            }
+        }
+        for(unsigned m=mask;;m=(m-1)&mask) {
+            auto s=shift;
+            for(int d=0;d<3;d++)if(m&(1u<<d))s[d]=s[d]+image[d];
+            q.traverse(s);
+            if(!m)break;
+        }
+    }
+    if constexpr(fill) {
+        if(q.count!=start[i+1]-start[i])atomicOr(status+1,1);
+    } else counts[i]=q.count;
+}
+}
+
+template<class T>
+Overlay<T> Overlaps<T>::build(Region<T> a,Region<T> b,Vec<T> shift) {
+    if(!a.tree.count || !b.tree.count || !a.slab.cut || !b.slab.cut ||
+       !a.fluid.leafStart || !b.fluid.leafStart || !a.fluid.count || !b.fluid.count)
+        throw std::invalid_argument("incomplete slab overlap");
+    bool stationary=true,event=a.fluid.contact || b.fluid.contact;
+    for(int d=0;d<3;d++) {
+        Dual x=a.slab.normal[d],y=b.slab.normal[d],t=shift[d];
+        if(x.v!=y.v || x.d!=y.d || !std::isfinite(t.v) || !std::isfinite(t.d))
+            throw std::invalid_argument("overlap requires parallel planes and a finite displacement");
+        auto& g=a.tree.grid;
+        auto& h=b.tree.grid;
+        if(g.isPeriodic(d)!=h.isPeriodic(d) || (g.isPeriodic(d) &&
+            (g.origin[d]!=h.origin[d] || g.upper[d]!=h.upper[d])))
+            throw std::invalid_argument("incompatible periodic windows");
+        stationary=stationary && t.v==0.;
+        if(t.d!=0. && (t.v==0. || (g.isPeriodic(d) && std::fmod(t.v,g.upper[d]-g.origin[d])==0.)))
+            event=true;
+    }
+    mesh3d::LeafMapView3D map{};
+    if(stationary && a.tree.grid==b.tree.grid)
+        map=a.tree.codes==b.tree.codes ? mesh3d::LeafMapView3D::identity(a.tree.count):
+                                        leafMap_.build(a.tree,b.tree);
+    int n=b.fluid.count;
+    counts_.resizeDiscard(n+1);counts_.fillBytes(0);
+    start_.resizeDiscard(n+1);status_.resizeDiscard(2);status_.fillBytes(0);
+    search<T,false><<<blocks(n),threads>>>(a,b,shift,map,counts_.data(),nullptr,nullptr,status_.data());
+    std::size_t size=0;
+    gpu::check(cub::DeviceScan::ExclusiveSum(nullptr,size,counts_.data(),start_.data(),n+1),"size overlap scan");
+    temp_.resizeDiscard(size);
+    gpu::check(cub::DeviceScan::ExclusiveSum(temp_.data(),size,counts_.data(),start_.data(),n+1),"overlap scan");
+    Offset length;
+    gpu::check(cudaMemcpy(&length,start_.data()+n,sizeof(Offset),cudaMemcpyDeviceToHost),"overlap size");
+    if(!length || length>=INT_MAX)throw std::runtime_error("empty or excessive slab overlap");
+    pairs_.resizeDiscard(length);
+    search<T,true><<<blocks(n),threads>>>(a,b,shift,map,counts_.data(),start_.data(),pairs_.data(),status_.data());
+    gpu::check(cudaGetLastError(),"index common refinement");
+    auto status=status_.download();
+    if(status[1])throw std::runtime_error("overlap count changed");
+    return {a,b,pairs_.data(),start_.data(),int(length),bool(status[0]||event)};
+}
+
+template class Overlaps<double>;
+template class Overlaps<Dual>;
+} // namespace arborflow::three::sharp
