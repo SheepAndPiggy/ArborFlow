@@ -1,4 +1,4 @@
-#include "three/sharp/slab.cuh"
+#include "three/sharp/groups.cuh"
 #include "check.hpp"
 #include <algorithm>
 #include <chrono>
@@ -26,6 +26,44 @@ template<class T> std::vector<T> copy(const T* p,int n) {
 // Independent clipped unit cube integral. Reflect negative axes then
 // use inclusion-exclusion of translated simplices for the upper limits.
 struct Measures {long double v=0,area=0,m[3]{};};
+
+void groups(Partition<double> p,const std::vector<Piece<double>>& cells,
+            const std::vector<Facet<double>>& faces) {
+    auto members=copy(p.member,p.mesh.count);
+    auto owner=copy(p.group,p.mesh.count);
+    auto blocks=copy(p.groups,p.count);
+    std::vector<bool> used(p.mesh.count);
+    for(int i=0;i<p.count;i++) {
+        auto& a=blocks[i];
+        std::vector<int> queue{a.root};
+        std::vector<bool> connected(p.mesh.count);
+        connected[a.root]=true;
+        for(std::size_t j=0;j<queue.size();j++) {
+            const auto& c=cells.at(queue[j]);
+            for(int k=0;k<c.count;k++) {
+                const auto& f=faces.at(std::abs(c.face[k])-1);
+                int peer=c.face[k]>0?f.right:f.left;
+                if(peer<0 || owner[peer]!=i || connected[peer] ||
+                   f.shift.x || f.shift.y || f.shift.z)continue;
+                connected[peer]=true; queue.push_back(peer);
+            }
+        }
+        require(int(queue.size())==a.count,"disconnected group");
+        Measures sum;
+        for(int j=0;j<a.count;j++) {
+            int k=members.at(a.first+j);
+            auto& c=cells.at(k);
+            require(!used[k] && connected[k] && owner[k]==i &&
+                    c.layer==cells[a.root].layer,"duplicate or cross-layer aggregation");
+            used[k]=true;
+            sum.v+=c.volume;
+            for(int d=0;d<3;d++)sum.m[d]+=c.volume*c.centre[d];
+        }
+        closeTo(a.volume,sum.v,1.e-13,"aggregate volume");
+        for(int d=0;d<3;d++)closeTo(a.centre[d]*a.volume,sum.m[d],1.e-13,"aggregate moment");
+    }
+    require(std::all_of(used.begin(),used.end(),[](bool b){return b;}),"lost piece");
+}
 Measures cumulative(Point n,double level) {
     long double a[3],scale=1;
     int dim=0,bits=0;
@@ -71,6 +109,16 @@ void check(int roots,octree::PeriodicAxes periodic,Point n,std::vector<double> e
     require(mesh.contact==contact,"contact classification");
     auto cells=copy(mesh.cells,mesh.count);
     auto faces=copy(mesh.faces,mesh.faceCount);
+    Aggregates<double> aggregate;
+    if(expectSmall) {
+        bool rejected=false;
+        try {aggregate.build(g,{n,planes.data(),L},mesh,.2,0);}
+        catch(const std::runtime_error&) {rejected=true;}
+        require(rejected,"tiny fragment accepted without support");
+    }
+    auto grouped=aggregate.build(g,{n,planes.data(),L},mesh);
+    groups(grouped,cells,faces);
+    if(expectSmall)require(grouped.count<mesh.count,"unmerged tiny piece");
     std::vector<int> seen(faces.size());
     std::vector<Measures> stats(L);
     long double walls[2]{};
@@ -129,13 +177,23 @@ void check(int roots,octree::PeriodicAxes periodic,Point n,std::vector<double> e
         auto dual=active.build(g,table,{{n.x,n.y,n.z},cuts.data(),L});
         require(dual.count==mesh.count && dual.faceCount==mesh.faceCount && !dual.contact,"dual topology");
         auto d=copy(dual.cells,dual.count);
+        Aggregates<Dual> activeGroups;
+        auto ag=activeGroups.build(g,{{n.x,n.y,n.z},cuts.data(),L},dual);
+        require(ag.count==grouped.count,"dual group count");
+        require(copy(ag.group,dual.count)==copy(grouped.group,mesh.count),"dual aggregation");
         std::vector<double> deriv(L);
         for(int i=0;i<mesh.count;i++) {
             closeTo(d[i].volume.v,cells[i].volume,1.e-13,"primal volume");
             deriv[d[i].layer]+=d[i].volume.d;
         }
-        for(int i=0;i<L;i++)closeTo(deriv[i],cumulative(n,edges[i+1]).area-
-                                   cumulative(n,edges[i]).area,2.e-10,"translated volume tangent");
+        auto dg=copy(ag.groups,ag.count);
+        for(int i=0;i<L;i++) {
+            double dv=0.;
+            for(auto& group:dg)if(d[group.root].layer==i)dv+=group.volume.d;
+            closeTo(dv,deriv[i],2.e-12,"aggregate volume tangent");
+            closeTo(deriv[i],cumulative(n,edges[i+1]).area-
+                    cumulative(n,edges[i]).area,2.e-10,"translated volume tangent");
+        }
         if(periodic==octree::PeriodicAxes::None && n.x*n.y*n.z!=0.) {
             for(auto& x:h)x.d=0.;
             cuts.upload(h);
@@ -163,7 +221,8 @@ void check(int roots,octree::PeriodicAxes periodic,Point n,std::vector<double> e
             }
         }
     }
-    std::cout<<"leaves="<<g.count<<" pieces="<<mesh.count<<" faces="<<mesh.faceCount
+    std::cout<<"leaves="<<g.count<<" pieces="<<mesh.count<<" groups="<<grouped.count
+             <<" rings="<<grouped.rounds<<" faces="<<mesh.faceCount
              <<" hanging="<<hanging<<" contact="<<contact<<" min_volume="<<small
              <<" closure="<<defect<<'\n';
 }

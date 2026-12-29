@@ -1,0 +1,142 @@
+#include "groups.cuh"
+#include <cub/device/device_radix_sort.cuh>
+#include <cub/device/device_scan.cuh>
+#include <stdexcept>
+
+namespace arborflow::three::sharp {
+namespace {
+template<class T>
+__global__ void seeds(octree::OcTreeDeviceView tree,Slab<T> slab,Mesh<T> m,double threshold,
+                      int* label,int* root,int* counts) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=m.count)return;
+    auto& a=m.cells[i];
+    auto b=octree::cellBox(tree.grid,tree.codes[a.leaf],tree.levels[a.leaf]);
+    double size=1.,projection=0.;
+    for(int j=0;j<3;j++) {
+        double h=b.hi[j]-b.lo[j];
+        size*=h;
+        projection+=fabs(value(slab.normal[j]))/h;
+    }
+    double width=value(slab.cut[a.layer+1])-value(slab.cut[a.layer]);
+    double support=size*fmin(1.,width*projection);
+    bool good=value(a.volume)>=threshold*support;
+    label[i]=good?i:-1;
+    root[i]=good;
+    if(!good)atomicAdd(counts,1);
+}
+
+// Synchronous graph distances, deterministic tie break. Only already
+// rooted neighbours qualify, so a pair of small cells cannot form a cycle.
+template<class T>
+__global__ void extend(Mesh<T> m,const int* old,int* next,int* unresolved) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=m.count)return;
+    int best=old[i];
+    if(best<0) {
+        double score=0.;
+        auto& a=m.cells[i];
+        for(int k=0;k<a.count;k++) {
+            int id=a.face[k];
+            auto& f=m.faces[abs(id)-1];
+            int j=id>0?f.right:f.left;
+            if(j<0 || old[j]<0 || a.layer!=m.cells[j].layer ||
+               f.shift.x || f.shift.y || f.shift.z)continue;
+            double area=value(f.area);
+            if(area>score || (area==score && old[j]<best)) {
+                best=old[j];score=area;
+            }
+        }
+        if(best<0)atomicAdd(unresolved,1);
+    }
+    next[i]=best;
+}
+
+__global__ void assign(int n,const int* label,const int* prefix,int* group,int* id) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i<n) {group[i]=prefix[label[i]];id[i]=i;}
+}
+
+template<class T>
+__global__ void ranges(int n,const int* sorted,const int* member,const int* label,Group<T>* out) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i<n && (i==0 || sorted[i]!=sorted[i-1])) {
+        auto& g=out[sorted[i]];
+        g.first=i;
+        g.root=label[member[i]];
+    }
+}
+
+template<class T>
+__global__ void gather(Partition<T> m,Group<T>* out,int* error) {
+    int c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c>=m.count)return;
+    auto& a=out[c];
+    a.count=(c+1<m.count?out[c+1].first:m.mesh.count)-a.first;
+    auto origin=m.mesh.cells[a.root].centre;
+    Vec<T> moment{};
+    T volume=0.;
+    int wall=0;
+    for(int j=0;j<a.count;j++) {
+        auto& b=m.mesh.cells[m.member[a.first+j]];
+        volume=volume+b.volume;
+        moment=moment+(b.centre-origin)*b.volume;
+        for(int k=0;k<b.count;k++) {
+            auto type=m.mesh.faces[abs(b.face[k])-1].boundary;
+            if(type==Boundary::Lower)wall|=1;
+            if(type==Boundary::Upper)wall|=2;
+        }
+    }
+    if(wall==3)atomicExch(error,1);
+    a.wall=(wall==1?-1:wall==2?1:0);
+    a.volume=volume;a.centre=origin+moment*(1./volume);
+}
+}
+
+template<class T>
+Partition<T> Aggregates<T>::build(octree::OcTreeDeviceView tree,Slab<T> slab,Mesh<T> mesh,
+                                  double threshold,int maxRings) {
+    if(!(threshold>=0. && threshold<=1.) || maxRings<0 || !mesh.count ||
+       !slab.cut || !tree.count || slab.layers<1)throw std::invalid_argument("invalid aggregate request");
+    int n=mesh.count;
+    group_.resizeDiscard(n);member_.resizeDiscard(n);
+    label_.resizeDiscard(n);next_.resizeDiscard(n);
+    root_.resizeDiscard(n+1);prefix_.resizeDiscard(n+1);
+    sorted_.resizeDiscard(n);id_.resizeDiscard(n);
+    counts_.resizeDiscard(1);counts_.fillBytes(0);
+    seeds<<<blocks(n),threads>>>(tree,slab,mesh,threshold,label_.data(),root_.data(),counts_.data());
+    gpu::check(cudaMemsetAsync(root_.data()+n,0,sizeof(int)),"root sentinel");
+    int missing=counts_.download()[0],rounds=0;
+    while(missing && rounds<maxRings) {
+        counts_.fillBytes(0);
+        extend<<<blocks(n),threads>>>(mesh,label_.data(),next_.data(),counts_.data());
+        int remain=counts_.download()[0];
+        if(remain==missing)break;
+        missing=remain;
+        label_.swap(next_);
+        ++rounds;
+    }
+    if(missing)throw std::runtime_error("no same-layer support for "+std::to_string(missing)+" pieces");
+
+    size_t a=0,b=0;
+    gpu::check(cub::DeviceScan::ExclusiveSum(nullptr,a,root_.data(),prefix_.data(),n+1),"plan root scan");
+    gpu::check(cub::DeviceRadixSort::SortPairs(nullptr,b,group_.data(),sorted_.data(),id_.data(),
+                                              member_.data(),n),"plan member sort");
+    scratch_.resizeDiscard(std::max(a,b));
+    gpu::check(cub::DeviceScan::ExclusiveSum(scratch_.data(),a,root_.data(),prefix_.data(),n+1),"root scan");
+    int count;
+    gpu::check(cudaMemcpy(&count,prefix_.data()+n,sizeof(int),cudaMemcpyDeviceToHost),"count groups");
+    groups_.resizeDiscard(count);groups_.fillBytes(0);
+    assign<<<blocks(n),threads>>>(n,label_.data(),prefix_.data(),group_.data(),id_.data());
+    gpu::check(cub::DeviceRadixSort::SortPairs(scratch_.data(),b,group_.data(),sorted_.data(),id_.data(),
+                                              member_.data(),n),"sort members");
+    ranges<<<blocks(n),threads>>>(n,sorted_.data(),member_.data(),label_.data(),groups_.data());
+    Partition<T> view{mesh,group_.data(),member_.data(),groups_.data(),count,rounds};
+    gather<<<blocks(count),threads>>>(view,groups_.data(),counts_.data());
+    gpu::check(cudaGetLastError(),"aggregate groups");
+    if(counts_.download()[0])throw std::runtime_error("both walls in one element: add a normal layer");
+    return view;
+}
+template class Aggregates<double>;
+template class Aggregates<Dual>;
+} // namespace arborflow::three::sharp

@@ -1,0 +1,23 @@
+leaves=176 pieces=288 groups=288 cubic=0 threshold=0.2 cond_inf=32666.66667 global_cond=1248969.697 defect=3.685463393e-14 tangent=0
+leaves=176 pieces=259 groups=205 cubic=0 threshold=0.2 cond_inf=359083179.2 global_cond=718750704.7 defect=2.416688361e-11 tangent=0
+leaves=176 pieces=259 groups=259 cubic=0 threshold=0 cond_inf=864944978.3 global_cond=3.501207318e+24 defect=3.268346039e-10 tangent=0
+leaves=176 pieces=340 groups=221 cubic=0 threshold=0.2 cond_inf=13221452.43 global_cond=629402547.3 defect=2.340727113e-12 tangent=3.953468979e-10
+leaves=176 pieces=288 groups=288 cubic=1 threshold=0.2 cond_inf=67760 global_cond=4121600 defect=3.685463393e-14 tangent=0
+leaves=176 pieces=259 groups=205 cubic=1 threshold=0.2 cond_inf=359083179.2 global_cond=793615542.2 defect=2.416688361e-11 tangent=0
+leaves=176 pieces=259 groups=259 cubic=1 threshold=0 cond_inf=864944978.3 global_cond=3.501207318e+24 defect=3.268346039e-10 tangent=0
+leaves=176 pieces=340 groups=221 cubic=1 threshold=0.2 cond_inf=22757202.48 global_cond=9579496557 defect=3.066867073e-12 tangent=3.953468979e-10
+# mass1 memcheck
+========= ERROR SUMMARY: 0 errors
+# mass1 initcheck
+========= ERROR SUMMARY: 0 errors
+# mass1 synccheck
+========= ERROR SUMMARY: 0 errors
+# mass1 racecheck
+========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+leaves=1 pieces=3 groups=3 rings=0 faces=10 hanging=0 contact=0 min_volume=0.13 closure=5.55111512313e-17
+leaves=211 pieces=215 groups=215 rings=0 faces=741 hanging=328 contact=1 min_volume=0.001953125 closure=3.46944695195e-18
+leaves=211 pieces=124 groups=111 rings=1 faces=456 hanging=192 contact=1 min_volume=0.00046875 closure=3.46944695195e-18
+leaves=211 pieces=308 groups=230 rings=1 faces=1072 hanging=352 contact=0 min_volume=1.57552083333e-05 closure=2.08166817117e-17
+leaves=211 pieces=340 groups=256 rings=2 faces=1221 hanging=256 contact=0 min_volume=4.62962962963e-09 closure=2.08166817117e-17
+leaves=211 pieces=283 groups=229 rings=2 faces=1037 hanging=236 contact=0 min_volume=1.58796296306e-18 closure=3.12250225676e-17
+leaves=211 pieces=276 groups=230 rings=1 faces=970 hanging=218 contact=1 min_volume=8.13802083333e-05 closure=4.85722573274e-17
