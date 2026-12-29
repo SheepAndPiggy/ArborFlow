@@ -11,6 +11,9 @@ template<class T> struct Rings {
     int axis;
     const T* radius;
     int layers;
+    // -1: closed annulus. For an exterior cylinder the last radius
+    // encloses the box, and this direction (2*axis+positive) is open.
+    int outlet=-1;
     __device__ int u() const {return (axis+1)%3;}
     __device__ int v() const {return (axis+2)%3;}
 };

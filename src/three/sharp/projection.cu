@@ -76,13 +76,13 @@ __device__ double2 reduce(double2 x) {
 }
 
 template<class T>
-__global__ void start(int n,const T* div,const T* bc,double* r,double* x,Iteration* info,bool derivative) {
+__global__ void start(int n,const T* div,const T* bc,double* r,double* x,Iteration* info,bool derivative,bool open) {
     double2 sums{};
     for(int k=threadIdx.x;k<n*np;k+=threads) {
         T b=div[k]-(bc?bc[k]:T(0.));
         r[k]=derivative?tangent(b):value(b);
         x[k]=0.;
-        if(k%np==0) {sums.x+=r[k];sums.y+=fabs(r[k]);}
+        if(!open && k%np==0) {sums.x+=r[k];sums.y+=fabs(r[k]);}
     }
     auto total=reduce(sums);
     if(!threadIdx.x) {
@@ -165,12 +165,12 @@ __global__ void axpy(int n,const double* p,const double* ap,double* x,double* r,
 }
 
 template<class T>
-__global__ void fixGauge(int n,double* x,T* q,bool derivative) {
+__global__ void fixGauge(int n,double* x,T* q,bool derivative,bool open) {
     double2 a{};
     for(int i=threadIdx.x;i<n;i+=threads)a.x+=x[i*np];
     auto sum=reduce(a);
     __shared__ double mean;
-    if(!threadIdx.x)mean=sum.x/n;
+    if(!threadIdx.x)mean=open?0.:sum.x/n;
     __syncthreads();
     for(int k=threadIdx.x;k<n*np;k+=threads) {
         double v=x[k]-(k%np==0?mean:0.);
@@ -231,7 +231,7 @@ void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int li
         // On pass two u.d already includes -dK*q. Differentiating K^T u
         // adds dK^T*u. Both passes use the same primal pressure operator.
         divergence(op_,u,rhs_.data(),extendedRhs_.data());
-        start<<<1,threads>>>(n,rhs_.data(),bc,r_.data(),x_.data(),info,pass);
+        start<<<1,threads>>>(n,rhs_.data(),bc,r_.data(),x_.data(),info,pass,op_.space.domain.mesh.open);
         precondition<true><<<parts,threads>>>(op_.space.domain,inverse_.data(),r_.data(),z_.data(),partial_.data(),info);
         residual<true><<<1,threads>>>(parts,partial_.data(),info,rtol,atol);
         gpu::check(cudaMemcpyAsync(p_.data(),z_.data(),dofs*sizeof(double),cudaMemcpyDeviceToDevice),"PCG seed");
@@ -258,7 +258,7 @@ void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int li
         if(state.status!=1)
             throw std::runtime_error("sharp pressure failed: code="+std::to_string(state.status)+
                 " steps="+std::to_string(state.steps)+" residual="+std::to_string(state.remaining));
-        fixGauge<<<1,threads>>>(n,x_.data(),q_.data(),bool(pass));
+        fixGauge<<<1,threads>>>(n,x_.data(),q_.data(),bool(pass),op_.space.domain.mesh.open);
         if(!pass) {
             gradient(op_,q_.data(),correction_.data(),extendedRhs_.data());
             correct<<<blocks(nodes*n),threads>>>(nodes*n,u,correction_.data());

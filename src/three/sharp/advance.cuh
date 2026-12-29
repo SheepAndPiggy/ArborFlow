@@ -26,6 +26,8 @@ public:
         if(!(scalar(p.viscosity)>=0. && scalar(p.cw)>=0. &&
              std::isfinite(scalar(p.viscosity)+scalar(p.cw))))
             throw std::invalid_argument("invalid sharp transport parameters");
+        if(p.form==Diffusion::Laplace && (scalar(p.cw)!=0. || Dual(p.cw).d!=0.))
+            throw std::invalid_argument("the Laplace benchmark uses constant viscosity");
     }
     // Called on the inactive frame. Invalidate all state and recompute
     // the operators, retaining only storage capacity.

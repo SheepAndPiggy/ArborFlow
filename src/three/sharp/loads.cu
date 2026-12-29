@@ -101,7 +101,9 @@ __global__ void traces(const __grid_constant__ Coupling<T> op,const T* pressure,
     if(f.boundary==Boundary::Lower || f.boundary==Boundary::Upper)
         shear=exchange[i].shear*(1./f.area);
     T datum=(*shift)*f.area;
-    loads[i]={flux+force+n*datum,shear,(p+datum)/f.area,g/f.area};
+    // The open boundary prescribes zero total traction. Its one-sided
+    // pressure is useful as an observation but not another force.
+    loads[i]={f.boundary==Boundary::Outflow ? flux:flux+force+n*datum,shear,(p+datum)/f.area,g/f.area};
 }
 
 template<class T>
@@ -138,7 +140,11 @@ void Loads<T>::assemble(Coupling<T> op,const T* p,const Vec<T>* acceleration,
                         const Exchange<T>* x,T meanPressure) {
     int n=op.space.domain.count,f=op.space.domain.mesh.faceCount;
     shift_.resizeDiscard(1);faces_.resizeDiscard(f);cells_.resizeDiscard(n);
-    gauge<<<1,256,512*sizeof(T)>>>(op,p,meanPressure,shift_.data());
+    if(op.space.domain.mesh.open) {
+        if(Dual(meanPressure).v!=0. || Dual(meanPressure).d!=0.)
+            throw std::invalid_argument("outlet already fixes pressure");
+        shift_.fillBytes(0);
+    } else gauge<<<1,256,512*sizeof(T)>>>(op,p,meanPressure,shift_.data());
     traces<<<blocks(f),threads>>>(op,p,shift_.data(),x,faces_.data());
     account<<<blocks(n),threads>>>(op.space,acceleration,force_.data(),faces_.data(),cells_.data());
     gpu::check(cudaGetLastError(),"sharp face and volume momentum budget");

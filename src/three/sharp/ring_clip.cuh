@@ -187,8 +187,9 @@ template<class T> struct Writer {
             // ray. Never integrate across a switch in radial limits.
             double h=.25;
             if(!arc) {
-                if(lo.type!=Bound::Radius)h=fmin(h,.25*fabs(value(lo.c/outer)));
-                if(hi.type!=Bound::Radius)h=fmin(h,.25*fabs(value(hi.c/outer)));
+                double radius=fmin(value(outer),sqrt(b.far2()));
+                if(lo.type!=Bound::Radius)h=fmin(h,.25*fabs(value(lo.c))/radius);
+                if(hi.type!=Bound::Radius)h=fmin(h,.25*fabs(value(hi.c))/radius);
             }
             double length=value(end-a);
             if(!(h>0.) || length>h*128.) {atomicOr(status,4);continue;}

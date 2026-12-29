@@ -9,7 +9,7 @@ struct Iteration {
 };
 
 // Fixed geometry pressure solve on the union of both finite element
-// spaces. One connected liquid component with prescribed boundary velocity.
+// spaces. One connected fluid. A traction outlet fixes absolute pressure.
 template<class T> class Projection {
 public:
     explicit Projection(Coupling<T> op,bool cache=false,MatrixWork* scratch=nullptr);

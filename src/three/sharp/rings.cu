@@ -19,11 +19,17 @@ __global__ void validate(octree::GridGeometry g,Rings<T> r,int* status) {
     T s=r.radius[i];
     if(!(value(s)>0.) || !isfinite(value(s)) || !isfinite(tangent(s)) ||
        (i && !(value(r.radius[i-1])<value(s))))atomicOr(status,1);
-    if(!i)for(int d=0;d<3;d++)if(d!=r.axis) {
-        T c=r.centre[d];
-        double outer=value(r.radius[r.layers]);
-        if(!isfinite(tangent(c)) || g.isPeriodic(d) ||
-           !(value(c)-outer>g.origin[d] && value(c)+outer<g.upper[d]))atomicOr(status,1);
+    if(!i) {
+        double far2=0.;
+        for(int d=0;d<3;d++)if(d!=r.axis) {
+            T c=r.centre[d];
+            double outer=value(r.radius[r.layers-(r.outlet>=0)]);
+            if(!isfinite(tangent(c)) || g.isPeriodic(d) ||
+               !(value(c)-outer>g.origin[d] && value(c)+outer<g.upper[d]))atomicOr(status,1);
+            double h=fmax(value(c)-g.origin[d],g.upper[d]-value(c));
+            far2+=h*h;
+        }
+        if(r.outlet>=0 && !(value(r.radius[r.layers])>sqrt(far2)))atomicOr(status,1);
     }
 }
 
@@ -99,6 +105,7 @@ __global__ void arrange(Tree tree,Table table,Rings<T> r,Ranges rows,Facet<T>* f
             f.normal[d]=T(patch.normalSign());
             f.shift[d]=patch.shift(tree.grid);
             f.boundary=patch.neighbor==mesh3d::missing?Boundary::Box:Boundary::Interior;
+            if(f.boundary==Boundary::Box && int(patch.direction)==r.outlet)f.boundary=Boundary::Outflow;
             if(d==r.axis)w.angular(rect,r.radius[k],r.radius[k+1],z0,z1,false);
             else w.side(d==r.v(),rect,r.radius[k],r.radius[k+1],z0,z1);
         }
@@ -223,6 +230,7 @@ void check(const int* status) {
 template<class T>
 Mesh<T> RingMesh<T>::build(Tree tree,Table table,Rings<T> rings) {
     if(!tree.count || table.leaves!=tree.count || !table.patches || !table.first ||
+       rings.outlet< -1 || rings.outlet>=6 || (rings.outlet>=0 && rings.outlet/2==rings.axis) ||
        !rings.radius || rings.layers<2 || rings.axis<0 || rings.axis>2 ||
        (2LL*tree.count+table.count)*(rings.layers+1LL)>INT_MAX-256)
         throw std::invalid_argument("invalid annular mesh input");
@@ -258,7 +266,7 @@ Mesh<T> RingMesh<T>::build(Tree tree,Table table,Rings<T> rings) {
     gpu::check(cudaGetLastError(),"assemble ring mesh");
     check(status_.data());
     return {cells_.data(),faces_.data(),cells,faces,read(status_.data()+1)!=0,
-            start_.data(),rings.axis,rings.centre};
+            start_.data(),rings.axis,rings.centre,rings.outlet>=0};
 }
 template class RingMesh<double>;
 template class RingMesh<Dual>;

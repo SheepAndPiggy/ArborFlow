@@ -13,7 +13,7 @@ template<class T> struct Slab {
     int layers; // cut has layers+1 entries
 };
 
-enum class Boundary { Interior, Lower, Upper, Box };
+enum class Boundary { Interior, Lower, Upper, Box, Outflow };
 
 // Surface samples are shared by both traces. A flat polygon has no
 // stored samples. Curved interfaces carry pointwise unit normals.
@@ -63,6 +63,7 @@ template<class T> struct Mesh {
     const int* leafStart; // fluid-piece range [leafStart[i],leafStart[i+1])
     int axis=-1; // extrusion axis or -1 for plane stacks
     Vec<T> centre{};
+    bool open=false;
 };
 
 template<class T> class SlabMesh {

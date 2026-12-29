@@ -105,7 +105,7 @@ __device__ void curvedTrace(const Mass<T>& a,const Chart<T>& peer,const Facet<T>
             auto q=f.samples[offset+i];
             auto x=a.chart.local(right?q.x-shift:q.x);
             auto y=peer.local(right?q.x:q.x-shift);
-            auto n=q.normal*(right ? -.5:.5);
+            auto n=q.normal*(f.boundary==Boundary::Outflow ? 1. : right ? -.5:.5);
             for(int h=0;h<nodes;h++) {
                 T phi=a.lift.active() && h>=9 ? monomial(h-9,x)*a.lift.factor(x):monomial(h,x);
                 tab[h*batch+i]=phi*q.weight;
@@ -181,11 +181,26 @@ __global__ void assemble(Space<T> s,const int* start,const Link* links,Block<T,N
             blocks[pos].a[j][k]={normal.x*there,normal.y*there,normal.z*(a.cubic?thereN:there)};
         }
     }
+    // On a traction boundary the normal velocity is an unknown. Its
+    // full boundary term belongs to both K and the transpose, not b.
+    if(s.domain.mesh.open) {
+        auto& group=s.domain.groups[c];
+        for(int h=0;h<group.count;h++) {
+            auto& cell=s.domain.mesh.cells[s.domain.member[group.first+h]];
+            for(int t=0;t<cell.count;t++) {
+                auto& f=s.domain.mesh.faces[abs(cell.face[t])-1];
+                if(f.boundary==Boundary::Outflow) {
+                    Vec<T> unused{};
+                    curvedTrace<N>(a,a.chart,f,tab,false,active,self,unused);
+                }
+            }
+        }
+    }
     if(j<N)blocks[start[c]].a[j][k]=self;
 }
 
 template<class T,int N>
-__global__ void whiten(int count,const int* start,const Mass<T>* mass,Block<T,N>* blocks) {
+__global__ void whiten(int count,const int* start,const Mass<T>* mass,Block<T,N>* blocks,bool open) {
     int c=blockIdx.x,i=threadIdx.x,k=i%nodes,j=i/nodes;
     if(c>=count)return;
     auto& a=mass[c];
@@ -208,7 +223,7 @@ __global__ void whiten(int count,const int* start,const Mass<T>* mass,Block<T,N>
     }
     // The diagonal constant column is fixed by the exact pressure gauge.
     // This avoids subtracting ill-scaled face integrals after whitening.
-    if(N==np && !j) {
+    if(!open && N==np && !j) {
         Vec<T> v{};
         for(int pos=start[c]+1;pos<start[c+1];pos++)v=v-blocks[pos].a[0][k];
         blocks[start[c]].a[0][k]=v;
@@ -286,12 +301,12 @@ Coupling<T> Gradient<T>::build(Space<T> space,bool quadratic) {
     incidence<T,true><<<blocks(n),threads>>>(space.domain,nullptr,start_.data(),link_.data(),reverse_.data());
     pairLinks<<<blocks(rows),threads>>>(rows,link_.data(),reverse_.data());
     assemble<<<n,224,52*nq*sizeof(T)>>>(space,start_.data(),link_.data(),block_.data());
-    whiten<<<n,224,nodes*np*sizeof(Vec<T>)>>>(n,start_.data(),space.mass,block_.data());
+    whiten<<<n,224,nodes*np*sizeof(Vec<T>)>>>(n,start_.data(),space.mass,block_.data(),space.domain.mesh.open);
     Coupling<T> op{space,start_.data(),link_.data(),block_.data(),rows};
     if(quadratic) {
         square_.resizeDiscard(rows);recovery_.resizeDiscard(rows);
         assemble<<<n,96,42*nq*sizeof(T)>>>(space,start_.data(),link_.data(),square_.data());
-        whiten<<<n,96,nodes*3*sizeof(Vec<T>)>>>(n,start_.data(),space.mass,square_.data());
+        whiten<<<n,96,nodes*3*sizeof(Vec<T>)>>>(n,start_.data(),space.mass,square_.data(),space.domain.mesh.open);
         centreSquares<<<rows,96>>>(space,link_.data(),block_.data(),square_.data());
         fitPressure(space,start_.data(),link_.data(),recovery_.data());
         op.square=square_.data();op.recovery=recovery_.data();
