@@ -81,6 +81,26 @@ __global__ void extend(Coupling<T> op,const V* p,V* q) {
     for(int i=0;i<3;i++)q[c*extended+np+i]=a[i];
 }
 
+// One group of eight lanes per pressure block. The coefficient index is
+// contiguous in both p and the interpolation rows. A subgroup is either
+// entirely active or out of range; never shuffle across a partial cell.
+template<class T>
+__global__ void expandBlock(Coupling<T> op,const double* p,double* q) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x,c=i/np,k=i%np;
+    if(c>=op.space.domain.count)return;
+    Point v{};
+    for(int r=op.start[c];r<op.start[c+1];r++)
+        v=v+value(op.recovery[r].w[k])*p[op.link[r].peer*np+k];
+    q[c*extended+k]=p[i];
+    unsigned mask=0xffu<<(threadIdx.x&24);
+    for(int j=np/2;j;j/=2) {
+        v.x+=__shfl_down_sync(mask,v.x,j,np);
+        v.y+=__shfl_down_sync(mask,v.y,j,np);
+        v.z+=__shfl_down_sync(mask,v.z,j,np);
+    }
+    if(!k)for(int d=0;d<3;d++)q[c*extended+np+d]=v[d];
+}
+
 template<class T,class V>
 __global__ void transposeExtension(Coupling<T> op,const V* q,V* p) {
     int i=blockIdx.x*blockDim.x+threadIdx.x,c=i/np,k=i%np;
@@ -106,7 +126,9 @@ void fitPressure(Space<T> s,const int* start,const Link* links,Weights<T>* w) {
 }
 template<class T,class V>
 void expandPressure(Coupling<T> op,const V* p,V* q) {
-    extend<<<blocks(op.space.domain.count),threads>>>(op,p,q);
+    if constexpr(std::is_same_v<V,double>)
+        expandBlock<<<blocks(np*op.space.domain.count),threads>>>(op,p,q);
+    else extend<<<blocks(op.space.domain.count),threads>>>(op,p,q);
     gpu::check(cudaGetLastError(),"expand pressure");
 }
 template<class T,class V>

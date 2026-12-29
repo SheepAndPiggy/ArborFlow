@@ -1,0 +1,46 @@
+# press14
+angle_step=1e-05 dv=3.19912864e-08 dp=3.85555677e-08
+angle_step=2e-06 dv=1.50638705e-07 dp=1.48205147e-07
+angle_step=1e-05 dv=3.19912917e-08 dp=3.85556339e-08
+angle_step=2e-06 dv=1.50638706e-07 dp=1.48205238e-07
+groups=204 build_ms=0.605762 cache_bytes=0 K_bytes=7558272 projection_ms 5.094524 5.046522 5.048335 5.073132 5.08519 5.051249 5.049267
+groups=204 build_ms=1.546095 cache_bytes=2406412 K_bytes=7558272 projection_ms 2.503021 2.497834 2.497633 2.496692 2.503401 2.503803 2.501158
+cache_velocity_max=5.06261699e-14 cache_pressure_max=5.77315973e-13
+groups=1487 build_ms=2.190675 cache_bytes=0 K_bytes=55629504 projection_ms 23.67415 22.866776 22.863421 22.864433 22.87562 22.865354 22.866496
+groups=1487 build_ms=3.543893 cache_bytes=18831180 K_bytes=55629504 projection_ms 6.03726 6.025331 6.03076 6.008988 6.041095 6.019864 6.042588
+cache_velocity_max=2.48689958e-14 cache_pressure_max=4.76063633e-13
+angle_step=1e-05 dv=5.32328076e-08 dp=5.34177739e-08
+angle_step=2e-06 dv=6.23339766e-07 dp=1.99753773e-07
+groups=204 build_ms=0.896216 cache_bytes=0 K_bytes=10672560 projection_ms 10.786299 10.799959 10.795602 10.801121 10.774922 10.779398 10.774271
+groups=204 build_ms=1.767134 cache_bytes=4532284 K_bytes=10672560 projection_ms 5.445458 5.432428 5.442533 5.445167 5.440731 5.442192 5.448802
+cache_velocity_max=5.11645171e-11 cache_pressure_max=1.32989619e-10
+groups=1487 build_ms=3.075474 cache_bytes=0 K_bytes=78550920 projection_ms 47.589029 47.600867 47.560146 47.581508 47.598703 47.585754 47.545845
+groups=1487 build_ms=5.96315 cache_bytes=35467428 K_bytes=78550920 projection_ms 14.022032 14.010946 14.052608 14.00779 14.023254 14.013299 14.039809
+cache_velocity_max=5.53369572e-11 cache_pressure_max=2.30229169e-10
+# warp2
+angle_step=1e-05 dv=3.19912864e-08 dp=3.85555677e-08
+angle_step=2e-06 dv=1.50638705e-07 dp=1.48205147e-07
+angle_step=1e-05 dv=3.19912917e-08 dp=3.85556339e-08
+angle_step=2e-06 dv=1.50638706e-07 dp=1.48205238e-07
+groups=204 build_ms=0.605894 cache_bytes=0 K_bytes=7558272 projection_ms 5.049185 4.801935 4.794133 4.808906 4.802056 4.811099 4.800873
+groups=204 build_ms=1.08511 cache_bytes=2406412 K_bytes=7558272 projection_ms 2.383747 2.377567 2.373471 2.379361 2.380242 2.379571 2.381354
+cache_velocity_max=5.06261699e-14 cache_pressure_max=5.77315973e-13
+groups=1487 build_ms=2.045242 cache_bytes=0 K_bytes=55629504 projection_ms 22.87174 22.886742 22.867984 22.874654 22.870608 22.860052 22.863337
+groups=1487 build_ms=3.597538 cache_bytes=18831180 K_bytes=55629504 projection_ms 6.040364 6.039933 6.053163 6.046663 6.046893 6.040574 6.050109
+cache_velocity_max=2.48689958e-14 cache_pressure_max=4.76063633e-13
+angle_step=1e-05 dv=7.1718008e-08 dp=5.06169017e-08
+angle_step=2e-06 dv=1.42040143e-06 dp=8.54538542e-07
+groups=204 build_ms=0.902147 cache_bytes=0 K_bytes=10672560 projection_ms 9.064797 9.050775 9.057817 9.054671 9.072488 9.051618 9.064846
+groups=204 build_ms=1.763452 cache_bytes=4532284 K_bytes=10672560 projection_ms 4.078086 4.051436 4.045497 4.051357 4.075702 4.052497 4.072527
+cache_velocity_max=4.18505786e-11 cache_pressure_max=1.15577548e-10
+groups=1487 build_ms=3.066717 cache_bytes=0 K_bytes=78550920 projection_ms 43.989433 44.000048 44.025656 44.020087 44.015081 44.036613 44.005596
+groups=1487 build_ms=5.888026 cache_bytes=35467428 K_bytes=78550920 projection_ms 10.408012 10.34731 10.392768 10.356223 10.392599 10.356203 10.402863
+cache_velocity_max=6.22181195e-11 cache_pressure_max=3.87764709e-10
+steps=64 every=0 speed=1 refine=0 dual=0 groups=38..38 events=0 max_u=2.46767051e-11 max_p=2.42879139e-09 dpdn=6.08038135e-08 shear=8.37565076e-13 p_jump=0 momentum=0 energy=0 du=0 dp=0 d_shear=0 ms_step=14.910522 ms_rezone=0
+steps=64 every=1 speed=1 refine=0 dual=0 groups=36..40 events=0 max_u=3.58229002e-11 max_p=6.84059387e-09 dpdn=4.63091965e-08 shear=9.4023758e-13 p_jump=2.13390194e-10 momentum=3.76903238e-13 energy=4.54238697e-15 du=0 dp=0 d_shear=0 ms_step=15.4803593 ms_rezone=3.28207184
+steps=64 every=4 speed=1 refine=0 dual=0 groups=37..38 events=0 max_u=2.05089279e-11 max_p=3.59739261e-09 dpdn=4.93796506e-08 shear=9.79571459e-13 p_jump=1.93267624e-10 momentum=3.51979576e-13 energy=4.20234052e-15 du=0 dp=0 d_shear=0 ms_step=15.4410504 ms_rezone=3.40465531
+steps=64 every=16 speed=1 refine=0 dual=0 groups=37..38 events=0 max_u=2.9109118e-11 max_p=3.41404416e-09 dpdn=6.08038135e-08 shear=8.65089937e-13 p_jump=2.90356184e-10 momentum=1.42654271e-13 energy=1.57817823e-15 du=0 dp=0 d_shear=0 ms_step=15.2061984 ms_rezone=3.35624675
+steps=64 every=0 speed=1 refine=0 dual=0 groups=38..38 events=0 max_u=2.95259935e-11 max_p=2.30641817e-09 dpdn=6.04482011e-08 shear=8.94123468e-13 p_jump=0 momentum=0 energy=0 du=0 dp=0 d_shear=0 ms_step=12.7801458 ms_rezone=0
+steps=64 every=1 speed=1 refine=0 dual=0 groups=36..40 events=0 max_u=3.42401663e-11 max_p=6.81748702e-09 dpdn=4.95815584e-08 shear=1.10779588e-12 p_jump=2.99621661e-10 momentum=3.3025091e-13 energy=3.90159639e-15 du=0 dp=0 d_shear=0 ms_step=12.8854853 ms_rezone=3.15995613
+steps=64 every=4 speed=1 refine=0 dual=0 groups=37..38 events=0 max_u=2.96971336e-11 max_p=3.45130502e-09 dpdn=5.07129698e-08 shear=9.58109622e-13 p_jump=2.54090082e-10 momentum=3.39882633e-13 energy=4.13812864e-15 du=0 dp=0 d_shear=0 ms_step=12.8414757 ms_rezone=3.22178319
+steps=64 every=16 speed=1 refine=0 dual=0 groups=37..38 events=0 max_u=3.01003367e-11 max_p=3.26730287e-09 dpdn=5.61371962e-08 shear=8.58435978e-13 p_jump=2.65117706e-10 momentum=1.42428433e-13 energy=1.59225931e-15 du=0 dp=0 d_shear=0 ms_step=12.8285879 ms_rezone=3.215544

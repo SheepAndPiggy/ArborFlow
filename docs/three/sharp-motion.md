@@ -88,3 +88,9 @@ GPU 分别将交片体积加回所有源片和目标片，要求每片得到正�
 对[上述斜板程序](../../tests/three/sharp/translation.cu)运行完整的 `bench`。保留两帧各自的速度、残量、CG 向量和矩阵存储容量，两帧按顺序使用同一份临时排序与扫描空间。容量不够仍需重新申请。所有与物面位置相关的数值都会重新生成，旧帧不在新帧构造时被覆盖。静态压力求解在建系后即可释放排序工作区。参考 [NVIDIA 对库内存复用与同步的说明](https://developer.nvidia.com/blog/using-cuda-stream-ordered-memory-allocator-part-1/)；本实现使用已有设备数组，未修改全局分配器。
 
 [同机前后记录](data/sharp-reuse.txt)，RTX 4090 D，CUDA 12.9。Nsight Systems 跟踪全进程，`cudaMalloc`、`cudaFree` 各从 4784 次减到 1585 次。常规运行去掉计时列的七组数值记录逐项相同。64 步每步重切的重建平均时间从 3.45 降至 3.28 ms，推进时间均约 15.5 ms。实现降低了分配频率，但没有消除初次及扩容开销。另一个节点的[独立异常记录](data/sharp-reuse-stalls.txt)中，含换树的重切平均时间在两次运行中分别为 1562.6 和 999.9 ms，其他组合有加速也有减速。未定位长尾原因，不能将第一台机器的时间作为通用上限。
+
+### 压力系数的并行展开
+
+在上述 4090 D 运动基准的 Nsight Systems 内核统计中，原值压力平方项的展开约占 24%。单线程原本逐个读取每邻居的七个非恒定系数。现在每组八个线程按系数并发读取，按八线程子组归约。使用显式掩码，尾块的失效单元不参加归约。参见 [NVIDIA 的 warp 原语说明](https://developer.nvidia.com/blog/using-cuda-warp-level-primitives/)。Dual 右端继续直接传播邻接和几何导数。浮点累加次序会影响收敛步数。
+
+[同机记录](data/sharp-subgroup.txt)，先前版 press14 对比子组版 warp2，各七次。1487 组、压力恢复与缓存同时启用时，投影中位数 14.022→10.393 ms。各自的原 Q1 缓存组约 6 ms。斜板 64 步运动的推进时间约 15.5→12.8 ms/步，不含重切和额外采样。原值和形状导数均运行了矩阵缓存开关对照。默认投影档无 memcheck、initcheck 或 synccheck 错误，另对展开内核运行 racecheck。
