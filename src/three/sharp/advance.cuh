@@ -1,6 +1,7 @@
 #pragma once
 #include "loads.cuh"
 #include "projection.cuh"
+#include "remap.cuh"
 
 namespace arborflow::three::sharp {
 namespace weak {
@@ -31,6 +32,18 @@ public:
         if(!std::isfinite(t))throw std::invalid_argument("invalid initial time");
         momentum_.initialize(stage_.data(),data,t);
         project(stage_.data());
+        stage_.swap(state_);
+        ready_=true;
+    }
+    // Called with the source at the desired physical time. Boundary
+    // velocity and the input field refer to the same translating frame.
+    template<class Data>
+    void transfer(const Advance& source,Overlay<T> map,Remap<T>& transfer,Data data,double t) {
+        if(!source.ready_ || !std::isfinite(t))throw std::invalid_argument("invalid transfer state");
+        auto to=momentum_.coupling().space;
+        transfer.apply(map,source.momentum_.coupling().space,source.velocity(),to,stage_.data());
+        momentum_.boundary(data,t);
+        transfer.constrain(map,to,pressure_,stage_.data(),momentum_.prescribed());
         stage_.swap(state_);
         ready_=true;
     }

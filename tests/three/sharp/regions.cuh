@@ -32,4 +32,19 @@ template<class T> struct Stack {
         region={t,s,mesh.build(t,patches.build(t),s)};
     }
 };
+
+template<class T> struct LayerSpace {
+    Stack<T> grid;
+    Aggregates<T> groups;
+    ModalSpace<T> modes;
+    arborflow::three::sharp::Gradient<T> matrix;
+    Coupling<T> op;
+    LayerSpace(int roots,int pattern,Vec<T> n,const std::vector<T>& cuts,bool cubic=true,
+               octree::PeriodicAxes periodic=octree::PeriodicAxes::None)
+        :grid(roots,pattern,n,cuts,periodic) {
+        auto& a=grid.region;
+        auto g=groups.build(a.tree,a.slab,a.fluid);
+        op=matrix.build(modes.build(g,a.slab,{1.,0.,0.},a.slab.layers/2,cubic),true);
+    }
+};
 } // namespace sharp_test

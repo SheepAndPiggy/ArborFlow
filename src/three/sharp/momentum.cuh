@@ -263,6 +263,14 @@ public:
     void initialize(Vec<T>* u,Data data,double time) {
         assemble<true>(u,data,time,time,{});
     }
+    template<class Data>
+    void boundary(Data data,double time) {
+        moments_.fillBytes(0);
+        constexpr auto bytes=weak::nq*sizeof(weak::Term<T>);
+        weak::surface<true,false><<<s_.domain.mesh.faceCount,weak::nq,bytes>>>(
+            s_,field_.data(),Transport<T>{},data,time,time,moments_.data(),exchange_.data());
+        gather(nullptr);
+    }
     template<bool rate=false,class Data>
     void residual(const Vec<T>* u,Vec<T>* rhs,Data data,double time,double target,
                   Transport<T> p,Vec<T>* integrated=nullptr) {
@@ -280,6 +288,9 @@ private:
         weak::volume<initial><<<2*faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,moments_.data(),compact_,integrated);
         weak::surface<initial,rate><<<faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,target,
                                                              moments_.data(),exchange_.data());
+        gather(y);
+    }
+    void gather(Vec<T>* y) {
         auto bc=op_.square ? extendedBc_.data():bc_.data();
         weak::collect<<<s_.domain.count,32,32*sizeof(Vec<T>)>>>(s_,moments_.data(),y,bc,op_.width());
         if(op_.square)restrictPressure(op_,bc,bc_.data());

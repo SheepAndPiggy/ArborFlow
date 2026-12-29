@@ -43,7 +43,7 @@ constexpr int nq=TriangleRule::count;
 template<class T> struct Sum {
     Vec<T> v{};
     T b{};
-    template<bool loadOnly=false>
+    template<bool loadOnly=false,bool integrateMean=false>
     __device__ void add(Term<T>* samples,const Term<T>& term) {
         int i=threadIdx.x,k=i%32;
         samples[i]=term;
@@ -55,7 +55,7 @@ template<class T> struct Sum {
                 auto& q=samples[j];
                 auto p=q.x;
                 if(k==nodes) {
-                    if constexpr(!loadOnly)v=v+q.mean;
+                    if constexpr(!loadOnly || integrateMean)v=v+q.mean;
                     continue;
                 }
                 T a=power(p.x,x),c=power(p.y,y),d=power(p.z,z);
@@ -116,7 +116,7 @@ __global__ void collect(Space<T> s,const Moments<T>* data,Vec<T>* rhs,T* prescri
         for(int r=0;r<cell.count;r++) {
             int id=cell.face[r];
             auto& q=data[2*(abs(id)-1)+(id<0)];
-            if(k<=nodes)v=v+q.v[k];
+            if(rhs && k<=nodes)v=v+q.v[k];
             if(k<width)b=b+q.prescribed[k];
         }
     }
@@ -126,6 +126,7 @@ __global__ void collect(Space<T> s,const Moments<T>* data,Vec<T>* rhs,T* prescri
         auto centre=a.chart.local(g.centre);
         prescribed[c*width+k]=b-2.*centre[k-np]*prescribed[c*width+(1<<(k-np))];
     }
+    if(!rhs)return;
     extern __shared__ double buf[];
     auto raw=reinterpret_cast<Vec<T>*>(buf);
     raw[k]=v;

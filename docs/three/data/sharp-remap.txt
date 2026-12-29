@@ -1,0 +1,19 @@
+groups=85->85 pairs=123 random=1 contact=0 energy=1 raw=1.60177318e-16 corrected=2.98155597e-18 global=1.82387369e-17 dmean=0 L2=7.92363101e-14 dL2=0
+groups=85->161 pairs=380 random=0 contact=0 energy=1 raw=9.82558219e-20 corrected=1.08420217e-19 global=3.52873926e-18 dmean=0 L2=9.93275853e-17 dL2=0
+groups=85->251 pairs=1073 random=1 contact=0 energy=0.49170857 raw=3.94551947e-05 corrected=8.94466792e-19 global=1.61558829e-17 dmean=0
+groups=36->161 pairs=532 random=0 contact=0 energy=1 raw=7.45388994e-20 corrected=8.13151629e-20 global=5.15313669e-18 dmean=3.08499987e-18 L2=1.51924818e-16 dL2=3.39903401e-15
+groups=36->161 pairs=532 random=1 contact=0 energy=0.642495816 raw=3.15953591e-05 corrected=1.30104261e-18 global=1.88477536e-17 dmean=5.52930402e-17
+groups=36->161 pairs=532 random=1 contact=0 energy=0.64249701 raw=3.15967683e-05 corrected=1.40946282e-18 global=1.85771266e-17 dmean=0
+groups=36->161 pairs=532 random=1 contact=0 energy=0.642494621 raw=3.15939498e-05 corrected=1.51788304e-18 global=2.91133694e-17 dmean=0
+h=1e-05 du=1.62517628e-07
+groups=36->161 pairs=532 random=1 contact=0 energy=0.642496055 raw=3.1595641e-05 corrected=2.27682456e-18 global=2.32070087e-17 dmean=0
+groups=36->161 pairs=532 random=1 contact=0 energy=0.642495577 raw=3.15950772e-05 corrected=2.16840434e-18 global=2.01991947e-17 dmean=0
+h=2e-06 du=7.0336259e-09
+groups=776->1292 pairs=3996 random=1 contact=0 remap_ms 14.213879 14.211265 13.962831 14.254697 14.203925 energy=0.589937334 raw=7.56058965e-06 corrected=3.25260652e-19 global=1.88408582e-18 dmean=0
+periodic=0 uneven=0 L2_energy=0.000690703991 projected=0.000690703991 final=0.000690703991 projected_gap=1.08420217e-19 corrected=1.08420217e-19 divergence=6.07585949e-17
+periodic=1 uneven=0 L2_energy=0.000765541898 projected=0.000765541425 final=0.000765541425 projected_gap=5.78739562e-15 corrected=5.78739562e-15 divergence=4.02885376e-14
+periodic=1 uneven=1 L2_energy=0.000765541904 projected=0.000765541429 final=0.000765541425 projected_gap=4.37912806e-10 corrected=3.88608982e-15 divergence=3.23760698e-14
+h=1e-05 constrained_du=1.53951459e-09
+h=2e-06 constrained_du=5.91735045e-09
+========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
