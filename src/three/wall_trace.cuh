@@ -35,7 +35,7 @@ __device__ T momentumShear(T first,T middle,T last,double d,double h,T G,T curva
 // coefficient at h*dp/dn. The second divided difference and the first
 // forward difference then determine the quadratic and cubic terms.
 template<bool radial=false,class T>
-__device__ PressureTrace<T> trace(TraceData<T> a,PressureSite<T> site,T curvature=0) {
+__device__ PressureTrace<T> trace(const TraceData<T>& a,PressureSite<T> site,T curvature=0) {
     if(!finite(site.normalGradient)) return {};
     auto n=site.normal;
     auto length=dot(n,n);
