@@ -179,3 +179,21 @@ if(BUILD_TESTING)
     add_test(NAME octree_commuting_transfer COMMAND test_3d_advance --commuting-transfer)
     target_include_directories(test_3d_traction PRIVATE apps)
 endif()
+
+# A physical no-slip channel using fixed, wall-normal subelements on
+# octree leaves. Keep the legacy periodic IBM targets independent.
+if(TARGET CUDA::cufft AND EXISTS "${ARBOR}/include/PeriodicPairs3D.hpp")
+    add_library(arborflow_resolved STATIC
+        src/three/resolved/grid.cu src/three/resolved/poisson.cu)
+    target_link_libraries(arborflow_resolved PUBLIC arborflow3 CUDA::cufft)
+    target_include_directories(arborflow_resolved PRIVATE src)
+    target_compile_options(arborflow_resolved PRIVATE -Xcompiler=-Wall,-Wextra -lineinfo)
+    if(BUILD_TESTING)
+        foreach(name grid poisson)
+            add_executable(test_resolved_${name} tests/three/resolved/${name}.cu)
+            target_include_directories(test_resolved_${name} PRIVATE src tests)
+            target_link_libraries(test_resolved_${name} PRIVATE arborflow_resolved)
+            add_test(NAME resolved_${name} COMMAND test_resolved_${name})
+        endforeach()
+    endif()
+endif()

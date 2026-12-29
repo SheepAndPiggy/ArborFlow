@@ -1,0 +1,10 @@
+leaves=270 elements=270 mortars=30 mass=-2.927345866e-17 adjoint=1.197745245e-15
+leaves=432 elements=1200 mortars=24 mass=-3.022755657e-16 adjoint=3.926658396e-15
+leaves=3248 elements=5936 mortars=112 mass=-2.45029691e-17 adjoint=8.186404029e-16
+leaves=14592 elements=26880 mortars=384 mass=1.348205401e-16 adjoint=-5.48213276e-16
+nx=3 nz=5 elements=270 stretch=1 max_q=7.32747196e-15 weak_rel=7.14046136e-16 flux_max=3.4079954e-14 work=5.73478638e-17 bytes=123840
+nx=4 nz=3 elements=1200 stretch=1.25 max_q=2.13495888e-13 weak_rel=5.15174821e-15 flux_max=3.7860548e-12 work=7.76567879e-17 bytes=477072
+nx=7 nz=8 elements=5936 stretch=1.28 max_q=1.64535052e-13 weak_rel=3.00277628e-15 flux_max=5.31828769e-12 work=6.8068163e-17 bytes=2351120
+nx=12 nz=10 elements=16800 stretch=1.16 max_q=1.41331391e-13 weak_rel=1.69525463e-15 flux_max=3.34574275e-12 work=4.50735083e-17 bytes=6602400 reference_action_ms=0.219572806 solve_ms=0.125214398
+nx=24 nz=24 elements=61056 stretch=1.26 max_q=6.97220059e-14 weak_rel=1.27602028e-15 flux_max=2.44853154e-12 work=8.47898135e-17 bytes=24157440 reference_action_ms=0.819238377 solve_ms=0.287209606
+nx=32 nz=32 elements=147456 stretch=1.15 max_q=7.31636973e-14 weak_rel=9.93010026e-16 flux_max=2.54357024e-12 work=4.73675926e-17 bytes=57883648 reference_action_ms=2.18484001 solve_ms=0.618876791
