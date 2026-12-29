@@ -24,6 +24,84 @@ int id(int c,int f,int t) {return c*nodes+node(f/2,2*(f%2),t%3,t/3);}
 double w(int t) {return weight(t%3)*weight(t/3);}
 struct Integral {long double x[3]{};};
 
+// Independent Butcher form. Project the derivatives, whereas Solver
+// projects the stage states. Integrate physical wall gradients directly,
+// then account for the equations eliminated by strong Dirichlet data.
+void checkStep(Layout l,double nu,double cw,const Point* initial) {
+    constexpr double dt=1.e-5;
+    Point drive{1.,.5,-.25};
+    Solver<double> solver(l,{nu,cw,drive,dt});
+    solver.initialize(initial);
+    auto m=solver.mesh();
+    int n=nodes*l.count();
+    auto layers=read(m.layers,l.layers());
+    auto base=read(solver.velocity(),n),state=base,result=base;
+    Projection<double> projection(m);
+    Momentum<double> momentum(m);
+    gpu::DeviceArray<Point> u(n),flux(n),rate(n);
+    Integral wall,eliminated;
+    long double pressure=0;
+    for(int j=0;j<3;j++) {
+        double b=j==2 ? 2./3 : 1./6;
+        u.upload(state);
+        reconstructFlux(m.links,u.data(),flux.data());
+        momentum.evaluate(u.data(),flux.data(),nu,cw,rate.data());
+        auto k=rate.download();
+        for(int i=0;i<n;i++) {
+            auto cell=layers[m.layerIndex(i/nodes)];
+            int t=i%nodes;
+            for(int a=0;a<3;a++) {
+                k[i][a]+=drive[a];
+                if(!cell.fixed(t))continue;
+                double dy=0;
+                for(int p=0;p<3;p++)
+                    dy+=deriv(1+cell.wall,p)*state[i+3*(p-1-cell.wall)][a]*cell.inv.y;
+                double area=cell.h.x*cell.h.z*weight(t%3)*weight(t/9);
+                wall.x[a]+=b*area*cell.wall*nu*(a==1?2.:1.)*dy;
+                eliminated.x[a]+=b*cell.volume*mass(t)*k[i][a];
+                k[i][a]=0;
+            }
+        }
+        rate.upload(k);
+        projection.apply(rate.data());
+        auto q=read(projection.impulse(),l.count());
+        for(int c=0;c<l.count();c++) {
+            auto cell=layers[m.layerIndex(c)];
+            if(!cell.wall)continue;
+            // Integrated pressure gradient excluding the plate node.
+            // The omitted normal derivative has weight h_y/6.
+            pressure+=b*cell.h.x*cell.h.z*(cell.wall*q[c].v[0]+(2.*rt3/3)*q[c].v[2]);
+        }
+        k=rate.download();
+        for(int i=0;i<n;i++)for(int a=0;a<3;a++) {
+            result[i][a]+=b*dt*k[i][a];
+            if(!j)state[i][a]+=dt*k[i][a];
+            if(j==1)state[i][a]=base[i][a]+.25*(state[i][a]-base[i][a]+dt*k[i][a]);
+        }
+    }
+    solver.advance(1);
+    auto actual=read(solver.velocity(),n);
+    Integral change;
+    double stateDefect=0;
+    for(int i=0;i<n;i++)for(int a=0;a<3;a++) {
+        double w=layers[m.layerIndex(i/nodes)].volume*mass(i%nodes);
+        change.x[a]+=w*(actual[i][a]-base[i][a])/dt;
+        auto d=std::abs(actual[i][a]-result[i][a]);
+        require(d<1.e-11,"projected derivative RK step disagrees with projected states");
+        stateDefect=std::max(stateDefect,d);
+    }
+    double defect=0,raw=0;
+    for(int a=0;a<3;a++) {
+        auto d=change.x[a]-2*l.lx*l.lz*drive[a]-wall.x[a]+(a==1?pressure:0.);
+        raw=std::max(raw,double(fabsl(d)));
+        closeTo(double(d+eliminated.x[a]),0.,1.e-9,"RK momentum balance");
+        defect=std::max(defect,double(fabsl(d+eliminated.x[a])));
+    }
+    std::cout<<"elements="<<l.count()<<" rk_state="<<stateDefect<<" rk_momentum="<<defect
+             <<" without_reaction="<<raw<<" pressure_y="<<double(pressure)<<'\n';
+    require(raw>1.e-4 && fabsl(pressure)>1.e-4,"inactive wall budget test");
+}
+
 // Sum the two volume balances separately. The reference exchange uses
 // only traces on physical areas, never the GPU-computed mortar lifts.
 void check(Layout l,double nu,double cw) {
@@ -148,6 +226,7 @@ void check(Layout l,double nu,double cw) {
              <<" div_loss="<<double(divLoss)<<" faces="<<double(jumps)<<" budget="<<budget<<'\n';
     require(energy<0 && (cw==0?sgs==0:sgs>0),"wrong dissipation");
     require(maxMoment<1.e-12 && maxMass<1.e-12 && defect<1.e-10 && std::abs(budget)<1.e-11,"nonconservative coupling");
+    checkStep(l,nu,cw,u.data());
 }
 }
 int main() {
