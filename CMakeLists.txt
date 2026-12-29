@@ -197,7 +197,7 @@ if(EXISTS "${ARBOR}/include/FacePatches3D.hpp")
     target_link_libraries(arborflow_cylinder PRIVATE arborflow_sharp)
     if(BUILD_TESTING)
         foreach(name geometry mass projection momentum advance spatial loads overlap remap translation oscillation
-                     rings ring_mass ring_flow viscous outlet)
+                     rings ring_mass ring_flow ring_vortex viscous outlet)
             add_executable(test_sharp_${name} tests/three/sharp/${name}.cu)
             target_include_directories(test_sharp_${name} PRIVATE src tests)
             target_link_libraries(test_sharp_${name} PRIVATE arborflow_sharp)
