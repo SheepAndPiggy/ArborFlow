@@ -1,0 +1,84 @@
+# test_3d_wall_normal
+lines=64 max_defect=1.33226763e-15
+# test_resolved_grid
+leaves=270 elements=270 mortars=30 mass=-2.927345866e-17 adjoint=1.197745245e-15
+leaves=432 elements=1200 mortars=24 mass=-3.022755657e-16 adjoint=3.926658396e-15
+leaves=3248 elements=5936 mortars=112 mass=-2.45029691e-17 adjoint=8.186404029e-16
+leaves=14592 elements=26880 mortars=384 mass=1.348205401e-16 adjoint=-5.48213276e-16
+# test_resolved_poisson
+nx=3 nz=5 elements=270 stretch=1 max_q=5.25968158e-15 weak_rel=6.15056856e-16 flux_max=3.03090886e-14 work=6.74869163e-17 reapply=7.77156117e-16 bytes=123840
+nx=4 nz=3 elements=1200 stretch=1.25 max_q=1.25510713e-13 weak_rel=4.6319884e-15 flux_max=6.02423667e-12 work=4.94352082e-17 reapply=7.77156117e-16 bytes=477072
+nx=7 nz=8 elements=5936 stretch=1.28 max_q=1.46549439e-13 weak_rel=3.24456847e-15 flux_max=6.34898839e-12 work=6.73742728e-19 reapply=1.11022302e-15 bytes=2351120
+nx=12 nz=10 elements=16800 stretch=1.16 max_q=1.65922831e-13 weak_rel=1.98193682e-15 flux_max=3.64968166e-12 work=1.08950638e-17 reapply=1.22124533e-15 bytes=6602400
+# test_resolved_conservation
+elements=720 cw=0 transport=3.6637359813e-15 mass=7.7889084071e-16 moment=7.7195194681e-16 momentum=2.5760643618e-16 work=-163.6595835 molecular=56.222911852 sgs=0 div_loss=26.471986897 faces=80.964684753 budget=-2.191323914e-18
+elements=720 rk_state=6.6613381478e-16 rk_momentum=2.3736516848e-11 without_reaction=0.65209432154 pressure_y=19.455097527 load_balance=5.6046512917e-12
+elements=2496 cw=0.5 transport=1.7208456882e-15 mass=2.7747444099e-16 moment=3.3653635434e-16 momentum=1.1287845658e-14 work=-10300.790415 molecular=1245.1562616 sgs=4772.8848074 div_loss=59.81956622 faces=4222.9297795 budget=1.6122378518e-17
+elements=2496 rk_state=8.881784197e-16 rk_momentum=1.0149596007e-12 without_reaction=2.6896348553 pressure_y=17.049573947 load_balance=1.0145842499e-12
+constrained cubic
+elements=2496 cw=0.5 transport=1.7208456882e-15 mass=2.7747444099e-16 moment=3.3653635434e-16 momentum=2.61509564e-14 work=-13909.903196 molecular=1339.7964782 sgs=7757.9497977 div_loss=65.120771639 faces=4747.0361484 budget=8.3640415969e-18
+elements=2496 rk_state=1.0658141036e-14 rk_momentum=3.9268239539e-12 without_reaction=42.762188844 pressure_y=-23.022980041 load_balance=3.92866642e-12
+# test_resolved_statistics
+layers=22 shear_max=1.088018564e-14 pressure_jump_max=2.2286617e-12
+layers=14 shear_max=3.885780586e-15 pressure_jump_max=1.677991079e-12
+layers=20 shear_max=7.66053887e-15 pressure_jump_max=1.230593405e-11
+# test_resolved_oscillation
+layers=16 first_height=0.02576968255 dt=0.000625 steps=400 velocity=0.0005763976304 wall=0.02714821426 impulse=0.000420695785 transverse=1.064613728e-15
+layers=32 first_height=0.01202712218 dt=0.00015625 steps=1600 velocity=0.0001006435788 wall=0.006234845918 impulse=2.560793141e-05 transverse=1.549347843e-15
+layers=64 first_height=0.00581318326 dt=3.90625e-05 steps=6400 velocity=1.497992297e-05 wall=0.001494872404 impulse=1.584083736e-06 transverse=3.039652021e-15
+velocity orders 2.517809275 2.748153019 wall orders 2.122431492 2.06033156 impulse orders 4.038114741 4.014870213
+# test_resolved_advance large
+mode=0 elements=1360 steps=20 dt=0.002 velocity=9.017593471e-17 pressure=0 wall=2.793535622e-15 shear_impulse=3.499074635e-15 normal_impulse=5.621702328e-17
+mode=1 elements=1360 steps=40 dt=0.0025 velocity=9.153041634e-10 pressure=0 wall=8.10114783e-08 shear_impulse=7.845632521e-07 normal_impulse=3.894525316e-17
+mode=1 elements=1360 steps=80 dt=0.00125 velocity=1.064076313e-10 pressure=0 wall=9.823588038e-09 shear_impulse=9.797254876e-08 normal_impulse=2.758060269e-17
+mode=1 elements=1360 steps=160 dt=0.000625 velocity=1.280708399e-11 pressure=0 wall=1.210454446e-09 shear_impulse=1.22405039e-08 normal_impulse=5.956435766e-17
+cubic_normal=0
+mode=2 elements=576 steps=20 dt=0.003 velocity=0.00900134334 pressure=0.1732537756 wall=0.03685174316 shear_impulse=0.04099900107 normal_impulse=0.08398541948
+wall_dvdy_rms=0.003902453923
+gauss_u=0.02769222248 gauss_p=0.1484720834 gauss_tau=0.03594742393 first_normal=0.07820344881
+mode=2 elements=4608 steps=40 dt=0.0015 velocity=0.001820946014 pressure=0.03384457607 wall=0.005247405034 shear_impulse=0.004437519317 normal_impulse=0.01340372413
+wall_dvdy_rms=0.001201803451
+gauss_u=0.003692685171 gauss_p=0.02474141637 gauss_tau=0.004724267797 first_normal=0.04306761962
+orders 2.305452171 2.355890241 2.812056806
+mode=2 elements=36864 steps=160 dt=0.000375 velocity=0.0004308743481 pressure=0.007813958942 wall=0.0006027521158 shear_impulse=0.0004320508335 normal_impulse=0.003160389618
+wall_dvdy_rms=0.0003048254091
+gauss_u=0.000520398831 gauss_p=0.005235111342 gauss_tau=0.0004221534738 first_normal=0.02370374004
+orders 2.079349035 2.114799066 3.121967437
+mode=2 elements=294912 steps=640 dt=9.375e-05 velocity=9.706668813e-05 pressure=0.001897638891 wall=0.0001218322369 shear_impulse=8.71280067e-05 normal_impulse=0.0007903642794
+wall_dvdy_rms=6.695971696e-05
+gauss_u=8.298568558e-05 gauss_p=0.001222469558 gauss_tau=7.884393993e-05 first_normal=0.01111752442
+orders 2.150219037 2.041848192 2.306668888
+h=1e-05 tangent_rel=3.721767643e-06 impulse_tangent_rel=2.54587295e-05
+h=1e-06 tangent_rel=1.720432315e-10 impulse_tangent_rel=1.269536714e-08
+cubic_normal=1
+mode=2 elements=576 steps=20 dt=0.003 velocity=0.009000875612 pressure=0.1732508056 wall=0.03683660652 shear_impulse=0.04094241368 normal_impulse=0.08371780659
+wall_dvdy_rms=3.882975735e-17
+gauss_u=0.02769217327 gauss_p=0.1484685568 gauss_tau=0.03593771007 first_normal=0.07460790854
+mode=2 elements=4608 steps=40 dt=0.0015 velocity=0.001820871136 pressure=0.03384448926 wall=0.005244029812 shear_impulse=0.004435070043 normal_impulse=0.01333322908
+wall_dvdy_rms=1.852321528e-17
+gauss_u=0.003692671786 gauss_p=0.02474129535 gauss_tau=0.004721690055 first_normal=0.03530957189
+orders 2.305436529 2.35586921 2.81239237
+mode=2 elements=36864 steps=160 dt=0.000375 velocity=0.0004308663092 pressure=0.007813958991 wall=0.0006029921006 shear_impulse=0.0004328821421 normal_impulse=0.003150950456
+wall_dvdy_rms=9.666296607e-18
+gauss_u=0.0005203962362 gauss_p=0.005235111321 gauss_tau=0.000422468537 first_normal=0.01780408934
+orders 2.079316626 2.114795356 3.12046488
+mode=2 elements=294912 steps=640 dt=9.375e-05 velocity=9.706604447e-05 pressure=0.001897639 wall=0.0001218636447 shear_impulse=8.720162605e-05 normal_impulse=0.0007892146039
+wall_dvdy_rms=4.838431169e-18
+gauss_u=8.298538655e-05 gauss_p=0.001222469722 gauss_tau=7.888418296e-05 first_normal=0.008240858099
+orders 2.150201687 2.041848119 2.306871308
+h=1e-05 tangent_rel=1.491879908e-10 impulse_tangent_rel=4.806659496e-10
+h=1e-06 tangent_rel=1.726210358e-10 impulse_tangent_rel=3.194058744e-09
+# restart8q
+a066802913d7b34c9f04b77d53fbb2ead0428cabc0ee6817cdbc807c766f55b9  straight.bin
+a066802913d7b34c9f04b77d53fbb2ead0428cabc0ee6817cdbc807c766f55b9  continued.bin
+a33d81d6d53ee39b38e38d7ea7ccae781a3632f8ee4c63997446ad111260e8f9  straight.planes
+a33d81d6d53ee39b38e38d7ea7ccae781a3632f8ee4c63997446ad111260e8f9  joined.planes
+6d36c734d2cb71be0bcb9de6caa62d5a5de5ecae7e03997befb29204ac59bf6c  straight.csv
+6d36c734d2cb71be0bcb9de6caa62d5a5de5ecae7e03997befb29204ac59bf6c  joined.csv
+# restart8c
+e4c3f401bcf156d95fdfbdee8e84db58c1337041c58b72005129e73e3a8e4e24  straight.bin
+e4c3f401bcf156d95fdfbdee8e84db58c1337041c58b72005129e73e3a8e4e24  continued.bin
+04ae0276ba781368d9b17c7e523d4340fa2bb3ff2e43ebdf9dc00334ba87e444  straight.planes
+04ae0276ba781368d9b17c7e523d4340fa2bb3ff2e43ebdf9dc00334ba87e444  joined.planes
+a0083c0c66c0fa5cc16cfbe5d54c2329e76943c80b6dfb4986d722a0e825bd82  straight.csv
+a0083c0c66c0fa5cc16cfbe5d54c2329e76943c80b6dfb4986d722a0e825bd82  joined.csv

@@ -40,10 +40,18 @@ __global__ void sampleMoments(Mesh m,const Point* u,const Point* flux,const Stre
             Point v{};
             for(int k=0;k<9;k++) {
                 Point line{};
-                if(extra) {
+                if(extra && l.cubicNormal && !slope) {
+                    Point values[3];
+                    for(int j=0;j<3;j++)values[j]=u[e*nodes+node(1,j,k%3,k/3)];
+                    line=WallNormalLine{2*top}.evaluate(values,Point{0.,1.,0.},ref,0.);
+                } else if(extra) {
                     for(int j=0;j<3;j++) {
                         double d=slope ? sign*deriv(top*2,j)*cell.inv.y/re : basis(j,ref);
-                        line=line+u[e*nodes+node(1,j,k%3,k/3)]*d;
+                        auto value=u[e*nodes+node(1,j,k%3,k/3)];
+                        auto term=value*d;
+                        if(l.cubicNormal && slope)
+                            term.y=value.y*sign*WallNormalLine{2*top}.derivative(2*top,j)*cell.inv.y/re;
+                        line=line+term;
                     }
                 } else line=u[e*nodes+node(1,int(ref*2),k%3,k/3)];
                 v=v+line*(basis(k%3,x)*basis(k/3,z));

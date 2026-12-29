@@ -49,6 +49,9 @@ public:
     // Device array of 27 velocities per element in the order of mesh().
     // Boundary traces and the initial divergence are constrained here.
     void initialize(const Vec<T>* initial);
+    // A completed, already-projected state on the same grid. The last
+    // pressure impulse is unavailable until the next time step.
+    void restore(std::span<const Vec<T>> state,int completed);
     // Optional device output: time-integrated fluid traction on the plates
     // per unit area over this call. layout.wallNodes() entries in order
     // [lower/upper][z cell][x cell][z node][x node]. Pressure uses the
@@ -58,7 +61,7 @@ public:
     Physics<T> physics() const {return physics_;}
     const Vec<T>* velocity() const {return state_.data();}
     const Vec<T>* transport() const {return flux_.data();}
-    const Pressure* impulse() const {return projection_.impulse();}
+    const Pressure* impulse() const {return hasImpulse_ ? projection_.impulse() : nullptr;}
     const Stress<T>* stress() {return momentum_.evaluateStress(velocity(),physics_.nu,physics_.cw);}
     int step() const {return step_;}
     double time() const {return step_*physics_.dt;}
@@ -69,6 +72,7 @@ private:
     Momentum<T> momentum_;
     gpu::DeviceArray<Vec<T>> state_,flux_,stage_,rate_;
     int step_=-1;
+    bool hasImpulse_=false;
 };
 
 } // namespace arborflow::three::resolved

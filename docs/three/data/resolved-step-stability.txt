@@ -1,0 +1,145 @@
+# restart-q
+5d1a8351604533c9c335a6b4d21c342cd83bdca7110a4f7bb67a749b60375e9a  ref.csv
+5d1a8351604533c9c335a6b4d21c342cd83bdca7110a4f7bb67a749b60375e9a  joined.csv
+9e562435fcc447772893144630e10b62499f6ddafaf3e94daf7e407f6db12f58  ref.planes
+9e562435fcc447772893144630e10b62499f6ddafaf3e94daf7e407f6db12f58  joined.planes
+1048a53760eb2958e60dda0ae7f028e19dcb379491119db67523915d86d772d0  rest.bin
+1048a53760eb2958e60dda0ae7f028e19dcb379491119db67523915d86d772d0  ref.bin
+resolved channel: incomplete checkpoint
+resolved channel: invalid checkpoint checksum or size
+resolved channel: incompatible checkpoint or target step
+# restart-c
+650b944db6a7e112f2bb02958461086f77eeb131d2081211dba7a817e3103ea7  ref.csv
+650b944db6a7e112f2bb02958461086f77eeb131d2081211dba7a817e3103ea7  joined.csv
+50af9cf17830858571ce535fad0e10928b654935491c3c1115f49758c8dd7d02  ref.planes
+50af9cf17830858571ce535fad0e10928b654935491c3c1115f49758c8dd7d02  joined.planes
+777fe88629dc952f2b142102f11d8d197be79409b88be3dafcf141ad565c84df  rest.bin
+777fe88629dc952f2b142102f11d8d197be79409b88be3dafcf141ad565c84df  ref.bin
+resolved channel: incomplete checkpoint
+resolved channel: invalid checkpoint checksum or size
+resolved channel: incompatible checkpoint or target step
+# FP64 4090 D 294912
+mode=0 elements=1360 steps=20 dt=0.002 velocity=9.017593471e-17 pressure=0 wall=2.793535622e-15 shear_impulse=3.499074635e-15 normal_impulse=5.621702328e-17
+mode=1 elements=1360 steps=40 dt=0.0025 velocity=9.153041634e-10 pressure=0 wall=8.10114783e-08 shear_impulse=7.845632521e-07 normal_impulse=3.894525316e-17
+mode=1 elements=1360 steps=80 dt=0.00125 velocity=1.064076313e-10 pressure=0 wall=9.823588038e-09 shear_impulse=9.797254876e-08 normal_impulse=2.758060269e-17
+mode=1 elements=1360 steps=160 dt=0.000625 velocity=1.280708399e-11 pressure=0 wall=1.210454446e-09 shear_impulse=1.22405039e-08 normal_impulse=5.956435766e-17
+cubic_normal=0
+mode=2 elements=576 steps=20 dt=0.003 velocity=0.00900134334 pressure=0.1732537756 wall=0.03685174316 shear_impulse=0.04099900107 normal_impulse=0.08398541948
+wall_dvdy_rms=0.003902453923
+gauss_u=0.02769222248 gauss_p=0.1484720834 gauss_tau=0.03594742393 first_normal=0.07820344881
+mode=2 elements=4608 steps=40 dt=0.0015 velocity=0.001820946014 pressure=0.03384457607 wall=0.005247405034 shear_impulse=0.004437519317 normal_impulse=0.01340372413
+wall_dvdy_rms=0.001201803451
+gauss_u=0.003692685171 gauss_p=0.02474141637 gauss_tau=0.004724267797 first_normal=0.04306761962
+orders 2.305452171 2.355890241 2.812056806
+mode=2 elements=36864 steps=160 dt=0.000375 velocity=0.0004308743481 pressure=0.007813958942 wall=0.0006027521158 shear_impulse=0.0004320508335 normal_impulse=0.003160389618
+wall_dvdy_rms=0.0003048254091
+gauss_u=0.000520398831 gauss_p=0.005235111342 gauss_tau=0.0004221534738 first_normal=0.02370374004
+orders 2.079349035 2.114799066 3.121967437
+mode=2 elements=294912 steps=640 dt=9.375e-05 velocity=9.706668813e-05 pressure=0.001897638891 wall=0.0001218322369 shear_impulse=8.71280067e-05 normal_impulse=0.0007903642794
+wall_dvdy_rms=6.695971696e-05
+gauss_u=8.298568558e-05 gauss_p=0.001222469558 gauss_tau=7.884393993e-05 first_normal=0.01111752442
+orders 2.150219037 2.041848192 2.306668888
+h=1e-05 tangent_rel=3.721767649e-06 impulse_tangent_rel=2.545872229e-05
+h=1e-06 tangent_rel=1.736464076e-10 impulse_tangent_rel=1.803607348e-08
+cubic_normal=1
+mode=2 elements=576 steps=20 dt=0.003 velocity=0.009000875612 pressure=0.1732508056 wall=0.03683660652 shear_impulse=0.04094241368 normal_impulse=0.08371780659
+wall_dvdy_rms=3.644173534e-17
+gauss_u=0.02769217327 gauss_p=0.1484685568 gauss_tau=0.03593771007 first_normal=0.07460790854
+mode=2 elements=4608 steps=40 dt=0.0015 velocity=0.001820871136 pressure=0.03384448926 wall=0.005244029812 shear_impulse=0.004435070043 normal_impulse=0.01333322908
+wall_dvdy_rms=1.922597326e-17
+gauss_u=0.003692671786 gauss_p=0.02474129535 gauss_tau=0.004721690055 first_normal=0.03530957189
+orders 2.305436529 2.35586921 2.81239237
+mode=2 elements=36864 steps=160 dt=0.000375 velocity=0.0004308663092 pressure=0.007813958991 wall=0.0006029921006 shear_impulse=0.0004328821421 normal_impulse=0.003150950456
+wall_dvdy_rms=9.576236528e-18
+gauss_u=0.0005203962362 gauss_p=0.005235111321 gauss_tau=0.000422468537 first_normal=0.01780408934
+orders 2.079316626 2.114795356 3.12046488
+mode=2 elements=294912 steps=640 dt=9.375e-05 velocity=9.706604447e-05 pressure=0.001897639 wall=0.0001218636447 shear_impulse=8.720162605e-05 normal_impulse=0.0007892146039
+wall_dvdy_rms=4.877413823e-18
+gauss_u=8.298538655e-05 gauss_p=0.001222469722 gauss_tau=7.888418296e-05 first_normal=0.008240858099
+orders 2.150201687 2.041848119 2.306871308
+h=1e-05 tangent_rel=1.491587733e-10 impulse_tangent_rel=3.680808945e-10
+h=1e-06 tangent_rel=1.736862081e-10 impulse_tangent_rel=4.826539939e-09
+# fixed-step sweep
+n=12720 cubic=0 cw=0 dt=0.000125 initial_energy=0.353481069 initial_diff=0.00599432134 initial_cfl=0.0262479008 steps=32 speed=2.05426116 energy=0.278300001 maxdiff=0.00599432134 weak=2.11071658e-15
+n=12720 cubic=0 cw=0.5 dt=0.000125 initial_energy=0.353481069 initial_diff=0.058915184 initial_cfl=0.0262479008 steps=32 speed=1.91606757 energy=0.25695521 maxdiff=0.058915184 weak=2.036659e-15
+n=12720 cubic=0 cw=0.5 dt=6.25e-05 initial_energy=0.353481069 initial_diff=0.029457592 initial_cfl=0.0131239504 steps=64 speed=1.91606756 energy=0.256955189 maxdiff=0.029457592 weak=2.03722958e-15
+n=12720 cubic=0 cw=0.5 dt=3.125e-05 initial_energy=0.353481069 initial_diff=0.014728796 initial_cfl=0.00656197521 steps=128 speed=1.91606756 energy=0.256955184 maxdiff=0.014728796 weak=2.04238646e-15
+n=12720 cubic=1 cw=0 dt=0.000125 initial_energy=0.353481069 initial_diff=0.00599432134 initial_cfl=0.0262479008 steps=32 speed=2.05426115 energy=0.278266572 maxdiff=0.00599432134 weak=2.11059644e-15
+n=12720 cubic=1 cw=0.5 dt=0.000125 initial_energy=0.353481069 initial_diff=0.102361124 initial_cfl=0.0262479008 steps=1 speed=135.912096 energy=0.379130398 maxdiff=0.102361124 weak=2.61407108e-14
+n=12720 cubic=1 cw=0.5 dt=6.25e-05 initial_energy=0.353481069 initial_diff=0.051180562 initial_cfl=0.0131239504 steps=64 speed=1.91606788 energy=0.256917753 maxdiff=0.051180562 weak=2.0365938e-15
+n=12720 cubic=1 cw=0.5 dt=3.125e-05 initial_energy=0.353481069 initial_diff=0.025590281 initial_cfl=0.00656197521 steps=128 speed=1.91606789 energy=0.256917608 maxdiff=0.025590281 weak=2.03192153e-15
+n=33920 cubic=0 cw=0 dt=0.000125 initial_energy=0.352703827 initial_diff=0.00605552982 initial_cfl=0.0247348306 steps=32 speed=2.25117557 energy=0.266172729 maxdiff=0.00605552982 weak=2.53897804e-15
+n=33920 cubic=0 cw=0.5 dt=0.000125 initial_energy=0.352703827 initial_diff=0.0347785958 initial_cfl=0.0247348306 steps=32 speed=2.10904836 energy=0.250183975 maxdiff=0.0347785958 weak=2.4656375e-15
+n=33920 cubic=0 cw=0.5 dt=6.25e-05 initial_energy=0.352703827 initial_diff=0.0173892979 initial_cfl=0.0123674153 steps=64 speed=2.10904841 energy=0.250184005 maxdiff=0.0173892979 weak=2.45995589e-15
+n=33920 cubic=0 cw=0.5 dt=3.125e-05 initial_energy=0.352703827 initial_diff=0.00869464896 initial_cfl=0.00618370766 steps=128 speed=2.10904842 energy=0.250184009 maxdiff=0.00869464896 weak=2.47416643e-15
+n=33920 cubic=1 cw=0 dt=0.000125 initial_energy=0.352703827 initial_diff=0.00605552982 initial_cfl=0.0247348306 steps=32 speed=2.25117557 energy=0.266140427 maxdiff=0.00605552982 weak=2.53295943e-15
+n=33920 cubic=1 cw=0.5 dt=0.000125 initial_energy=0.352703827 initial_diff=0.0595926344 initial_cfl=0.0247348306 steps=32 speed=2.10904906 energy=0.250149671 maxdiff=0.060333927 weak=2.47224647e-15
+n=33920 cubic=1 cw=0.5 dt=6.25e-05 initial_energy=0.352703827 initial_diff=0.0297963172 initial_cfl=0.0123674153 steps=64 speed=2.10904913 energy=0.250149558 maxdiff=0.0297963172 weak=2.46120153e-15
+n=33920 cubic=1 cw=0.5 dt=3.125e-05 initial_energy=0.352703827 initial_diff=0.0148981586 initial_cfl=0.00618370766 steps=128 speed=2.10904914 energy=0.250149526 maxdiff=0.0148981586 weak=2.44933293e-15
+n=81408 cubic=0 cw=0 dt=0.000125 initial_energy=0.353107421 initial_diff=0.00618796272 initial_cfl=0.0263414157 steps=32 speed=2.12259851 energy=0.24673965 maxdiff=0.00618796272 weak=2.9470598e-15
+n=81408 cubic=0 cw=0.5 dt=0.000125 initial_energy=0.353107421 initial_diff=0.0239346715 initial_cfl=0.0263414157 steps=32 speed=2.00899435 energy=0.232954126 maxdiff=0.0239346715 weak=2.86717262e-15
+n=81408 cubic=0 cw=0.5 dt=6.25e-05 initial_energy=0.353107421 initial_diff=0.0119673357 initial_cfl=0.0131707078 steps=64 speed=2.0089944 energy=0.232954161 maxdiff=0.0119673357 weak=2.85853559e-15
+n=81408 cubic=0 cw=0.5 dt=3.125e-05 initial_energy=0.353107421 initial_diff=0.00598366787 initial_cfl=0.00658535391 steps=128 speed=2.00899442 energy=0.232954165 maxdiff=0.00598366787 weak=2.86727228e-15
+n=81408 cubic=1 cw=0 dt=0.000125 initial_energy=0.353107421 initial_diff=0.00618796272 initial_cfl=0.0263414157 steps=32 speed=2.12259852 energy=0.246712461 maxdiff=0.00618796272 weak=2.94873232e-15
+n=81408 cubic=1 cw=0.5 dt=0.000125 initial_energy=0.353107421 initial_diff=0.036213956 initial_cfl=0.0263414157 steps=32 speed=2.00899456 energy=0.232926181 maxdiff=0.036213956 weak=2.86518359e-15
+n=81408 cubic=1 cw=0.5 dt=6.25e-05 initial_energy=0.353107421 initial_diff=0.018106978 initial_cfl=0.0131707078 steps=64 speed=2.00899461 energy=0.23292616 maxdiff=0.018106978 weak=2.86124587e-15
+n=81408 cubic=1 cw=0.5 dt=3.125e-05 initial_energy=0.353107421 initial_diff=0.00905348901 initial_cfl=0.00658535391 steps=128 speed=2.00899463 energy=0.232926157 maxdiff=0.00905348901 weak=2.87167203e-15
+# equal physical time
+elements=720 cw=0 transport=2.9976021665e-15 mass=4.469081355e-16 moment=4.7011006199e-16 momentum=2.3799084719e-16 work=-163.6595835 molecular=56.222911852 sgs=0 div_loss=26.471986897 faces=80.964684753 budget=-9.6923942351e-19
+elements=720 rk_state=6.6613381478e-16 rk_momentum=3.9764595696e-12 without_reaction=0.65209432155 pressure_y=19.455097527 load_balance=3.6720626539e-12
+elements=2496 cw=0.5 transport=1.3877787808e-15 mass=2.5966642031e-16 moment=3.1225022568e-16 momentum=1.1860738086e-14 work=-10300.790415 molecular=1245.1562616 sgs=4772.8848074 div_loss=59.81956622 faces=4222.9297795 budget=1.8407100608e-17
+elements=2496 rk_state=8.881784197e-16 rk_momentum=2.2683173157e-12 without_reaction=2.6896348553 pressure_y=17.049573947 load_balance=3.3797461357e-12
+constrained cubic
+elements=2496 cw=0.5 transport=1.3877787808e-15 mass=2.5966642031e-16 moment=3.1225022568e-16 momentum=2.9198946863e-14 work=-13909.903196 molecular=1339.7964782 sgs=7757.9497977 div_loss=65.120771639 faces=4747.0361484 budget=4.6608781418e-18
+elements=2496 rk_state=7.1054273576e-15 rk_momentum=7.9954367779e-12 without_reaction=42.762188844 pressure_y=-23.022980041 load_balance=7.9953856036e-12
+noise_dt=6.25e-05 initial_diff=0.051180562031 energy=0.2569177535 speed=1.9160678844
+noise_dt=3.125e-05 initial_diff=0.025590281016 energy=0.25691760834 speed=1.9160678897
+elements=12720 cubic_normal=0 dt=6.25e-05 steps=64 trial=0 plain_ms=1.8109600544 impulse_ms=1.8299039602
+elements=12720 cubic_normal=0 dt=6.25e-05 steps=64 trial=1 plain_ms=1.8112479448 impulse_ms=1.8300640583
+elements=12720 cubic_normal=0 dt=6.25e-05 steps=64 trial=2 plain_ms=1.8113119602 impulse_ms=1.8299839497
+elements=12720 cubic_normal=0 dt=6.25e-05 steps=64 trial=3 plain_ms=1.8117280006 impulse_ms=1.8300770521
+elements=12720 cubic_normal=0 dt=6.25e-05 steps=64 trial=4 plain_ms=1.8109600544 impulse_ms=1.8298399448
+elements=12720 cubic_normal=0 dt=6.25e-05 steps=64 trial=5 plain_ms=1.8113410473 impulse_ms=1.8299360275
+elements=12720 cubic_normal=0 dt=6.25e-05 steps=64 trial=6 plain_ms=1.8114534616 impulse_ms=1.8297920227
+elements=12720 cubic_normal=0 dt=6.25e-05 steps=64 trial=7 plain_ms=1.8109600544 impulse_ms=1.8298560381
+elements=12720 cubic_normal=1 dt=6.25e-05 steps=64 trial=0 plain_ms=1.8161439896 impulse_ms=1.8344320059
+elements=12720 cubic_normal=1 dt=6.25e-05 steps=64 trial=1 plain_ms=1.8159199953 impulse_ms=1.8346719742
+elements=12720 cubic_normal=1 dt=6.25e-05 steps=64 trial=2 plain_ms=1.816239953 impulse_ms=1.8345420361
+elements=12720 cubic_normal=1 dt=6.25e-05 steps=64 trial=3 plain_ms=1.8161120415 impulse_ms=1.8346560001
+elements=12720 cubic_normal=1 dt=6.25e-05 steps=64 trial=4 plain_ms=1.8161599636 impulse_ms=1.8342080116
+elements=12720 cubic_normal=1 dt=6.25e-05 steps=64 trial=5 plain_ms=1.816239953 impulse_ms=1.8344479799
+elements=12720 cubic_normal=1 dt=6.25e-05 steps=64 trial=6 plain_ms=1.816032052 impulse_ms=1.8344124556
+elements=12720 cubic_normal=1 dt=6.25e-05 steps=64 trial=7 plain_ms=1.8158880472 impulse_ms=1.8341920376
+elements=33920 cubic_normal=0 dt=6.25e-05 steps=64 trial=0 plain_ms=4.3600478172 impulse_ms=4.393184185
+elements=33920 cubic_normal=0 dt=6.25e-05 steps=64 trial=1 plain_ms=4.3600158691 impulse_ms=4.3936481476
+elements=33920 cubic_normal=0 dt=6.25e-05 steps=64 trial=2 plain_ms=4.3601760864 impulse_ms=4.3936481476
+elements=33920 cubic_normal=0 dt=6.25e-05 steps=64 trial=3 plain_ms=4.3600606918 impulse_ms=4.3938217163
+elements=33920 cubic_normal=0 dt=6.25e-05 steps=64 trial=4 plain_ms=4.3598256111 impulse_ms=4.3939042091
+elements=33920 cubic_normal=0 dt=6.25e-05 steps=64 trial=5 plain_ms=4.3760318756 impulse_ms=4.4099998474
+elements=33920 cubic_normal=0 dt=6.25e-05 steps=64 trial=6 plain_ms=4.3757600784 impulse_ms=4.4098081589
+elements=33920 cubic_normal=0 dt=6.25e-05 steps=64 trial=7 plain_ms=4.3758239746 impulse_ms=4.4094719887
+elements=33920 cubic_normal=1 dt=6.25e-05 steps=64 trial=0 plain_ms=4.3925762177 impulse_ms=4.4260640144
+elements=33920 cubic_normal=1 dt=6.25e-05 steps=64 trial=1 plain_ms=4.3923840523 impulse_ms=4.4260001183
+elements=33920 cubic_normal=1 dt=6.25e-05 steps=64 trial=2 plain_ms=4.3923358917 impulse_ms=4.4261598587
+elements=33920 cubic_normal=1 dt=6.25e-05 steps=64 trial=3 plain_ms=4.392223835 impulse_ms=4.4259839058
+elements=33920 cubic_normal=1 dt=6.25e-05 steps=64 trial=4 plain_ms=4.3919520378 impulse_ms=4.4259200096
+elements=33920 cubic_normal=1 dt=6.25e-05 steps=64 trial=5 plain_ms=4.3921103477 impulse_ms=4.425965786
+elements=33920 cubic_normal=1 dt=6.25e-05 steps=64 trial=6 plain_ms=4.3920640945 impulse_ms=4.4264001846
+elements=33920 cubic_normal=1 dt=6.25e-05 steps=64 trial=7 plain_ms=4.3926558495 impulse_ms=4.4260802269
+elements=81408 cubic_normal=0 dt=6.25e-05 steps=64 trial=0 plain_ms=10.209664345 impulse_ms=10.274880409
+elements=81408 cubic_normal=0 dt=6.25e-05 steps=64 trial=1 plain_ms=10.209728241 impulse_ms=10.275279999
+elements=81408 cubic_normal=0 dt=6.25e-05 steps=64 trial=2 plain_ms=10.209648132 impulse_ms=10.275232315
+elements=81408 cubic_normal=0 dt=6.25e-05 steps=64 trial=3 plain_ms=10.210080147 impulse_ms=10.274707794
+elements=81408 cubic_normal=0 dt=6.25e-05 steps=64 trial=4 plain_ms=10.209615707 impulse_ms=10.281711578
+elements=81408 cubic_normal=0 dt=6.25e-05 steps=64 trial=5 plain_ms=10.224477768 impulse_ms=10.289423943
+elements=81408 cubic_normal=0 dt=6.25e-05 steps=64 trial=6 plain_ms=10.223903656 impulse_ms=10.290320396
+elements=81408 cubic_normal=0 dt=6.25e-05 steps=64 trial=7 plain_ms=10.224415779 impulse_ms=10.289566994
+elements=81408 cubic_normal=1 dt=6.25e-05 steps=64 trial=0 plain_ms=10.262946129 impulse_ms=10.328368187
+elements=81408 cubic_normal=1 dt=6.25e-05 steps=64 trial=1 plain_ms=10.262448311 impulse_ms=10.328751564
+elements=81408 cubic_normal=1 dt=6.25e-05 steps=64 trial=2 plain_ms=10.262979507 impulse_ms=10.328160286
+elements=81408 cubic_normal=1 dt=6.25e-05 steps=64 trial=3 plain_ms=10.263392448 impulse_ms=10.328384399
+elements=81408 cubic_normal=1 dt=6.25e-05 steps=64 trial=4 plain_ms=10.262160301 impulse_ms=10.328607559
+elements=81408 cubic_normal=1 dt=6.25e-05 steps=64 trial=5 plain_ms=10.262540817 impulse_ms=10.328512192
+elements=81408 cubic_normal=1 dt=6.25e-05 steps=64 trial=6 plain_ms=10.262687683 impulse_ms=10.328668594
+elements=81408 cubic_normal=1 dt=6.25e-05 steps=64 trial=7 plain_ms=10.262864113 impulse_ms=10.328160286
+========= ERROR SUMMARY: 0 errors

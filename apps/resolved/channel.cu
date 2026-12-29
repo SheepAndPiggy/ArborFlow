@@ -1,8 +1,8 @@
 #include "planes.cuh"
+#include "checkpoint.hpp"
 #include "number.hpp"
 #include <chrono>
 #include <cmath>
-#include <filesystem>
 #include <fstream>
 #include <limits>
 #include <iomanip>
@@ -11,13 +11,7 @@
 using namespace arborflow::three;
 using namespace arborflow::three::resolved;
 namespace {
-struct Case {
-    Layout grid{};
-    double dt=.000125,re=182.088,cw=.5,initialCentre=18.;
-    int steps=100,sample=10,report=100;
-    const char* history=nullptr;
-    const char* planes=nullptr;
-};
+using channel_run::Case;
 
 // Initial perturbations only. Cross-plane modes form a streamfunction,
 // the streamwise streaks have no x-dependence, and u=0 at both plates.
@@ -41,21 +35,25 @@ void run(const Case& c) {
     if(c.steps<=0 || c.sample<=0 || c.report<=0 || c.steps%c.report || c.report%c.sample)
         throw std::invalid_argument("positive steps and complete sample/report windows required");
     if(!std::isfinite(c.initialCentre))throw std::invalid_argument("nonfinite initial velocity");
-    if(c.planes && c.history) {
-        namespace fs=std::filesystem;
-        if(fs::weakly_canonical(c.planes)==fs::weakly_canonical(c.history) ||
-           (fs::exists(c.planes) && fs::exists(c.history) && fs::equivalent(c.planes,c.history)))
-            throw std::invalid_argument("history and planes need separate files");
-    }
+    checkPaths(c);
     auto l=c.grid;
     Solver<double> flow(l,{1./c.re,c.cw,{1.,0.,0.},c.dt});
     channel_stats::Statistics stats(l);
     {
         gpu::DeviceArray<Point> seed(l.count()*nodes);
-        initial<<<blocks(int(seed.size())),threads>>>(flow.mesh(),c.initialCentre,seed.data());
-        gpu::check(cudaGetLastError(),"channel initialization");
-        flow.initialize(seed.data());
+        if(c.restart) {
+            int completed=channel_run::load(c,seed);
+            flow.restore({seed.data(),seed.size()},completed);
+        } else {
+            initial<<<blocks(int(seed.size())),threads>>>(flow.mesh(),c.initialCentre,seed.data());
+            gpu::check(cudaGetLastError(),"channel initialization");
+            flow.initialize(seed.data());
+        }
     }
+    auto first=stats.report(flow,0.);
+    if(c.restart && !(first.wall==0. && first.speed<80. && first.transport<1.e-7 && first.weak<1.e-7 &&
+                      std::isfinite(first.bulk+first.energy+first.div)))
+        throw std::runtime_error("invalid projected restart state");
     std::ofstream output;
     if(c.history) {
         output.exceptions(std::ios::failbit|std::ios::badbit);
@@ -73,7 +71,6 @@ void run(const Case& c) {
         planes.open(c.planes);
         planes<<"t,bin,y,u,v,w,uu,vv,ww,uv,p,mv,sy,load,fy,area\n"<<std::setprecision(16);
     }
-    auto first=stats.report(flow,0.);
     Layer wall;
     gpu::check(cudaMemcpy(&wall,flow.mesh().layers,sizeof(wall),cudaMemcpyDeviceToHost),"wall pitch");
     std::cout<<std::setprecision(10)<<std::unitbuf<<"Re_tau="<<c.re<<" cw="<<c.cw<<" dt="<<c.dt
@@ -81,10 +78,13 @@ void run(const Case& c) {
              <<" ratio="<<l.ratio<<" lx="<<l.lx<<" lz="<<l.lz<<" leaves="<<l.leaves()
              <<" elements="<<l.count()<<" mortars="<<flow.mesh().links.mortarCount
              <<" dx_plus="<<wall.h.x*c.re*.5<<" dz_plus="<<wall.h.z*c.re*.5
-             <<" initial_centre="<<c.initialCentre<<" first_y_plus="<<wall.h.y*c.re*.5<<" bulk0="<<first.bulk<<'\n';
+             <<" initial_centre="<<c.initialCentre<<" first_y_plus="<<wall.h.y*c.re*.5<<" bulk0="<<first.bulk
+             <<(l.cubicNormal?" wall_normal_basis=constrained_cubic":"")<<'\n';
     using Clock=std::chrono::steady_clock;
+    int startStep=flow.step();
+    if(startStep)std::cout<<"resumed_step="<<startStep<<'\n';
     auto start=Clock::now();
-    for(int j=0;j<c.steps/c.report;j++) {
+    while(flow.step()<c.steps) {
         if(c.planes)moments.fillBytes(0);
         for(int k=0;k<c.report/c.sample;k++) {
             flow.advance(c.sample,{impulse.data(),impulse.size()});
@@ -123,7 +123,7 @@ void run(const Case& c) {
         std::cout<<"step="<<flow.step()<<" t="<<flow.time()<<" bulk="<<a.bulk<<" energy="<<a.energy
                  <<" wall="<<fields.front().viscous<<" load="<<a.drag<<" max="<<a.speed
                  <<" weak="<<a.weak<<" flux="<<a.transport<<" div="<<a.div
-                 <<" CFL="<<a.cfl<<" diff="<<a.diff<<" ms="<<time/flow.step()<<'\n';
+                 <<" CFL="<<a.cfl<<" diff="<<a.diff<<" ms="<<time/(flow.step()-startStep)<<'\n';
         if(!(std::isfinite(a.bulk+a.energy+a.drag+a.div+a.diff) && a.wall==0. && a.speed<80. &&
              a.transport<1.e-7 && a.weak<1.e-7 && std::abs(a.volume/(2*l.lx*l.lz)-1)<1.e-10))
             throw std::runtime_error("invalid resolved channel state");
@@ -137,6 +137,8 @@ void run(const Case& c) {
               <<','<<a.weak<<','<<a.transport<<','<<a.div<<'\n';
         }
         if(c.history)output.flush();
+        if(c.checkpoint && (!c.saveEvery || flow.step()%c.saveEvery==0 || flow.step()==c.steps))
+            channel_run::save(c,flow);
     }
 }
 }
@@ -148,11 +150,15 @@ int main(int argc,char** argv) try {
             std::cout<<"arborflow_resolved_channel [--nx X --nz Z --core C --band B --pieces P --ratio Q]\n"
                        "  [--lx L --lz W --re-tau Re --cw C --initial-centre U --dt T --steps N]\n"
                        "  [--sample-every S --report-every R --history FILE --planes FILE]\n"
+                       "  [--checkpoint FILE --checkpoint-every STEPS --restart FILE] [--cubic-normal]\n"
+                       "Use --cubic-normal to constrain normal strain in the first wall element.\n"
+                       "Restart uses an absolute final --steps and fresh output files.\n"
                        "Optional planes report Gauss moments, wall probes, pressure and wall impulse.\n"
                        "X,Z are core elements. C,B count roots per half. P normal pieces per fine leaf.\n"
                        "Lengths in half heights, velocities in nominal friction units.\n";
             return 0;
         }
+        if(k=="--cubic-normal") {c.grid.cubicNormal=true;continue;}
         if(++i==argc) throw std::invalid_argument("option missing value");
         if(k=="--nx")c.grid.nx=cli::number<int>(argv[i]);
         else if(k=="--nz")c.grid.nz=cli::number<int>(argv[i]);
@@ -171,6 +177,9 @@ int main(int argc,char** argv) try {
         else if(k=="--report-every")c.report=cli::number<int>(argv[i]);
         else if(k=="--history")c.history=argv[i];
         else if(k=="--planes")c.planes=argv[i];
+        else if(k=="--checkpoint")c.checkpoint=argv[i];
+        else if(k=="--checkpoint-every")c.saveEvery=cli::number<int>(argv[i]);
+        else if(k=="--restart")c.restart=argv[i];
         else throw std::invalid_argument("unknown resolved channel option");
     }
     run(c);

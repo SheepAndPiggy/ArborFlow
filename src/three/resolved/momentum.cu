@@ -1,5 +1,6 @@
 #include "solver.cuh"
 #include "three/mortar.cuh"
+#include "three/wall_normal.cuh"
 #include <algorithm>
 #include <cmath>
 
@@ -19,6 +20,11 @@ __global__ void strainField(Mesh mesh,const Vec<T>* u,const Vec<T>* lifts,T nu,T
         int i=coordinate(l,a);
         Vec<T> v{};
         for(int j=0;j<3;j++) v=v+u[k+(j-i)*stride(a)]*deriv(i,j);
+        if(a==1 && cell.wall && mesh.layout.cubicNormal) {
+            T slope=0.;
+            for(int j=0;j<3;j++)slope=slope+u[k+(j-i)*stride(a)].y*deriv(1+cell.wall,j);
+            v.y=v.y-WallNormalLine::bubbleSlope(i)*slope;
+        }
         div=div+v[a]*cell.inv[a];
         if(i!=1) {
             int f=2*a+i/2,t=faceIndex(l,a);
@@ -85,6 +91,18 @@ __global__ void acceleration(Mesh mesh,const Vec<T>* u,const Vec<T>* flow,const 
             r=r+sat*6.;
         }
         sum=sum+r*layer.inv[a];
+    }
+    if(layer.wall && mesh.layout.cubicNormal) {
+        int i=coordinate(l,1);
+        T v[3],m[3],tau[3];
+        for(int j=0;j<3;j++) {
+            int p=k+(j-i)*stride(1);
+            v[j]=u[p].y;
+            m[j]=flow[p].y;
+            tau[j]=stress[p].tau.yy+stress[p].gradDiv;
+        }
+        WallNormalLine line{1+layer.wall};
+        sum.y=sum.y+layer.inv.y*line.rateCorrection(i,v,m,tau);
     }
     rate[k]=sum;
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include "three/resolved/solver.cuh"
+#include "three/wall_normal.cuh"
 #include <cub/block/block_reduce.cuh>
 #include <vector>
 
@@ -98,6 +99,8 @@ __global__ void measure(Mesh mesh,const Point* u,const Point* flux,const Stress<
                     int p=i+(j-q)*stride(d);
                     double s=deriv(q,j)*cell.inv[d];
                     dm+=s*flux[p][d];
+                    if(d==1 && cell.wall && mesh.layout.cubicNormal)
+                        s=WallNormalLine{1+cell.wall}.derivative(q,j)*cell.inv.y;
                     div+=s*u[p][d];
                 }
             }

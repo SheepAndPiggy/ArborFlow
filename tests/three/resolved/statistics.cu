@@ -21,7 +21,9 @@ __global__ void polynomial(Mesh m,Point* u,Pressure* q) {
     double centre=cell.lo+.5*cell.h.y,sign=centre<1.?1.:-1.;
     double d=1.+sign*(p.y-1.);
     double a=p.x*p.z/(m.layout.lx*m.layout.lz);
-    u[k]={d*(2.-d)*a*a,sign*d*d*a*a,2.*d*(2.-d)*a*a};
+    double b=d*d;
+    if(m.layout.cubicNormal && cell.wall)b*=2.-d/cell.h.y;
+    u[k]={d*(2.-d)*a*a,sign*b*a*a,2.*d*(2.-d)*a*a};
     if(k%nodes==0) {
         Pressure v{};
         v.v[0]=(1.+sign*(centre-1.))*2./3.;
@@ -50,6 +52,10 @@ void checkMoments(Layout l) {
         if(i<extraPlanes)closeTo(r.y,fractions[i]*data[extraPlanes+2].y,1.e-13,"probe distance");
         else closeTo(r.p,r.y,1.e-13,"pressure ordinate");
         double a=i==0?.2:r.y*(2.-r.y),b=i==0?0.:r.y*r.y;
+        if(l.cubicNormal) {
+            if(i<extraPlanes)b*=2.-fractions[i];
+            if(i==extraPlanes+1)b*=1.5;
+        }
         closeTo(r.area,1.,1.e-13,"Gauss area");
         closeTo(r.u,a/9,1.e-13,"Gauss mean");
         closeTo(r.v,b/9,1.e-13,"Gauss reflection");
@@ -117,5 +123,9 @@ int main() {
     std::cout<<std::setprecision(10);
     check({5,3,3,2,2,1.2});
     check({6,8,1,1,3,1.});
-    checkMoments({3,5,2,2,2,1.2});
+    Layout l{3,5,2,2,2,1.2};
+    checkMoments(l);
+    l.cubicNormal=true;
+    checkMoments(l);
+    check(l);
 }

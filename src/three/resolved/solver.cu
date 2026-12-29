@@ -168,6 +168,16 @@ void Solver<T>::initialize(const Vec<T>* initial) {
     projection_.apply(state_.data());
     projectedTransport(m,state_.data(),flux_.data());
     step_=0;
+    hasImpulse_=true;
+}
+template<class T>
+void Solver<T>::restore(std::span<const Vec<T>> state,int completed) {
+    if(completed<=0 || state.size()!=state_.size())throw std::invalid_argument("invalid restart state");
+    gpu::check(cudaMemcpyAsync(state_.data(),state.data(),state.size_bytes(),cudaMemcpyDeviceToDevice),
+               "restore projected velocity");
+    projectedTransport(mesh(),state_.data(),flux_.data());
+    step_=completed;
+    hasImpulse_=false;
 }
 template<class T>
 void Solver<T>::advance(int steps,std::span<Vec<T>> wallImpulse) {
@@ -198,6 +208,7 @@ void Solver<T>::advance(int steps,std::span<Vec<T>> wallImpulse) {
             projectedTransport(m,dest,flux_.data());
         }
     }
+    if(steps)hasImpulse_=true;
     if(steps && !wallImpulse.empty()) {
         matchWall<<<blocks(n),threads>>>(m,wallImpulse.data());
         gpu::check(cudaGetLastError(),"resolved wall impulse");

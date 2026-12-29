@@ -1,0 +1,86 @@
+geometry 0
+operators 0
+convergence 0
+motion 0
+channel 0
+couette 0
+default_run 0
+refined_run 0
+octree_hill_geometry 0
+octree_hill 0
+octree_hill_les 0
+octree_hill_window 0
+octree_wall_layer 0
+octree_hill_fit 0
+octree_airfoil 0
+octree_airfoil_geometry 0
+octree_airfoil_corner 0
+octree_airfoil_tip 0
+octree_airfoil_stations 0
+octree_channel 0
+octree_channel_alignment 0
+octree_wall_model 0
+octree_channel_550 0
+octree_channel_start 0
+octree_wall_profile 0
+octree_wall_gradient 0
+octree_wall_matching 0
+octree_enrichment 0
+octree_tangential_layer 0
+octree_forest 0
+octree_span 0
+octree_mixed 0
+octree_projection 0
+octree_momentum 0
+octree_wall 0
+octree_wall_normal 0
+octree_advance 0
+octree_accuracy 0
+octree_nearwall 0
+octree_surface 0
+octree_wavy 0
+octree_flexible_sheet 0
+octree_control 0
+octree_traction 0
+octree_bending 0
+octree_pressure 0
+octree_wake 0
+octree_impulse 0
+octree_oscillating 0
+octree_piston 0
+octree_disk 0
+octree_jump 0
+octree_membrane 0
+octree_moment 0
+octree_pressure_trace 0
+octree_surface_load 0
+octree_stokes 0
+octree_periodic_surface 0
+octree_sheet 0
+octree_foil 0
+octree_visibility 0
+octree_normal_band 0
+octree_channel_nonequilibrium 0
+octree_channel_enriched 0
+octree_membrane_band 0
+octree_piston_shift 0
+octree_piston_moment 0
+octree_sheet_moment 0
+octree_bending_wake 0
+octree_vertex_design 0
+octree_commuting_transfer 0
+resolved_channel 0
+resolved_grid 0
+resolved_poisson 0
+resolved_conservation 0
+resolved_advance 0
+resolved_statistics 0
+resolved_oscillation 0
+# SM89 memcheck (wavy)
+pressure FD 7.57502975e-07
+shear FD 6.05750716e-07
+========= ERROR SUMMARY: 0 errors
+# stability
+noise_dt=6.25e-05 initial_diff=0.051180562031 energy=0.2569177535 speed=1.9160678844
+noise_dt=3.125e-05 initial_diff=0.025590281016 energy=0.25691760834 speed=1.9160678897
+========= ERROR SUMMARY: 0 errors

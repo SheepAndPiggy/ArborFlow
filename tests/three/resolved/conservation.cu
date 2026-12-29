@@ -1,5 +1,6 @@
 #include "three/resolved/solver.cuh"
 #include "three/les.cuh"
+#include "resolved/statistics.cuh"
 #include "check.hpp"
 #include <algorithm>
 #include <array>
@@ -23,6 +24,16 @@ Point column(Symmetric<double> a,int j) {
 int id(int c,int f,int t) {return c*nodes+node(f/2,2*(f%2),t%3,t/3);}
 double w(int t) {return weight(t%3)*weight(t/3);}
 struct Integral {long double x[3]{};};
+
+// Independent differentiation of the polynomials 1-7s²+6s³,
+// 8s²(1-s), s²(2s-1) in the coordinate measured away from the wall.
+double shapeDerivative(int i,int j,int wall,bool cubic) {
+    if(!wall || !cubic)return deriv(i,j);
+    double s=.5*(wall>0 ? 2-i : i);
+    int k=wall>0 ? 2-j : j;
+    double d=k==0 ? s*(18*s-14) : k==1 ? s*(16-24*s) : s*(6*s-2);
+    return wall>0 ? -d : d;
+}
 
 // Independent Butcher form. Project the derivatives, whereas Solver
 // projects the stage states. Integrate physical wall gradients directly,
@@ -55,7 +66,8 @@ void checkStep(Layout l,double nu,double cw,const Point* initial) {
                 if(!cell.fixed(t))continue;
                 double dy=0;
                 for(int p=0;p<3;p++)
-                    dy+=deriv(1+cell.wall,p)*state[i+3*(p-1-cell.wall)][a]*cell.inv.y;
+                    dy+=shapeDerivative(1+cell.wall,p,cell.wall,a==1 && l.cubicNormal)
+                        *state[i+3*(p-1-cell.wall)][a]*cell.inv.y;
                 double area=cell.h.x*cell.h.z*weight(t%3)*weight(t/9);
                 wall.x[a]+=b*area*cell.wall*nu*(a==1?2.:1.)*dy;
                 eliminated.x[a]+=b*cell.volume*mass(t)*k[i][a];
@@ -185,7 +197,9 @@ void check(Layout l,double nu,double cw) {
                 part.x[d]+=a*y[k][d];
                 energy+=a*field[k][d]*y[k][d];
                 int i=coordinate(j,d);
-                for(int p=0;p<3;p++)div+=deriv(i,p)*field[k+(p-i)*stride(d)][d]*cell.inv[d];
+                for(int p=0;p<3;p++)
+                    div+=shapeDerivative(i,p,cell.wall,d==1 && l.cubicNormal)
+                         *field[k+(p-i)*stride(d)][d]*cell.inv[d];
             }
             viscous+=2*nu*s[k].strain2*a;
             sgs+=2*s[k].eddy*s[k].strain2*a;
@@ -268,19 +282,48 @@ void check(Layout l,double nu,double cw) {
     checkStep(l,nu,cw,u.data());
 }
 
-void benchmark(Layout l) {
-    Solver<double> flow(l,{1./182.088,.5,{1.,0.,0.},.000125});
-    gpu::DeviceArray<Point> seed,wall(l.wallNodes());
-    std::span<Point> output{wall.data(),wall.size()};
+void seedNoise(Layout l,gpu::DeviceArray<Point>& seed) {
     std::mt19937 generator(997);
     std::uniform_real_distribution<double> rnd(-1.,1.);
     std::vector<Point> input(l.count()*nodes);
     for(auto& p:input)p={rnd(generator),rnd(generator),rnd(generator)};
     seed.upload(input);
+}
+
+// Stress the explicit diffusion step independently of the advective CFL.
+// Compare identical times and inputs, including the WALE start-up transient.
+constexpr double benchmarkDt=.0000625;
+void checkDiffusion() {
+    Layout l{12,10};
+    l.cubicNormal=true;
+    gpu::DeviceArray<Point> seed;
+    seedNoise(l,seed);
+    auto energy=[&](int ratio) {
+        Solver<double> flow(l,{1./182.088,.5,{1.,0.,0.},benchmarkDt/ratio});
+        channel_stats::Statistics stats(l);
+        flow.initialize(seed.data());
+        auto start=stats.report(flow,0.);
+        flow.advance(64*ratio);
+        auto end=stats.report(flow,flow.time());
+        std::cout<<"noise_dt="<<flow.physics().dt<<" initial_diff="<<start.diff
+                 <<" energy="<<end.energy<<" speed="<<end.speed<<'\n';
+        require(end.energy>0. && end.energy<start.energy && end.weak<1.e-10 &&
+                end.transport<1.e-10,"explicit diffusion stability");
+        return end.energy;
+    };
+    double coarse=energy(1),fine=energy(2);
+    require(std::abs(coarse-fine)<1.e-5*fine,"random-field time refinement");
+}
+
+void benchmark(Layout l) {
+    Solver<double> flow(l,{1./182.088,.5,{1.,0.,0.},benchmarkDt});
+    gpu::DeviceArray<Point> seed,wall(l.wallNodes());
+    std::span<Point> output{wall.data(),wall.size()};
+    seedNoise(l,seed);
     cudaEvent_t a,b;
     gpu::check(cudaEventCreate(&a),"start");
     gpu::check(cudaEventCreate(&b),"finish");
-    constexpr int steps=32;
+    constexpr int steps=64;
     auto time=[&](bool loads) {
         flow.initialize(seed.data());
         gpu::check(cudaEventRecord(a),"start step");
@@ -299,7 +342,8 @@ void benchmark(Layout l) {
             int on=(i+j)%2;
             ms[on]=time(on);
         }
-        std::cout<<"elements="<<l.count()<<" steps="<<steps<<" trial="<<i
+        std::cout<<"elements="<<l.count()<<" cubic_normal="<<l.cubicNormal<<" dt="<<benchmarkDt
+                 <<" steps="<<steps<<" trial="<<i
                  <<" plain_ms="<<ms[0]<<" impulse_ms="<<ms[1]<<'\n';
     }
     for(auto p:wall.download())require(std::isfinite(square(p)),"nonfinite benchmark impulse");
@@ -310,10 +354,17 @@ void benchmark(Layout l) {
 int main(int argc,char**) {
     std::cout<<std::setprecision(11)<<std::unitbuf;
     check({4,5,2,1,2,1.},.003,0.);
-    check({6,4,4,2,3,1.25},.005,.5);
+    Layout stretched{6,4,4,2,3,1.25};
+    check(stretched,.005,.5);
+    stretched.cubicNormal=true;
+    std::cout<<"constrained cubic\n";
+    check(stretched,.005,.5);
+    checkDiffusion();
     if(argc>1) {
-        benchmark({12,10,5,3,2,1.18});
-        benchmark({20,16,5,3,2,1.18});
-        benchmark({32,24,5,3,2,1.18});
+        for(auto l:{Layout{12,10},Layout{20,16},Layout{32,24}}) {
+            benchmark(l);
+            l.cubicNormal=true;
+            benchmark(l);
+        }
     }
 }

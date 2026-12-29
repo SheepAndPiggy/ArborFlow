@@ -56,7 +56,7 @@ template<class T> std::vector<T> read(const T* p,int n) {
     gpu::check(cudaMemcpy(v.data(),p,v.size()*sizeof(T),cudaMemcpyDeviceToHost),"test data");
     return v;
 }
-struct Errors {double u,p,tau,shearImpulse=0.,normalImpulse=0.;};
+struct Errors {double u,p,tau,shearImpulse=0.,normalImpulse=0.,firstNormal=0.;};
 // Independent volume/face quadrature off the GLL nodes, to distinguish
 // interpolation error from collocation error. We integrate the represented
 // polynomial itself, not a new interpolation of the pointwise errors.
@@ -64,18 +64,37 @@ Errors offNode(Mesh m,const std::vector<Layer>& layers,const std::vector<Point>&
                const std::vector<Pressure>& q,double dt,double a,double amp) {
     constexpr double x[]={.06943184420297371,.33000947820757187,.6699905217924281,.9305681557970262};
     constexpr double w[]={.17392742256872693,.32607257743127307,.32607257743127307,.17392742256872693};
-    double vShape[64][27],pShape[64][8];
+    double vShape[64][27],pShape[64][8],wallShape[2][64][27];
     for(int i=0;i<64;i++) {
         double tx=x[i%4],ty=x[i/4%4],tz=x[i/16];
         for(int j=0;j<nodes;j++)
             vShape[i][j]=basis(j%3,tx)*basis(j/3%3,ty)*basis(j/9,tz);
+        // Evaluate the cubic directly in inward distance. This check
+        // does not use the solver's nodal derivative or bubble formula.
+        for(int top=0;top<2;top++) {
+            double s=top?1.-ty:ty;
+            double shape[]={1.+s*s*(6*s-7),8*s*s*(1.-s),s*s*(2*s-1.)};
+            for(int j=0;j<nodes;j++) {
+                int b=j/3%3;
+                wallShape[top][i][j]=basis(j%3,tx)*shape[top ? 2-b : b]*basis(j/9,tz);
+            }
+        }
         for(int j=0;j<8;j++)
             pShape[i][j]=(j&1 ? rt3*(2*tx-1) : 1.)*(j&2 ? rt3*(2*ty-1) : 1.)*(j&4 ? rt3*(2*tz-1) : 1.);
     }
-    double du=0,un=0,dp=0,pn=0,ds=0,sn=0;
+    // Differentiate the interpolant through four interior observations
+    // at either boundary. No use of the solver's wall derivative here.
+    double slope[2][4]{};
+    for(int top=0;top<2;top++)for(int i=0;i<4;i++)for(int j=0;j<4;j++)if(j!=i) {
+        double r=1./(x[i]-x[j]);
+        for(int k=0;k<4;k++)if(k!=i && k!=j)r*=(top-x[k])/(x[i]-x[k]);
+        slope[top][i]+=r;
+    }
+    double du=0,un=0,dp=0,pn=0,ds=0,sn=0,dv=0,vn=0,normalSlope=0;
     for(int c=0;c<m.links.count;c++) {
         auto cell=layers[m.layerIndex(c)];
         auto lo=cell.point(c,0);
+        double dvdy[16]{};
         for(int i=0;i<64;i++) {
             int j=i%4,k=i/4%4,l=i/16;
             double X=lo.x+cell.h.x*x[j],Y=lo.y+cell.h.y*x[k],Z=lo.z+cell.h.z*x[l];
@@ -84,9 +103,18 @@ Errors offNode(Mesh m,const std::vector<Layer>& layers,const std::vector<Point>&
             Point truth{4*b*(1.-Y)*sx*cz,-2*b*b*cx*cz,4*b*(1.-Y)*cx*sz};
             for(int d=0;d<3;d++) {
                 double u=0;
-                for(int z=0;z<nodes;z++)u+=velocity[nodes*c+z][d]*vShape[i][z];
+                auto shape=d==1 && cell.wall && m.layout.cubicNormal ?
+                           wallShape[cell.wall>0][i] : vShape[i];
+                for(int z=0;z<nodes;z++)u+=velocity[nodes*c+z][d]*shape[z];
                 du+=vol*std::pow(u-a*truth[d],2);
                 un+=vol*std::pow(a*truth[d],2);
+                if(d==1 && cell.wall) {
+                    dv+=vol*std::pow(u-a*truth[d],2);
+                    vn+=vol*std::pow(a*truth[d],2);
+                    double& g=dvdy[j+4*l];
+                    g+=slope[cell.wall>0][k]*u/cell.h.y;
+                    if(k==3)normalSlope+=cell.h.x*cell.h.z*w[j]*w[l]*g*g;
+                }
             }
             double p=0,ref=amp*sx*sz*(Y-1);
             for(int z=0;z<8;z++)p+=q[c].v[z]*pShape[i][z];
@@ -103,7 +131,10 @@ Errors offNode(Mesh m,const std::vector<Layer>& layers,const std::vector<Point>&
             }
         }
     }
-    return {sqrt(du/un),sqrt(dp/pn),sqrt(ds/sn)};
+    double rms=sqrt(normalSlope/(2*m.layout.lx*m.layout.lz));
+    std::cout<<"wall_dvdy_rms="<<rms<<'\n';
+    if(m.layout.cubicNormal)require(rms<1.e-11,"wall-normal kinematic constraint");
+    return {sqrt(du/un),sqrt(dp/pn),sqrt(ds/sn),0.,0.,sqrt(dv/vn)};
 }
 
 template<Mode mode>
@@ -189,12 +220,14 @@ Errors test(Layout l,int steps,double duration,Errors* gauss=nullptr) {
              <<" shear_impulse="<<e.shearImpulse<<" normal_impulse="<<e.normalImpulse<<'\n';
     if(gauss) {
         *gauss=offNode(m,layers,v,q,phys.dt,a,amp);
-        std::cout<<"gauss_u="<<gauss->u<<" gauss_p="<<gauss->p<<" gauss_tau="<<gauss->tau<<'\n';
+        std::cout<<"gauss_u="<<gauss->u<<" gauss_p="<<gauss->p<<" gauss_tau="<<gauss->tau
+                 <<" first_normal="<<gauss->firstNormal<<'\n';
     }
     return e;
 }
-void tangentTest() {
+void tangentTest(bool cubic) {
     Layout l{4,3,2,1,2,1.2};
+    l.cubicNormal=cubic;
     int n=l.count()*nodes;
     std::vector<Tangent> input(n);
     std::mt19937 rng(7329);
@@ -234,6 +267,26 @@ void tangentTest() {
         if(h<2.e-6)require(vel<1.e-6 && wall<1.e-6,"channel tangent");
     }
 }
+void spatialTest(bool cubic,int maxRefinement) {
+    std::cout<<"cubic_normal="<<cubic<<'\n';
+    Errors prev{},lastGauss{};
+    for(int r=1;r<=maxRefinement;r*=2) {
+        Layout g{4*r,4*r,2*r,r,2,exp(.5/(4*r)),2*pi,2*pi};
+        g.cubicNormal=cubic;
+        Errors gauss;
+        auto e=test<Mode::Spatial>(g,std::max(20*r,10*r*r),.06,&gauss);
+        if(r>1) std::cout<<"orders "<<log2(prev.u/e.u)<<' '<<log2(prev.p/e.p)<<' '<<log2(prev.tau/e.tau)<<'\n';
+        if(r>=4) require(prev.u/e.u>3.6 && prev.p/e.p>2 && prev.tau/e.tau>2.8,"spatial orders");
+        if(r>=4) require(prev.shearImpulse/e.shearImpulse>2.8 && prev.normalImpulse/e.normalImpulse>2.8,
+                         "wall impulse orders");
+        if(r>=4) require(lastGauss.u/gauss.u>3.6 && lastGauss.p/gauss.p>2 && lastGauss.tau/gauss.tau>2.8,
+                         "off-node spatial orders");
+        if(r>=4) require(gauss.firstNormal<lastGauss.firstNormal,"first-layer normal error");
+        prev=e;
+        lastGauss=gauss;
+    }
+    tangentTest(cubic);
+}
 }
 int main(int argc,char**) {
     std::cout<<std::setprecision(10)<<std::unitbuf;
@@ -247,19 +300,5 @@ int main(int argc,char**) {
         if(last)require(last/e.u>6.5,"temporal order");
         last=e.u;
     }
-    Errors prev{},lastGauss{};
-    for(int r=1;r<=(argc>1?8:4);r*=2) {
-        Layout g{4*r,4*r,2*r,r,2,exp(.5/(4*r)),2*pi,2*pi};
-        Errors gauss;
-        auto e=test<Mode::Spatial>(g,std::max(20*r,10*r*r),.06,&gauss);
-        if(r>1) std::cout<<"orders "<<log2(prev.u/e.u)<<' '<<log2(prev.p/e.p)<<' '<<log2(prev.tau/e.tau)<<'\n';
-        if(r>=4) require(prev.u/e.u>3.6 && prev.p/e.p>2 && prev.tau/e.tau>2.8,"spatial orders");
-        if(r>=4) require(prev.shearImpulse/e.shearImpulse>2.8 && prev.normalImpulse/e.normalImpulse>2.8,
-                         "wall impulse orders");
-        if(r>=4) require(lastGauss.u/gauss.u>3.6 && lastGauss.p/gauss.p>2 && lastGauss.tau/gauss.tau>2.8,
-                         "off-node spatial orders");
-        prev=e;
-        lastGauss=gauss;
-    }
-    tangentTest();
+    for(bool cubic:{false,true})spatialTest(cubic,argc>1?8:4);
 }
