@@ -13,7 +13,61 @@ template<class T> struct System {
     double *x,*r,*p,*z,*input,*output;
     double2* partial;
     Iteration* info;
+    double* auxiliary;
+    int degree;
 };
+
+// P extracts/injects the first coefficient of each pressure block.
+// The recovery of pure quadratic terms has no constant column, so
+// A0 = P^T A P is exactly the (0,0) entry of each cached block.
+__global__ void extractConstants(int n,int width,NormalBlocks a,double* aux) {
+    int c=(blockIdx.x*threads+threadIdx.x)/32,k=threadIdx.x%32;
+    if(c>=n)return;
+    double d=0.;
+    for(int j=a.offsets[c]+k;j<a.offsets[c+1];j+=32) {
+        double v=a.values[std::size_t(j)*width*width];
+        aux[3*n+j]=v;
+        d+=fabs(v);
+    }
+    for(int i=16;i;i/=2)d+=__shfl_down_sync(0xffffffff,d,i);
+    if(!k)aux[c]=d>0.?1./d:0.;
+}
+
+// Fourth-kind Chebyshev iteration starting at zero (Lottes 2022,
+// arXiv:2202.08830). Scaling by the
+// absolute row sum bounds the spectrum of D^-1 A0 by [0,1]. Fixed
+// coefficients keep this additive subspace correction linear for PCG.
+template<bool initial,class T>
+__device__ double constants(cg::grid_group grid,const System<T>& s,int n) {
+    auto inverse=s.auxiliary,x=inverse+n,old=x+n,values=old+n;
+    int i=blockIdx.x*threads+threadIdx.x,stride=gridDim.x*threads,l=threadIdx.x%32;
+    if(!initial)grid.sync();
+    for(int c=i;c<n;c+=stride) {
+        old[c]=0.;
+        x[c]=(4./3.)*inverse[c]*s.r[np*c];
+    }
+    grid.sync();
+    auto m=s.matrix;
+    for(int j=1;j<s.degree;j++) {
+        for(int c=i/32;c<n;c+=stride/32) {
+            double v=0.;
+            for(int k=m.offsets[c]+l;k<m.offsets[c+1];k+=32)
+                v+=values[k]*x[m.columns[k]];
+            for(int k=16;k;k/=2)v+=__shfl_down_sync(0xffffffff,v,k);
+            if(!l)old[c]=x[c]+(2.*j-1.)/(2.*j+3.)*(x[c]-old[c])
+                        +(8.*j+4.)/(2.*j+3.)*inverse[c]*(s.r[np*c]-v);
+        }
+        grid.sync();
+        auto swap=old;old=x;x=swap;
+    }
+    double rho=0.;
+    for(int c=i;c<n;c+=stride) {
+        s.z[c*np]+=x[c];
+        if(initial)s.p[c*np]=s.z[c*np];
+        rho+=x[c]*s.r[c*np];
+    }
+    return rho;
+}
 
 __device__ double2 blockSum(double2 v) {
     __shared__ double2 sums[threads/32];
@@ -125,6 +179,10 @@ __global__ void solve(const __grid_constant__ System<T> s,double rtol,double ato
     Iteration state=*s.info;
     if(state.status)return;
     double tolerance=fmax(atol,rtol*state.initial);
+    if(s.degree) {
+        auto rho=constants<true>(grid,s,n);
+        state.rho+=globalSum(grid,{rho,0.},s.partial+gridDim.x).x;
+    }
     for(int step=0;step<limit && !state.status;step++) {
         if constexpr(N==extended) {
             for(int i=i0;i<n*np;i+=stride)expand(s,i,mask);
@@ -148,6 +206,7 @@ __global__ void solve(const __grid_constant__ System<T> s,double rtol,double ato
             dotPair.x+=w.x*w.x;
             dotPair.y+=r*r/value(s.op.space.domain.groups[c].volume);
         }
+        if(s.degree)dotPair.x+=constants<false>(grid,s,n);
         auto norms=globalSum(grid,dotPair,s.partial+gridDim.x);
         ++state.steps;
         state.remaining=sqrt(norms.y);
@@ -183,13 +242,21 @@ void Projection<T>::configureGrid() {
     int n=op_.space.domain.count;
     int maximum=coop?(op_.square?capacity<extended,T>(device,n):capacity<np,T>(device,n)):0;
     grid_=std::min(maximum,n);
+    // Synchronizing the extra sweeps costs more than it saves for tiny
+    // systems. Q1 without recovery is also cheaper at the fine level.
+    coarseSteps_=!grid_ || n<(op_.square?128:512) ? 0 : n<384 ? 4 : n<4096 ? 8:16;
+    auxiliary_.resizeDiscard(coarseSteps_?matrix_.blockCount()+3ull*n:0);
+    if(coarseSteps_) {
+        extractConstants<<<blocks(n*32),threads>>>(n,op_.width(),matrix_.view(),auxiliary_.data());
+        gpu::check(cudaGetLastError(),"extract constant pressure subspace");
+    }
 }
 
 template<class T>
 void Projection<T>::iterate(double rtol,double atol,int limit) {
     System<T> sys{op_,matrix_.view(),inverse_.data(),x_.data(),r_.data(),p_.data(),z_.data(),
                   op_.square?expanded_.data():p_.data(),op_.square?product_.data():ap_.data(),
-                  partial_.data(),iteration_.data()};
+                  partial_.data(),iteration_.data(),auxiliary_.data(),coarseSteps_};
     auto kernel=op_.square?solve<extended,T>:solve<np,T>;
     void* args[]={&sys,&rtol,&atol,&limit};
     gpu::check(cudaLaunchCooperativeKernel(reinterpret_cast<const void*>(kernel),grid_,threads,args),

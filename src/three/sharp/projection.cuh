@@ -14,7 +14,7 @@ template<class T> class Projection {
 public:
     explicit Projection(Coupling<T> op,bool cache=false,MatrixWork* scratch=nullptr);
     void rebuild(Coupling<T> op,MatrixWork* scratch);
-    std::size_t cacheBytes() const {return matrix_.bytes();}
+    std::size_t cacheBytes() const {return matrix_.bytes()+sizeof(double)*auxiliary_.size();}
     bool deviceLoop() const {return grid_>0;}
     // velocity: mass-orthonormal coefficients. prescribed: test integrals
     // of the outward velocity at the physical boundaries, not point values.
@@ -24,12 +24,14 @@ public:
     Iteration stats(bool derivative=false) const {return stats_[derivative];}
 private:
     int grid_=0;
+    int coarseSteps_=0;
     void apply(const double* p);
     void configureGrid();
     void iterate(double rtol,double atol,int limit);
     Coupling<T> op_;
     bool cache_;
     NormalMatrix matrix_;
+    gpu::DeviceArray<double> auxiliary_;
     gpu::DeviceArray<double> inverse_,r_,z_,p_,ap_,x_;
     gpu::DeviceArray<double2> partial_;
     gpu::DeviceArray<Point> work_;

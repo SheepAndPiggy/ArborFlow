@@ -93,8 +93,9 @@ __global__ void start(int n,const T* div,const T* bc,double* r,double* x,Iterati
 }
 
 // Do not let a stale extrapolation relax the convergence criterion.
-// In a closed domain remove the (roundoff) constant component of A g
-// independently of the compatibility check on the prescribed flux.
+// The prescribed-flux check has already passed. In a closed domain
+// form the small residual first, then remove its constant component.
+// Subtracting separately reduced means loses accuracy for a good seed.
 template<class T>
 __global__ void seed(Partition<T> m,const double* guess,const double* ag,
                      double* r,double* x,Iteration* info) {
@@ -102,7 +103,7 @@ __global__ void seed(Partition<T> m,const double* guess,const double* ag,
     __shared__ double drift;
     __shared__ int take;
     double2 sums{};
-    if(!m.mesh.open)for(int i=threadIdx.x;i<m.count;i+=threads)sums.x+=ag[i*np];
+    if(!m.mesh.open)for(int i=threadIdx.x;i<m.count;i+=threads)sums.x+=r[i*np]-ag[i*np];
     auto mean=reduce(sums);
     if(!threadIdx.x)drift=mean.x/m.count;
     __syncthreads();
@@ -110,7 +111,7 @@ __global__ void seed(Partition<T> m,const double* guess,const double* ag,
     for(int k=threadIdx.x;k<np*m.count;k+=threads) {
         double v=value(m.groups[k/np].volume);
         double a=r[k]-(k%np==0?info->compatibility/m.count:0.);
-        double b=a-ag[k]+(k%np==0?drift:0.);
+        double b=(r[k]-ag[k])-(k%np==0?drift:0.);
         sums.x+=a*a/v;
         sums.y+=b*b/v;
     }
@@ -119,7 +120,7 @@ __global__ void seed(Partition<T> m,const double* guess,const double* ag,
     __syncthreads();
     if(take)for(int k=threadIdx.x;k<np*m.count;k+=threads) {
         x[k]=guess[k];
-        r[k]=r[k]-ag[k]+(k%np==0?drift:0.);
+        r[k]=(r[k]-ag[k])-(k%np==0?drift:0.);
     }
 }
 
@@ -134,7 +135,7 @@ __global__ void precondition(Partition<T> m,const double* R,double* r,double* z,
     for(int c=blockIdx.x*threads+threadIdx.x;c<m.count;c+=gridDim.x*threads) {
         auto v=R+c*64;
         double a[np]{},b[np]{};
-        if(initial)r[c*np]-=info->compatibility/m.count;
+        if(initial && !info->predicted)r[c*np]-=info->compatibility/m.count;
         double norm=0.;
         for(int i=0;i<np;i++) {
             double y=r[c*np+i];

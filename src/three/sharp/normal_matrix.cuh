@@ -34,6 +34,7 @@ public:
     template<class T> void build(Coupling<T> op,MatrixWork& scratch);
     void multiply(const double* p,double* out) const;
     NormalBlocks view() const {return {offsets_.data(),columns_.data(),entries_.data()};}
+    std::size_t blockCount() const {return columns_.size();}
     std::size_t bytes() const {
         return sizeof(int)*(offsets_.size()+columns_.size())+sizeof(double)*entries_.size();
     }

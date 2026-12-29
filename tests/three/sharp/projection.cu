@@ -185,8 +185,13 @@ Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool peri
             for(int i=0;i<N*np;i++)g[i]=val(p[i]);
             guess.upload(g);
             v.upload(gp);
-            solver.project(v.data(),nullptr,1.e-11,1.e-12,4096,guess.data());
+            // A tolerance below the small residual of a cached product
+            // forces a correction even for this nearly exact seed.
+            double tolerance=cache && N>=128 ? 1.e-14:1.e-12;
+            solver.project(v.data(),nullptr,1.e-11,tolerance,4096,guess.data());
             require(solver.stats().predicted,"exact pressure guess discarded");
+            if(bench)std::cout<<"seed_initial="<<solver.stats().initial
+                              <<" seed_final="<<solver.stats().remaining<<" it="<<solver.stats().steps<<'\n';
             double warm=0.;
             for(auto a:v.download())for(int j=0;j<3;j++)
                 warm+=std::pow(val(a[j]),2)+std::pow(derivOf(a[j]),2);
@@ -290,4 +295,6 @@ int main(int argc,char**) {
     geometryDerivative(true,true);
     compare(4,argc>1,true);
     if(argc>1)compare(8,true,true);
+    if(argc>2)test<double>(16,{2./7,3./7,6./7},{.09,.3,11./14+1.e-6,1.254},
+                           true,false,true,true,true);
 }
