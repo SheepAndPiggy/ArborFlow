@@ -50,6 +50,7 @@ void verify(Layout l,bool bench=false) {
     gpu::DeviceArray<double> err(N);
     p.upload(exact);
     forward<<<blocks(N),threads>>>(m,p.data(),u.data(),false);
+    conform(m,u.data());
     back<<<blocks(n),threads>>>(m,u.data(),rhs.data());
     solver.solve(rhs.data(),q.data());
     auto r=q.download();
@@ -63,9 +64,11 @@ void verify(Layout l,bool bench=false) {
     for(int k=0;k<N;k++) if(!layer[m.layerIndex(k/nodes)].fixed(k%nodes))
         state[k]={rnd(generator),rnd(generator),rnd(generator)};
     u.upload(state);
+    conform(m,u.data());
     back<<<blocks(n),threads>>>(m,u.data(),rhs.data());
     solver.solve(rhs.data(),q.data());
     forward<<<blocks(N),threads>>>(m,q.data(),u.data(),true);
+    conform(m,u.data());
     back<<<blocks(n),threads>>>(m,u.data(),diff.data());
     reconstructFlux(m.links,u.data(),flux.data());
     checkFlux<<<blocks(N),threads>>>(m,flux.data(),err.data());
@@ -76,6 +79,14 @@ void verify(Layout l,bool bench=false) {
         worst=std::max(worst,std::abs(e));
     }
     auto out=u.download();
+    // A second normal projection must be the identity. Also measure
+    // the composition error below in the original physical mass.
+    conform(m,u.data());
+    auto again=u.download();
+    double normal=0;
+    for(int k=0;k<N;k++)for(int a=0;a<3;a++)
+        normal=std::max(normal,std::abs(out[k][a]-again[k][a]));
+    closeTo(normal,0.,1.e-12,"normal projection idempotence");
     long double norm=0,relative=0,energy=0,orthogonal=0;
     for(int c=0;c<n;c++) {
         auto& a=layer[m.layerIndex(c)];
@@ -92,18 +103,19 @@ void verify(Layout l,bool bench=false) {
     }
     double rel=std::sqrt(relative/norm),work=std::abs(orthogonal/energy);
     std::cout<<" max_q="<<maxQ<<" weak_rel="<<rel<<" flux_max="<<worst<<" work="<<work
-             <<" bytes="<<solver.bytes();
+             <<" reapply="<<normal<<" bytes="<<solver.bytes();
     if(bench) {
         cudaEvent_t a,z;
         gpu::check(cudaEventCreate(&a),"start");
         gpu::check(cudaEventCreate(&z),"finish");
         std::array<float,7> t;
-        // Reference cost of one matrix-free B G. Not a timed iterative
+        // Reference cost of one matrix-free B Pn G. Not a timed iterative
         // solve or an estimate of its iteration count.
         for(auto& ms:t) {
             gpu::check(cudaEventRecord(a),"record");
             for(int i=0;i<20;i++) {
                 forward<<<blocks(N),threads>>>(m,p.data(),u.data(),false);
+                conform(m,u.data());
                 back<<<blocks(n),threads>>>(m,u.data(),diff.data());
             }
             gpu::check(cudaEventRecord(z),"record");

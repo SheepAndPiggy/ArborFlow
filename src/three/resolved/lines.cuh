@@ -34,14 +34,14 @@ struct Wave {
 };
 
 // Symbol per direction in units of 1/h^2:
-// [ 6(1-cos θ), 4i√3 sin θ ; -4i√3 sin θ, 18+6 cos θ ].
-// Handle constant and Nyquist modes exactly, including the double root.
+// [ 6(1-cos θ), 4i√3 sin θ ; -4i√3 sin θ, 16+8 cos θ ].
+// Handle constant and Nyquist modes exactly.
 __device__ inline Rotation modes(int k,int n) {
     if(!k) return {1.,0.,{0.,24.}};
-    if(2*k==n) return {1.,0.,{12.,12.}};
+    if(2*k==n) return {1.,0.,{12.,8.}};
     double s,c;
     sincospi(2.*k/n,&s,&c);
-    double a=6*(1-c),b=-4*rt3*s,d=18+6*c;
+    double a=6*(1-c),b=-4*rt3*s,d=16+8*c;
     double u,v;
     sincos(.5*atan2(-2*b,d-a),&v,&u);
     return {u,v,{a+b*v/u,d-b*v/u}};
@@ -78,12 +78,13 @@ struct Family {
     __device__ double height(int j) const {return layers[firstLayer+j].h.y;}
 };
 
-// Matching-face lift in physical units per tangential area. The heights
-// on the two sides need not coincide. See also three/schur.cu.
+// Orthogonal normal continuity combines both endpoint masses.
+// The two normal rows of the local gradient are added before
+// forming the face Gram. Heights therefore enter through their sum.
 __device__ inline Matrix matching(Matrix& diag,int s,double h,double other) {
-    double a=-3.*s;
-    diag=diag+square(a,-rt3)*(1./(6*h))+square(a,-3*rt3)*(1./(6*other));
-    return outer(a,-rt3,-a,-3*rt3)*(1./(6*h))+outer(a,-3*rt3,-a,-rt3)*(1./(6*other));
+    double a=-6.*s,b=-4.*rt3,scale=1./(6*(h+other));
+    diag=diag+square(a,b)*scale;
+    return outer(a,b,-a,b)*scale;
 }
 
 // Condense a horizontal eigenmode from wall (fine) or symmetry plane
@@ -96,7 +97,7 @@ __device__ inline void factor(Family f,double hf,int k,unsigned* error) {
              f.z[wave/f.nx].rotation.lambda[(t>>1)&1]*base.inv.z*base.inv.z;
     int s=f.fine ? 1 : -1;
     double x=f.fine ? -6./hf : 1.;
-    double y=f.fine ? -4.*rt3/hf : -rt3;
+    double y=f.fine ? -4.*rt3/hf : -2.*rt3/3.;
     Matrix update{};
     for(int j=0;j<f.count;j++) {
         double h=f.height(j);
@@ -113,10 +114,9 @@ __device__ inline void factor(Family f,double hf,int k,unsigned* error) {
         if(j+1<f.count) upper=matching(a,s,h,f.height(j+1));
         else if(f.fine) a=a+square(-6.,-4.*rt3)*(1./(6*h));
         else {
-            // The coarse pressure supplies the trace. All four mapped
-            // child Grams sum to the identity on tangential Q1.
-            a.d+=2./h;
-            a=a+square(1.,-rt3)*(6./hf);
+            // Coarse Q1 modes are represented exactly by their
+            // four restrictions. Fine-only modes are handled below.
+            a=a+square(1.,-2.*rt3/3.)*(6./(hf+h));
         }
         a=a+update;
         double det=a.a*a.d-a.b*a.c;
@@ -127,7 +127,13 @@ __device__ inline void factor(Family f,double hf,int k,unsigned* error) {
         update=upper.transpose()*gain;
         if(j+1==f.count) {
             double u=inv.a*x+inv.b*y,v=inv.c*x+inv.d*y;
-            f.end[k]={u,v,x*u+y*v};
+            double compliance=x*u+y*v;
+            if(!f.fine) {
+                double b=hf/(hf+h);
+                compliance=b*(h/6.+b*compliance);
+                u*=b; v*=b;
+            }
+            f.end[k]={u,v,compliance};
         }
     }
 }
@@ -149,7 +155,10 @@ __device__ inline Transfer transfer(Family f,int wave,int parity,int j) {
 struct Inverse { double v[4][4]; };
 
 // T = coarse trace compliance, S = fine lift compliance.
-// The interface system is T^-1 - P^T S P. At zero frequency and
+// With b=hf/(hf+hc), the conforming interface block replaces
+// T by K=hc*b/6 + b^2*T. The first term removes the fine Gram
+// restricted to the common space, retaining the fine complement.
+// The system is K^-1 - P^T S P. At zero frequency and
 // even parity the first trace is the additive pressure gauge.
 __device__ inline Inverse interfaceInverse(Family f,Family c,int wave,int parity,unsigned* error) {
     double a[4][4]{};

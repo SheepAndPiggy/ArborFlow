@@ -22,8 +22,10 @@ __device__ inline double toLarge(int q,int big,int small) {
 template<class T>
 void mortarJumps(Grid g,const Vec<T>* u,Vec<T>* lifts);
 // Consumes the jumps produced above for this velocity, replacing
-// them in-place with the strong-form face corrections.
+// them in-place with the strong-form face corrections. A positive
+// penaltyScale is 6/min(hn) on a fixed layered interface. Other
+// geometries use their existing 12/h_coarse cubic scaling.
 template<class T>
 void mortarRates(Grid g,const Vec<T>* u,const Vec<T>* flow,const Stress<T>* stress,
-                 T viscosity,Vec<T>* lifts,bool smooth=false);
+                 T viscosity,Vec<T>* lifts,bool smooth=false,double penaltyScale=0.);
 } // namespace arborflow::three

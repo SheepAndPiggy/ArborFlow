@@ -4,6 +4,8 @@
 
 namespace arborflow::three::resolved {
 
+template<class T> void conform(Mesh m,Vec<T>* v);
+
 // Rectangular DG operators. Homogeneous velocity values are eliminated
 // on both plates. The velocity supplied to B must satisfy these traces.
 __device__ inline Point grad(Mesh m,const Pressure* p,int c,int k) {

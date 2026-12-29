@@ -138,8 +138,8 @@ __global__ void up(Family f,Complex* a) {
     }
 }
 __device__ Complex trace(Pair2 v,double scale) {
-    // scale=0: coarse [1,-sqrt(3)]. Otherwise fine [-6,-4sqrt(3)]/h.
-    return scale==0 ? sub(v.x,times(v.y,rt3)) :
+    // Coarse trace includes the common normal mass fraction.
+    return scale<0 ? times(sub(v.x,times(v.y,2.*rt3/3.)),-scale) :
                       times(add(times(v.x,6.),times(v.y,4*rt3)),-scale);
 }
 __device__ void adjust(Family f,Complex* a,int i,Complex r) {
@@ -153,10 +153,11 @@ __global__ void match(Family f,Family c,const Inverse* inverse,Complex* fine,Com
     int wave=k%c.plane(),parity=k/c.plane();
     auto endF=fine+2*(f.count-1)*f.lines(),endC=core+2*(c.count-1)*c.lines();
     double ih=1./f.height(f.count-1);
+    double b=1./(1.+ih*c.height(c.count-1));
     Complex rhs[4],t[4]{};
     for(int i=0;i<4;i++) {
         int id=wave+(4*parity+i)*c.plane();
-        rhs[i]=times(trace(read(endC,id,c.lines()),0.),1./c.end[id].compliance);
+        rhs[i]=times(trace(read(endC,id,c.lines()),-b),1./c.end[id].compliance);
     }
     #pragma unroll 1
     for(int j=0;j<16;j++) {
@@ -167,7 +168,7 @@ __global__ void match(Family f,Family c,const Inverse* inverse,Complex* fine,Com
     for(int i=0;i<4;i++) {
         for(int j=0;j<4;j++) t[i]=add(t[i],times(rhs[j],inverse[k].v[i][j]));
         int id=wave+(4*parity+i)*c.plane();
-        auto diff=sub(t[i],trace(read(endC,id,c.lines()),0.));
+        auto diff=sub(t[i],trace(read(endC,id,c.lines()),-b));
         adjust(c,endC,id,times(diff,1./c.end[id].compliance));
     }
     #pragma unroll 1

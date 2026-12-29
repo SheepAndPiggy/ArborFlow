@@ -70,7 +70,7 @@ template<class T> struct Interface {
 
 template<class T>
 __global__ void rates(Grid grid,const Vec<T>* velocity,const Vec<T>* flow,
-                      const Stress<T>* stress,T viscosity,Vec<T>* lifts,bool smooth) {
+                      const Stress<T>* stress,T viscosity,Vec<T>* lifts,bool smooth,double penaltyScale) {
     extern __shared__ double storage[];
     auto& s=*reinterpret_cast<Interface<T>*>(storage);
     int id=blockIdx.x,k=threadIdx.x;
@@ -122,7 +122,8 @@ __global__ void rates(Grid grid,const Vec<T>* velocity,const Vec<T>* flow,
             traction=traction+s.stress[i]*fromLarge(q,t,i);
             coarseNu=coarseNu+s.viscosity[i]*(weight(i%3)*weight(i/3));
         }
-        T penalty=(viscosity+0.5*(coarseNu+stress[fine].eddy))*(12/grid.cells[c].h);
+        T penalty=(viscosity+0.5*(coarseNu+stress[fine].eddy))*
+                  (penaltyScale>0. ? penaltyScale : 12/grid.cells[c].h);
         T m=s.normal[k];
         auto jump=out[9+k];
         T normal=normalPenalty(s.fine[k]+jump,s.fine[k]);
@@ -153,13 +154,13 @@ void mortarJumps(Grid g,const Vec<T>* u,Vec<T>* lifts) {
 }
 template<class T>
 void mortarRates(Grid g,const Vec<T>* u,const Vec<T>* flow,const Stress<T>* stress,
-                 T viscosity,Vec<T>* lifts,bool smooth) {
+                 T viscosity,Vec<T>* lifts,bool smooth,double penaltyScale) {
     if(!g.mortarCount) return;
-    rates<<<g.mortarCount,64,sizeof(Interface<T>)>>>(g,u,flow,stress,viscosity,lifts,smooth);
+    rates<<<g.mortarCount,64,sizeof(Interface<T>)>>>(g,u,flow,stress,viscosity,lifts,smooth,penaltyScale);
     gpu::check(cudaGetLastError(),"mortar common flux");
 }
 template void mortarJumps(Grid,const Point*,Point*);
 template void mortarJumps(Grid,const Tangent*,Tangent*);
-template void mortarRates(Grid,const Point*,const Point*,const Stress<double>*,double,Point*,bool);
-template void mortarRates(Grid,const Tangent*,const Tangent*,const Stress<Dual>*,Dual,Tangent*,bool);
+template void mortarRates(Grid,const Point*,const Point*,const Stress<double>*,double,Point*,bool,double);
+template void mortarRates(Grid,const Tangent*,const Tangent*,const Stress<Dual>*,Dual,Tangent*,bool,double);
 } // namespace arborflow::three

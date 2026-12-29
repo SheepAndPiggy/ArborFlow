@@ -1,0 +1,128 @@
+#include "statistics.cuh"
+#include "number.hpp"
+#include <chrono>
+#include <cmath>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+
+using namespace arborflow::three;
+using namespace arborflow::three::resolved;
+namespace {
+struct Case {
+    Layout grid{};
+    double dt=.000125,re=182.088,cw=.5;
+    int steps=100,sample=10,report=100;
+    const char* history=nullptr;
+};
+
+// Initial perturbations only. Cross-plane modes form a streamfunction,
+// the streamwise streaks have no x-dependence, and u=0 at both plates.
+// No reference profiles, wall functions or measured friction are read.
+__global__ void initial(Mesh m,Point* u) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=m.links.count*nodes)return;
+    auto p=m.layer(k/nodes).point(k/nodes,k%nodes);
+    double x=2*pi*p.x/m.layout.lx,z=2*pi*p.z/m.layout.lz;
+    double s=p.y-1.,a=1.-s*s,b=1.-s*s*s*s*s*s;
+    Point v{b*(18.+2.*sin(3*z)+sin(2*z+.55)+.5*cos(5*z+.27)),0.,
+            b*(1.8*sin(2*x)+.55*cos(4*x+.43))};
+    for(int j=0;j<6;j++) {
+        double phase=(j%4+1)*x+(j+2)*z+2.3*j;
+        v.y+=.65*a*a*cos(phase);
+        v.z+=.65*4*s*a*sin(phase)*m.layout.lz/(2*pi*(j+2));
+    }
+    u[k]=v;
+}
+void run(const Case& c) {
+    if(c.steps<=0 || c.sample<=0 || c.report<=0 || c.steps%c.report || c.report%c.sample)
+        throw std::invalid_argument("positive steps and complete sample/report windows required");
+    auto l=c.grid;
+    Solver<double> flow(l,{1./c.re,c.cw,{1.,0.,0.},c.dt});
+    channel_stats::Statistics stats(l);
+    {
+        gpu::DeviceArray<Point> seed(l.count()*nodes);
+        initial<<<blocks(int(seed.size())),threads>>>(flow.mesh(),seed.data());
+        gpu::check(cudaGetLastError(),"channel initialization");
+        flow.initialize(seed.data());
+    }
+    std::ofstream output;
+    if(c.history) {
+        output.exceptions(std::ios::failbit|std::ios::badbit);
+        output.open(c.history);
+        output<<"step,t_outer,samples,y_delta,y_plus,u,v,w,uu,vv,ww,uv,viscous_xy,sgs_xy,u_flux_y,load_ratio,bulk_plus,weak_div,flux_div,div_rms\n"<<std::setprecision(16);
+    }
+    auto first=stats.report(flow,0.);
+    Layer wall;
+    gpu::check(cudaMemcpy(&wall,flow.mesh().layers,sizeof(wall),cudaMemcpyDeviceToHost),"wall pitch");
+    std::cout<<std::setprecision(10)<<std::unitbuf<<"Re_tau="<<c.re<<" cw="<<c.cw<<" dt="<<c.dt
+             <<" nx="<<l.nx<<" nz="<<l.nz<<" core="<<l.core<<" band="<<l.band<<" pieces="<<l.pieces
+             <<" ratio="<<l.ratio<<" lx="<<l.lx<<" lz="<<l.lz<<" leaves="<<l.leaves()
+             <<" elements="<<l.count()<<" mortars="<<flow.mesh().links.mortarCount
+             <<" dx_plus="<<wall.h.x*c.re*.5<<" dz_plus="<<wall.h.z*c.re*.5
+             <<" first_y_plus="<<wall.h.y*c.re*.5<<" bulk0="<<first.bulk<<'\n';
+    using Clock=std::chrono::steady_clock;
+    auto start=Clock::now();
+    for(int j=0;j<c.steps/c.report;j++) {
+        for(int k=0;k<c.report/c.sample;k++) {
+            flow.advance(c.sample);
+            stats.collect(flow);
+        }
+        auto a=stats.report(flow,c.dt*c.report);
+        auto fields=stats.finish();
+        double time=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+        std::cout<<"step="<<flow.step()<<" t="<<flow.time()<<" bulk="<<a.bulk<<" energy="<<a.energy
+                 <<" wall="<<fields.front().viscous<<" load="<<a.drag<<" max="<<a.speed
+                 <<" weak="<<a.weak<<" flux="<<a.transport<<" div="<<a.div
+                 <<" CFL="<<a.cfl<<" diff="<<a.diff<<" ms="<<time/flow.step()<<'\n';
+        if(!(std::isfinite(a.bulk+a.energy+a.drag+a.div+a.diff) && a.wall==0. && a.speed<80. &&
+             a.transport<1.e-7 && a.weak<1.e-7 && std::abs(a.volume/(2*l.lx*l.lz)-1)<1.e-10))
+            throw std::runtime_error("invalid resolved channel state");
+        for(const auto& v:fields) {
+            if(!(std::abs(v.area-1.)<1.e-9 && std::isfinite(v.y+v.u+v.v+v.w+v.uu+v.vv+v.ww+
+                     v.uv+v.viscous+v.sgs+v.transport)))
+                throw std::runtime_error("invalid plane statistic");
+            if(c.history) output<<flow.step()<<','<<flow.time()<<','<<c.report/c.sample<<','<<v.y<<','<<v.y*c.re
+              <<','<<v.u<<','<<v.v<<','<<v.w<<','<<v.uu<<','<<v.vv<<','<<v.ww<<','<<v.uv
+              <<','<<v.viscous<<','<<v.sgs<<','<<v.transport<<','<<a.drag<<','<<a.bulk
+              <<','<<a.weak<<','<<a.transport<<','<<a.div<<'\n';
+        }
+        if(c.history)output.flush();
+    }
+}
+}
+int main(int argc,char** argv) try {
+    Case c;
+    for(int i=1;i<argc;i++) {
+        std::string_view k=argv[i];
+        if(k=="--help") {
+            std::cout<<"arborflow_resolved_channel [--nx X --nz Z --core C --band B --pieces P --ratio Q]\n"
+                       "  [--lx L --lz W --re-tau Re --cw C --dt T --steps N]\n"
+                       "  [--sample-every S --report-every R --history FILE]\n"
+                       "X,Z are core elements. C,B count roots per half. P normal pieces per fine leaf.\n"
+                       "Lengths in half heights, velocities in nominal friction units.\n";
+            return 0;
+        }
+        if(++i==argc) throw std::invalid_argument("option missing value");
+        if(k=="--nx")c.grid.nx=cli::number<int>(argv[i]);
+        else if(k=="--nz")c.grid.nz=cli::number<int>(argv[i]);
+        else if(k=="--core")c.grid.core=cli::number<int>(argv[i]);
+        else if(k=="--band")c.grid.band=cli::number<int>(argv[i]);
+        else if(k=="--pieces")c.grid.pieces=cli::number<int>(argv[i]);
+        else if(k=="--ratio")c.grid.ratio=cli::number<double>(argv[i]);
+        else if(k=="--lx")c.grid.lx=cli::number<double>(argv[i]);
+        else if(k=="--lz")c.grid.lz=cli::number<double>(argv[i]);
+        else if(k=="--re-tau")c.re=cli::number<double>(argv[i]);
+        else if(k=="--cw")c.cw=cli::number<double>(argv[i]);
+        else if(k=="--dt")c.dt=cli::number<double>(argv[i]);
+        else if(k=="--steps")c.steps=cli::number<int>(argv[i]);
+        else if(k=="--sample-every")c.sample=cli::number<int>(argv[i]);
+        else if(k=="--report-every")c.report=cli::number<int>(argv[i]);
+        else if(k=="--history")c.history=argv[i];
+        else throw std::invalid_argument("unknown resolved channel option");
+    }
+    run(c);
+} catch(const std::exception& e) {
+    std::cerr<<"resolved channel: "<<e.what()<<'\n';
+    return 1;
+}

@@ -9,7 +9,7 @@ namespace arborflow::three::resolved {
 // split once, then each fine leaf gets 'pieces' independent DG elements.
 struct Layout {
     int nx=12,nz=10,core=5,band=3,pieces=2;
-    double ratio=1.25,lx=2*pi,lz=pi;
+    double ratio=1.18,lx=2*pi,lz=pi;
     __host__ __device__ int fineLayers() const { return 2*band*pieces; }
     __host__ __device__ int layers() const { return 2*(fineLayers()+core); }
     __host__ __device__ int plane() const { return nx*nz; }

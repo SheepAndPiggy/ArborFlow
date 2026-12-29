@@ -1,0 +1,112 @@
+#include "solver.cuh"
+#include "three/warp.cuh"
+#include <cmath>
+#include <climits>
+#include <type_traits>
+
+namespace arborflow::three::resolved {
+namespace {
+template<class T>
+__global__ void constrain(Mesh m,const Vec<T>* input,Vec<T>* u) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k<m.links.count*nodes)
+        u[k]=m.layer(k/nodes).fixed(k%nodes) ? Vec<T>{} : input[k];
+}
+
+template<class T>
+__global__ void rhs(Mesh m,const Vec<T>* u,Pressure* b,bool tangent) {
+    int c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c<m.links.count)b[c]=negativeDivergence(m,u,c,tangent);
+}
+
+template<class T>
+__global__ void correct(Mesh m,const Pressure* p,Vec<T>* u,bool tangent) {
+    int c=warpCell(),l=cellLane();
+    if(c>=m.links.count || l>=nodes)return;
+    // All 27 nodes share the same 9 bilinear pressure-gradient traces.
+    __shared__ Trace<double> lines[warpCells][9];
+    auto row=lines[threadIdx.x/32];
+    const auto& layer=m.layer(c);
+    if(l<9 && !(l/3==1 && layer.wall && l%3==1+layer.wall))
+        row[l]=gradientLine(m.links,p,c,l/3,l%3);
+    __syncwarp(nodeMask);
+    if(layer.fixed(l)) return;
+    auto& v=u[c*nodes+l];
+    for(int a=0;a<3;a++) {
+        auto t=row[3*a+coordinate(l,a)];
+        double g=t.eval(coordinate(l,tangential(a,0))-1.,coordinate(l,tangential(a,1))-1.)*layer.inv[a];
+        if constexpr(std::is_same_v<T,double>)v[a]-=g;
+        else if(tangent)v[a].d-=g;
+        else v[a].v-=g;
+    }
+}
+
+// Shu-Osher SSPRK(3,3). The first, second and third RHS evaluation
+// times are t, t+dt and t+dt/2. Project each convex combination.
+template<class T>
+__global__ void update(Mesh m,const Vec<T>* base,const Vec<T>* u,const Vec<T>* rate,
+                       Vec<T> body,double dt,double weight,Vec<T>* dest) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k>=m.links.count*nodes)return;
+    if(m.layer(k/nodes).fixed(k%nodes)) {dest[k]={};return;}
+    auto predicted=u[k]+(rate[k]+body)*dt;
+    dest[k]=weight==1. ? predicted : base[k]*(1.-weight)+predicted*weight;
+}
+}
+
+template<class T>
+void Projection<T>::apply(Vec<T>* velocity) {
+    conform(mesh_,velocity);
+    constexpr bool dual=std::is_same_v<T,Dual>;
+    if constexpr(dual) dq_.resizeDiscard(mesh_.links.count);
+    for(int i=0;i<(dual ? 2 : 1);i++) {
+        auto q=i ? dq_.data() : q_.data();
+        int count=mesh_.links.count;
+        rhs<<<blocks(count),threads>>>(mesh_,velocity,q,i!=0);
+        inverse_.solve(q,q);
+        correct<<<cellBlocks(count),threads>>>(mesh_,q,velocity,i!=0);
+    }
+    conform(mesh_,velocity);
+    gpu::check(cudaGetLastError(),"channel velocity projection");
+}
+template<class T>
+Solver<T>::Solver(Layout l,Physics<T> p)
+    :grid_(l),physics_(p),projection_(mesh()),momentum_(mesh()),
+     state_(nodes*l.count()),flux_(state_.size()),stage_(state_.size()),rate_(state_.size()) {
+    auto valid=[](Dual x){return std::isfinite(x.v) && std::isfinite(x.d);};
+    if(!(p.dt>0. && std::isfinite(p.dt) && Dual(p.nu).v>0. && Dual(p.cw).v>=0. &&
+         valid(p.nu) && valid(p.cw) && valid(p.drive.x) && valid(p.drive.y) && valid(p.drive.z)))
+        throw std::invalid_argument("invalid channel coefficients");
+}
+template<class T>
+void Solver<T>::initialize(const Vec<T>* initial) {
+    if(!initial)throw std::invalid_argument("missing initial velocities");
+    auto m=mesh();
+    constrain<<<blocks(int(state_.size())),threads>>>(m,initial,state_.data());
+    projection_.apply(state_.data());
+    reconstructFlux(m.links,state_.data(),flux_.data());
+    step_=0;
+}
+template<class T>
+void Solver<T>::advance(int steps) {
+    if(step_<0 || steps<0 || steps>INT_MAX-step_)throw std::invalid_argument("invalid channel step range");
+    auto m=mesh();
+    auto p=physics_;
+    for(int i=0;i<steps;i++,step_++) {
+        for(int s=0;s<3;s++) {
+            auto u=s ? stage_.data() : state_.data();
+            auto dest=s==2 ? state_.data() : stage_.data();
+            momentum_.evaluate(u,flux_.data(),p.nu,p.cw,rate_.data());
+            if(p.source) p.source(m,time()+(s==1 ? p.dt : s==2 ? .5*p.dt : 0.),rate_.data());
+            double w=s==0 ? 1. : s==1 ? .25 : 2./3;
+            update<<<blocks(int(state_.size())),threads>>>(m,state_.data(),u,rate_.data(),p.drive,p.dt,w,dest);
+            projection_.apply(dest);
+            reconstructFlux(m.links,dest,flux_.data());
+        }
+    }
+}
+template class Projection<double>;
+template class Projection<Dual>;
+template class Solver<double>;
+template class Solver<Dual>;
+} // namespace arborflow::three::resolved

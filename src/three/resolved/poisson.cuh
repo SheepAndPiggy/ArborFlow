@@ -5,9 +5,9 @@
 
 namespace arborflow::three::resolved {
 
-// Direct inverse of the fixed channel's B M^{-1} B^T. Input: assembled
+// Direct inverse of the fixed channel's B Pn M^{-1} B^T. Input: assembled
 // weak divergence (compatible, zero sum of mean modes). Gauge: zero
-// horizontal mean of the even pressure trace on the two mortars.
+// horizontal mean of the even condensed trace on the two mortars.
 class Poisson {
 public:
     explicit Poisson(Mesh mesh);
