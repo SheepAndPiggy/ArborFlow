@@ -66,10 +66,36 @@ test_resolved_advance 用三组问题。稳态 y(2−y)(1,0,0.4) 的 WALE 理论
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target arborflow_resolved_channel test_resolved_grid test_resolved_poisson test_resolved_conservation test_resolved_advance test_resolved_statistics
+cmake --build build --target arborflow_resolved_channel test_resolved_grid test_resolved_poisson test_resolved_conservation test_resolved_advance test_resolved_statistics test_resolved_oscillation
 ctest --test-dir build -R '^resolved_' --output-on-failure
 build/test_resolved_advance large
 build/arborflow_resolved_channel --nx 20 --nz 16 --core 5 --band 3 --pieces 2 --ratio 1.18 --dt .000125 --steps 160000 --sample-every 40 --report-every 800 --history output/resolved.csv
 ```
 
 `nx,nz` 是核心水平单元数，近壁沿两方向各翻倍。单位为半高 δ、名义摩擦速度 uτ 和 δ/uτ。压驱加速度为 1，ν=1/Reτ。初始化采用六次多项式均速加周期扰动，其中横流由流函数给出。样本在 GPU 上按真实截面积分，水平面有两迹时等权，两壁按奇偶性对齐。每窗仅下载统计和守恒检查。load 是从体流量变化推回的阻力比，wall 是采样时刻壁面分子应力的均值。二者的差还包含时间采样和强边界反力离散误差。
+
+### 非节点核对、振荡黏性层与局部加速
+
+[原始结果](data/resolved-refinement.txt)。在相同网格上另以每轴四点 Gauss 积分独立评估已求出的速度和压力多项式。壁面在切向 Gauss 点从速度直接取法向导数，不插值节点误差。294912 单元的速度、压力、剪切相对差为 8.30e−5、1.22e−3、7.89e−5。四步切线在中心差分步长 1e−5 时相对差为 3.72e−6，步长 1e−6 时为 1.72e−10。不可假设上风通量换向处的宽区间差分也光滑。
+
+test_resolved_oscillation 的流向和展向速度分别为下式实部和虚部，两壁静止，旋转驱动为 iω exp(iωt)。取 ω=2π，ν=0.01。
+
+    k = sqrt(iω/ν)
+    u+iw = [1 − cosh(k(1−y))/cosh(k)] exp(iωt)
+    τwall = ν k tanh(k) exp(iωt)
+
+只改变法向分辨率和显式稳定步长。四分之一周期内对四个等间距时刻合并二范数。16、32、64 层壁面剪切差分别为 2.715%、0.623%、0.149%，速度差为 0.0576%、0.0101%、0.00150%。这个旋转黏性层用于单独检查壁面导数，不替代三维非线性制造解或湍流统计。
+
+Nsight Systems 的 33920 单元 40 步记录显示，动量、应力、RT1 恢复分别占 GPU 核总时长的 30.1%、23.9%、12.7%。参考 [NVIDIA 线程束寄存器交换](https://developer.nvidia.com/blog/register-cache-warp-cuda/)和 [libParanumal 的六面体求导](https://github.com/paranumal/libparanumal/blob/5f96a9a5e7f316ea3c030a6c5c32f1c4aff6a7ab/solvers/ins/okl/insVelocityGradientHex3D.okl#L35-L90) 比较了 27 线程的单元求导、共享内存、局部投影和配对方式。用完整 warp 对一个单元求导在这里减速，不采用。
+
+Pn 已保证等层法向逐点一致、粗细面 Q1 法向矩一致，原 RT1 恢复的端点修改经横向 Q1 过滤后为零。因此仅对本通道的已投影场，用两次 warp 交换消去一条线上横向二次 Legendre 系数。随机输入与原始逐面 RT1 对照最大差 3.67e−15 以内。等层法向跳跃严格为零，可以省去这一项的耗散系数，粗细面保留全部惩罚。若省去求右端前的水平法向质量平均，速度的体平均也会改变，720 单元动能预算相对残差升至 4.06e−4，此方案已排除。
+
+[同卡整步记录](data/resolved-speed.txt)。RTX 5070 Ti，sm_120，FP64，默认参数，仅更改 nx、nz 及统计批大小。r2-original 为 ee5c745，r4-fast 为上述优化。A B B A 顺序各六批，舍弃各进程首批，以相邻累计墙钟差还原各批时间，取每版十个批均值的中位数。每 10 步采样，含所有 RK 阶段和统计，计时从建网与初始化之后开始，含先前各窗写盘，不含末窗写盘。所有输出的短时均速、阻力比绝对差分别低于 7.2e−13、9e−12。数学等价未保证长期湍流逐步重现。
+
+|核心 nx×nz|单元数|步/批|原 ms/步|优化 ms/步|耗时降低|
+|---|---:|---:|---:|---:|---:|
+|12×10|12720|100|3.061|2.548|16.7%|
+|20×16|33920|100|7.711|6.362|17.5%|
+|32×24|81408|60|19.050|16.324|14.3%|
+
+选项 `--initial-centre` 仅控制初始六次多项式中心速度，默认 18，不改变驱动或边界条件。

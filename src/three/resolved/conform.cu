@@ -14,8 +14,11 @@ __global__ void matching(Mesh m,Vec<T>* v) {
         auto& f=m.links.face(c,2*a+1);
         if(f.piece!=-1) continue;
         int j=f.neighbor[0],p=j*nodes+l-2*stride(a);
-        double h=m.layer(c).h[a],d=m.layer(j).h[a];
-        auto avg=(v[k][a]*h+v[p][a]*d)*(1./(h+d));
+        T avg;
+        if(a==1) {
+            double h=m.layer(c).h.y,d=m.layer(j).h.y;
+            avg=(v[k][a]*h+v[p][a]*d)*(1./(h+d));
+        } else avg=(v[k][a]+v[p][a])*.5;
         v[k][a]=avg;
         v[p][a]=avg;
     }

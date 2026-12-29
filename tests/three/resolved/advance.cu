@@ -57,8 +57,57 @@ template<class T> std::vector<T> read(const T* p,int n) {
     return v;
 }
 struct Errors {double u,p,tau;};
+// Independent volume/face quadrature off the GLL nodes, to distinguish
+// interpolation error from collocation error. We integrate the represented
+// polynomial itself, not a new interpolation of the pointwise errors.
+Errors offNode(Mesh m,const std::vector<Layer>& layers,const std::vector<Point>& velocity,
+               const std::vector<Pressure>& q,double dt,double a,double amp) {
+    constexpr double x[]={.06943184420297371,.33000947820757187,.6699905217924281,.9305681557970262};
+    constexpr double w[]={.17392742256872693,.32607257743127307,.32607257743127307,.17392742256872693};
+    double vShape[64][27],pShape[64][8];
+    for(int i=0;i<64;i++) {
+        double tx=x[i%4],ty=x[i/4%4],tz=x[i/16];
+        for(int j=0;j<nodes;j++)
+            vShape[i][j]=basis(j%3,tx)*basis(j/3%3,ty)*basis(j/9,tz);
+        for(int j=0;j<8;j++)
+            pShape[i][j]=(j&1 ? rt3*(2*tx-1) : 1.)*(j&2 ? rt3*(2*ty-1) : 1.)*(j&4 ? rt3*(2*tz-1) : 1.);
+    }
+    double du=0,un=0,dp=0,pn=0,ds=0,sn=0;
+    for(int c=0;c<m.links.count;c++) {
+        auto cell=layers[m.layerIndex(c)];
+        auto lo=cell.point(c,0);
+        for(int i=0;i<64;i++) {
+            int j=i%4,k=i/4%4,l=i/16;
+            double X=lo.x+cell.h.x*x[j],Y=lo.y+cell.h.y*x[k],Z=lo.z+cell.h.z*x[l];
+            double sx=sin(X),cx=cos(X),sz=sin(Z),cz=cos(Z),b=Y*(2.-Y);
+            double vol=cell.volume*w[j]*w[k]*w[l];
+            Point truth{4*b*(1.-Y)*sx*cz,-2*b*b*cx*cz,4*b*(1.-Y)*cx*sz};
+            for(int d=0;d<3;d++) {
+                double u=0;
+                for(int z=0;z<nodes;z++)u+=velocity[nodes*c+z][d]*vShape[i][z];
+                du+=vol*std::pow(u-a*truth[d],2);
+                un+=vol*std::pow(a*truth[d],2);
+            }
+            double p=0,ref=amp*sx*sz*(Y-1);
+            for(int z=0;z<8;z++)p+=q[c].v[z]*pShape[i][z];
+            dp+=vol*std::pow(1.5*p/dt-ref,2);
+            pn+=vol*ref*ref;
+            if(cell.wall && k==0) for(int d:{0,2}) {
+                double grad=0;
+                for(int z=0;z<nodes;z++)grad+=basis(z%3,x[j])*basis(z/9,x[l])*
+                    deriv(cell.wall+1,z/3%3)*velocity[nodes*c+z][d]/cell.h.y;
+                double refGrad=8*a*(d==0?sx*cz:cx*sz);
+                double area=cell.h.x*cell.h.z*w[j]*w[l];
+                ds+=area*std::pow(grad-refGrad,2);
+                sn+=area*refGrad*refGrad;
+            }
+        }
+    }
+    return {sqrt(du/un),sqrt(dp/pn),sqrt(ds/sn)};
+}
+
 template<Mode mode>
-Errors test(Layout l,int steps,double duration) {
+Errors test(Layout l,int steps,double duration,Errors* gauss=nullptr) {
     Physics<double> phys{viscosity,0.,{},duration/steps,add<mode>};
     if constexpr(mode==Mode::Steady) {
         phys.drive={2*viscosity,0,.8*viscosity};
@@ -120,6 +169,10 @@ Errors test(Layout l,int steps,double duration) {
     Errors e{sqrt(double(du/norm)),pnorm>0?sqrt(double(dp/pnorm)):0.,sqrt(double(dtau/tnorm))};
     std::cout<<"mode="<<int(mode)<<" elements="<<n<<" steps="<<steps<<" dt="<<phys.dt
              <<" velocity="<<e.u<<" pressure="<<e.p<<" wall="<<e.tau<<'\n';
+    if(gauss) {
+        *gauss=offNode(m,layers,v,q,phys.dt,a,amp);
+        std::cout<<"gauss_u="<<gauss->u<<" gauss_p="<<gauss->p<<" gauss_tau="<<gauss->tau<<'\n';
+    }
     return e;
 }
 void tangentTest() {
@@ -168,13 +221,17 @@ int main(int argc,char**) {
         if(last)require(last/e.u>6.5,"temporal order");
         last=e.u;
     }
-    Errors prev{};
+    Errors prev{},lastGauss{};
     for(int r=1;r<=(argc>1?8:4);r*=2) {
         Layout g{4*r,4*r,2*r,r,2,exp(.5/(4*r)),2*pi,2*pi};
-        auto e=test<Mode::Spatial>(g,std::max(20*r,10*r*r),.06);
+        Errors gauss;
+        auto e=test<Mode::Spatial>(g,std::max(20*r,10*r*r),.06,&gauss);
         if(r>1) std::cout<<"orders "<<log2(prev.u/e.u)<<' '<<log2(prev.p/e.p)<<' '<<log2(prev.tau/e.tau)<<'\n';
         if(r>=4) require(prev.u/e.u>3.6 && prev.p/e.p>2 && prev.tau/e.tau>2.8,"spatial orders");
+        if(r>=4) require(lastGauss.u/gauss.u>3.6 && lastGauss.p/gauss.p>2 && lastGauss.tau/gauss.tau>2.8,
+                         "off-node spatial orders");
         prev=e;
+        lastGauss=gauss;
     }
     tangentTest();
 }

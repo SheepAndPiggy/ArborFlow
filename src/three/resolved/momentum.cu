@@ -74,13 +74,13 @@ __global__ void acceleration(Mesh mesh,const Vec<T>* u,const Vec<T>* flow,const 
             Vec<T> sat{};
             if(face.piece<0) {
                 int neighbor=face.neighbor[0],p=faceNode(neighbor,f^1,t);
-                double scale=6.*fmax(layer.inv[a],mesh.layer(neighbor).inv[a]);
+                double scale=6.*(a==1 ? fmax(layer.inv.y,mesh.layer(neighbor).inv.y) : layer.inv[a]);
                 auto jump=u[k]-u[p];
                 auto delta=stress[p].tau.column(a)-stress[k].tau.column(a);
                 T penalty=(nu+.5*(stress[k].eddy+stress[p].eddy))*scale;
-                T normal=normalPenalty(u[k],u[p]);
-                sat=(delta+jump*m)*(.5*(i-1))-jump*(.5*upwindSpeed(m,normal,false)+penalty);
-                sat[a]=sat[a]-jump[a]*normal;
+                // Pn sets the matching normal jump to zero. Split
+                // faces still use the full stabilization in mortarRates.
+                sat=(delta+jump*m)*(.5*(i-1))-jump*(.5*upwindSpeed(m,T(0.),false)+penalty);
             } else if(face.piece!=plate) sat=lifts[liftId(face,t)];
             r=r+sat*6.;
         }

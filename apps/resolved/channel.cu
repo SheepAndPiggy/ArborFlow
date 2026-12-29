@@ -11,7 +11,7 @@ using namespace arborflow::three::resolved;
 namespace {
 struct Case {
     Layout grid{};
-    double dt=.000125,re=182.088,cw=.5;
+    double dt=.000125,re=182.088,cw=.5,initialCentre=18.;
     int steps=100,sample=10,report=100;
     const char* history=nullptr;
 };
@@ -19,13 +19,13 @@ struct Case {
 // Initial perturbations only. Cross-plane modes form a streamfunction,
 // the streamwise streaks have no x-dependence, and u=0 at both plates.
 // No reference profiles, wall functions or measured friction are read.
-__global__ void initial(Mesh m,Point* u) {
+__global__ void initial(Mesh m,double centre,Point* u) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
     if(k>=m.links.count*nodes)return;
     auto p=m.layer(k/nodes).point(k/nodes,k%nodes);
     double x=2*pi*p.x/m.layout.lx,z=2*pi*p.z/m.layout.lz;
     double s=p.y-1.,a=1.-s*s,b=1.-s*s*s*s*s*s;
-    Point v{b*(18.+2.*sin(3*z)+sin(2*z+.55)+.5*cos(5*z+.27)),0.,
+    Point v{b*(centre+2.*sin(3*z)+sin(2*z+.55)+.5*cos(5*z+.27)),0.,
             b*(1.8*sin(2*x)+.55*cos(4*x+.43))};
     for(int j=0;j<6;j++) {
         double phase=(j%4+1)*x+(j+2)*z+2.3*j;
@@ -37,12 +37,13 @@ __global__ void initial(Mesh m,Point* u) {
 void run(const Case& c) {
     if(c.steps<=0 || c.sample<=0 || c.report<=0 || c.steps%c.report || c.report%c.sample)
         throw std::invalid_argument("positive steps and complete sample/report windows required");
+    if(!std::isfinite(c.initialCentre))throw std::invalid_argument("nonfinite initial velocity");
     auto l=c.grid;
     Solver<double> flow(l,{1./c.re,c.cw,{1.,0.,0.},c.dt});
     channel_stats::Statistics stats(l);
     {
         gpu::DeviceArray<Point> seed(l.count()*nodes);
-        initial<<<blocks(int(seed.size())),threads>>>(flow.mesh(),seed.data());
+        initial<<<blocks(int(seed.size())),threads>>>(flow.mesh(),c.initialCentre,seed.data());
         gpu::check(cudaGetLastError(),"channel initialization");
         flow.initialize(seed.data());
     }
@@ -60,7 +61,7 @@ void run(const Case& c) {
              <<" ratio="<<l.ratio<<" lx="<<l.lx<<" lz="<<l.lz<<" leaves="<<l.leaves()
              <<" elements="<<l.count()<<" mortars="<<flow.mesh().links.mortarCount
              <<" dx_plus="<<wall.h.x*c.re*.5<<" dz_plus="<<wall.h.z*c.re*.5
-             <<" first_y_plus="<<wall.h.y*c.re*.5<<" bulk0="<<first.bulk<<'\n';
+             <<" initial_centre="<<c.initialCentre<<" first_y_plus="<<wall.h.y*c.re*.5<<" bulk0="<<first.bulk<<'\n';
     using Clock=std::chrono::steady_clock;
     auto start=Clock::now();
     for(int j=0;j<c.steps/c.report;j++) {
@@ -97,7 +98,7 @@ int main(int argc,char** argv) try {
         std::string_view k=argv[i];
         if(k=="--help") {
             std::cout<<"arborflow_resolved_channel [--nx X --nz Z --core C --band B --pieces P --ratio Q]\n"
-                       "  [--lx L --lz W --re-tau Re --cw C --dt T --steps N]\n"
+                       "  [--lx L --lz W --re-tau Re --cw C --initial-centre U --dt T --steps N]\n"
                        "  [--sample-every S --report-every R --history FILE]\n"
                        "X,Z are core elements. C,B count roots per half. P normal pieces per fine leaf.\n"
                        "Lengths in half heights, velocities in nominal friction units.\n";
@@ -114,6 +115,7 @@ int main(int argc,char** argv) try {
         else if(k=="--lz")c.grid.lz=cli::number<double>(argv[i]);
         else if(k=="--re-tau")c.re=cli::number<double>(argv[i]);
         else if(k=="--cw")c.cw=cli::number<double>(argv[i]);
+        else if(k=="--initial-centre")c.initialCentre=cli::number<double>(argv[i]);
         else if(k=="--dt")c.dt=cli::number<double>(argv[i]);
         else if(k=="--steps")c.steps=cli::number<int>(argv[i]);
         else if(k=="--sample-every")c.sample=cli::number<int>(argv[i]);

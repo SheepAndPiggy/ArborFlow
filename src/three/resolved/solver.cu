@@ -6,6 +6,26 @@
 
 namespace arborflow::three::resolved {
 namespace {
+// On a Pn-compatible field, the Q1 moments on a coarse face are
+// exactly the restriction of the fine normal trace. Thus all endpoint
+// changes in reconstructFlux vanish under the transverse P1 filter.
+// Remove the quadratic Legendre mode with two exchanges per axis.
+template<class T>
+__global__ void __launch_bounds__(threads,8) transportKernel(int count,const Vec<T>* u,Vec<T>* out) {
+    int c=warpCell(),l=cellLane();
+    if(c>=count || l>=nodes)return;
+    int k=c*nodes+l;
+    auto q=u[k];
+    for(int a=0;a<3;a++) for(int t=0;t<2;t++) {
+        int d=tangential(a,t),j=coordinate(l,d),s=stride(d),lo=l-j*s;
+        T other=exchange(q[a],lo+(j==0?2:0)*s);
+        T second=exchange(q[a],lo+(j==1?2:1)*s);
+        T curvature=j==1 ? other+second-2.*q[a] : other+q[a]-2.*second;
+        q[a]=q[a]+curvature*(j==1 ? 1./6 : -1./3);
+    }
+    out[k]=q;
+}
+
 template<class T>
 __global__ void constrain(Mesh m,const Vec<T>* input,Vec<T>* u) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
@@ -55,6 +75,15 @@ __global__ void update(Mesh m,const Vec<T>* base,const Vec<T>* u,const Vec<T>* r
 }
 
 template<class T>
+void projectedTransport(Mesh m,const Vec<T>* u,Vec<T>* out) {
+    int n=m.links.count;
+    transportKernel<<<cellBlocks(n),threads>>>(n,u,out);
+    gpu::check(cudaGetLastError(),"resolved RT1");
+}
+template void projectedTransport(Mesh,const Point*,Point*);
+template void projectedTransport(Mesh,const Tangent*,Tangent*);
+
+template<class T>
 void Projection<T>::apply(Vec<T>* velocity) {
     conform(mesh_,velocity);
     constexpr bool dual=std::is_same_v<T,Dual>;
@@ -84,7 +113,7 @@ void Solver<T>::initialize(const Vec<T>* initial) {
     auto m=mesh();
     constrain<<<blocks(int(state_.size())),threads>>>(m,initial,state_.data());
     projection_.apply(state_.data());
-    reconstructFlux(m.links,state_.data(),flux_.data());
+    projectedTransport(m,state_.data(),flux_.data());
     step_=0;
 }
 template<class T>
@@ -101,7 +130,7 @@ void Solver<T>::advance(int steps) {
             double w=s==0 ? 1. : s==1 ? .25 : 2./3;
             update<<<blocks(int(state_.size())),threads>>>(m,state_.data(),u,rate_.data(),p.drive,p.dt,w,dest);
             projection_.apply(dest);
-            reconstructFlux(m.links,dest,flux_.data());
+            projectedTransport(m,dest,flux_.data());
         }
     }
 }

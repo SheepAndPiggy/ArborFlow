@@ -17,6 +17,7 @@ template<class T> struct Physics {
 template<class T> class Momentum {
 public:
     explicit Momentum(Mesh mesh);
+    // Requires the normal-compatible state returned by Projection.
     void evaluate(const Vec<T>* velocity,const Vec<T>* transport,T nu,T cw,Vec<T>* rate);
     const Stress<T>* stress() const {return stress_.data();}
     const Stress<T>* evaluateStress(const Vec<T>* velocity,T nu,T cw);

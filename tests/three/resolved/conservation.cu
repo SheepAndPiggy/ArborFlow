@@ -42,10 +42,18 @@ void check(Layout l,double nu,double cw) {
     Projection<double> pressure(m);
     pressure.apply(u.data());
     reconstructFlux(m.links,u.data(),flow.data());
+    auto reference=flow.download();
+    projectedTransport(m,u.data(),flow.data());
     Momentum<double> momentum(m);
     momentum.evaluate(u.data(),flow.data(),nu,cw,rate.data());
     field=u.download();
     auto v=flow.download(),y=rate.download();
+    double transportError=0;
+    for(int k=0;k<N;k++)for(int j=0;j<3;j++) {
+        double diff=std::abs(reference[k][j]-v[k][j]);
+        require(diff<1.e-12,"transport differs from independent face reconstruction");
+        transportError=std::max(transportError,diff);
+    }
     auto s=read(momentum.stress(),N);
     Integral core,band,wall,exchange;
     long double energy=0,viscous=0,sgs=0,divLoss=0,jumps=0;
@@ -135,7 +143,7 @@ void check(Layout l,double nu,double cw) {
         defect=std::max(defect,double(fabsl(band.x[d]+exchange.x[d]-wall.x[d])));
     }
     double budget=double(energy+viscous+sgs+divLoss+jumps)/(1.+std::abs(energy));
-    std::cout<<"elements="<<n<<" cw="<<cw<<" mass="<<maxMass<<" moment="<<maxMoment<<" momentum="<<defect
+    std::cout<<"elements="<<n<<" cw="<<cw<<" transport="<<transportError<<" mass="<<maxMass<<" moment="<<maxMoment<<" momentum="<<defect
              <<" work="<<double(energy)<<" molecular="<<double(viscous)<<" sgs="<<double(sgs)
              <<" div_loss="<<double(divLoss)<<" faces="<<double(jumps)<<" budget="<<budget<<'\n';
     require(energy<0 && (cw==0?sgs==0:sgs>0),"wrong dissipation");

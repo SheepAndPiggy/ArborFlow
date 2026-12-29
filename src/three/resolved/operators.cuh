@@ -5,6 +5,8 @@
 namespace arborflow::three::resolved {
 
 template<class T> void conform(Mesh m,Vec<T>* v);
+// The input must already satisfy conform() and strong wall conditions.
+template<class T> void projectedTransport(Mesh m,const Vec<T>* u,Vec<T>* flow);
 
 // Rectangular DG operators. Homogeneous velocity values are eliminated
 // on both plates. The velocity supplied to B must satisfy these traces.
