@@ -1,0 +1,212 @@
+#include "three/sharp/projection.cuh"
+#include "check.hpp"
+#include <algorithm>
+#include <chrono>
+#include <iomanip>
+#include <vector>
+
+using namespace arborflow::three;
+using namespace arborflow::three::sharp;
+using arborflow::Dual;
+namespace {
+__global__ void mark(octree::OcTreeDeviceView tree,std::uint8_t* flags) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(unsigned(i)<tree.count) {
+        auto b=octree::cellBox(tree.grid,tree.codes[i],tree.levels[i]);
+        flags[i]=b.lo[0]<.5 && b.lo[2]<.5;
+    }
+}
+
+template<class T>
+__global__ void initial(Space<T> m,int mode,T* p,Vec<T>* v) {
+    int c=blockIdx.x,i=threadIdx.x;
+    auto& a=m.mass[c];
+    auto n=m.frame->e[2];
+    if(i<np) {
+        T x=i==0 ? dot(a.chart.origin,n):T(0.);
+        for(int j=0;j<3;j++)if(i==(1<<j)) {
+            auto g=a.chart.grad.e[j];
+            x=dot(g,n)/dot(g,g);
+        }
+        if(mode==0)x=i==0?1.:0.;
+        if(mode==2)x=sin(.364*(np*c+i));
+        p[c*np+i]=x;
+    }
+    if(i<nodes) {
+        Vec<T> u{};
+        if(i>=a.first()) {
+            if(mode==1) {
+                // Riesz representative of uniform acceleration in direction n.
+                for(int j=a.first();j<=i;j++)
+                    u.z=u.z+a.inverse(i,j,2)*a.integral[a.power(j,2)];
+            } else for(int j=0;j<3;j++)u[j]=cos((c*nodes+i)*.323+j*.7);
+        }
+        v[c*nodes+i]=u;
+    }
+}
+template<class T> double val(T a){return a;}
+template<> double val(Dual a){return a.v;}
+template<class T> double derivOf(T){return 0.;}
+template<> double derivOf(Dual a){return a.d;}
+
+template<class T> struct Result {
+    std::vector<Vec<T>> velocity;
+    std::vector<T> pressure;
+    std::vector<int> groups;
+};
+
+template<class T>
+Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool periodic=false,bool bench=false) {
+    using P=octree::PeriodicAxes;
+    octree::OcTreeData tree({{0,0,0},{1,1,1}},{1./roots,1./roots,1./roots},periodic?P::X|P::Z:P::None);
+    auto g=tree.deviceView();
+    gpu::DeviceArray<std::uint8_t> flags(g.count);
+    mark<<<blocks(g.count),threads>>>(g,flags.data());
+    tree.splitLeaves(flags.data());tree.balance();g=tree.deviceView();
+    mesh3d::FacePatches3D patches;
+    gpu::DeviceArray<T> dist;dist.upload(cut);
+    Slab<T> slab{n,dist.data(),int(cut.size()-1)};
+    SlabMesh<T> mesh;
+    Aggregates<T> agg;
+    ModalSpace<T> basis;
+    Gradient<T> matrix;
+    auto pieces=mesh.build(g,patches.build(g),slab);
+    auto groups=agg.build(g,slab,pieces);
+    auto space=basis.build(groups,slab,{1.,0.,0.},slab.layers/2,cubic);
+    using Clock=std::chrono::steady_clock;
+    auto start=Clock::now();
+    auto op=matrix.build(space);
+    int N=groups.count;
+    std::cout<<"groups="<<N<<" cubic="<<cubic<<" blocks="<<op.blocks<<" dual="<<std::is_same_v<T,Dual><<"\n";
+    Projection<T> solver(op);
+    double setup=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+    Result<T> outputs;
+    gpu::DeviceArray<T> q(np*N),div(np*N);
+    gpu::DeviceArray<Vec<T>> v(nodes*N),w(nodes*N);
+    for(int mode=0;mode<3;mode++) {
+        initial<<<N,32>>>(space,mode,q.data(),v.data());
+        gradient(op,q.data(),w.data());
+        divergence(op,v.data(),div.data());
+        auto p=q.download(),b=div.download();
+        auto u=v.download(),gp=w.download();
+        long double power=0.,norm=0.,du=0.,dn=0.,velocity=0.,rhs=0.,dotTangent=0.,dmag=0.;
+        for(int i=0;i<N*np;i++) {
+            rhs+=val(b[i])*val(b[i]);
+            power+=val(p[i])*val(b[i]);norm+=fabs(val(p[i])*val(b[i]));
+            dotTangent+=derivOf(p[i])*val(b[i])+val(p[i])*derivOf(b[i]);
+            dmag+=fabs(derivOf(p[i])*val(b[i]))+fabs(val(p[i])*derivOf(b[i]));
+        }
+        for(int i=0;i<N*nodes;i++)for(int j=0;j<3;j++) {
+            auto a=u[i][j],d=gp[i][j];
+            power-=val(d)*val(a);norm+=fabs(val(a)*val(d));
+            dotTangent-=derivOf(a)*val(d)+val(a)*derivOf(d);
+            dmag+=fabs(derivOf(a)*val(d))+fabs(val(a)*derivOf(d));
+            du+=std::pow(val(d)-(mode==1?val(a):0.),2);
+            dn+=std::pow(derivOf(d)-(mode==1?derivOf(a):0.),2);
+            velocity+=val(a)*val(a);
+        }
+        std::cout<<"mode="<<mode<<" pair="<<double(power/(1.+norm))<<" gradient="<<sqrt(double(du))
+                 <<" dgradient="<<sqrt(double(dn));
+        require(fabsl(power)<1.e-12*(1+norm) && fabsl(dotTangent)<1.e-12*(1+dmag),"work pairing");
+        if(!mode) {
+            std::cout<<'\n';
+            require(du<1.e-18 && dn<1.e-13,"constant pressure");
+            continue;
+        }
+        if(mode==1)require(du<1.e-17 && dn<1.e-12,"uniform pressure force");
+        else {
+            // A random exact gradient detects nulls beyond the pressure gauge.
+            v.swap(w);
+        }
+        solver.project(v.data(),nullptr,1.e-11,1.e-12,4096);
+        auto result=v.download();
+        gpu::check(cudaMemcpy(b.data(),solver.impulse(),np*N*sizeof(T),cudaMemcpyDeviceToHost),"test pressure");
+        double err=0,dErr=0,maxP=0;
+        for(int i=0;i<np*N;i++) {
+            double e=val(b[i])-val(p[i]);
+            if(i%np==0)e-=val(b[0])-val(p[0]);
+            maxP=std::max(maxP,std::abs(e));
+        }
+        for(auto a:result)for(int j=0;j<3;j++) {
+            err+=std::pow(val(a[j]),2);
+            dErr+=std::pow(derivOf(a[j]),2);
+        }
+        std::cout<<" iter="<<solver.stats().steps<<" velocity="<<sqrt(err)<<" dvelocity="<<sqrt(dErr)
+                 <<" maxP="<<maxP<<'\n';
+        require(maxP<1.e-6 && err<1.e-13 && dErr<1.e-8,"pressure recovery");
+        if(mode==2) {
+            initial<<<N,32>>>(space,mode,q.data(),v.data());
+            auto y=v.download();
+            solver.project(v.data(),nullptr,1.e-11,1.e-12,4096);
+            result=v.download();divergence(op,v.data(),div.data());
+            b=div.download();
+            long double ortho=0.,weak=0.;
+            for(int i=0;i<N*nodes;i++)for(int j=0;j<3;j++)
+                ortho+=val(result[i][j])*(val(y[i][j])-val(result[i][j]));
+            for(auto a:b)weak+=val(a)*val(a);
+            std::cout<<"random iter="<<solver.stats().steps<<" work="<<double(ortho/velocity)
+                     <<" weak="<<sqrt(double(weak/rhs))<<'\n';
+            require(fabsl(ortho)<1.e-9*velocity && weak<1.e-16*rhs,"orthogonal projection");
+            outputs.velocity=std::move(result);
+            outputs.pressure.resize(np*N);
+            gpu::check(cudaMemcpy(outputs.pressure.data(),solver.impulse(),np*N*sizeof(T),
+                                  cudaMemcpyDeviceToHost),"test projected pressure");
+            outputs.groups.resize(pieces.count);
+            gpu::check(cudaMemcpy(outputs.groups.data(),groups.group,pieces.count*sizeof(int),
+                                  cudaMemcpyDeviceToHost),"test aggregation pattern");
+            b.assign(N*np,T(0.));b[0]=1.;
+            div.upload(b);
+            bool rejected=false;
+            try {solver.project(v.data(),div.data());}
+            catch(const std::runtime_error&){rejected=solver.stats().status==-2;}
+            require(rejected,"incompatible normal flux accepted");
+        }
+    }
+    if(bench) {
+        std::cout<<"groups="<<N<<" build_ms="<<setup<<" K_bytes="<<op.blocks*sizeof(Block<T>)
+                 <<" projection_ms";
+        for(int i=0;i<7;i++) {
+            initial<<<N,32>>>(space,2,q.data(),v.data());
+            gpu::check(cudaDeviceSynchronize(),"initialize pressure benchmark");
+            auto a=Clock::now();
+            solver.project(v.data(),nullptr,1.e-11,1.e-12,4096);
+            gpu::check(cudaDeviceSynchronize(),"complete projection");
+            auto ms=std::chrono::duration<double,std::milli>(Clock::now()-a).count();
+            std::cout<<" "<<ms;
+        }
+        std::cout<<'\n';
+    }
+    return outputs;
+}
+void geometryDerivative() {
+    auto ad=test<Dual>(2,{{2./7,-3./7},{3./7,2./7},6./7},{{.173,.1},{.26,.1},{.83,.1},{1.19,.1}},true);
+    auto solve=[](double t) {
+        double x=cos(t),y=sin(t),r=.1*t;
+        return test<double>(2,{(2*x-3*y)/7,(3*x+2*y)/7,6./7},{.173+r,.26+r,.83+r,1.19+r},true);
+    };
+    for(double h:{1.e-5,2.e-6}) {
+        auto a=solve(-h),b=solve(h);
+        require(a.groups==ad.groups && b.groups==ad.groups,"aggregation change in shape check");
+        long double dv=0,nv=0,dp=0,nq=0;
+        for(std::size_t i=0;i<ad.velocity.size();i++)for(int j=0;j<3;j++) {
+            double v=(b.velocity[i][j]-a.velocity[i][j])/(2*h);
+            nv+=v*v;dv+=std::pow(v-ad.velocity[i][j].d,2);
+        }
+        for(std::size_t i=0;i<ad.pressure.size();i++) {
+            double q=(b.pressure[i]-a.pressure[i])/(2*h);
+            nq+=q*q;dp+=std::pow(q-ad.pressure[i].d,2);
+        }
+        std::cout<<"angle_step="<<h<<" dv="<<sqrt(double(dv/nv))<<" dp="<<sqrt(double(dp/nq))<<'\n';
+        require(dv<1.e-8*nv && dp<1.e-8*nq,"projection shape derivative");
+    }
+}
+}
+
+int main(int argc,char**) {
+    std::cout<<std::unitbuf<<std::setprecision(9);
+    test<double>(2,{0,1,0},{.09,.27,.73,.91},false,true);
+    test<double>(2,{2./7,3./7,6./7},{.17,.26,.49,.83,.91,1.19},true);
+    geometryDerivative();
+    test<double>(4,{2./7,3./7,6./7},{.09,.3,11./14+1.e-6,1.254},true,false,argc>1);
+    if(argc>1)test<double>(8,{2./7,3./7,6./7},{.09,.3,11./14+1.e-6,1.254},true,false,true);
+}

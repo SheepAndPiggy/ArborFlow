@@ -1,0 +1,32 @@
+#pragma once
+#include "coupling.cuh"
+
+namespace arborflow::three::sharp {
+
+struct Iteration {
+    double initial,remaining,rho,alpha,beta,compatibility;
+    int steps,status;
+};
+
+// Fixed geometry pressure solve on the union of both finite element
+// spaces. One connected liquid component with prescribed boundary velocity.
+template<class T> class Projection {
+public:
+    explicit Projection(Coupling<T> op);
+    // velocity: mass-orthonormal coefficients. prescribed: test integrals
+    // of the outward velocity at the physical boundaries, not point values.
+    void project(Vec<T>* velocity,const T* prescribed=nullptr,double rtol=1.e-10,
+                 double atol=1.e-11,int limit=2048);
+    const T* impulse() const {return q_.data();}
+    Iteration stats(bool derivative=false) const {return stats_[derivative];}
+private:
+    Coupling<T> op_;
+    gpu::DeviceArray<double> inverse_,r_,z_,p_,ap_,x_;
+    gpu::DeviceArray<double2> partial_;
+    gpu::DeviceArray<Point> work_;
+    gpu::DeviceArray<Iteration> iteration_{1};
+    gpu::DeviceArray<T> q_,rhs_;
+    gpu::DeviceArray<Vec<T>> correction_;
+    Iteration stats_[2]{};
+};
+} // namespace arborflow::three::sharp

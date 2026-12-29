@@ -1,0 +1,248 @@
+#include "coupling.cuh"
+#include "quadrature.cuh"
+#include <cub/device/device_scan.cuh>
+#include <type_traits>
+#include <climits>
+#include <stdexcept>
+
+namespace arborflow::three::sharp {
+namespace {
+template<class T,bool fill>
+__global__ void incidence(Partition<T> m,int* count,const int* start,Link* links,int* reverse) {
+    int c=blockIdx.x*blockDim.x+threadIdx.x;
+    if(c>=m.count)return;
+    auto& a=m.groups[c];
+    int pos=1;
+    if constexpr(fill) {
+        pos=start[c];
+        links[pos]={c,0,pos};
+        ++pos;
+    }
+    for(int j=0;j<a.count;j++) {
+        auto& b=m.mesh.cells[m.member[a.first+j]];
+        for(int k=0;k<b.count;k++) {
+            int f=b.face[k],peer=m.other(c,f);
+            if(peer<0)continue;
+            if constexpr(fill) {
+                links[pos]={peer,f,-1};
+                reverse[2*(abs(f)-1)+(f<0)]=pos;
+            }
+            ++pos;
+        }
+    }
+    if constexpr(!fill)count[c]=pos;
+}
+
+__global__ void pairLinks(int n,Link* links,const int* reverse) {
+    int row=blockIdx.x*blockDim.x+threadIdx.x;
+    if(row>=n || !links[row].incidence)return;
+    int f=links[row].incidence;
+    links[row].reverse=reverse[2*(abs(f)-1)+(f>0)];
+}
+
+template<class T>
+__device__ T monomial(int i,Vec<T> a) {
+    T x=1.;
+    if(i%3)x=a.x;
+    if(i%3==2)x=x*a.x;
+    if(i/3%3)x=x*a.y;
+    if(i/3%3==2)x=x*a.y;
+    if(i>=9)x=x*a.z;
+    if(i>=18)x=x*a.z;
+    if(i>=27)x=x*a.z;
+    return x;
+}
+
+template<class T>
+__device__ T linear(int i,Vec<T> a) {
+    T x=1.;
+    if(i&1)x=a.x;
+    if(i&2)x=x*a.y;
+    if(i&4)x=x*a.z;
+    return x;
+}
+
+// 6 by 6 on a triangle integrates degree ten products including
+// cubic normal modes times trilinear pressures in different frames.
+constexpr int nq=36;
+template<class T>
+__device__ void samples(int i,T* tab,const Facet<T>& f,bool right,int tri,
+                        const Chart<T>& local,const Chart<T>& peer) {
+    constexpr double x[]={.033765242898423975,.16939530676686776,.38069040695840155,
+                          .6193095930415985,.8306046932331322,.966234757101576};
+    constexpr double w[]={.08566224618958517,.18038078652406930,.23395696728634552,
+                          .23395696728634552,.18038078652406930,.08566224618958517};
+    int a=i%6,b=i/6;
+    auto origin=f.vertex(0,right);
+    auto u=f.vertex(tri-1,right)-origin,v=f.vertex(tri,right)-origin;
+    auto pt=origin+u*x[a]+v*((1.-x[a])*x[b]);
+    auto here=local.local(pt),other=peer.local(pt+(f.vertex(0,!right)-origin));
+    T weight=dot(f.normal,cross(u,v))*(.5*(1.-x[a])*w[a]*w[b]);
+    for(int k=0;k<36;k++)tab[nq*k+i]=monomial(k,here)*weight;
+    for(int k=0;k<np;k++) {
+        tab[(36+k)*nq+i]=linear(k,here);
+        tab[(44+k)*nq+i]=linear(k,other);
+    }
+}
+
+template<class T>
+__global__ void assemble(Space<T> s,const int* start,const Link* links,Block<T>* blocks) {
+    int c=blockIdx.x,i=threadIdx.x,k=i%nodes,j=i/nodes;
+    auto& a=s.mass[c];
+    auto& frame=*s.frame;
+    bool active=j<np && k>=a.first();
+    Vec<T> self{};
+    if(active) {
+        int exp=(j&1)+5*((j>>1)&1)+25*(j>>2);
+        for(int d=0;d<3;d++)if(j&(1<<d)) {
+            int p=exp-(d==0 ? 1:d==1 ? 5:25);
+            auto vector=frame.project(a.chart.grad.e[d]);
+            for(int b=0;b<3;b++)self[b]=self[b]+vector[b]*a.integral[p+a.power(k,b)];
+        }
+    }
+    extern __shared__ double storage[];
+    auto tab=reinterpret_cast<T*>(storage);
+    for(int pos=start[c]+1;pos<start[c+1];pos++) {
+        auto r=links[pos];
+        int id=r.incidence;
+        auto& f=s.domain.mesh.faces[abs(id)-1];
+        auto normal=frame.project(f.normal)*(id>0?1.:-1.);
+        T here=0.,there=0.,hereN=0.,thereN=0.;
+        for(int tri=2;tri<f.polygon.count;tri++) {
+            if(i<nq)samples(i,tab,f,id<0,tri,a.chart,s.mass[r.peer].chart);
+            __syncthreads();
+            if(active)for(int q=0;q<nq;q++) {
+                T left=tab[(36+j)*nq+q],right=tab[(44+j)*nq+q];
+                here=here+tab[k*nq+q]*left;
+                there=there+tab[k*nq+q]*right;
+                if(a.cubic) {
+                    hereN=hereN+tab[(k+9)*nq+q]*left;
+                    thereN=thereN+tab[(k+9)*nq+q]*right;
+                }
+            }
+            __syncthreads();
+        }
+        if(j<np) {
+            for(int b=0;b<3;b++)self[b]=self[b]-normal[b]*(a.cubic && b==2 ? hereN:here);
+            blocks[pos].a[j][k]={normal.x*there,normal.y*there,normal.z*(a.cubic?thereN:there)};
+        }
+    }
+    if(j<np)blocks[start[c]].a[j][k]=self;
+}
+
+template<class T>
+__global__ void whiten(int count,const int* start,const Mass<T>* mass,Block<T>* blocks) {
+    int c=blockIdx.x,i=threadIdx.x,k=i%nodes,j=i/nodes;
+    if(c>=count)return;
+    auto& a=mass[c];
+    extern __shared__ double storage[];
+    auto data=reinterpret_cast<Vec<T>*>(storage);
+    for(int pos=start[c];pos<start[c+1];pos++) {
+        if(j<np)data[i]=blocks[pos].a[j][k];
+        __syncthreads();
+        if(j<np) {
+            Vec<T> y{};
+            for(int b=a.first();b<=k;b++) {
+                auto v=data[j*nodes+b];
+                T h=a.inverse(k,b,0);
+                y.x=y.x+h*v.x; y.y=y.y+h*v.y;
+                y.z=y.z+a.inverse(k,b,2)*v.z;
+            }
+            blocks[pos].a[j][k]=y;
+        }
+        __syncthreads();
+    }
+    // The diagonal constant column is fixed by the exact pressure gauge.
+    // This avoids subtracting ill-scaled face integrals after whitening.
+    if(!j) {
+        Vec<T> v{};
+        for(int pos=start[c]+1;pos<start[c+1];pos++)v=v-blocks[pos].a[0][k];
+        blocks[start[c]].a[0][k]=v;
+    }
+}
+
+template<class V,class T>
+__device__ Vec<V> column(Vec<T> x) {
+    if constexpr(std::is_same_v<V,double>)return value(x);
+    else return x;
+}
+
+template<class T,class V>
+__global__ void forward(Coupling<T> g,const V* q,Vec<V>* out) {
+    int c=blockIdx.x*4+threadIdx.x/32,i=threadIdx.x%32;
+    if(c>=g.space.domain.count || i>=nodes)return;
+    Vec<V> v{};
+    for(int pos=g.start[c];pos<g.start[c+1];pos++) {
+        int peer=g.link[pos].peer;
+        for(int j=0;j<np;j++)
+            v=v+column<V>(g.block[pos].a[j][i])*q[peer*np+j];
+    }
+    out[c*nodes+i]=v;
+}
+
+template<class T>
+__device__ T sumLane(T x) {
+    if constexpr(std::is_same_v<T,double>) {
+        for(int j=16;j;j/=2)x+=__shfl_down_sync(0xffffffff,x,j);
+        return x;
+    } else return {sumLane(x.v),sumLane(x.d)};
+}
+
+template<class T,class V>
+__global__ void transpose(Coupling<T> g,const Vec<V>* u,V* out) {
+    int c=blockIdx.x,j=threadIdx.x/32,k=threadIdx.x%32;
+    V v=0.;
+    if(k<nodes)for(int row=g.start[c];row<g.start[c+1];row++) {
+        auto ref=g.link[row];
+        auto col=column<V>(g.block[ref.reverse].a[j][k]);
+        v=v+dot(col,u[ref.peer*nodes+k]);
+    }
+    v=sumLane(v);
+    if(!k)out[c*np+j]=v;
+}
+}
+
+template<class T>
+Coupling<T> Gradient<T>::build(Space<T> space) {
+    int n=space.domain.count;
+    if(n<1 || n>INT_MAX/64 || 2LL*space.domain.mesh.faceCount+n>INT_MAX-256)throw std::invalid_argument("coupling size");
+    count_.resizeDiscard(n+1); start_.resizeDiscard(n+1);
+    count_.fillBytes(0);
+    incidence<T,false><<<blocks(n),threads>>>(space.domain,count_.data(),nullptr,nullptr,nullptr);
+    size_t bytes=0;
+    gpu::check(cub::DeviceScan::ExclusiveSum(nullptr,bytes,count_.data(),start_.data(),n+1),"count blocks");
+    temp_.resizeDiscard(bytes);
+    gpu::check(cub::DeviceScan::ExclusiveSum(temp_.data(),bytes,count_.data(),start_.data(),n+1),"scan blocks");
+    int rows;
+    gpu::check(cudaMemcpy(&rows,start_.data()+n,sizeof(int),cudaMemcpyDeviceToHost),"coupling rows");
+    link_.resizeDiscard(rows);block_.resizeDiscard(rows);
+    reverse_.resizeDiscard(2*space.domain.mesh.faceCount);
+    incidence<T,true><<<blocks(n),threads>>>(space.domain,nullptr,start_.data(),link_.data(),reverse_.data());
+    pairLinks<<<blocks(rows),threads>>>(rows,link_.data(),reverse_.data());
+    assemble<<<n,224,52*nq*sizeof(T)>>>(space,start_.data(),link_.data(),block_.data());
+    whiten<<<n,224,nodes*np*sizeof(Vec<T>)>>>(n,start_.data(),space.mass,block_.data());
+    gpu::check(cudaGetLastError(),"assemble DG pressure action");
+    return {space,start_.data(),link_.data(),block_.data(),rows};
+}
+
+template<class T,class V>
+void gradient(Coupling<T> op,const V* p,Vec<V>* g) {
+    forward<<<(op.space.domain.count+3)/4,128>>>(op,p,g);
+    gpu::check(cudaGetLastError(),"sharp pressure gradient");
+}
+template<class T,class V>
+void divergence(Coupling<T> op,const Vec<V>* u,V* b) {
+    transpose<<<op.space.domain.count,256>>>(op,u,b);
+    gpu::check(cudaGetLastError(),"sharp negative divergence");
+}
+
+template class Gradient<double>;
+template class Gradient<Dual>;
+#define SHARP_APPLY(T,V) \
+template void gradient(Coupling<T>,const V*,Vec<V>*); \
+template void divergence(Coupling<T>,const Vec<V>*,V*);
+SHARP_APPLY(double,double)
+SHARP_APPLY(Dual,double)
+SHARP_APPLY(Dual,Dual)
+#undef SHARP_APPLY
+} // namespace arborflow::three::sharp
