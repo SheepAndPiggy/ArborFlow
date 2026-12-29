@@ -40,6 +40,7 @@ template<class T> struct Facet {
 template<class T> struct Piece {
     int leaf,layer;
     int count,face[26]; // signed (id+1), positive for the left incidence
+    bool fullLeaf;
     Vec<T> centre;
     T volume;
 };

@@ -156,6 +156,8 @@ __global__ void pieces(Tree tree,Table table,Slab<T> s,Runs r,const Facet<T>* fa
         auto& a=cells[c];
         int k=r.first[leaf]+c-r.start[leaf];
         a.leaf=leaf;a.layer=k;a.count=0;a.volume=0.;a.centre={};
+        a.fullLeaf=value(clip::distance(s.normal,lo,s.cut[k]))>=0. &&
+                   value(clip::distance(s.normal,hi,s.cut[k+1]))<=0.;
         T d0=value(low)>value(s.cut[k]) ? low:s.cut[k];
         T d1=value(high)<value(s.cut[k+1]) ? high:s.cut[k+1];
         // The segment connecting opposite box corners brackets this piece.

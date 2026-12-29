@@ -21,6 +21,32 @@ struct Rest {
     __device__ Point force(Point,double) const {return {};}
 };
 
+// Independent analytic simplex moments, including the omitted
+// barycentric coordinate. A malformed rule must not pass an energy
+// check simply because both halves of the skew pair used it.
+__device__ double factorial(int n) {
+    double v=1.;
+    for(int i=2;i<=n;i++)v*=i;
+    return v;
+}
+__global__ void cubature(double* errors) {
+    int id=threadIdx.x+blockIdx.x*blockDim.x;
+    if(id>=13*13*13)return;
+    int i=id%13,j=id/13%13,k=id/169;
+    double worst=0.;
+    for(int l=0;l<=12-i-j-k;l++) {
+        double v=0.;
+        for(auto q:weak::tetrahedron12) {
+            double a=1.-q.x-q.y-q.z;
+            if(!(a>0. && q.x>0. && q.y>0. && q.z>0. && q.w>0.))worst=1.;
+            v+=q.w*pow(q.x,i)*pow(q.y,j)*pow(q.z,k)*pow(a,l);
+        }
+        double exact=6.*factorial(i)*factorial(j)*factorial(k)*factorial(l)/factorial(i+j+k+l+3);
+        worst=fmax(worst,fabs(v/exact-1.));
+    }
+    errors[id]=worst;
+}
+
 __global__ void perturb(Space<double> m,Point* v) {
     int c=blockIdx.x,i=threadIdx.x;
     if(i>=nodes)return;
@@ -35,6 +61,7 @@ void budget(Fixture<double>& grid,bool bench) {
     int n=m.count;
     Projection<double> solver(grid.op,true);
     Momentum<double> residual(grid.op);
+    Momentum<double> reference(grid.op,false);
     gpu::DeviceArray<Point> v(n*nodes),r(n*nodes);
     perturb<<<n,32>>>(s,v.data());
     solver.project(v.data(),nullptr,1.e-12,1.e-12);
@@ -43,12 +70,21 @@ void budget(Fixture<double>& grid,bool bench) {
     auto groups=copy(m.group,m.mesh.count);
     auto cells=copy(m.groups,m.count);
     for(auto param:{Transport<double>{0.,0.},{nu,0.},{nu,.5}}) {
-        auto run=[&] {
-            residual.residual(v.data(),r.data(),Rest{},0.,0.,param);
+        auto run=[&](auto& op) {
+            op.residual(v.data(),r.data(),Rest{},0.,0.,param);
             gpu::check(cudaDeviceSynchronize(),"finish residual");
         };
-        run();
+        run(residual);
         auto y=r.download();
+        run(reference);
+        auto ref=r.download();
+        double err=0.,norm=0.;
+        for(int i=0;i<n*nodes;i++)for(int j=0;j<3;j++) {
+            err+=std::pow(y[i][j]-ref[i][j],2);
+            norm+=ref[i][j]*ref[i][j];
+        }
+        std::cout<<"relative_delta="<<std::sqrt(err/norm)<<" ";
+        require(err<2.5e-7*norm,"volume quadrature sensitivity on rough fields");
         auto f=copy(residual.exchanges(),m.mesh.faceCount);
         long double work=0,diss=0.;
         for(auto q:f)diss+=q.upwind;
@@ -80,11 +116,16 @@ void budget(Fixture<double>& grid,bool bench) {
         if(param.viscosity)require(work+diss<0.,"viscous energy growth");
         else require(fabsl(work+diss)<1.e-10*diss,"advective energy balance");
         if(!bench)continue;
-        std::cout<<"residual_ms";
-        for(int i=0;i<5;i++) {
-            auto t=std::chrono::steady_clock::now();
-            run();
-            std::cout<<" "<<std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count();
+        std::cout<<"ms(reference,compact)";
+        for(int i=0;i<7;i++) {
+            double ms[2]{};
+            for(int j=0;j<2;j++) {
+                int fast=(i+j)%2;
+                auto t=std::chrono::steady_clock::now();
+                run(fast?residual:reference);
+                ms[fast]=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count();
+            }
+            std::cout<<" "<<ms[0]<<","<<ms[1];
         }
         std::cout<<'\n';
     }
@@ -156,6 +197,12 @@ void steady(int roots,bool cubic,bool periodic,bool bench,bool recovery=false) {
 
 int main(int argc,char**) {
     std::cout<<std::unitbuf<<std::setprecision(9);
+    gpu::DeviceArray<double> errors(13*13*13);
+    cubature<<<blocks(errors.size()),threads>>>(errors.data());
+    auto q=errors.download();
+    double max=*std::max_element(q.begin(),q.end());
+    std::cout<<"degree=12 points="<<weak::tetraPoints<<" moment_error="<<max<<'\n';
+    require(max<1.e-12,"positive tetrahedral rule");
     steady(2,false,true,false);
     steady(2,true,false,false);
     steady(2,true,false,false,true);

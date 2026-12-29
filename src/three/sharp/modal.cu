@@ -28,6 +28,9 @@ __global__ void charts(Partition<T> part,Slab<T> slab,const Axes<T>* frame,
     Axes<T> dir=*frame;
     if(outer)dir={{{1.,0.,0.},{0.,1.,0.},{0.,0.,1.}}};
     if(g.wall>0)dir.e[2]=-dir.e[2];
+    // Keep the polytope rule even at an axis-aligned cut. Otherwise a
+    // small rotation would change the quadrature with no topology event.
+    a.rectangular=outer && g.count==1 && m.cells[g.root].fullLeaf;
     Vec<T> lo{},hi{};
     for(int j=0;j<g.count;j++) {
         auto& piece=m.cells[part.member[g.first+j]];

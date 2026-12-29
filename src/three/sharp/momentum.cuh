@@ -1,5 +1,6 @@
 #pragma once
 #include "field.cuh"
+#include "tetrahedron.cuh"
 #include "weak.cuh"
 #include <stdexcept>
 
@@ -41,9 +42,22 @@ __device__ void volumeTerm(Term<T>& q,const Field<T>& f,const Axes<T>& d,bool cu
     q.source=q.source-q.mean;
 }
 
+template<class T>
+__device__ Vec<T> boxSample(int i,const Mass<T>& a,T& weight) {
+    Gauss8 x(i&7),y((i>>3)&7),q(i>>6);
+    weight=a.integral[0]*(x.w*y.w*q.w);
+    auto z=a.chart.origin;
+    Vec<T> xi{2.*x.point-1.,2.*y.point-1.,2.*q.point-1.};
+    for(int d=0;d<3;d++) {
+        auto g=a.chart.grad.e[d];
+        z=z+g*(xi[d]/dot(g,g));
+    }
+    return z;
+}
+
 template<bool initial,class T,class Data>
 __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data,
-                       double time,Moments<T>* out) {
+                       double time,Moments<T>* out,bool compact) {
     int id=blockIdx.x,tid=threadIdx.x;
     bool right=id%2;
     auto& f=s.domain.mesh.faces[id/2];
@@ -52,21 +66,41 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
     int c=s.domain.group[cell];
     auto& a=s.mass[c];
     auto d=directions(a.chart,*s.frame);
-    auto centre=s.domain.mesh.cells[cell].centre;
+    auto& piece=s.domain.mesh.cells[cell];
+    bool box=compact && a.rectangular;
+    // A single rectangular piece can be integrated once, without
+    // pyramids. Its remaining incidences still receive surface terms.
+    if(box && piece.face[0]!=(right ? -1:1)*(id/2+1)) {
+        if(tid<=nodes)out[id].v[tid]={};
+        if(tid<extended)out[id].prescribed[tid]=0.;
+        return;
+    }
+    auto centre=piece.centre;
     auto v=f.vertex(0,right);
     T h=dot(v-centre,f.normal)*(right ? -1.:1.);
     Sum<T> sum;
     extern __shared__ double buf[];
     auto tmp=reinterpret_cast<Term<T>*>(buf);
     TriangleRule q(tid);
-    for(int i=2;i<f.polygon.count;i++) {
+    for(int i=2;i<(box ? 3:f.polygon.count);i++) {
         auto b=f.vertex(i-1,right),e=f.vertex(i,right);
-        T jac=q.w*h*dot(f.normal,cross(b-v,e-v));
+        T jac=h*dot(f.normal,cross(b-v,e-v));
         auto ray=q.point(v,b,e)-centre;
         #pragma unroll 1
-        for(int k=0;k<8;k++) {
-            TriangleRule radial(k);
-            auto x=centre+ray*radial.r;
+        for(int k=0;k<(compact && !box ? (tetraPoints+nq-1)/nq:8);k++) {
+            Vec<T> x;
+            T w;
+            if(!compact) {
+                Gauss8 radial(k);
+                x=centre+ray*radial.point;
+                w=jac*(q.w*radial.w*radial.point*radial.point);
+            } else if(box)x=boxSample(k*nq+tid,a,w);
+            else {
+                int l=k*nq+tid;
+                auto r=l<tetraPoints ? tetrahedron12[l]:TetraPoint{.25,.25,.25,0.};
+                x=centre+(v-centre)*r.x+(b-centre)*r.y+(e-centre)*r.z;
+                w=jac*(r.w/6.);
+            }
             Term<T> term{};
             term.x=a.chart.local(x);
             if constexpr(initial)term.source=data.velocity(s.frame->project(x),time);
@@ -74,7 +108,7 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
                 term.source=data.force(s.frame->project(x),time);
                 volumeTerm(term,field[c],d,a.cubic,p);
             }
-            term.weight(jac*radial.radial,a.cubic);
+            term.weight(w,a.cubic);
             sum.template add<initial>(tmp,term);
         }
     }
@@ -210,7 +244,7 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
 // in the orthonormal material frame. The two plates are fixed, no slip.
 template<class T> class Momentum {
 public:
-    explicit Momentum(Coupling<T> op):op_(op),s_(op.space),field_(s_.domain.count),
+    explicit Momentum(Coupling<T> op,bool compact=true):op_(op),s_(op.space),compact_(compact),field_(s_.domain.count),
         moments_(2ull*s_.domain.mesh.faceCount),bc_(np*s_.domain.count),
         extendedBc_(op.square ? extended*s_.domain.count:0),exchange_(s_.domain.mesh.faceCount) {}
     template<class Data>
@@ -229,7 +263,7 @@ private:
     void assemble(Vec<T>* y,Data data,double time,double target,Transport<T> p) {
         int faces=s_.domain.mesh.faceCount;
         constexpr auto bytes=weak::nq*sizeof(weak::Term<T>);
-        weak::volume<initial><<<2*faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,moments_.data());
+        weak::volume<initial><<<2*faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,moments_.data(),compact_);
         weak::surface<initial,rate><<<faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,target,
                                                              moments_.data(),exchange_.data());
         auto bc=op_.square ? extendedBc_.data():bc_.data();
@@ -239,6 +273,7 @@ private:
     }
     Coupling<T> op_;
     Space<T> s_;
+    bool compact_;
     gpu::DeviceArray<Field<T>> field_;
     gpu::DeviceArray<weak::Moments<T>> moments_;
     gpu::DeviceArray<T> bc_,extendedBc_;

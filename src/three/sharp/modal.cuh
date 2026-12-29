@@ -33,7 +33,7 @@ template<class T> struct Mass {
     // free scalar functions. The two 18x18 triangles fit in 378 slots.
     T factor[nodes*(nodes+1)/2];
     int wall;
-    bool cubic;
+    bool cubic,rectangular;
 
     __device__ int first() const {return wall ? 9:0;}
     __device__ int power(int j,int component) const {return exponent(j,cubic && component==2);}
