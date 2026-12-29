@@ -5,7 +5,7 @@ namespace arborflow::three::sharp {
 
 struct Iteration {
     double initial,remaining,rho,alpha,beta,compatibility;
-    int steps,status;
+    int steps,status,predicted;
 };
 
 // Fixed geometry pressure solve on the union of both finite element
@@ -19,11 +19,12 @@ public:
     // velocity: mass-orthonormal coefficients. prescribed: test integrals
     // of the outward velocity at the physical boundaries, not point values.
     void project(Vec<T>* velocity,const T* prescribed=nullptr,double rtol=1.e-10,
-                 double atol=1.e-11,int limit=2048);
+                 double atol=1.e-11,int limit=2048,const double* guess=nullptr);
     const T* impulse() const {return q_.data();}
     Iteration stats(bool derivative=false) const {return stats_[derivative];}
 private:
     int grid_=0;
+    void apply(const double* p);
     void configureGrid();
     void iterate(double rtol,double atol,int limit);
     Coupling<T> op_;

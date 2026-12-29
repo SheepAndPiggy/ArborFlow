@@ -92,6 +92,37 @@ __global__ void start(int n,const T* div,const T* bc,double* r,double* x,Iterati
     }
 }
 
+// Do not let a stale extrapolation relax the convergence criterion.
+// In a closed domain remove the (roundoff) constant component of A g
+// independently of the compatibility check on the prescribed flux.
+template<class T>
+__global__ void seed(Partition<T> m,const double* guess,const double* ag,
+                     double* r,double* x,Iteration* info) {
+    if(info->status)return;
+    __shared__ double drift;
+    __shared__ int take;
+    double2 sums{};
+    if(!m.mesh.open)for(int i=threadIdx.x;i<m.count;i+=threads)sums.x+=ag[i*np];
+    auto mean=reduce(sums);
+    if(!threadIdx.x)drift=mean.x/m.count;
+    __syncthreads();
+    sums={};
+    for(int k=threadIdx.x;k<np*m.count;k+=threads) {
+        double v=value(m.groups[k/np].volume);
+        double a=r[k]-(k%np==0?info->compatibility/m.count:0.);
+        double b=a-ag[k]+(k%np==0?drift:0.);
+        sums.x+=a*a/v;
+        sums.y+=b*b/v;
+    }
+    auto norm=reduce(sums);
+    if(!threadIdx.x)info->predicted=take=isfinite(norm.y) && norm.y<norm.x;
+    __syncthreads();
+    if(take)for(int k=threadIdx.x;k<np*m.count;k+=threads) {
+        x[k]=guess[k];
+        r[k]=r[k]-ag[k]+(k%np==0?drift:0.);
+    }
+}
+
 // Norm in physical units; the reduction is over a bounded number of
 // CTAs. The arithmetic mean of the constant pressure entries fixes
 // the single gauge. A genuinely incompatible imposed flux is rejected.
@@ -221,7 +252,20 @@ void Projection<T>::rebuild(Coupling<T> op,MatrixWork* scratch) {
 }
 
 template<class T>
-void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int limit) {
+void Projection<T>::apply(const double* p) {
+    if(matrix_.bytes() && op_.square) {
+        expandPressure(op_,p,expanded_.data());
+        matrix_.multiply(expanded_.data(),product_.data());
+        restrictPressure(op_,product_.data(),ap_.data());
+    } else if(matrix_.bytes())matrix_.multiply(p,ap_.data());
+    else {
+        gradient(op_,p,work_.data(),expanded_.data());
+        divergence(op_,work_.data(),ap_.data(),expanded_.data());
+    }
+}
+
+template<class T>
+void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int limit,const double* guess) {
     if(!u || !(rtol>0 && rtol<1 && atol>=0 && std::isfinite(atol)) || limit<1)
         throw std::invalid_argument("invalid sharp projection arguments");
     int n=op_.space.domain.count,dofs=n*np,parts=std::min(blocks(n),512);
@@ -232,6 +276,10 @@ void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int li
         // adds dK^T*u. Both passes use the same primal pressure operator.
         divergence(op_,u,rhs_.data(),extendedRhs_.data());
         start<<<1,threads>>>(n,rhs_.data(),bc,r_.data(),x_.data(),info,pass,op_.space.domain.mesh.open);
+        if(!pass && guess) {
+            apply(guess);
+            seed<<<1,threads>>>(op_.space.domain,guess,ap_.data(),r_.data(),x_.data(),info);
+        }
         precondition<true><<<parts,threads>>>(op_.space.domain,inverse_.data(),r_.data(),z_.data(),partial_.data(),info);
         residual<true><<<1,threads>>>(parts,partial_.data(),info,rtol,atol);
         gpu::check(cudaMemcpyAsync(p_.data(),z_.data(),dofs*sizeof(double),cudaMemcpyDeviceToDevice),"PCG seed");
@@ -239,15 +287,7 @@ void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int li
         if(grid_)iterate(rtol,atol,limit);
         state=iteration_.download()[0];
         for(int j=0;!grid_ && j<limit && state.status==0;j++) {
-            if(matrix_.bytes() && op_.square) {
-                expandPressure(op_,p_.data(),expanded_.data());
-                matrix_.multiply(expanded_.data(),product_.data());
-                restrictPressure(op_,product_.data(),ap_.data());
-            } else if(matrix_.bytes())matrix_.multiply(p_.data(),ap_.data());
-            else {
-                gradient(op_,p_.data(),work_.data(),expanded_.data());
-                divergence(op_,work_.data(),ap_.data(),expanded_.data());
-            }
+            apply(p_.data());
             stepLength<<<1,threads>>>(n,matrix_.bytes()?nullptr:work_.data(),p_.data(),ap_.data(),info);
             axpy<<<blocks(dofs),threads>>>(dofs,p_.data(),ap_.data(),x_.data(),r_.data(),info);
             precondition<false><<<parts,threads>>>(op_.space.domain,inverse_.data(),r_.data(),z_.data(),partial_.data(),info);

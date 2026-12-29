@@ -177,6 +177,23 @@ Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool peri
                  <<" maxP="<<maxP<<'\n';
         require(maxP<1.e-6 && err<1.e-13 && dErr<1.e-8,"pressure recovery");
         if(mode==2) {
+            // Reuse a known pressure and then offer it again for a zero
+            // RHS. Only the first guess is useful. This exercises both
+            // K^T K paths and the tangent solve on a closed domain.
+            gpu::DeviceArray<double> guess;
+            std::vector<double> g(N*np);
+            for(int i=0;i<N*np;i++)g[i]=val(p[i]);
+            guess.upload(g);
+            v.upload(gp);
+            solver.project(v.data(),nullptr,1.e-11,1.e-12,4096,guess.data());
+            require(solver.stats().predicted,"exact pressure guess discarded");
+            double warm=0.;
+            for(auto a:v.download())for(int j=0;j<3;j++)
+                warm+=std::pow(val(a[j]),2)+std::pow(derivOf(a[j]),2);
+            require(warm<1.e-12,"predicted projection changed the gradient solution");
+            v.fillBytes(0);
+            solver.project(v.data(),nullptr,1.e-11,1.e-12,4096,guess.data());
+            require(!solver.stats().predicted && !solver.stats().steps,"poor guess accepted");
             initial<<<N,32>>>(space,mode,q.data(),v.data());
             auto y=v.download();
             solver.project(v.data(),nullptr,1.e-11,1.e-12,4096);
@@ -199,7 +216,7 @@ Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool peri
             b.assign(N*np,T(0.));b[0]=1.;
             div.upload(b);
             bool rejected=false;
-            try {solver.project(v.data(),div.data());}
+            try {solver.project(v.data(),div.data(),1.e-11,1.e-12,4096,guess.data());}
             catch(const std::runtime_error&){rejected=solver.stats().status==-2;}
             require(rejected,"incompatible normal flux accepted");
         }

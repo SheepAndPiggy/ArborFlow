@@ -21,11 +21,15 @@ void test(T r,T g,bool recovery) {
     auto op=domain.op;
     auto& m=op.space.domain;
     Advance<T> solver(op,{viscosity,0.,Diffusion::Laplace});
+    solver.enablePressurePrediction();
     Hydrostatic<T> data{g};
     solver.initialize(data,0.);
     solver.step(data,0.,.0001);
+    solver.step(data,.0001,.0001);
+    solver.step(data,.0002,.0001);
+    require(solver.predictedStages()==3,"hydrostatic stage history");
     Loads<T> loads;
-    solver.pressure(data,.0001,&loads);
+    solver.pressure(data,.0003,&loads);
     auto pressure=copy(loads.faces(),m.mesh.faceCount);
     auto face=copy(m.mesh.faces,m.mesh.faceCount);
     auto groups=copy(m.groups,m.count);
@@ -53,12 +57,13 @@ void test(T r,T g,bool recovery) {
     closeTo(lengthOut,height,1.e-12,"missing outflow");
     require(error<1.e-7 && de<1.e-5 && balance<1.e-8 && w<1.e-18,"absolute pressure boundary");
     bool rejected=false;
-    try {solver.pressure(data,.0001,&loads,1.);}
+    try {solver.pressure(data,.0003,&loads,1.);}
     catch(const std::invalid_argument&){rejected=true;}
     require(rejected,"second pressure gauge on outlet");
     Inlet<T> inlet{.3,r};
     solver.initialize(inlet,0.);
     solver.step(inlet,0.,.0001);
+    require(!solver.predictedStages(),"history survived reinitialization");
     solver.pressure(inlet,.0001,&loads);
     auto exchange=copy(solver.exchanges(),m.mesh.faceCount);
     double in=0.,out=0.,wall=0.;

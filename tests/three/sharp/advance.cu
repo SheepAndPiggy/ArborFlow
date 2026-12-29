@@ -81,10 +81,25 @@ void timeOrder() {
         previous=du;lastPressure=dp;lastRate=da;
     }
     auto state=copy(solver.velocity(),n*nodes);
+    solver.enablePressurePrediction();
+    solver.initialize(ramp,0.);
+    for(int i=0;i<16;i++) {
+        solver.step(ramp,endTime*i/16,endTime/16);
+        if(!i)require(!solver.predictedStages(),"prediction on first step");
+        if(i==9)solver.pressure(ramp,endTime*(i+1)/16);
+    }
+    double difference=norm(copy(solver.velocity(),n*nodes),state);
+    std::cout<<"predicted="<<solver.predictedStages()<<" delta="<<difference<<'\n';
+    require(solver.predictedStages() && difference<1.e-10,"ramp with pressure prediction");
+    state=copy(solver.velocity(),n*nodes);
     bool failed=false;
     try {solver.step(Ramp{true},endTime,endTime*.1);}
     catch(const std::runtime_error&){failed=solver.stats().status==-2;}
     require(failed && norm(copy(solver.velocity(),n*nodes),state)==0.,"failed second stage changed state");
+    solver.step(ramp,endTime,endTime*.1);
+    require(!solver.predictedStages(),"prediction survived rejection");
+    solver.step(ramp,1.1*endTime,endTime*.05);
+    require(!solver.predictedStages(),"prediction survived step size change");
     std::cout<<"rollback=ok\n";
 }
 
@@ -114,6 +129,7 @@ Result<T> solve(Vec<T> n,T a,T b,T c,T d,T viscosity,T cw,bool recovery) {
     Fixture<T> g(2,n,{a,b,c,d},true,octree::PeriodicAxes::None,recovery);
     auto& m=g.space.domain;
     Advance<T> solver(g.op,{viscosity,cw});
+    solver.enablePressurePrediction();
     Vortex<T> v{a,d};
     solver.initialize(v,0.);
     double dt=5.e-5;

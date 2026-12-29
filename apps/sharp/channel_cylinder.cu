@@ -15,7 +15,7 @@ struct Options {
     int rows=4,levels=1,steps=100,report=100;
     double dt=.0002,re=20.,depth=.017,threshold=.35;
     std::string history,wall;
-    bool recovery=true;
+    bool recovery=true,predict=true;
 };
 struct Trace {
     double pressure,shear,weight,x,y,cp,cf;
@@ -132,6 +132,7 @@ void run(Options o) {
     auto& m=op.space.domain;
     auto tree=grid.tree.deviceView();
     Advance<double> flow(op,{viscosity,0.,Diffusion::Laplace});
+    if(o.predict)flow.enablePressurePrediction();
     Inlet<double> problem{1.5*U,radius};
     flow.initialize(problem,0.);
     Loads<double> loads;
@@ -150,14 +151,19 @@ void run(Options o) {
     std::cout<<std::unitbuf<<std::setprecision(11)<<"re="<<o.re<<" roots="<<tree.grid.rootCount[0]<<"x"
              <<tree.grid.rootCount[1]<<"x"<<tree.grid.rootCount[2]<<" leaves="<<tree.count
              <<" groups="<<m.count<<" wall_depth="<<o.depth<<" support="<<o.threshold
-             <<" recovery="<<o.recovery<<" dt="<<o.dt<<'\n';
-    out<<"step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step\n"
+             <<" recovery="<<o.recovery<<" predict="<<o.predict<<" dt="<<o.dt<<'\n';
+    out<<"step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step,stage_iterations,predicted_stages\n"
        <<std::setprecision(16);
     double elapsed=0.;
     for(int start=0;start<o.steps;start+=o.report) {
         using Clock=std::chrono::steady_clock;
         auto t0=Clock::now();
-        for(int j=start;j<start+o.report;j++)flow.step(problem,o.dt*j,o.dt);
+        double iterations=0.,accepted=0.;
+        for(int j=start;j<start+o.report;j++) {
+            flow.step(problem,o.dt*j,o.dt);
+            iterations+=flow.stageIterations();
+            accepted+=flow.predictedStages();
+        }
         gpu::check(cudaDeviceSynchronize(),"advance channel cylinder");
         elapsed+=std::chrono::duration<double,std::milli>(Clock::now()-t0).count();
         int i=start+o.report;
@@ -173,7 +179,7 @@ void run(Options o) {
         out<<i<<','<<i*o.dt<<','<<v.force.x<<','<<v.force.y<<','
            <<v.dp<<','<<v.reaction.x<<','<<v.reaction.y
            <<','<<-v.inlet<<','<<v.mass<<','<<v.delta<<','<<v.energy<<','<<flow.stats().steps
-           <<','<<elapsed/i<<'\n';
+           <<','<<elapsed/i<<','<<iterations/o.report<<','<<accepted/o.report<<'\n';
         out.flush();
         if(i==o.steps && !o.wall.empty()) {
             auto f=wall.download();
@@ -196,9 +202,10 @@ int main(int argc,char** argv) try {
     for(int i=1;i<argc;i++) {
         std::string_view name=argv[i];
         if(name=="--q1") {o.recovery=false;continue;}
+        if(name=="--cold") {o.predict=false;continue;}
         if(name=="--help") {
             std::cout<<"arborflow_cylinder [--re UmeanD/nu] [--rows N] [--levels N] [--depth D] [--support S] "
-                       "[--dt T] [--steps N] [--report N] [--history FILE] [--wall FILE] [--q1]\n";
+                       "[--dt T] [--steps N] [--report N] [--history FILE] [--wall FILE] [--q1] [--cold]\n";
             return 0;
         }
         if(++i>=argc)throw std::invalid_argument("missing option value");

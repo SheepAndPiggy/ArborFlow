@@ -2,9 +2,21 @@
 #include "loads.cuh"
 #include "projection.cuh"
 #include "remap.cuh"
+#include <limits>
 
 namespace arborflow::three::sharp {
 namespace weak {
+template<class T>
+__global__ void remember(int n,const T* impulse,double* next) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k<n)next[k]=value(impulse[k]);
+}
+
+static __global__ void extrapolate(int n,const double* last,double* older) {
+    int k=blockIdx.x*blockDim.x+threadIdx.x;
+    if(k<n)older[k]=2.*last[k]-older[k];
+}
+
 template<class T>
 __global__ void combine(int n,const Vec<T>* old,Vec<T>* stage,const Vec<T>* rhs,double dt,double w) {
     int k=blockIdx.x*blockDim.x+threadIdx.x;
@@ -33,6 +45,7 @@ public:
     // the operators, retaining only storage capacity.
     void rebind(Coupling<T> op,MatrixWork& scratch) {
         ready_=false;
+        depth_=0;
         n_=op.space.domain.count*nodes;
         momentum_.bind(op);
         pressure_.rebuild(op,&scratch);
@@ -41,6 +54,7 @@ public:
     template<class Data>
     void initialize(Data data,double t) {
         if(!std::isfinite(t))throw std::invalid_argument("invalid initial time");
+        depth_=0;
         momentum_.initialize(stage_.data(),data,t);
         project(stage_.data());
         stage_.swap(state_);
@@ -51,6 +65,7 @@ public:
     template<class Data>
     void transfer(const Advance& source,Overlay<T> map,Remap<T>& transfer,Data data,double t) {
         if(!source.ready_ || !std::isfinite(t))throw std::invalid_argument("invalid transfer state");
+        depth_=0;
         auto to=momentum_.coupling().space;
         transfer.apply(map,source.momentum_.coupling().space,source.velocity(),to,stage_.data());
         momentum_.boundary(data,t);
@@ -58,17 +73,42 @@ public:
         stage_.swap(state_);
         ready_=true;
     }
+    // Hold impulses from matching SSPRK stages only. An instantaneous
+    // pressure sample has different units and never enters this history.
+    void enablePressurePrediction() {predict_=true;}
+    int stageIterations() const {return iterations_;}
+    int predictedStages() const {return accepted_;}
     template<class Data>
     void step(Data data,double t,double dt) {
         if(!ready_)throw std::logic_error("initialize before stepping");
         if(!(dt>0. && std::isfinite(t+dt)))throw std::invalid_argument("invalid sharp time step");
+        int count=n_/nodes*np;
+        if(predict_ && !depth_) {
+            previous_.resizeDiscard(3ull*count);
+            older_.resizeDiscard(3ull*count);
+        }
+        int depth=dt==lastDt_ && std::abs(t-end_)<=8.*std::numeric_limits<double>::epsilon()*
+                  (1.+std::abs(t)) ? depth_:0;
+        depth_=iterations_=accepted_=0; // an exception invalidates a partial history
         for(int i=0;i<3;i++) {
             double w=i==0 ? 1.:i==1 ? .25:2./3.;
             double at=i==0 ? t:i==1 ? t+dt:t+.5*dt;
             double target=i==1 ? t+.5*dt:t+dt;
             momentum_.residual(i ? stage_.data():state_.data(),rhs_.data(),data,at,target,p_);
             weak::combine<<<blocks(n_),threads>>>(n_,state_.data(),stage_.data(),rhs_.data(),dt,w);
-            project(stage_.data());
+            auto next=predict_?older_.data()+i*count:nullptr;
+            auto last=depth?previous_.data()+i*count:nullptr;
+            if(depth==2)weak::extrapolate<<<blocks(count),threads>>>(count,last,next);
+            project(stage_.data(),depth==2?next:last);
+            iterations_+=pressure_.stats().steps;
+            accepted_+=pressure_.stats().predicted;
+            if(predict_)weak::remember<<<blocks(count),threads>>>(count,pressure_.impulse(),next);
+        }
+        if(predict_) {
+            previous_.swap(older_);
+            depth_=depth?2:1;
+            lastDt_=dt;
+            end_=t+dt;
         }
         stage_.swap(state_);
     }
@@ -95,11 +135,14 @@ public:
 private:
     static double scalar(double x){return x;}
     static double scalar(Dual x){return x.v;}
-    void project(Vec<T>* u) {
-        pressure_.project(u,momentum_.prescribed(),1.e-11,1.e-12,4096);
+    void project(Vec<T>* u,const double* guess=nullptr) {
+        pressure_.project(u,momentum_.prescribed(),1.e-11,1.e-12,4096,guess);
     }
     int n_;
-    bool ready_=false;
+    bool ready_=false,predict_=false;
+    int depth_=0,iterations_=0,accepted_=0;
+    double lastDt_=0.,end_=0.;
+    gpu::DeviceArray<double> previous_,older_;
     Transport<T> p_;
     Momentum<T> momentum_;
     Projection<T> pressure_;
