@@ -125,10 +125,20 @@ template<class T> struct Query {
 };
 
 template<class T,bool fill>
-__global__ void search(Region<T> from,Region<T> to,Vec<T> shift,mesh3d::LeafMapView3D map,
+__global__ void search(Region<T> from,Region<T> to,Vec<T> shift,const Vec<T>* update,mesh3d::LeafMapView3D map,
                        Offset* counts,const Offset* start,Intersection<T>* pairs,int* status) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=to.fluid.count)return;
+    if(update) {
+        shift=*update;
+        for(int d=0;d<3;d++) {
+            auto& g=from.tree.grid;
+            double v=value(shift[d]),t=tangent(shift[d]);
+            if(!isfinite(v) || !isfinite(t)) {atomicOr(status+1,2);counts[i]=0;return;}
+            if(t!=0. && (v==0. || (g.isPeriodic(d) && fmod(v,g.upper[d]-g.origin[d])==0.)))
+                atomicExch(status,1);
+        }
+    }
     auto leaf=to.fluid.cells[i].leaf;
     Query<T> q{from,to,i,leafBox(to.tree,leaf),fill?pairs+start[i]:nullptr,status};
     if(map.newCount) {
@@ -161,6 +171,15 @@ __global__ void search(Region<T> from,Region<T> to,Vec<T> shift,mesh3d::LeafMapV
 
 template<class T>
 Overlay<T> Overlaps<T>::build(Region<T> a,Region<T> b,Vec<T> shift) {
+    return make(a,b,shift,nullptr);
+}
+template<class T>
+Overlay<T> Overlaps<T>::buildDevice(Region<T> a,Region<T> b,const Vec<T>* shift) {
+    if(!shift)throw std::invalid_argument("missing device translation");
+    return make(a,b,{},shift);
+}
+template<class T>
+Overlay<T> Overlaps<T>::make(Region<T> a,Region<T> b,Vec<T> shift,const Vec<T>* update) {
     if(!a.tree.count || !b.tree.count || !a.slab.cut || !b.slab.cut ||
        !a.fluid.leafStart || !b.fluid.leafStart || !a.fluid.count || !b.fluid.count)
         throw std::invalid_argument("incomplete slab overlap");
@@ -179,13 +198,13 @@ Overlay<T> Overlaps<T>::build(Region<T> a,Region<T> b,Vec<T> shift) {
             event=true;
     }
     mesh3d::LeafMapView3D map{};
-    if(stationary && a.tree.grid==b.tree.grid)
+    if(!update && stationary && a.tree.grid==b.tree.grid)
         map=a.tree.codes==b.tree.codes ? mesh3d::LeafMapView3D::identity(a.tree.count):
                                         leafMap_.build(a.tree,b.tree);
     int n=b.fluid.count;
     counts_.resizeDiscard(n+1);counts_.fillBytes(0);
     start_.resizeDiscard(n+1);status_.resizeDiscard(2);status_.fillBytes(0);
-    search<T,false><<<blocks(n),threads>>>(a,b,shift,map,counts_.data(),nullptr,nullptr,status_.data());
+    search<T,false><<<blocks(n),threads>>>(a,b,shift,update,map,counts_.data(),nullptr,nullptr,status_.data());
     std::size_t size=0;
     gpu::check(cub::DeviceScan::ExclusiveSum(nullptr,size,counts_.data(),start_.data(),n+1),"size overlap scan");
     temp_.resizeDiscard(size);
@@ -194,7 +213,7 @@ Overlay<T> Overlaps<T>::build(Region<T> a,Region<T> b,Vec<T> shift) {
     gpu::check(cudaMemcpy(&length,start_.data()+n,sizeof(Offset),cudaMemcpyDeviceToHost),"overlap size");
     if(!length || length>=INT_MAX)throw std::runtime_error("empty or excessive slab overlap");
     pairs_.resizeDiscard(length);
-    search<T,true><<<blocks(n),threads>>>(a,b,shift,map,counts_.data(),start_.data(),pairs_.data(),status_.data());
+    search<T,true><<<blocks(n),threads>>>(a,b,shift,update,map,counts_.data(),start_.data(),pairs_.data(),status_.data());
     gpu::check(cudaGetLastError(),"index common refinement");
     auto status=status_.download();
     if(status[1])throw std::runtime_error("overlap count changed");

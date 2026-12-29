@@ -35,7 +35,9 @@ template<class T> struct Overlay {
 template<class T> class Overlaps {
 public:
     Overlay<T> build(Region<T> old,Region<T> current,Vec<T> shift);
+    Overlay<T> buildDevice(Region<T> old,Region<T> current,const Vec<T>* shift);
 private:
+    Overlay<T> make(Region<T>,Region<T>,Vec<T>,const Vec<T>*);
     mesh3d::LeafMap3D leafMap_;
     gpu::DeviceArray<Offset> counts_,start_;
     gpu::DeviceArray<int> status_;

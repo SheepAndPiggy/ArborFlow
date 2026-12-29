@@ -1,0 +1,13 @@
+steps=16 every=1 speed=0 refine=0 dual=0 groups=37..38 events=0 max_u=1.04404485e-10 max_p=3.69220743e-09 dpdn=4.87025318e-08 shear=3.64571467e-12 p_jump=1.66778591e-10 momentum=1.33372465e-12 energy=8.6356287e-23 du=0 dp=0 d_shear=0 ms_step=15.0727146 ms_rezone=3.87202769
+steps=16 every=4 speed=1 refine=1 dual=0 groups=38..115 events=0 max_u=1.53989177e-09 max_p=6.18863717e-09 dpdn=3.70282085e-07 shear=2.13667858e-11 p_jump=2.60115485e-10 momentum=4.55929915e-13 energy=4.25340644e-15 du=0 dp=0 d_shear=0 ms_step=19.2898652 ms_rezone=5.57640525
+steps=16 every=4 speed=1 refine=0 dual=1 groups=37..40 events=0 max_u=5.4840613e-11 max_p=6.64758204e-09 dpdn=4.07922016e-08 shear=3.25673581e-12 p_jump=3.11928261e-11 momentum=4.53752819e-13 energy=7.09520875e-15 du=8.78237927e-10 dp=2.32470541e-08 d_shear=2.52186364e-11 ms_step=35.3842785 ms_rezone=8.117392
+steps=64 every=0 speed=1 refine=0 dual=0 groups=38..38 events=0 max_u=2.46767051e-11 max_p=2.42879139e-09 dpdn=6.08038135e-08 shear=8.37565076e-13 p_jump=0 momentum=0 energy=0 du=0 dp=0 d_shear=0 ms_step=14.9311991 ms_rezone=0
+steps=64 every=1 speed=1 refine=0 dual=0 groups=36..40 events=0 max_u=3.58229002e-11 max_p=6.84059387e-09 dpdn=4.63091965e-08 shear=9.4023758e-13 p_jump=2.13390194e-10 momentum=3.76903238e-13 energy=4.54238697e-15 du=0 dp=0 d_shear=0 ms_step=15.4858101 ms_rezone=3.4458173
+steps=64 every=4 speed=1 refine=0 dual=0 groups=37..38 events=0 max_u=2.05089279e-11 max_p=3.59739261e-09 dpdn=4.93796506e-08 shear=9.79571459e-13 p_jump=1.93267624e-10 momentum=3.51979576e-13 energy=4.20234052e-15 du=0 dp=0 d_shear=0 ms_step=15.4319863 ms_rezone=3.56905831
+steps=64 every=16 speed=1 refine=0 dual=0 groups=37..38 events=0 max_u=2.9109118e-11 max_p=3.41404416e-09 dpdn=6.08038135e-08 shear=8.65089937e-13 p_jump=2.90356184e-10 momentum=1.42654271e-13 energy=1.57817823e-15 du=0 dp=0 d_shear=0 ms_step=15.2075654 ms_rezone=3.62819325
+memcheck
+========= ERROR SUMMARY: 0 errors
+initcheck
+========= ERROR SUMMARY: 0 errors
+synccheck
+========= ERROR SUMMARY: 0 errors
