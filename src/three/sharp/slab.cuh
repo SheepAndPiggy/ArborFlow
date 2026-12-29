@@ -15,6 +15,13 @@ template<class T> struct Slab {
 
 enum class Boundary { Interior, Lower, Upper, Box };
 
+// Surface samples are shared by both traces. A flat polygon has no
+// stored samples. Curved interfaces carry pointwise unit normals.
+template<class T> struct SurfacePoint {
+    Vec<T> x,normal;
+    T weight;
+};
+
 template<class T> struct Polygon {
     // A plane section of a box, or a rectangle clipped by two planes.
     Vec<T> point[6];
@@ -29,6 +36,8 @@ template<class T> struct Facet {
     Point shift;   // translate right into left's frame
     int left,right;
     Boundary boundary;
+    const SurfacePoint<T>* samples;
+    int tiles;
 
     __device__ Vec<T> vertex(int i,bool rightSide) const {
         Vec<T> p=polygon.point[i];
@@ -41,6 +50,7 @@ template<class T> struct Piece {
     int leaf,layer;
     int count,face[26]; // signed (id+1), positive for the left incidence
     bool fullLeaf;
+    double height; // axial extent for extruded cuts
     Vec<T> centre;
     T volume;
 };
@@ -51,6 +61,8 @@ template<class T> struct Mesh {
     int count,faceCount;
     bool contact; // plane on a grid vertex: derivative needs a one-sided check
     const int* leafStart; // fluid-piece range [leafStart[i],leafStart[i+1])
+    int axis=-1; // extrusion axis or -1 for plane stacks
+    Vec<T> centre{};
 };
 
 template<class T> class SlabMesh {

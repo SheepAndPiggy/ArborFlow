@@ -180,7 +180,7 @@ Overlay<T> Overlaps<T>::buildDevice(Region<T> a,Region<T> b,const Vec<T>* shift)
 }
 template<class T>
 Overlay<T> Overlaps<T>::make(Region<T> a,Region<T> b,Vec<T> shift,const Vec<T>* update) {
-    if(!a.tree.count || !b.tree.count || !a.slab.cut || !b.slab.cut ||
+    if(a.fluid.axis>=0 || b.fluid.axis>=0 || !a.tree.count || !b.tree.count || !a.slab.cut || !b.slab.cut ||
        !a.fluid.leafStart || !b.fluid.leafStart || !a.fluid.count || !b.fluid.count)
         throw std::invalid_argument("incomplete slab overlap");
     bool stationary=true,event=a.fluid.contact || b.fluid.contact;

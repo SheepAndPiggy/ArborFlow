@@ -1,0 +1,20 @@
+n=4 axis=0 pieces=264 faces=852 sites=126848 contact=0 closure=2.11822611e-16 dclosure=3.73778699e-16 global=5.55111512e-17 dglobal=1.11022302e-16
+n=8 axis=0 pieces=646 faces=2050 sites=289664 contact=0 closure=2.37182778e-16 dclosure=3.52025538e-15 global=4.4408921e-16 dglobal=2.77555756e-16
+n=4 axis=1 pieces=264 faces=852 sites=126848 contact=0 closure=2.11822611e-16 dclosure=3.73778699e-16 global=4.16333634e-17 dglobal=1.11022302e-16
+n=8 axis=1 pieces=646 faces=2050 sites=289664 contact=0 closure=2.37182778e-16 dclosure=3.52025538e-15 global=5.55111512e-17 dglobal=2.22044605e-16
+n=4 axis=2 pieces=264 faces=852 sites=126848 contact=0 closure=2.11822611e-16 dclosure=3.73778699e-16 global=4.16333634e-17 dglobal=5.55111512e-17
+n=4 h=1e-05 centroid_moment_derivative=2.46815467e-10
+n=4 h=2e-06 centroid_moment_derivative=2.78193054e-10
+n=8 axis=2 pieces=646 faces=2050 sites=289664 contact=0 closure=2.37182778e-16 dclosure=3.52025538e-15 global=8.8817842e-16 dglobal=1.66533454e-16
+n=8 h=1e-05 centroid_moment_derivative=8.06311902e-09
+n=8 h=2e-06 centroid_moment_derivative=3.57895678e-10
+n=8 axis=2 pieces=646 faces=2034 sites=256128 contact=1 closure=1.79083094e-16 dclosure=0.0275 global=1.11022302e-15 dglobal=2.49800181e-16
+leaves=14848 pieces=10672 sample_bytes=180604928 geometry_ms 2.246133 2.225712 2.234025 2.24414 2.234214 2.233594 2.229648
+memcheck
+========= ERROR SUMMARY: 0 errors
+initcheck
+========= ERROR SUMMARY: 0 errors
+synccheck
+========= ERROR SUMMARY: 0 errors
+racecheck
+========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
