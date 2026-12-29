@@ -1,0 +1,205 @@
+# Cooperative kernel, automatic grid
+groups=28 cubic=0 blocks=246 dual=0 cache=0 recovery=0 device_loop=0
+mode=0 pair=-5.35832653e-17 gradient=5.53428447e-16 dgradient=0
+mode=1 pair=1.05046012e-17 gradient=1.59478089e-15 dgradient=0 iter=20 velocity=1.62789884e-15 dvelocity=0 maxP=2.22044605e-16
+mode=2 pair=-4.48301166e-18 gradient=20.8608042 dgradient=0 iter=44 velocity=2.74487964e-10 dvelocity=0 maxP=7.45712381e-11
+random iter=45 work=-5.55504706e-18 weak=6.70010309e-12
+groups=36 cubic=1 blocks=272 dual=0 cache=0 recovery=0 device_loop=0
+mode=0 pair=2.29353159e-17 gradient=1.12334657e-15 dgradient=0
+mode=1 pair=3.59725671e-17 gradient=1.75176355e-14 dgradient=0 iter=84 velocity=3.21471059e-12 dvelocity=0 maxP=1.41254469e-12
+mode=2 pair=-1.7099449e-17 gradient=24.4603548 dgradient=0 iter=79 velocity=5.7717803e-10 dvelocity=0 maxP=2.13268958e-10
+random iter=83 work=2.41544973e-17 weak=6.20643746e-12
+groups=28 cubic=1 blocks=184 dual=1 cache=0 recovery=0 device_loop=0
+mode=0 pair=4.59412931e-17 gradient=9.25386707e-16 dgradient=1.07186186e-15
+mode=1 pair=-1.62342686e-17 gradient=1.54929877e-14 dgradient=5.17861525e-14 iter=66 velocity=1.68191079e-12 dvelocity=1.35233401e-11 maxP=1.01715522e-12
+mode=2 pair=-7.84023263e-18 gradient=20.5514985 dgradient=22.0955441 iter=62 velocity=2.69100353e-10 dvelocity=3.00193761e-10 maxP=1.14300791e-10
+random iter=64 work=-1.18435232e-17 weak=5.4515441e-12
+groups=28 cubic=1 blocks=184 dual=0 cache=0 recovery=0 device_loop=0
+mode=0 pair=-4.25160206e-17 gradient=9.68326866e-16 dgradient=0
+mode=1 pair=1.26105961e-17 gradient=1.62821931e-14 dgradient=0 iter=66 velocity=1.68158393e-12 dvelocity=0 maxP=1.02156192e-12
+mode=2 pair=-1.21556429e-17 gradient=20.551489 dgradient=0 iter=62 velocity=2.69101478e-10 dvelocity=0 maxP=1.14238174e-10
+random iter=64 work=1.70257272e-17 weak=5.45203841e-12
+groups=28 cubic=1 blocks=184 dual=0 cache=0 recovery=0 device_loop=0
+mode=0 pair=6.31869495e-17 gradient=1.00667231e-15 dgradient=0
+mode=1 pair=-1.15984808e-17 gradient=2.24584306e-14 dgradient=0 iter=66 velocity=1.68193948e-12 dvelocity=0 maxP=1.01893424e-12
+mode=2 pair=-1.0294587e-17 gradient=20.551508 dgradient=0 iter=62 velocity=2.69098803e-10 dvelocity=0 maxP=1.14272369e-10
+random iter=64 work=3.71050574e-18 weak=5.45229949e-12
+angle_step=1e-05 dv=3.19912864e-08 dp=3.85555677e-08
+groups=28 cubic=1 blocks=184 dual=0 cache=0 recovery=0 device_loop=0
+mode=0 pair=8.26720634e-17 gradient=1.12221001e-15 dgradient=0
+mode=1 pair=3.75019332e-19 gradient=1.47108266e-14 dgradient=0 iter=66 velocity=1.6814935e-12 dvelocity=0 maxP=1.01863422e-12
+mode=2 pair=1.25878076e-17 gradient=20.5514966 dgradient=0 iter=62 velocity=2.69102688e-10 dvelocity=0 maxP=1.14267595e-10
+random iter=64 work=1.1839188e-17 weak=5.4520621e-12
+groups=28 cubic=1 blocks=184 dual=0 cache=0 recovery=0 device_loop=0
+mode=0 pair=2.82545924e-17 gradient=8.79163798e-16 dgradient=0
+mode=1 pair=5.36006413e-17 gradient=1.58539757e-14 dgradient=0 iter=66 velocity=1.68167386e-12 dvelocity=0 maxP=1.0223914e-12
+mode=2 pair=8.8003431e-18 gradient=20.5515004 dgradient=0 iter=62 velocity=2.69100357e-10 dvelocity=0 maxP=1.14279919e-10
+random iter=64 work=-7.27638527e-18 weak=5.45202854e-12
+angle_step=2e-06 dv=1.50638705e-07 dp=1.48205147e-07
+groups=28 cubic=1 blocks=184 dual=1 cache=1 recovery=0 device_loop=1
+mode=0 pair=4.59412931e-17 gradient=9.25386707e-16 dgradient=1.07186186e-15
+mode=1 pair=-1.62342686e-17 gradient=1.54929877e-14 dgradient=5.17861525e-14 iter=66 velocity=1.68117112e-12 dvelocity=1.35238683e-11 maxP=1.02252125e-12
+mode=2 pair=-7.84023263e-18 gradient=20.5514985 dgradient=22.0955441 iter=62 velocity=2.69099408e-10 dvelocity=3.00190648e-10 maxP=1.14405818e-10
+random iter=64 work=-7.57170165e-17 weak=5.45095258e-12
+groups=28 cubic=1 blocks=184 dual=0 cache=0 recovery=0 device_loop=0
+mode=0 pair=-4.25160206e-17 gradient=9.68326866e-16 dgradient=0
+mode=1 pair=1.26105961e-17 gradient=1.62821931e-14 dgradient=0 iter=66 velocity=1.68158393e-12 dvelocity=0 maxP=1.02156192e-12
+mode=2 pair=-1.21556429e-17 gradient=20.551489 dgradient=0 iter=62 velocity=2.69101478e-10 dvelocity=0 maxP=1.14238174e-10
+random iter=64 work=1.70257272e-17 weak=5.45203841e-12
+groups=28 cubic=1 blocks=184 dual=0 cache=0 recovery=0 device_loop=0
+mode=0 pair=6.31869495e-17 gradient=1.00667231e-15 dgradient=0
+mode=1 pair=-1.15984808e-17 gradient=2.24584306e-14 dgradient=0 iter=66 velocity=1.68193948e-12 dvelocity=0 maxP=1.01893424e-12
+mode=2 pair=-1.0294587e-17 gradient=20.551508 dgradient=0 iter=62 velocity=2.69098803e-10 dvelocity=0 maxP=1.14272369e-10
+random iter=64 work=3.71050574e-18 weak=5.45229949e-12
+angle_step=1e-05 dv=3.19912883e-08 dp=3.85556031e-08
+groups=28 cubic=1 blocks=184 dual=0 cache=0 recovery=0 device_loop=0
+mode=0 pair=8.26720634e-17 gradient=1.12221001e-15 dgradient=0
+mode=1 pair=3.75019332e-19 gradient=1.47108266e-14 dgradient=0 iter=66 velocity=1.6814935e-12 dvelocity=0 maxP=1.01863422e-12
+mode=2 pair=1.25878076e-17 gradient=20.5514966 dgradient=0 iter=62 velocity=2.69102688e-10 dvelocity=0 maxP=1.14267595e-10
+random iter=64 work=1.1839188e-17 weak=5.4520621e-12
+groups=28 cubic=1 blocks=184 dual=0 cache=0 recovery=0 device_loop=0
+mode=0 pair=2.82545924e-17 gradient=8.79163798e-16 dgradient=0
+mode=1 pair=5.36006413e-17 gradient=1.58539757e-14 dgradient=0 iter=66 velocity=1.68167386e-12 dvelocity=0 maxP=1.0223914e-12
+mode=2 pair=8.8003431e-18 gradient=20.5515004 dgradient=0 iter=62 velocity=2.69100357e-10 dvelocity=0 maxP=1.14279919e-10
+random iter=64 work=-7.27638527e-18 weak=5.45202854e-12
+angle_step=2e-06 dv=1.50638705e-07 dp=1.48205197e-07
+groups=204 cubic=1 blocks=1458 dual=0 cache=0 recovery=0 device_loop=0
+mode=0 pair=-2.20161888e-18 gradient=1.8508744e-15 dgradient=0
+mode=1 pair=5.50564235e-18 gradient=1.0501069e-14 dgradient=0 iter=129 velocity=2.27897639e-12 dvelocity=0 maxP=9.50906021e-13
+mode=2 pair=8.81907209e-19 gradient=36.4419224 dgradient=0 iter=115 velocity=1.00894253e-09 dvelocity=0 maxP=4.91005181e-10
+random iter=120 work=-9.37662306e-19 weak=8.79438782e-12
+groups=204 build_ms=0.605662 cache_bytes=0 K_bytes=7558272 projection_ms 5.049356 5.05197 5.065119 5.049165 5.051018 5.048103 5.059561
+groups=204 cubic=1 blocks=1458 dual=0 cache=1 recovery=0 device_loop=1
+mode=0 pair=-2.20161888e-18 gradient=1.8508744e-15 dgradient=0
+mode=1 pair=5.50564235e-18 gradient=1.0501069e-14 dgradient=0 iter=129 velocity=2.2786487e-12 dvelocity=0 maxP=9.5523589e-13
+mode=2 pair=8.81907209e-19 gradient=36.4419224 dgradient=0 iter=115 velocity=1.00894555e-09 dvelocity=0 maxP=4.91025279e-10
+random iter=120 work=-5.08483472e-18 weak=8.79446561e-12
+groups=204 build_ms=1.150993 cache_bytes=2406412 K_bytes=7558272 projection_ms 1.424756 1.425748 1.424516 1.425027 1.425597 1.424496 1.424335
+cache_velocity_max=5.09592368e-14 cache_pressure_max=5.98632255e-13
+groups=1487 cubic=1 blocks=10731 dual=0 cache=0 recovery=0 device_loop=0
+mode=0 pair=-3.5083127e-18 gradient=3.23341867e-15 dgradient=0
+mode=1 pair=-3.17960022e-17 gradient=7.68209911e-15 dgradient=0 iter=244 velocity=2.97219522e-12 dvelocity=0 maxP=1.48958623e-12
+mode=2 pair=-5.33131829e-19 gradient=71.4606473 dgradient=0 iter=197 velocity=2.30960664e-09 dvelocity=0 maxP=1.39389529e-09
+random iter=215 work=1.94632197e-19 weak=9.68886575e-12
+groups=1487 build_ms=2.221737 cache_bytes=0 K_bytes=55629504 projection_ms 22.885261 22.876978 22.889737 22.869226 22.861154 22.888835 22.881184
+groups=1487 cubic=1 blocks=10731 dual=0 cache=1 recovery=0 device_loop=1
+mode=0 pair=-3.5083127e-18 gradient=3.23341867e-15 dgradient=0
+mode=1 pair=-3.17960022e-17 gradient=7.68209911e-15 dgradient=0 iter=245 velocity=2.59573378e-12 dvelocity=0 maxP=1.26165745e-12
+mode=2 pair=-5.33131829e-19 gradient=71.4606473 dgradient=0 iter=197 velocity=2.30960466e-09 dvelocity=0 maxP=1.39389829e-09
+random iter=215 work=-2.49657337e-20 weak=9.68888297e-12
+groups=1487 build_ms=3.575445 cache_bytes=18831180 K_bytes=55629504 projection_ms 5.163768 5.167284 5.167123 5.167693 5.166532 5.166222 5.166182
+cache_velocity_max=2.47024623e-14 cache_pressure_max=4.90274488e-13
+groups=28 cubic=1 blocks=246 dual=0 cache=1 recovery=1 device_loop=1
+mode=0 pair=6.53791058e-18 gradient=5.53428447e-16 dgradient=0
+mode=1 pair=-4.66637492e-18 gradient=2.0262565e-15 dgradient=0 iter=20 velocity=5.19588592e-14 dvelocity=0 maxP=1.15463195e-14
+mode=2 pair=-8.60704512e-18 gradient=22.4035289 dgradient=0 iter=51 velocity=4.26086168e-10 dvelocity=0 maxP=1.20415844e-10
+random iter=53 work=1.75868964e-16 weak=8.94437195e-12
+mode=3 pair=-1.67137761e-17 gradient=7.96663019e-16 dgradient=0 iter=37 velocity=8.30746392e-13 dvelocity=0 maxP=4.86422635e-13
+groups=28 cubic=1 blocks=184 dual=1 cache=1 recovery=1 device_loop=1
+mode=0 pair=4.59412931e-17 gradient=9.25386707e-16 dgradient=1.07186186e-15
+mode=1 pair=-1.26488597e-17 gradient=1.55007346e-14 dgradient=5.1784748e-14 iter=76 velocity=1.85488007e-12 dvelocity=2.82543988e-11 maxP=1.15837892e-12
+mode=2 pair=-7.90876671e-18 gradient=21.3363327 dgradient=23.4748955 iter=72 velocity=3.38979666e-10 dvelocity=5.31237708e-10 maxP=1.11305853e-10
+random iter=74 work=1.38392201e-15 weak=8.01113166e-12
+mode=3 pair=4.52632901e-17 gradient=1.36439109e-14 dgradient=4.28073365e-14 iter=77 velocity=1.63322672e-12 dvelocity=7.2329144e-12 maxP=8.70498796e-13
+groups=28 cubic=1 blocks=184 dual=0 cache=0 recovery=1 device_loop=0
+mode=0 pair=-4.25160206e-17 gradient=9.68326866e-16 dgradient=0
+mode=1 pair=1.52713339e-17 gradient=1.62759654e-14 dgradient=0 iter=83 velocity=2.89579427e-12 dvelocity=0 maxP=1.5717971e-12
+mode=2 pair=-1.14825086e-17 gradient=21.3363312 dgradient=0 iter=79 velocity=4.25066205e-10 dvelocity=0 maxP=2.22471264e-10
+random iter=81 work=-4.70525963e-15 weak=9.74878519e-12
+mode=3 pair=2.46404433e-17 gradient=1.26044473e-14 dgradient=0 iter=84 velocity=1.50214757e-12 dvelocity=0 maxP=7.52934112e-13
+groups=28 cubic=1 blocks=184 dual=0 cache=0 recovery=1 device_loop=0
+mode=0 pair=6.31869495e-17 gradient=1.00667231e-15 dgradient=0
+mode=1 pair=-8.80737023e-18 gradient=2.24589318e-14 dgradient=0 iter=83 velocity=2.98753383e-12 dvelocity=0 maxP=1.47987651e-12
+mode=2 pair=-1.17325868e-17 gradient=21.3363342 dgradient=0 iter=79 velocity=4.28661779e-10 dvelocity=0 maxP=2.34551822e-10
+random iter=81 work=2.72228568e-16 weak=9.78354002e-12
+mode=3 pair=-1.77675376e-17 gradient=1.57014015e-14 dgradient=0 iter=84 velocity=1.75870997e-12 dvelocity=0 maxP=8.98922811e-13
+angle_step=1e-05 dv=7.17171004e-08 dp=5.06170126e-08
+groups=28 cubic=1 blocks=184 dual=0 cache=0 recovery=1 device_loop=0
+mode=0 pair=8.26720634e-17 gradient=1.12221001e-15 dgradient=0
+mode=1 pair=3.71984307e-18 gradient=1.47061329e-14 dgradient=0 iter=83 velocity=2.88530268e-12 dvelocity=0 maxP=1.55376148e-12
+mode=2 pair=8.18822445e-18 gradient=21.3363324 dgradient=0 iter=80 velocity=2.65311163e-10 dvelocity=0 maxP=2.52135979e-10
+random iter=81 work=-1.11548884e-14 weak=1.0278801e-11
+mode=3 pair=6.43196234e-17 gradient=1.04036379e-14 dgradient=0 iter=84 velocity=1.53999371e-12 dvelocity=0 maxP=7.11974117e-13
+groups=28 cubic=1 blocks=184 dual=0 cache=0 recovery=1 device_loop=0
+mode=0 pair=2.82545924e-17 gradient=8.79163798e-16 dgradient=0
+mode=1 pair=4.71332578e-17 gradient=1.58549361e-14 dgradient=0 iter=83 velocity=2.88825018e-12 dvelocity=0 maxP=1.55016469e-12
+mode=2 pair=5.23388739e-18 gradient=21.336333 dgradient=0 iter=79 velocity=4.39658881e-10 dvelocity=0 maxP=2.39091635e-10
+random iter=82 work=-2.41790914e-15 weak=4.777073e-12
+mode=3 pair=-2.14418007e-17 gradient=1.197388e-14 dgradient=0 iter=84 velocity=1.74683855e-12 dvelocity=0 maxP=9.17974652e-13
+angle_step=2e-06 dv=1.4204024e-06 dp=8.54538606e-07
+groups=204 cubic=1 blocks=1458 dual=0 cache=0 recovery=1 device_loop=0
+mode=0 pair=-2.20161888e-18 gradient=1.8508744e-15 dgradient=0
+mode=1 pair=6.04220772e-18 gradient=1.05005224e-14 dgradient=0 iter=183 velocity=2.22507424e-12 dvelocity=0 maxP=8.32667268e-13
+mode=2 pair=-5.32464636e-18 gradient=37.5059882 dgradient=0 iter=161 velocity=9.28777742e-10 dvelocity=0 maxP=4.6997398e-10
+random iter=167 work=-5.36090205e-16 weak=7.90201968e-12
+mode=3 pair=1.50715927e-17 gradient=8.79955909e-15 dgradient=0 iter=184 velocity=1.52316797e-12 dvelocity=0 maxP=9.36195566e-13
+groups=204 build_ms=0.904953 cache_bytes=0 K_bytes=10672560 projection_ms 9.083982 9.085145 9.083982 9.081068 9.079046 9.080797 9.08199
+groups=204 cubic=1 blocks=1458 dual=0 cache=1 recovery=1 device_loop=1
+mode=0 pair=-2.20161888e-18 gradient=1.8508744e-15 dgradient=0
+mode=1 pair=6.04220772e-18 gradient=1.05005224e-14 dgradient=0 iter=149 velocity=2.55013228e-12 dvelocity=0 maxP=1.46149759e-12
+mode=2 pair=-5.32464636e-18 gradient=37.5059882 dgradient=0 iter=132 velocity=9.83437865e-10 dvelocity=0 maxP=7.11427074e-10
+random iter=137 work=-2.75807843e-15 weak=7.95901614e-12
+mode=3 pair=1.50715927e-17 gradient=8.79955909e-15 dgradient=0 iter=150 velocity=1.73364632e-12 dvelocity=0 maxP=7.75907116e-13
+groups=204 build_ms=1.756847 cache_bytes=4532284 K_bytes=10672560 projection_ms 2.744794 2.746527 2.744565 2.745315 2.744073 2.745845 2.744894
+cache_velocity_max=4.16003898e-11 cache_pressure_max=1.15688126e-10
+groups=1487 cubic=1 blocks=10731 dual=0 cache=0 recovery=1 device_loop=0
+mode=0 pair=-3.5083127e-18 gradient=3.23341867e-15 dgradient=0
+mode=1 pair=-3.2004842e-17 gradient=7.68125836e-15 dgradient=0 iter=330 velocity=2.58187866e-12 dvelocity=0 maxP=1.22946098e-12
+mode=2 pair=-8.92229803e-19 gradient=72.9557825 dgradient=0 iter=270 velocity=2.09119717e-09 dvelocity=0 maxP=1.34446874e-09
+random iter=295 work=2.07168997e-15 weak=8.13707168e-12
+mode=3 pair=-1.35702287e-17 gradient=6.37439956e-15 dgradient=0 iter=339 velocity=1.36122832e-12 dvelocity=0 maxP=7.89257548e-13
+groups=1487 build_ms=3.080781 cache_bytes=0 K_bytes=78550920 projection_ms 44.022838 44.009598 44.015057 44.026734 44.056599 44.026524 44.005993
+groups=1487 cubic=1 blocks=10731 dual=0 cache=1 recovery=1 device_loop=1
+mode=0 pair=-3.5083127e-18 gradient=3.23341867e-15 dgradient=0
+mode=1 pair=-3.2004842e-17 gradient=7.68125836e-15 dgradient=0 iter=272 velocity=2.58995823e-12 dvelocity=0 maxP=1.52000634e-12
+mode=2 pair=-8.92229803e-19 gradient=72.9557825 dgradient=0 iter=227 velocity=2.09342044e-09 dvelocity=0 maxP=1.41907004e-09
+random iter=240 work=-7.54574124e-16 weak=1.00204098e-11
+mode=3 pair=-1.35702287e-17 gradient=6.37439956e-15 dgradient=0 iter=277 velocity=1.97728876e-12 dvelocity=0 maxP=1.12013177e-12
+groups=1487 build_ms=5.822069 cache_bytes=35467428 K_bytes=78550920 projection_ms 9.741954 9.738157 9.734162 9.73324 9.732208 9.737247 9.735534
+cache_velocity_max=6.21497298e-11 cache_pressure_max=3.86798371e-10
+# Full regression
+test_sharp_advance.rc 0
+test_sharp_geometry.rc 0
+test_sharp_loads.rc 0
+test_sharp_mass.rc 0
+test_sharp_momentum.rc 0
+test_sharp_oscillation.rc 0
+test_sharp_overlap.rc 0
+test_sharp_projection.rc 0
+test_sharp_remap.rc 0
+test_sharp_spatial.rc 0
+test_sharp_translation.rc 0
+steps=16 every=1 speed=0 refine=0 dual=0 groups=37..38 events=0 max_u=8.55102655e-11 max_p=3.7296104e-09 dpdn=5.04819582e-08 shear=3.81504689e-12 p_jump=1.95996108e-10 momentum=1.36773652e-12 energy=1.12778445e-22 du=0 dp=0 d_shear=0 ms_step=8.51456169 ms_rezone=3.09671831
+steps=16 every=4 speed=1 refine=1 dual=0 groups=38..115 events=0 max_u=1.56041935e-09 max_p=6.25577575e-09 dpdn=3.74752056e-07 shear=2.14926508e-11 p_jump=1.84968485e-10 momentum=4.47834661e-13 energy=4.21905078e-15 du=0 dp=0 d_shear=0 ms_step=11.2711959 ms_rezone=4.57234675
+steps=16 every=4 speed=1 refine=0 dual=1 groups=37..40 events=0 max_u=6.47251142e-11 max_p=5.66444669e-09 dpdn=4.85842975e-08 shear=2.89804042e-12 p_jump=1.43131729e-10 momentum=4.8634415e-13 energy=7.1850078e-15 du=8.63265015e-10 dp=2.7709774e-08 d_shear=2.87408434e-11 ms_step=21.2848227 ms_rezone=6.73336025
+steps=64 every=0 speed=1 refine=0 dual=0 groups=38..38 events=0 max_u=2.00444106e-11 max_p=2.50919285e-09 dpdn=6.3607331e-08 shear=8.62138451e-13 p_jump=0 momentum=0 energy=0 du=0 dp=0 d_shear=0 ms_step=8.94546948 ms_rezone=0
+steps=64 every=1 speed=1 refine=0 dual=0 groups=36..40 events=0 max_u=2.35873753e-11 max_p=6.7349788e-09 dpdn=5.45228431e-08 shear=1.08631344e-12 p_jump=2.35388598e-10 momentum=3.33084262e-13 energy=3.97494266e-15 du=0 dp=0 d_shear=0 ms_step=8.85611409 ms_rezone=2.87711781
+steps=64 every=4 speed=1 refine=0 dual=0 groups=37..38 events=0 max_u=2.98001623e-11 max_p=2.95426617e-09 dpdn=4.40477379e-08 shear=9.62356551e-13 p_jump=2.51475285e-10 momentum=3.91900331e-13 energy=4.79809606e-15 du=0 dp=0 d_shear=0 ms_step=8.91455303 ms_rezone=2.94067231
+steps=64 every=16 speed=1 refine=0 dual=0 groups=37..38 events=0 max_u=1.95808499e-11 max_p=3.01338332e-09 dpdn=6.09657036e-08 shear=8.62138451e-13 p_jump=3.57658791e-10 momentum=1.05833489e-13 energy=9.69873053e-16 du=0 dp=0 d_shear=0 ms_step=8.91625162 ms_rezone=2.95047225
+synccheck
+========= ERROR SUMMARY: 0 errors
+memcheck
+========= ERROR SUMMARY: 0 errors
+initcheck
+========= ERROR SUMMARY: 0 errors
+# Experimental block limits, projection_ms from seven runs, recovered 1487
+64 groups=1487 build_ms=5.820703 cache_bytes=35467428 K_bytes=78550920 projection_ms 20.060981 20.055273 20.05374 20.05373 20.061632 20.062203 20.060751
+96 groups=1487 build_ms=5.805901 cache_bytes=35467428 K_bytes=78550920 projection_ms 13.375562 13.374892 13.376234 13.381803 13.374401 13.374281 13.377115
+114 groups=1487 build_ms=5.844759 cache_bytes=35467428 K_bytes=78550920 projection_ms 12.085536 12.090183 12.086858 12.088981 12.086968 12.090904 12.089722
+128 groups=1487 build_ms=5.942256 cache_bytes=35467428 K_bytes=78550920 projection_ms 11.675177 11.668386 11.677511 11.669568 11.679322 11.677631 11.675788
+160 groups=1487 build_ms=5.791499 cache_bytes=35467428 K_bytes=78550920 projection_ms 10.733536 10.728368 10.735308 10.728929 10.733775 10.735248 10.734466
+192 groups=1487 build_ms=5.809165 cache_bytes=35467428 K_bytes=78550920 projection_ms 10.225128 10.234241 10.228172 10.232339 10.242724 10.235153 10.237727
+228 groups=1487 build_ms=5.901826 cache_bytes=35467428 K_bytes=78550920 projection_ms 9.759315 9.750592 9.758543 9.759936 9.758233 9.757412 9.751963
+256 groups=1487 build_ms=5.840001 cache_bytes=35467428 K_bytes=78550920 projection_ms 9.40549 9.393433 9.405411 9.408076 9.407514 9.401065 9.408175
+342 groups=1487 build_ms=5.83233 cache_bytes=35467428 K_bytes=78550920 projection_ms 9.579223 9.571551 9.570799 9.57764 9.572242 9.583189 9.579503
+384 groups=1487 build_ms=5.862445 cache_bytes=35467428 K_bytes=78550920 projection_ms 9.882109 9.888098 9.88255 9.881568 9.882761 9.873917 9.893086
+456 groups=1487 build_ms=5.882486 cache_bytes=35467428 K_bytes=78550920 projection_ms 10.572531 10.564589 10.563366 10.579632 10.572431 10.573081 10.561975
+512 groups=1487 build_ms=5.865549 cache_bytes=35467428 K_bytes=78550920 projection_ms 11.135781 11.130913 11.138715 11.12819 11.126696 11.136652 11.138454
+# 11516
+114 groups=11516 build_ms=39.9998 cache_bytes=279445524 K_bytes=599786160 projection_ms 241.951 241.921 241.891 242.016 241.876 241.976 241.967
+228 groups=11516 build_ms=38.1452 cache_bytes=279445524 K_bytes=599786160 projection_ms 173.788 173.833 173.71 173.784 173.775 173.714 173.707
+256 groups=11516 build_ms=38.1015 cache_bytes=279445524 K_bytes=599786160 projection_ms 168.613 168.61 168.677 168.637 168.649 168.65 168.713
+342 groups=11516 build_ms=38.1411 cache_bytes=279445524 K_bytes=599786160 projection_ms 164.206 164.166 164.152 164.172 164.167 164.16 164.207
+384 groups=11516 build_ms=38.0297 cache_bytes=279445524 K_bytes=599786160 projection_ms 161.656 161.654 161.65 161.631 161.679 161.649 161.71
+456 groups=11516 build_ms=38.0996 cache_bytes=279445524 K_bytes=599786160 projection_ms 163.661 163.632 163.675 163.632 163.666 163.645 163.703
+512 groups=11516 build_ms=37.9914 cache_bytes=279445524 K_bytes=599786160 projection_ms 166.595 166.684 166.665 166.699 166.669 166.706 166.741

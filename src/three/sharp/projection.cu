@@ -209,7 +209,8 @@ void Projection<T>::rebuild(Coupling<T> op,MatrixWork* scratch) {
     if(iteration_.download()[0].status)throw std::runtime_error("rank-deficient pressure diagonal");
     r_.resizeDiscard(np*n);p_.resizeDiscard(np*n);z_.resizeDiscard(np*n);x_.resizeDiscard(np*n);
     ap_.resizeDiscard(np*n);q_.resizeDiscard(np*n);rhs_.resizeDiscard(np*n);
-    partial_.resizeDiscard(std::min(blocks(n),512));
+    if(cache_)configureGrid();
+    partial_.resizeDiscard(std::max(2*grid_,std::min(blocks(n),512)));
     if(op.square) {
         expanded_.resizeDiscard(extended*n);
         extendedRhs_.resizeDiscard(extended*n);
@@ -223,7 +224,7 @@ template<class T>
 void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int limit) {
     if(!u || !(rtol>0 && rtol<1 && atol>=0 && std::isfinite(atol)) || limit<1)
         throw std::invalid_argument("invalid sharp projection arguments");
-    int n=op_.space.domain.count,dofs=n*np,parts=partial_.size();
+    int n=op_.space.domain.count,dofs=n*np,parts=std::min(blocks(n),512);
     auto info=iteration_.data();
     constexpr int passes=std::is_same_v<T,double> ? 1 : 2;
     for(int pass=0;pass<passes;pass++) {
@@ -235,8 +236,9 @@ void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int li
         residual<true><<<1,threads>>>(parts,partial_.data(),info,rtol,atol);
         gpu::check(cudaMemcpyAsync(p_.data(),z_.data(),dofs*sizeof(double),cudaMemcpyDeviceToDevice),"PCG seed");
         auto& state=stats_[pass];
+        if(grid_)iterate(rtol,atol,limit);
         state=iteration_.download()[0];
-        for(int j=0;j<limit && state.status==0;j++) {
+        for(int j=0;!grid_ && j<limit && state.status==0;j++) {
             if(matrix_.bytes() && op_.square) {
                 expandPressure(op_,p_.data(),expanded_.data());
                 matrix_.multiply(expanded_.data(),product_.data());

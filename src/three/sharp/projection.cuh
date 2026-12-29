@@ -15,6 +15,7 @@ public:
     explicit Projection(Coupling<T> op,bool cache=false,MatrixWork* scratch=nullptr);
     void rebuild(Coupling<T> op,MatrixWork* scratch);
     std::size_t cacheBytes() const {return matrix_.bytes();}
+    bool deviceLoop() const {return grid_>0;}
     // velocity: mass-orthonormal coefficients. prescribed: test integrals
     // of the outward velocity at the physical boundaries, not point values.
     void project(Vec<T>* velocity,const T* prescribed=nullptr,double rtol=1.e-10,
@@ -22,6 +23,9 @@ public:
     const T* impulse() const {return q_.data();}
     Iteration stats(bool derivative=false) const {return stats_[derivative];}
 private:
+    int grid_=0;
+    void configureGrid();
+    void iterate(double rtol,double atol,int limit);
     Coupling<T> op_;
     bool cache_;
     NormalMatrix matrix_;

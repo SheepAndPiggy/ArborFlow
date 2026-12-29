@@ -1,0 +1,27 @@
+# SM120, before grid limit tuning
+test_sharp_advance.rc 0
+test_sharp_geometry.rc 0
+test_sharp_loads.rc 0
+test_sharp_mass.rc 0
+test_sharp_momentum.rc 0
+test_sharp_oscillation.rc 0
+test_sharp_overlap.rc 0
+test_sharp_projection.rc 0
+test_sharp_remap.rc 0
+test_sharp_spatial.rc 0
+test_sharp_translation.rc 0
+steps=64 every=0 speed=1 refine=0 dual=0 groups=38..38 events=0 max_u=2.45372611e-11 max_p=2.39310438e-09 dpdn=5.62336027e-08 shear=8.41835891e-13 p_jump=0 momentum=0 energy=0 du=0 dp=0 d_shear=0 ms_step=11.0179035 ms_rezone=0
+steps=64 every=1 speed=1 refine=0 dual=0 groups=36..40 events=0 max_u=3.57927021e-11 max_p=6.84588031e-09 dpdn=5.38311724e-08 shear=1.0797834e-12 p_jump=2.31011654e-10 momentum=3.18057769e-13 energy=3.73052284e-15 du=0 dp=0 d_shear=0 ms_step=11.0689398 ms_rezone=3.61266961
+steps=64 every=4 speed=1 refine=0 dual=0 groups=37..38 events=0 max_u=1.83479898e-11 max_p=3.54111762e-09 dpdn=5.13359737e-08 shear=1.00053229e-12 p_jump=1.78033588e-10 momentum=2.6730458e-13 energy=3.28555271e-15 du=0 dp=0 d_shear=0 ms_step=10.9608811 ms_rezone=3.62899756
+steps=64 every=16 speed=1 refine=0 dual=0 groups=37..38 events=0 max_u=2.81603768e-11 max_p=3.40918405e-09 dpdn=5.58056854e-08 shear=8.25037044e-13 p_jump=3.18209459e-10 momentum=1.12216484e-13 energy=1.12248806e-15 du=0 dp=0 d_shear=0 ms_step=11.043353 ms_rezone=3.5564195
+96 groups=1487 build_ms=5.497253 cache_bytes=35467428 K_bytes=78550920 projection_ms 18.349526 18.349356 18.361184 18.335644 18.350708 18.334212 18.349126
+128 groups=1487 build_ms=5.468447 cache_bytes=35467428 K_bytes=78550920 projection_ms 14.932625 14.921127 14.931804 14.921707 14.932956 14.896129 14.924502
+160 groups=1487 build_ms=5.525093 cache_bytes=35467428 K_bytes=78550920 projection_ms 13.16345 13.16336 13.158552 13.174777 13.17646 13.163009 13.162969
+188 groups=1487 build_ms=5.495737 cache_bytes=35467428 K_bytes=78550920 projection_ms 12.545924 12.547106 12.545473 12.546044 12.548918 12.545873 12.548968
+204 groups=1487 build_ms=5.386227 cache_bytes=35467428 K_bytes=78550920 projection_ms 12.560805 12.565902 12.562937 12.566113 12.572533 12.562146 12.563349
+228 groups=1487 build_ms=5.478779 cache_bytes=35467428 K_bytes=78550920 projection_ms 12.010493 12.010382 12.000498 12.00876 12.011965 12.007738 12.011965
+256 groups=1487 build_ms=5.454881 cache_bytes=35467428 K_bytes=78550920 projection_ms 11.501164 11.504079 11.503408 11.493012 11.505522 11.501866 11.512672
+320 groups=1487 build_ms=5.490485 cache_bytes=35467428 K_bytes=78550920 projection_ms 11.774134 11.770459 11.778781 11.765039 11.775095 11.774294 11.764579
+376 groups=1487 build_ms=5.513099 cache_bytes=35467428 K_bytes=78550920 projection_ms 10.762611 10.765776 10.763842 10.763362 10.788641 10.776512 10.766216
+448 groups=1487 build_ms=5.510513 cache_bytes=35467428 K_bytes=78550920 projection_ms 11.135965 11.110125 11.123005 11.111808 11.111377 11.123075 11.109655
+512 groups=1487 build_ms=5.519376 cache_bytes=35467428 K_bytes=78550920 projection_ms 10.857694 10.853257 10.856533 10.869172 10.852906 10.853287 10.853157

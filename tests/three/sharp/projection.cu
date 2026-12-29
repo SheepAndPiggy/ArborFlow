@@ -107,10 +107,18 @@ Result<T> test(int roots,Vec<T> n,const std::vector<T>& cut,bool cubic,bool peri
     Projection<T> solver(op,cache);
     double setup=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
     std::cout<<"groups="<<N<<" cubic="<<cubic<<" blocks="<<op.blocks<<" dual="<<std::is_same_v<T,Dual>
-             <<" cache="<<cache<<" recovery="<<recovery<<'\n';
+             <<" cache="<<cache<<" recovery="<<recovery<<" device_loop="<<solver.deviceLoop()<<'\n';
     Result<T> outputs;
     gpu::DeviceArray<T> q(np*N),div(np*N);
     gpu::DeviceArray<Vec<T>> v(nodes*N),w(nodes*N);
+    v.fillBytes(0);
+    solver.project(v.data(),nullptr,1.e-9,1.e-13,1);
+    require(solver.stats().status==1 && !solver.stats().steps,"zero residual not recognized");
+    initial<<<N,32>>>(space,2,q.data(),v.data());
+    bool limited=false;
+    try {solver.project(v.data(),nullptr,1.e-12,0.,1);}
+    catch(const std::runtime_error&) {limited=!solver.stats().status && solver.stats().steps==1;}
+    require(limited,"iteration limit ignored");
     for(int mode=0;mode<(recovery?4:3);mode++) {
         initial<<<N,32>>>(space,mode,q.data(),v.data());
         if(mode==3) {

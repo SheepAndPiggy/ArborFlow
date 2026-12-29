@@ -94,3 +94,15 @@ GPU 分别将交片体积加回所有源片和目标片，要求每片得到正�
 在上述 4090 D 运动基准的 Nsight Systems 内核统计中，原值压力平方项的展开约占 24%。单线程原本逐个读取每邻居的七个非恒定系数。现在每组八个线程按系数并发读取，按八线程子组归约。使用显式掩码，尾块的失效单元不参加归约。参见 [NVIDIA 的 warp 原语说明](https://developer.nvidia.com/blog/using-cuda-warp-level-primitives/)。Dual 右端继续直接传播邻接和几何导数。浮点累加次序会影响收敛步数。
 
 [同机记录](data/sharp-subgroup.txt)，先前版 press14 对比子组版 warp2，各七次。1487 组、压力恢复与缓存同时启用时，投影中位数 14.022→10.393 ms。各自的原 Q1 缓存组约 6 ms。斜板 64 步运动的推进时间约 15.5→12.8 ms/步，不含重切和额外采样。原值和形状导数均运行了矩阵缓存开关对照。默认投影档无 memcheck、initcheck 或 synccheck 错误，另对展开内核运行 racecheck。
+
+### 设备端预条件共轭梯度
+
+[协作压力迭代](../../src/three/sharp/resident.cu)用于有压力缓存且设备支持协作启动的情况。主机提交一次求解，在结束时读取一次状态。原值和切线右端共用同一个正定子空间、预条件器和原值矩阵。无缓存或不具备协作启动时保留按批检查的路径。
+
+在 GPU 上并行展开 E，按块行求乘积，以 (Ep)ᵀ(KᵀK)(Ep) 计算步长分母。Eᵀ 在更新解和残量时应用。每个八线程子组做一次小块 Jacobi 预处理，两个全局归约使用不同临时数组，利用 grid.sync 保证所有线程块共同看到一致的停止条件。参考 [NVIDIA 的多块 CG](https://github.com/NVIDIA/cuda-samples/blob/0ec046d5e99d7214cc8e9fbac2cc1e66f3019878/cpp/4_CUDA_Libraries/conjugateGradientMultiBlockCG/conjugateGradientMultiBlockCG.cu#L275-L340)。压力投影测试同时检查 0 次收敛、强制限制到 1 次、不相容数据、随机已知压力、做功和从头重算的真实散度。全局归约和矩阵乘积次序变化会影响末位及迭代步数。
+
+驻留上限由硬件并发容量和行数共同限制。每个 SM 的行数不超过 2、16 及更高时，分别最多用 1、2、4 个块，总数不超过 512。经验取值来自 [4090 D](data/sharp-resident.txt) 与 [RTX PRO 6000 Blackwell](data/sharp-resident-120.txt) 的独立扫参。114、228、342、456 个块对 4090 D 分别代表每个 SM 1 至 4 个块。并发量与归约开销之间有取舍，不保证在其他架构或体量上最优。Blackwell 完整回归记录对应调节上限前的实现。
+
+对照上一节的原值展开版本，同一 4090 D 上开启恢复的 204 组投影中位数从 4.052 降至 2.745 ms，1487 组从 10.393 降至 9.736 ms。64 步每步重切的 36 至 40 组斜板，平均推进从约 12.8 ms 降至 8.86 ms，另需重切约 2.88 ms。默认压力测试的 memcheck、initcheck、synccheck 及针对协作内核的 racecheck 通过。更大规模仍受迭代次数和 11×11 稀疏块访存限制。
+
+另试过 [CUDA 条件图](https://developer.nvidia.com/blog/dynamic-control-flow-in-cuda-graphs-with-conditional-nodes/)。普通运行可完成，但两个版本的同步检查均异常。独立试验仅有一个 28 块、每块 128 线程、无分支且使用一次块同步的共享内存读写内核，直接启动与普通图均通过。将它放入两次 WHILE 循环，SM 120 的 synccheck 报告 3584 次线程分歧，SM 89 上工具运行出现非法访问。该现象不足以断定具体驱动或工具故障原因。这条路径没有保留，也不要求新条件图运行库。
