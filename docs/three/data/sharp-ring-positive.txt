@@ -1,0 +1,90 @@
+FP64. test_sharp_ring_mass full. Original face moments, radial-only column trial, final all-column integral.
+SM89 baseline eba7dca
+n=8 axis=2 frame=0 cubic=0 groups=438 wall=130 mass=9.99200722e-16 energy=2.41576972e-08 derivative=4.51246539e-07 mean=7.62945263e-13 dmean=2.44473917e-11 ibp=3.95229639e-15 dibp=1.04111164e-13 slip=6.24177833e-13 dslip=1.17275881e-11
+n=8 axis=2 frame=1 cubic=0 groups=438 wall=130 mass=9.99200722e-16 energy=1.02396732e-08 derivative=3.01473826e-07 mean=7.62945263e-13 dmean=2.44473917e-11 ibp=2.93037003e-12 dibp=4.61593671e-11 slip=1.14905469e-12 dslip=1.66173933e-11
+n=8 axis=2 frame=0 cubic=1 groups=438 wall=130 mass=9.99200722e-16 energy=5.59268942e-08 derivative=1.04883889e-06 mean=1.00797148e-12 dmean=1.86034521e-11 ibp=1.10912256e-14 dibp=2.45953323e-13 slip=1.2309865e-12 dslip=1.8651229e-11
+n=8 axis=2 frame=1 cubic=1 groups=438 wall=130 mass=9.99200722e-16 energy=1.74745551e-10 derivative=4.0781712e-09 mean=1.07580611e-13 dmean=8.50820339e-13 ibp=2.93037003e-12 dibp=4.61593671e-11 slip=1.14905469e-12 dslip=1.66173933e-11
+Trial on radial charts only
+n=8 axis=2 frame=0 cubic=0 groups=438 wall=130 mass=9.99200722e-16 energy=1.02396732e-08 derivative=3.01473826e-07 mean=7.62945263e-13 dmean=2.44473917e-11 ibp=4.00309126e-15 dibp=1.04111164e-13 slip=6.24177833e-13 dslip=1.17275881e-11
+n=8 axis=2 frame=1 cubic=0 groups=438 wall=130 mass=9.99200722e-16 energy=1.02396732e-08 derivative=3.01473826e-07 mean=7.62945263e-13 dmean=2.44473917e-11 ibp=2.93037003e-12 dibp=4.61593671e-11 slip=1.14905469e-12 dslip=1.66173933e-11
+n=8 axis=2 frame=0 cubic=1 groups=438 wall=130 mass=9.99200722e-16 energy=2.95412583e-11 derivative=8.32288102e-10 mean=2.51743071e-14 dmean=4.39112641e-13 ibp=1.08347576e-14 dibp=2.46962065e-13 slip=1.23098651e-12 dslip=1.86512291e-11
+n=8 axis=2 frame=1 cubic=1 groups=438 wall=130 mass=9.99200722e-16 energy=2.95412583e-11 derivative=8.32288102e-10 mean=1.07580611e-13 dmean=6.65245636e-13 ibp=2.93037003e-12 dibp=4.61593671e-11 slip=1.14905469e-12 dslip=1.66173933e-11
+SM89 positive volume quadrature, including the three generator axes
+13a146257ebc92e16d110bcd518d4d58899391c76f0b0a5d1ed6713bb1792c01  test_sharp_ring_mass
+n=4 axis=0 frame=0 cubic=0 groups=178 wall=72 mass=6.66133815e-16 energy=8.0380147e-14 derivative=0 mean=1.11022302e-14 dmean=0 ibp=3.78017929e-15 dibp=0 slip=3.70799184e-13 dslip=0
+n=8 axis=1 frame=0 cubic=0 groups=438 wall=130 mass=9.99200722e-16 energy=2.37587727e-14 derivative=0 mean=5.32907052e-15 dmean=0 ibp=3.96167474e-15 dibp=0 slip=6.1343358e-13 dslip=0
+n=8 axis=2 frame=0 cubic=0 groups=438 wall=130 mass=9.99200722e-16 energy=2.5313085e-14 derivative=1.7177049e-13 mean=5.99520433e-15 dmean=3.88033966e-14 ibp=3.98753296e-15 dibp=1.03764219e-13 slip=6.24177833e-13 dslip=1.17275881e-11
+n=8 axis=2 frame=0 cubic=0 groups=522 wall=144 mass=7.77156117e-16 energy=4.78506124e-14 derivative=0 mean=1.04360964e-14 dmean=0 ibp=2.63873125e-15 dibp=0 slip=1.27178347e-12 dslip=0
+n=12 axis=2 frame=0 cubic=0 groups=828 wall=184 mass=6.66133815e-16 energy=2.25375274e-14 derivative=0 mean=7.21644966e-15 dmean=0 ibp=3.05224596e-15 dibp=0 slip=8.32006302e-13 dslip=0
+n=16 axis=2 frame=0 cubic=0 groups=1428 wall=270 mass=7.77156117e-16 energy=3.06421555e-14 derivative=0 mean=1.11022302e-14 dmean=0 ibp=2.46222313e-15 dibp=0 slip=2.95550321e-12 dslip=0
+n=24 axis=2 frame=0 cubic=0 groups=2618 wall=392 mass=6.66133815e-16 energy=2.66453526e-14 derivative=0 mean=7.54951657e-15 dmean=0 ibp=4.82816911e-15 dibp=0 slip=2.45692511e-12 dslip=0
+n=4 axis=0 frame=1 cubic=0 groups=178 wall=72 mass=6.66133815e-16 energy=1.24145139e-12 derivative=0 mean=1.11965992e-13 dmean=0 ibp=2.63621059e-12 dibp=0 slip=6.0998432e-13 dslip=0
+n=8 axis=1 frame=1 cubic=0 groups=438 wall=130 mass=9.99200722e-16 energy=2.94742009e-12 derivative=0 mean=1.11577414e-13 dmean=0 ibp=2.93033387e-12 dibp=0 slip=9.84141117e-13 dslip=0
+n=8 axis=2 frame=1 cubic=0 groups=438 wall=130 mass=9.99200722e-16 energy=2.62923017e-12 derivative=9.96901023e-12 mean=1.07580611e-13 dmean=6.65245636e-13 ibp=2.93037003e-12 dibp=4.61593671e-11 slip=1.14905469e-12 dslip=1.66173933e-11
+n=8 axis=2 frame=1 cubic=0 groups=522 wall=144 mass=7.77156117e-16 energy=2.44726461e-12 derivative=0 mean=1.01030295e-13 dmean=0 ibp=3.19015647e-15 dibp=0 slip=1.86344858e-12 dslip=0
+n=12 axis=2 frame=1 cubic=0 groups=828 wall=184 mass=6.66133815e-16 energy=1.55475632e-12 derivative=0 mean=1.01807451e-13 dmean=0 ibp=4.81992918e-15 dibp=0 slip=1.46933482e-12 dslip=0
+n=16 axis=2 frame=1 cubic=0 groups=1428 wall=270 mass=7.77156117e-16 energy=2.81830115e-12 derivative=0 mean=1.20459198e-13 dmean=0 ibp=4.28476699e-15 dibp=0 slip=3.19514528e-12 dslip=0
+n=24 axis=2 frame=1 cubic=0 groups=2618 wall=392 mass=6.66133815e-16 energy=2.2246649e-12 derivative=0 mean=1.72806214e-13 dmean=0 ibp=5.64956068e-15 dibp=0 slip=3.84336314e-12 dslip=0
+n=4 axis=0 frame=0 cubic=1 groups=178 wall=72 mass=6.66133815e-16 energy=5.47006884e-13 derivative=0 mean=3.93990396e-14 dmean=0 ibp=8.68988041e-15 dibp=0 slip=6.70486329e-13 dslip=0
+n=8 axis=1 frame=0 cubic=1 groups=438 wall=130 mass=9.99200722e-16 energy=5.21693799e-13 derivative=0 mean=2.47579734e-14 dmean=0 ibp=1.07390496e-14 dibp=0 slip=1.09675943e-12 dslip=0
+n=8 axis=2 frame=0 cubic=1 groups=438 wall=130 mass=9.99200722e-16 energy=8.95505892e-13 derivative=4.18116311e-12 mean=2.82690538e-14 dmean=1.29340982e-13 ibp=1.12069642e-14 dibp=2.45247724e-13 slip=1.23098651e-12 dslip=1.86512291e-11
+n=8 axis=2 frame=0 cubic=1 groups=522 wall=144 mass=7.77156117e-16 energy=3.14082094e-13 derivative=0 mean=2.31481501e-14 dmean=0 ibp=2.575197e-15 dibp=0 slip=1.77131378e-12 dslip=0
+n=12 axis=2 frame=0 cubic=1 groups=828 wall=184 mass=6.66133815e-16 energy=3.50164342e-13 derivative=0 mean=2.99760217e-14 dmean=0 ibp=3.42716307e-15 dibp=0 slip=1.49060475e-12 dslip=0
+n=16 axis=2 frame=0 cubic=1 groups=1428 wall=270 mass=7.77156117e-16 energy=4.96491737e-13 derivative=0 mean=3.71438991e-14 dmean=0 ibp=2.4641747e-15 dibp=0 slip=3.12893748e-12 dslip=0
+n=24 axis=2 frame=0 cubic=1 groups=2618 wall=392 mass=6.66133815e-16 energy=5.90416604e-13 derivative=0 mean=5.13894483e-14 dmean=0 ibp=5.50351865e-15 dibp=0 slip=3.8217642e-12 dslip=0
+n=4 axis=0 frame=1 cubic=1 groups=178 wall=72 mass=6.66133815e-16 energy=1.24145139e-12 derivative=0 mean=1.11965992e-13 dmean=0 ibp=2.63621059e-12 dibp=0 slip=6.0998432e-13 dslip=0
+n=8 axis=1 frame=1 cubic=1 groups=438 wall=130 mass=9.99200722e-16 energy=2.94742009e-12 derivative=0 mean=1.11577414e-13 dmean=0 ibp=2.93033387e-12 dibp=0 slip=9.84141117e-13 dslip=0
+n=8 axis=2 frame=1 cubic=1 groups=438 wall=130 mass=9.99200722e-16 energy=2.62923017e-12 derivative=9.96901023e-12 mean=1.07580611e-13 dmean=6.65245636e-13 ibp=2.93037003e-12 dibp=4.61593671e-11 slip=1.14905469e-12 dslip=1.66173933e-11
+n=8 axis=2 frame=1 cubic=1 groups=522 wall=144 mass=7.77156117e-16 energy=2.44726461e-12 derivative=0 mean=1.01030295e-13 dmean=0 ibp=3.19015647e-15 dibp=0 slip=1.86344858e-12 dslip=0
+n=12 axis=2 frame=1 cubic=1 groups=828 wall=184 mass=6.66133815e-16 energy=1.55475632e-12 derivative=0 mean=1.01807451e-13 dmean=0 ibp=4.81992918e-15 dibp=0 slip=1.46933482e-12 dslip=0
+n=16 axis=2 frame=1 cubic=1 groups=1428 wall=270 mass=7.77156117e-16 energy=2.81830115e-12 derivative=0 mean=1.20459198e-13 dmean=0 ibp=4.28476699e-15 dibp=0 slip=3.19514528e-12 dslip=0
+n=24 axis=2 frame=1 cubic=1 groups=2618 wall=392 mass=6.66133815e-16 energy=2.2246649e-12 derivative=0 mean=1.72806214e-13 dmean=0 ibp=5.64956068e-15 dibp=0 slip=3.84336314e-12 dslip=0
+Moving nonzero flow. test_sharp_affine_swirl warm band, test_sharp_ring_vortex moving band.
+n=24 t=0.1414 groups=14676 u=0.0002748283366 balance=2.981555974e-18 step_ms=529.2102001 it=235.5 predictions=45 setup_ms=287.542553
+side=0 p=6.025831624e-05 dpdn=0.0006611961136 shear=8.806364781e-05 area=1.223086901
+side=1 p=0.0001176936187 dpdn=0.003010657396 shear=0.0001945005828 area=2.752108954
+moving n=24 fit=1 step=16 interval=4 rezone=1 groups=14184 extra=0 contact=0 side=0 shear=0.000767911886 p=0.000408776691 dpdn=0.00935485574 sign=0.000409433121 upper_deg=0.0396389119 lower_deg=-0.143093354
+moving n=24 fit=1 step=16 interval=4 rezone=1 groups=14184 extra=0 contact=0 side=1 shear=0.000867475396 p=0.00116190137 dpdn=0.0538523464 sign=0 upper_deg=-0.00719399565 lower_deg=-0.00946451807
+moving_steps=16 step_ms=535.266404 cuts_ms=2464.74229
+SM120 baseline eba7dca
+n=8 axis=2 frame=0 cubic=0 groups=438 wall=130 mass=8.8817842e-16 energy=2.41576976e-08 derivative=4.51246539e-07 mean=7.62945263e-13 dmean=2.44550556e-11 ibp=3.96075317e-15 dibp=7.90462531e-14 slip=5.30553882e-13 dslip=8.54155129e-12
+n=8 axis=2 frame=1 cubic=0 groups=438 wall=130 mass=8.8817842e-16 energy=1.02396732e-08 derivative=3.01473849e-07 mean=7.62945263e-13 dmean=2.44550556e-11 ibp=2.93030352e-12 dibp=4.6159178e-11 slip=1.14905469e-12 dslip=1.21198356e-11
+n=8 axis=2 frame=0 cubic=1 groups=438 wall=130 mass=8.8817842e-16 energy=5.59268942e-08 derivative=1.04883881e-06 mean=1.01085806e-12 dmean=1.85756965e-11 ibp=1.10992487e-14 dibp=2.45619172e-13 slip=1.2309865e-12 dslip=1.39720301e-11
+n=8 axis=2 frame=1 cubic=1 groups=438 wall=130 mass=8.8817842e-16 energy=1.74745551e-10 derivative=4.07815318e-09 mean=1.07802656e-13 dmean=8.54184437e-13 ibp=2.93030352e-12 dibp=4.6159178e-11 slip=1.14905469e-12 dslip=1.21198356e-11
+SM120 positive volume quadrature, including the three generator axes
+f285331051df4f578faf19194e227ab11f05c33c1535cb64d686bd9d5791e65c  test_sharp_ring_mass
+n=4 axis=0 frame=0 cubic=0 groups=178 wall=72 mass=6.66133815e-16 energy=8.0380147e-14 derivative=0 mean=1.11022302e-14 dmean=0 ibp=3.78017929e-15 dibp=0 slip=3.70799184e-13 dslip=0
+n=8 axis=1 frame=0 cubic=0 groups=438 wall=130 mass=8.8817842e-16 energy=1.76525461e-14 derivative=0 mean=5.32907052e-15 dmean=0 ibp=3.96167474e-15 dibp=0 slip=5.16759518e-13 dslip=0
+n=8 axis=2 frame=0 cubic=0 groups=438 wall=130 mass=8.8817842e-16 energy=2.10942375e-14 derivative=1.98310136e-13 mean=5.77315973e-15 dmean=4.21234794e-14 ibp=3.96167474e-15 dibp=7.90600224e-14 slip=5.30553882e-13 dslip=8.54155129e-12
+n=8 axis=2 frame=0 cubic=0 groups=522 wall=144 mass=7.77156117e-16 energy=2.67563749e-14 derivative=0 mean=1.04360964e-14 dmean=0 ibp=2.51057855e-15 dibp=0 slip=1.27178347e-12 dslip=0
+n=12 axis=2 frame=0 cubic=0 groups=828 wall=184 mass=6.66133815e-16 energy=2.25375274e-14 derivative=0 mean=7.21644966e-15 dmean=0 ibp=3.05224596e-15 dibp=0 slip=8.32006302e-13 dslip=0
+n=16 axis=2 frame=0 cubic=0 groups=1428 wall=270 mass=7.77156117e-16 energy=2.68673972e-14 derivative=0 mean=1.11022302e-14 dmean=0 ibp=2.46222313e-15 dibp=0 slip=1.69512121e-12 dslip=0
+n=24 axis=2 frame=0 cubic=0 groups=2618 wall=392 mass=8.8817842e-16 energy=2.66453526e-14 derivative=0 mean=7.32747196e-15 dmean=0 ibp=4.82816911e-15 dibp=0 slip=2.45692511e-12 dslip=0
+n=4 axis=0 frame=1 cubic=0 groups=178 wall=72 mass=6.66133815e-16 energy=1.24145139e-12 derivative=0 mean=1.11965992e-13 dmean=0 ibp=2.63621059e-12 dibp=0 slip=6.0998432e-13 dslip=0
+n=8 axis=1 frame=1 cubic=0 groups=438 wall=130 mass=8.8817842e-16 energy=2.94742009e-12 derivative=0 mean=1.11577414e-13 dmean=0 ibp=2.93033387e-12 dibp=0 slip=9.84141117e-13 dslip=0
+n=8 axis=2 frame=1 cubic=0 groups=438 wall=130 mass=8.8817842e-16 energy=2.62923017e-12 derivative=1.06669039e-11 mean=1.07802656e-13 dmean=5.56998891e-13 ibp=2.93030352e-12 dibp=4.6159178e-11 slip=1.14905469e-12 dslip=1.21198356e-11
+n=8 axis=2 frame=1 cubic=0 groups=522 wall=144 mass=7.77156117e-16 energy=2.44726461e-12 derivative=0 mean=1.01030295e-13 dmean=0 ibp=3.19015647e-15 dibp=0 slip=1.86344858e-12 dslip=0
+n=12 axis=2 frame=1 cubic=0 groups=828 wall=184 mass=6.66133815e-16 energy=1.23834276e-12 derivative=0 mean=1.01807451e-13 dmean=0 ibp=4.81992918e-15 dibp=0 slip=1.46933482e-12 dslip=0
+n=16 axis=2 frame=1 cubic=0 groups=1428 wall=270 mass=7.77156117e-16 energy=2.81830115e-12 derivative=0 mean=1.20459198e-13 dmean=0 ibp=4.28476699e-15 dibp=0 slip=2.66657774e-12 dslip=0
+n=24 axis=2 frame=1 cubic=0 groups=2618 wall=392 mass=8.8817842e-16 energy=2.2246649e-12 derivative=0 mean=1.72806214e-13 dmean=0 ibp=5.35032088e-15 dibp=0 slip=3.84336314e-12 dslip=0
+n=4 axis=0 frame=0 cubic=1 groups=178 wall=72 mass=6.66133815e-16 energy=5.47006884e-13 derivative=0 mean=2.85604873e-14 dmean=0 ibp=8.68988041e-15 dibp=0 slip=6.70486329e-13 dslip=0
+n=8 axis=1 frame=0 cubic=1 groups=438 wall=130 mass=8.8817842e-16 energy=5.21693799e-13 derivative=0 mean=2.47579734e-14 dmean=0 ibp=1.07390496e-14 dibp=0 slip=1.09675943e-12 dslip=0
+n=8 axis=2 frame=0 cubic=1 groups=438 wall=130 mass=8.8817842e-16 energy=8.94839758e-13 derivative=2.77755384e-12 mean=2.83523205e-14 dmean=1.13853371e-13 ibp=1.12199746e-14 dibp=2.45636411e-13 slip=1.23098651e-12 dslip=1.39720301e-11
+n=8 axis=2 frame=0 cubic=1 groups=522 wall=144 mass=7.77156117e-16 energy=3.14082094e-13 derivative=0 mean=2.31481501e-14 dmean=0 ibp=2.575197e-15 dibp=0 slip=1.77131378e-12 dslip=0
+n=12 axis=2 frame=0 cubic=1 groups=828 wall=184 mass=6.66133815e-16 energy=3.50164342e-13 derivative=0 mean=3.01425551e-14 dmean=0 ibp=3.42716307e-15 dibp=0 slip=1.49060475e-12 dslip=0
+n=16 axis=2 frame=0 cubic=1 groups=1428 wall=270 mass=7.77156117e-16 energy=4.96491737e-13 derivative=0 mean=3.71438991e-14 dmean=0 ibp=2.4641747e-15 dibp=0 slip=2.63673163e-12 dslip=0
+n=24 axis=2 frame=0 cubic=1 groups=2618 wall=392 mass=8.8817842e-16 energy=5.90416604e-13 derivative=0 mean=5.13894483e-14 dmean=0 ibp=5.04945478e-15 dibp=0 slip=3.8217642e-12 dslip=0
+n=4 axis=0 frame=1 cubic=1 groups=178 wall=72 mass=6.66133815e-16 energy=1.24145139e-12 derivative=0 mean=1.11965992e-13 dmean=0 ibp=2.63621059e-12 dibp=0 slip=6.0998432e-13 dslip=0
+n=8 axis=1 frame=1 cubic=1 groups=438 wall=130 mass=8.8817842e-16 energy=2.94742009e-12 derivative=0 mean=1.11577414e-13 dmean=0 ibp=2.93033387e-12 dibp=0 slip=9.84141117e-13 dslip=0
+n=8 axis=2 frame=1 cubic=1 groups=438 wall=130 mass=8.8817842e-16 energy=2.62923017e-12 derivative=1.06669039e-11 mean=1.07802656e-13 dmean=5.56998891e-13 ibp=2.93030352e-12 dibp=4.6159178e-11 slip=1.14905469e-12 dslip=1.21198356e-11
+n=8 axis=2 frame=1 cubic=1 groups=522 wall=144 mass=7.77156117e-16 energy=2.44726461e-12 derivative=0 mean=1.01030295e-13 dmean=0 ibp=3.19015647e-15 dibp=0 slip=1.86344858e-12 dslip=0
+n=12 axis=2 frame=1 cubic=1 groups=828 wall=184 mass=6.66133815e-16 energy=1.23834276e-12 derivative=0 mean=1.01807451e-13 dmean=0 ibp=4.81992918e-15 dibp=0 slip=1.46933482e-12 dslip=0
+n=16 axis=2 frame=1 cubic=1 groups=1428 wall=270 mass=7.77156117e-16 energy=2.81830115e-12 derivative=0 mean=1.20459198e-13 dmean=0 ibp=4.28476699e-15 dibp=0 slip=2.66657774e-12 dslip=0
+n=24 axis=2 frame=1 cubic=1 groups=2618 wall=392 mass=8.8817842e-16 energy=2.2246649e-12 derivative=0 mean=1.72806214e-13 dmean=0 ibp=5.35032088e-15 dibp=0 slip=3.84336314e-12 dslip=0
+Moving nonzero flow. test_sharp_affine_swirl warm band, test_sharp_ring_vortex moving band.
+n=24 t=0.1414 groups=14676 u=0.0002748283366 balance=3.091670257e-18 step_ms=374.3791314 it=235.375 predictions=45 setup_ms=203.751656
+side=0 p=6.02583162e-05 dpdn=0.0006611961137 shear=8.806364781e-05 area=1.223086901
+side=1 p=0.0001176936186 dpdn=0.003010657398 shear=0.0001945005828 area=2.752108954
+moving n=24 fit=1 step=16 interval=4 rezone=1 groups=14184 extra=0 contact=0 side=0 shear=0.000767911886 p=0.000408776691 dpdn=0.00935485574 sign=0.000409433121 upper_deg=0.0396389119 lower_deg=-0.143093354
+moving n=24 fit=1 step=16 interval=4 rezone=1 groups=14184 extra=0 contact=0 side=1 shear=0.000867475396 p=0.00116190137 dpdn=0.0538523464 sign=0 upper_deg=-0.00719399565 lower_deg=-0.00946451807
+moving_steps=16 step_ms=386.732833 cuts_ms=1910.41336

@@ -23,8 +23,8 @@ __global__ void initial(Space<T> s,Vec<T>* v) {
     v[i]=Vec<T>{sin(i*.731),sin(i*.97),cos(i*.171)}*a;
 }
 
-// Direct three-dimensional positive quadrature compared with moments
-// from oriented faces, including the product rule of the curved lift.
+// Compare full three-dimensional quadrature with the analytic axial
+// moments, including the product rule of the curved lift.
 template<class T>
 __global__ void inspect(Space<T> s,const Field<T>* field,Result<T>* result) {
     int c=blockIdx.x,k=threadIdx.x;
@@ -127,7 +127,7 @@ void test(int n,int axis,T x,T y,std::vector<T> radii,bool rotating,RingBand ban
              <<" groups="<<count<<" wall="<<walls<<" mass="<<mass
              <<" energy="<<err<<" derivative="<<de<<" mean="<<mean<<" dmean="<<dm
              <<" ibp="<<ibp<<" dibp="<<dg<<" slip="<<slip<<" dslip="<<dslip<<'\n';
-    require(walls>0 && mass<1.e-11 && err<1.e-7 && de<1.e-5,"annulus mass or tangent");
+    require(walls>0 && mass<1.e-11 && err<1.e-10 && de<1.e-9,"annulus mass or tangent");
     require(mean<1.e-8 && dm<1.e-6 && ibp<1.e-8 && dg<1.e-6,"annulus mean or gradient");
     require(slip<1.e-8 && dslip<1.e-6,"annulus wall trace");
 }
@@ -136,6 +136,7 @@ int main(int argc,char**) {
     std::cout<<std::unitbuf<<std::setprecision(9);
     for(auto band:{RingBand::Quadratic,RingBand::TangentialCubic})for(bool rotating:{false,true}) {
         test<double>(4,0,.5,.5,{.1871,.224,.261,.32,.361,.421},rotating,band);
+        test<double>(8,1,.49,.503,{.1871,.224,.261,.32,.361,.421},rotating,band);
         test<Dual>(8,2,{.49,.12},{.503,-.07},
                    {{.1871,.04},{.224,-.02},{.261,.014},{.32,.009},{.361,.03},{.421,-.03}},rotating,band);
         if(argc>1)for(int n:{8,12,16,24})test<double>(n,2,.5,.5,{.181,.199,.212,.38,.401,.423},rotating,band);

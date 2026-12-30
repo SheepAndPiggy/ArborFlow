@@ -145,8 +145,22 @@ __global__ void __launch_bounds__(960) frameMoments(Partition<T> m,Mass<T>* mass
     if(i<CylinderFrame<T>::count)a.lift.frame->integral[i]=sum;
 }
 
-// Divergence theorem for affine chart monomials. On an arc the signed
-// height includes the quadrature-point normal, not the mean face normal.
+// Integrate each extruded piece through its upper patches, including
+// internal subfaces of a stepped aggregate. Transverse quadrature is
+// positive. The local axial coordinate spans [mid-half,mid+half].
+template<class T>
+__device__ void axialPowers(T* out,T mid,T half,bool sixth) {
+    T a=mid*mid,b=half*half;
+    out[nq]=mid;
+    out[2*nq]=a+b/3.;
+    out[3*nq]=mid*(a+b);
+    out[4*nq]=a*a+2.*a*b+.2*b*b;
+    if(sixth) {
+        out[5*nq]=mid*(a*a+(10./3.)*a*b+b*b);
+        out[6*nq]=a*a*a+5.*a*a*b+3.*a*b*b+b*b*b/7.;
+    }
+}
+
 template<class T>
 __global__ void momentsOnArcs(Partition<T> m,Mass<T>* mass,bool rotating,T* extra,int* slot) {
     int c=blockIdx.x,i=threadIdx.x;
@@ -174,23 +188,33 @@ __global__ void momentsOnArcs(Partition<T> m,Mass<T>* mass,bool rotating,T* extr
     T total=0.;
     extern __shared__ double buf[];
     auto power=reinterpret_cast<T*>(buf);
+    int axis=m.mesh.axis;
+    // In a radial chart y is axial. In a Cartesian chart the extrusion
+    // may be any coordinate. Only Cartesian z can require powers 5,6.
+    int dir=value(a.chart.grad.e[1][axis])!=0.?1:axis;
     for(int l=0;l<group.count;l++) {
         auto& cell=m.mesh.cells[m.member[group.first+l]];
+        T half=.5*cell.height*a.chart.grad.e[dir][axis];
         for(int k=0;k<cell.count;k++) {
             int id=cell.face[k];
-            if(m.other(c,id)==-2)continue;
             auto& face=m.mesh.faces[abs(id)-1];
+            if(value(face.normal[axis])*(id>0?1.:-1.)<.5)continue;
             for(int t=0;t<face.tiles;t++) {
                 if(i<nq) {
                     auto q=face.samples[t*nq+i];
-                    auto p=q.x-a.chart.origin;
-                    if(id<0)p=p-Vec<T>{face.shift.x,face.shift.y,face.shift.z};
-                    auto xi=a.chart.grad.project(p);
-                    power[i]=q.weight*dot(q.normal,p)*(id>0?1.:-1.);
-                    power[11*nq+i]=power[16*nq+i]=1.;
-                    for(int r=1;r<=(extended?10:4);r++)power[r*nq+i]=power[(r-1)*nq+i]*xi.x;
-                    for(int r=1;r<=4;r++)power[(11+r)*nq+i]=power[(10+r)*nq+i]*xi.y;
-                    for(int r=1;r<=(extended?8:6);r++)power[(16+r)*nq+i]=power[(15+r)*nq+i]*xi.z;
+                    if(id<0)q.x[axis]=q.x[axis]-face.shift[axis];
+                    auto xi=a.chart.local(q.x);
+                    power[i]=power[11*nq+i]=power[16*nq+i]=1.;
+                    if(dir!=0)for(int r=1;r<=(extended?10:4);r++)
+                        power[r*nq+i]=power[(r-1)*nq+i]*xi.x;
+                    if(dir!=1)for(int r=1;r<=4;r++)
+                        power[(11+r)*nq+i]=power[(10+r)*nq+i]*xi.y;
+                    if(dir!=2)for(int r=1;r<=(extended?8:6);r++)
+                        power[(16+r)*nq+i]=power[(15+r)*nq+i]*xi.z;
+                    int offset=dir==0?0:dir==1?11:16;
+                    auto column=power+offset*nq+i;
+                    axialPowers(column,xi[dir]-half,half,dir==2);
+                    for(int r=0;r<=(dir==2?6:4);r++)column[r*nq]=column[r*nq]*(q.weight*cell.height);
                 }
                 __syncthreads();
                 if(i<limit) {
@@ -203,9 +227,8 @@ __global__ void momentsOnArcs(Partition<T> m,Mass<T>* mass,bool rotating,T* extr
         }
     }
     if(i<limit) {
-        T value=total/(3.+x+y+z);
-        if(high)a.extra[j]=value;
-        else a.integral[j]=value;
+        if(high)a.extra[j]=total;
+        else a.integral[j]=total;
     }
 }
 }
