@@ -60,9 +60,70 @@ template<class T> struct Hydrostatic {
     __device__ Vec<T> force(Vec<T>,double) const {return {g,0.,0.};}
 };
 
+template<class T> struct Sensitivity {
+    std::vector<int> groups,arcs;
+    std::vector<FaceLoad<T>> wall;
+};
+
 template<class T>
-void test(T r,T g,bool recovery) {
-    Domain<T> domain(4,1,{r,.067,.093,3.},.35,recovery);
+Sensitivity<T> perturbed(const std::vector<T>& radii) {
+    Domain<T> domain(4,1,radii,.4,true,true);
+    auto& m=domain.op.space.domain;
+    Advance<T> solver(domain.op,{viscosity,0.,Diffusion::Laplace});
+    solver.enablePressurePrediction();
+    Inlet<T> inlet{.3,radii.front()};
+    solver.initialize(inlet,0.);
+    constexpr double dt=2.e-5;
+    for(int i=0;i<4;i++)solver.step(inlet,i*dt,dt);
+    Loads<T> loads;
+    solver.pressure(inlet,4*dt,&loads);
+    auto faces=copy(m.mesh.faces,m.mesh.faceCount);
+    auto values=copy(loads.faces(),m.mesh.faceCount);
+    Sensitivity<T> result;
+    result.groups=copy(m.group,m.mesh.count);
+    for(int i=0;i<m.mesh.faceCount;i++)if(faces[i].boundary==Boundary::Lower) {
+        result.arcs.push_back(i);
+        result.wall.push_back(values[i]);
+    }
+    return result;
+}
+
+void shape() {
+    constexpr double r=.0501,d=.02;
+    auto ad=perturbed<Dual>({{r,d},{r+.017,d},{r+.034,d},3.});
+    auto solve=[&](double h) {
+        return perturbed<double>({r+h*d,r+.017+h*d,r+.034+h*d,3.});
+    };
+    for(double h:{1.e-5,2.e-6}) {
+        auto a=solve(-h),b=solve(h);
+        require(!ad.arcs.empty() && ad.groups==a.groups && a.groups==b.groups &&
+                ad.arcs==a.arcs && a.arcs==b.arcs,"changing cut signature");
+        double error[4]{},total[4]{};
+        auto check=[&](int k,Dual v,double left,double right) {
+            double fd=(right-left)/(2.*h);
+            total[k]+=fd*fd;error[k]+=(v.d-fd)*(v.d-fd);
+        };
+        for(std::size_t i=0;i<ad.wall.size();i++) {
+            auto u=ad.wall[i];
+            auto x=a.wall[i],y=b.wall[i];
+            check(0,u.pressure,x.pressure,y.pressure);
+            check(1,u.normalDerivative,x.normalDerivative,y.normalDerivative);
+            for(int j=0;j<3;j++) {
+                check(2,u.shear[j],x.shear[j],y.shear[j]);
+                check(3,u.flux[j],x.flux[j],y.flux[j]);
+            }
+        }
+        std::cout<<"h="<<h<<" arcs="<<ad.arcs.size();
+        constexpr const char* names[]{" p="," dpdn="," shear="," force="};
+        for(int k=0;k<4;k++)std::cout<<names[k]<<sqrt(error[k]/total[k]);
+        std::cout<<'\n';
+        for(int k=0;k<4;k++)require(error[k]<1.e-8*total[k],"arc shape derivative");
+    }
+}
+
+template<class T>
+void test(T r,T g,bool recovery,bool rotating=false) {
+    Domain<T> domain(4,1,{r,.067,.093,3.},.35,recovery,rotating);
     auto op=domain.op;
     auto& m=op.space.domain;
     Advance<T> solver(op,{viscosity,0.,Diffusion::Laplace});
@@ -95,7 +156,7 @@ void test(T r,T g,bool recovery) {
         de=std::max(de,std::abs(p.d-Dual(g).d*(x.v-length)-Dual(g).v*x.d));
     }
     for(auto a:copy(solver.velocity(),m.count*nodes))for(int j=0;j<3;j++)w+=std::pow(Dual(a[j]).v,2);
-    std::cout<<"groups="<<m.count<<" recovery="<<recovery<<" area="<<area<<" outlet="<<lengthOut
+    std::cout<<"groups="<<m.count<<" recovery="<<recovery<<" rotating="<<rotating<<" area="<<area<<" outlet="<<lengthOut
              <<" u="<<sqrt(w)<<" pressure="<<error<<" dp="<<de<<" balance="<<balance
              <<" steps="<<solver.stats().steps<<'\n';
     closeTo(area,length*height-pi*Dual(r).v*Dual(r).v,1.e-11,"missing exterior volume");
@@ -131,4 +192,6 @@ int main() {
     test<double>(radius,.37,false);
     test<double>(radius,.37,true);
     test<Dual>({.0501,.02},{.37,-.21},true);
+    test<Dual>({.0501,.02},{.37,-.21},true,true);
+    shape();
 }

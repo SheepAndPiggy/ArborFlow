@@ -75,10 +75,69 @@ __global__ void charts(Partition<T> part,Rings<T> rings,int bulk,Axes<T>* frame,
         }
         if(group.wall) {
             T scale=-double(group.wall)/(2.*radius*size.z);
-            a.lift={scale*size.z*size.z,scale*size.x*size.x};
-            a.extra=extra+c*extraMoments;
+            a.lift={scale*size.z*size.z,scale*size.x*size.x,nullptr};
+            if(extra)a.extra=extra+c*extraMoments;
+            else atomicAdd(error+1,1);
         }
     }
+}
+
+// Positive cross-section quadrature, exact axial moments. The radial
+// polynomial chi is constant along each generator of the cylinder.
+template<class T>
+__global__ void __launch_bounds__(960) frameMoments(Partition<T> m,Mass<T>* mass,CylinderFrame<T>* frames,int* slot) {
+    int c=blockIdx.x,i=threadIdx.x;
+    auto& a=mass[c];
+    if(!a.wall)return;
+    if(!i) {
+        auto& frame=frames[atomicAdd(slot,1)];
+        a.lift.frame=&frame;
+        for(int d=0;d<3;d++) {
+            auto g=a.chart.grad.e[d];
+            frame.unit.e[d]=g*(1./root(dot(g,g)));
+        }
+        frame.turn=(-2.*a.wall)*root(a.lift.a*a.lift.b);
+    }
+    static_assert(CylinderFrame<T>::count<=960);
+    int x=i%7,y=i/7%5,z=i/35%3,p=i/CylinderFrame<T>::stride;
+    T sum=0.;
+    auto& group=m.groups[c];
+    int axis=m.mesh.axis;
+    extern __shared__ double buf[];
+    auto q=reinterpret_cast<T*>(buf);
+    for(int j=0;j<group.count;j++) {
+        auto& cell=m.mesh.cells[m.member[group.first+j]];
+        for(int k=0;k<cell.count;k++) {
+            int id=cell.face[k];
+            auto& face=m.mesh.faces[abs(id)-1];
+            if(value(face.normal[axis])*(id<0?-1.:1.)<.5)continue;
+            for(int t=0;t<face.tiles;t++) {
+                if(i<nq) {
+                    auto s=face.samples[t*nq+i];
+                    if(id<0)s.x[axis]=s.x[axis]-face.shift[axis];
+                    auto u=a.chart.local(s.x);
+                    T half=.5*cell.height*a.chart.grad.e[1][axis],h2=half*half;
+                    T mid=u.y-half,m2=mid*mid,chi=a.lift.factor(u);
+                    q[7*nq+i]=1.;q[8*nq+i]=mid;q[9*nq+i]=m2+h2/3.;
+                    q[10*nq+i]=mid*(m2+h2);
+                    q[11*nq+i]=m2*m2+2.*m2*h2+.2*h2*h2;
+                    q[i]=s.weight*cell.height;
+                    q[12*nq+i]=1.;q[15*nq+i]=chi;
+                    for(int h=1;h<=6;h++) {
+                        q[h*nq+i]=q[(h-1)*nq+i]*u.x;
+                        if(h<3)q[(12+h)*nq+i]=q[(11+h)*nq+i]*u.z;
+                    }
+                    for(int h=1;h<=8;h++)q[(15+h)*nq+i]=q[(14+h)*nq+i]*chi;
+                }
+                __syncthreads();
+                if(i<CylinderFrame<T>::count)for(int l=0;l<nq;l++)
+                    sum=sum+q[x*nq+l]*q[(7+y)*nq+l]*q[(12+z)*nq+l]*q[(15+p)*nq+l];
+                __syncthreads();
+            }
+        }
+    }
+    __syncthreads();
+    if(i<CylinderFrame<T>::count)a.lift.frame->integral[i]=sum;
 }
 
 // Divergence theorem for affine chart monomials. On an arc the signed
@@ -132,21 +191,27 @@ __global__ void momentsOnArcs(Partition<T> m,Mass<T>* mass) {
 }
 
 template<class T>
-Space<T> ModalSpace<T>::build(Partition<T> part,Rings<T> rings,int bulk) {
+Space<T> ModalSpace<T>::build(Partition<T> part,Rings<T> rings,int bulk,bool rotating) {
     if(part.mesh.axis!=rings.axis || rings.axis<0 || rings.axis>2 || part.count<=0 ||
        !rings.radius || bulk<0 || bulk>=rings.layers)
         throw std::invalid_argument("invalid annular domain");
     mass_.resizeDiscard(part.count);mass_.fillBytes(0);
-    extra_.resizeDiscard(std::size_t(part.count)*extraMoments);
-    frame_.resizeDiscard(1);errors_.resizeDiscard(1);errors_.fillBytes(0);
+    if(!rotating)extra_.resizeDiscard(std::size_t(part.count)*extraMoments);
+    frame_.resizeDiscard(1);errors_.resizeDiscard(2);errors_.fillBytes(0);
     charts<<<part.count,nq,nq*sizeof(Vec<T>)>>>(part,rings,bulk,frame_.data(),mass_.data(),
-                                               extra_.data(),errors_.data());
-    if(errors_.download()[0])throw std::runtime_error("undefined local cylinder chart");
+                                               rotating?nullptr:extra_.data(),errors_.data());
+    auto status=errors_.download();
+    if(status[0])throw std::runtime_error("undefined local cylinder chart");
     momentsOnArcs<<<part.count,320,21*nq*sizeof(T)>>>(part,mass_.data());
+    if(rotating) {
+        cylinders_.resizeDiscard(status[1]);
+        errors_.fillBytes(0);
+        frameMoments<<<part.count,960,24*nq*sizeof(T)>>>(part,mass_.data(),cylinders_.data(),errors_.data()+1);
+    }
     gpu::check(cudaGetLastError(),"annular moments");
     return finish(part);
 }
 
-template Space<double> ModalSpace<double>::build(Partition<double>,Rings<double>,int);
-template Space<Dual> ModalSpace<Dual>::build(Partition<Dual>,Rings<Dual>,int);
+template Space<double> ModalSpace<double>::build(Partition<double>,Rings<double>,int,bool);
+template Space<Dual> ModalSpace<Dual>::build(Partition<Dual>,Rings<Dual>,int,bool);
 } // namespace arborflow::three::sharp

@@ -14,7 +14,7 @@ struct Options {
     int rows=4,levels=1,steps=100,report=100;
     double dt=.0002,re=20.,depth=.017,threshold=.35;
     std::string history,wall;
-    bool recovery=true,predict=true;
+    bool recovery=true,predict=true,rotating=false;
 };
 struct Trace {
     double pressure,shear,weight,x,y,cp,cf;
@@ -128,7 +128,7 @@ void run(Options o) {
         throw std::invalid_argument("invalid cylinder configuration");
     double U=o.re*viscosity/(2.*radius);
     double q=.5*U*U,scale=1./(span*2.*radius*q);
-    Domain<double> grid(o.rows,o.levels,{radius,radius+o.depth,radius+2.*o.depth,3.},o.threshold,o.recovery);
+    Domain<double> grid(o.rows,o.levels,{radius,radius+o.depth,radius+2.*o.depth,3.},o.threshold,o.recovery,o.rotating);
     auto& op=grid.op;
     auto& m=op.space.domain;
     auto tree=grid.tree.deviceView();
@@ -154,7 +154,7 @@ void run(Options o) {
     std::cout<<std::unitbuf<<std::setprecision(11)<<"re="<<o.re<<" roots="<<tree.grid.rootCount[0]<<"x"
              <<tree.grid.rootCount[1]<<"x"<<tree.grid.rootCount[2]<<" leaves="<<tree.count
              <<" groups="<<m.count<<" wall_depth="<<o.depth<<" support="<<o.threshold
-             <<" recovery="<<o.recovery<<" predict="<<o.predict<<" dt="<<o.dt<<'\n';
+             <<" recovery="<<o.recovery<<" predict="<<o.predict<<" rotating="<<o.rotating<<" dt="<<o.dt<<'\n';
     out<<"step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step,"
          "stage_iterations,predicted_stages,wake_length,wake_pockets,wake_group_change,wake_du\n"
        <<std::setprecision(16);
@@ -214,9 +214,10 @@ int main(int argc,char** argv) try {
         std::string_view name=argv[i];
         if(name=="--q1") {o.recovery=false;continue;}
         if(name=="--cold") {o.predict=false;continue;}
+        if(name=="--rotating-basis") {o.rotating=true;continue;}
         if(name=="--help") {
             std::cout<<"arborflow_cylinder [--re UmeanD/nu] [--rows N] [--levels N] [--depth D] [--support S] "
-                       "[--dt T] [--steps N] [--report N] [--history FILE] [--wall FILE] [--q1] [--cold]\n";
+                       "[--dt T] [--steps N] [--report N] [--history FILE] [--wall FILE] [--q1] [--cold] [--rotating-basis]\n";
             return 0;
         }
         if(++i>=argc)throw std::invalid_argument("missing option value");

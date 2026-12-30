@@ -8,6 +8,8 @@
 
 ## 解析与近壁
 
+尖锐物面分支的对照记录包括[曲壁质量、收支和方向导数](sharp-frame.txt)、[未通过的局部空间](sharp-vortex-rejected.txt)、[轴向体积分和整步耗时](sharp-column.txt)、[圆柱外流 Re=20](sharp-cylinder-20.txt)和[压力辅助空间](sharp-auxiliary.txt)。各自的试验条件见[圆环解析涡](../sharp-rings.md)、[圆柱基准](../sharp-cylinder.md)和[联合投影](../sharp-motion.md#聚合单元常数模态的辅助压力空间)。
+
 | 需要验证的量 | 数据和解释 | 程序 |
 |---|---|---|
 | 光滑速度、压力与时间阶 | [ABC 加密序列](abc-refinement.txt) · [误差定义](../design.md#光滑解析速度与压力) | [accuracy.cu](../../../tests/three/accuracy.cu) |
@@ -31,6 +33,8 @@
 | 短时训练 | [JVP](controller-jvp-close.txt) · [REINFORCE](controller-reinforce-close.txt) | [留出工况](../control.md#最近探针的复验) |
 
 ## 湍流与性能
+
+[固定通道长窗](../resolved-validation.md#两档雷诺数的长时间对照)分为 [180](resolved-wall-long-180.csv) 和 [550](resolved-wall-long-550.csv)。相同短窗的加密对照见 [180](resolved-refinement-180.csv) 和 [550](resolved-refinement-550.csv)。四分片[启动失稳](resolved-stability-550.txt)和[黏性模态增益](resolved-diffusion-550.txt)单独保存。
 
 - 固定壁面三维通道先看[当前投影和守恒](../resolved-channel.md#r2-法向相容与联合动量)。[初版压力](resolved-pressure.txt)、[约束后复测](resolved-orthogonal.txt)、[非节点精度](resolved-refinement.txt)、[整步收支](resolved-step.txt)、[壁面冲量](resolved-impulse.txt)和[同卡耗时](resolved-speed.txt)采用不同测试，计时范围见各节。
 - Taylor–Green 涡的[各代试验](dns-comparison.txt)包含早期方案。比较当前 WALE 设计时按[六条记录表](../validation.md#taylorgreen-涡)选择所需配置，同时查看[能量收支](energy-budget.txt)。参照文件和校验方式见 [compare_tgv.py](../../../tools/compare_tgv.py)。

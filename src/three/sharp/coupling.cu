@@ -106,8 +106,17 @@ __device__ void curvedTrace(const Mass<T>& a,const Chart<T>& peer,const Facet<T>
             auto x=a.chart.local(right?q.x-shift:q.x);
             auto y=peer.local(right?q.x:q.x-shift);
             auto n=q.normal*(f.boundary==Boundary::Outflow ? 1. : right ? -.5:.5);
+            if(a.lift.frame) {
+                auto d=a.lift.frame->turn;
+                n=a.lift.frame->at(1.+2.*a.lift.a*x.z,d*x.x).project(n);
+                n.z=n.z*a.lift.factor(x);
+            }
+            auto coordinate=x;
+            if(a.lift.frame)coordinate.z=a.lift.factor(x);
             for(int h=0;h<nodes;h++) {
-                T phi=a.lift.active() && h>=9 ? monomial(h-9,x)*a.lift.factor(x):monomial(h,x);
+                T phi=monomial(h-(h>=9 && a.lift.skipsConstant()?9:0),coordinate);
+                if(a.lift.cubicTrace(h))phi=monomial(h-18,x)*x.x;
+                if(a.lift.active())phi=phi*a.lift.factor(x);
                 tab[h*batch+i]=phi*q.weight;
             }
             for(int h=0;h<3;h++)tab[(nodes+h)*batch+i]=n[h];
@@ -145,7 +154,7 @@ __global__ void assemble(Space<T> s,const int* start,const Link* links,Block<T,N
             int axis=d==0 ? 1:d==1 ? 5:25;
             int p=N==np ? exp-axis:axis;
             auto vector=frame.project(a.chart.grad.e[d])*(N==np?1.:2.);
-            for(int b=0;b<3;b++)self[b]=self[b]+vector[b]*a.testMoment(k,b,p);
+            self=self+a.testSource(k,vector,p);
         }
     }
     extern __shared__ double storage[];
@@ -214,7 +223,7 @@ __global__ void whiten(int count,const int* start,const Mass<T>* mass,Block<T,N>
             for(int b=a.first();b<=k;b++) {
                 auto v=data[j*nodes+b];
                 T h=a.inverse(k,b,0);
-                y.x=y.x+h*v.x; y.y=y.y+h*v.y;
+                y.x=y.x+h*v.x; y.y=y.y+(a.lift.frame?a.inverse(k,b,1):h)*v.y;
                 y.z=y.z+a.inverse(k,b,2)*v.z;
             }
             blocks[pos].a[j][k]=y;

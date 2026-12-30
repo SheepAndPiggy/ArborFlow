@@ -1,0 +1,18 @@
+RTX 4090 D CUDA 12.9 FP64
+pieces=2 cubic=0 lambda=11537.80081 residual=0.0005769861528 dt=5e-05 predicted=0.5575126477 gain=0.5575124784
+pieces=2 cubic=0 lambda=11537.80081 residual=0.0005769861528 dt=2.5e-05 predicted=0.7491554482 gain=0.7491553233
+pieces=2 cubic=1 lambda=11538.00307 residual=0.0005900827257 dt=5e-05 predicted=0.557506686 gain=0.5575065088
+pieces=2 cubic=1 lambda=11538.00307 residual=0.0005900827257 dt=2.5e-05 predicted=0.7491516399 gain=0.7491515092
+pieces=4 cubic=0 lambda=50670.82832 residual=0.0008537649669 dt=5e-05 predicted=1.034521527 gain=1.034537626
+pieces=4 cubic=0 lambda=50670.82832 residual=0.0008537649669 dt=2.5e-05 predicted=0.1967837848 gain=0.1967834909
+pieces=4 cubic=1 lambda=50670.61375 residual=0.0008510584885 dt=5e-05 predicted=1.034503547 gain=1.034519547
+pieces=4 cubic=1 lambda=50670.61375 residual=0.0008510584885 dt=2.5e-05 predicted=0.1967866578 gain=0.1967863658
+RTX PRO 6000 Blackwell Server Edition CUDA 13.4 FP64
+pieces=2 cubic=0 lambda=11537.80081 residual=0.000576986153 dt=5e-05 predicted=0.5575126477 gain=0.5575124784
+pieces=2 cubic=0 lambda=11537.80081 residual=0.000576986153 dt=2.5e-05 predicted=0.7491554482 gain=0.7491553233
+pieces=2 cubic=1 lambda=11538.00307 residual=0.0005900827251 dt=5e-05 predicted=0.557506686 gain=0.5575065088
+pieces=2 cubic=1 lambda=11538.00307 residual=0.0005900827251 dt=2.5e-05 predicted=0.7491516399 gain=0.7491515092
+pieces=4 cubic=0 lambda=50670.82832 residual=0.0008537649669 dt=5e-05 predicted=1.034521527 gain=1.034537626
+pieces=4 cubic=0 lambda=50670.82832 residual=0.0008537649669 dt=2.5e-05 predicted=0.1967837848 gain=0.1967834909
+pieces=4 cubic=1 lambda=50670.61375 residual=0.0008510584885 dt=5e-05 predicted=1.034503547 gain=1.034519547
+pieces=4 cubic=1 lambda=50670.61375 residual=0.0008510584885 dt=2.5e-05 predicted=0.1967866578 gain=0.1967863658

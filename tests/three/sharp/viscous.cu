@@ -41,9 +41,9 @@ __global__ void normalize(int n,Point* v,const Point* y,double2* stats) {
 // A power iteration on the projected constant-viscosity stiffness.
 // Subtract two residuals of the very same vector so all advective and
 // normal-jump terms cancel. This probes the actual production operator.
-double spectrum(int n,int count,double threshold=.2) {
+double spectrum(int n,int count,double threshold=.2,bool rotating=false) {
     double h=.12/n;
-    RingSpace<double> g(n,2,.5,.5,{.1871,.1871+h,.1871+3*h,.421-3*h,.421-h,.421},true,2,threshold);
+    RingSpace<double> g(n,2,.5,.5,{.1871,.1871+h,.1871+3*h,.421-3*h,.421-h,.421},true,2,threshold,rotating);
     arborflow::three::sharp::Gradient<double> matrix;
     auto op=matrix.build(g.s,true);
     Projection<double> pressure(op,true);
@@ -62,7 +62,7 @@ double spectrum(int n,int count,double threshold=.2) {
         normalize<<<1,threads>>>(size,v.data(),viscous.data(),stats.data());
         if(i==1 || i==count || i%16==0) {
             auto a=stats.download()[0];
-            std::cout<<"n="<<n<<" groups="<<g.s.domain.count<<" threshold="<<threshold
+            std::cout<<"n="<<n<<" groups="<<g.s.domain.count<<" frame="<<rotating<<" threshold="<<threshold
                      <<" depth="<<h<<" it="<<i<<" rayleigh="<<a.x
                      <<" norm_ratio="<<a.y<<" rk3_ceiling="<<2.5127453266/a.x<<'\n';
             require(a.x>0 && std::isfinite(a.y) && a.x>=previous*(1.-1.e-8)
@@ -76,7 +76,8 @@ double spectrum(int n,int count,double threshold=.2) {
 int main(int argc,char** argv) {
     std::cout<<std::unitbuf<<std::setprecision(9);
     if(argc>1 && std::string_view(argv[1])=="support") {
-        for(double threshold:{.2,.3,.4,.5})spectrum(24,48,threshold);
+        require(argc==2 || (argc==3 && std::string_view(argv[2])=="frame"),"use support [frame]");
+        for(double threshold:{.2,.3,.4,.5})spectrum(24,48,threshold,argc==3);
         return 0;
     }
     spectrum(4,8);

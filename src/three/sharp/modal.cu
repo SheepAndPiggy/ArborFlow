@@ -120,7 +120,7 @@ __global__ void factors(Mass<T>* data,int* err) {
     int first=a.first(),n=nodes-first;
     extern __shared__ double storage[];
     auto L=reinterpret_cast<T*>(storage);
-    for(int component=0;component<=(a.cubic?2:0);component+=2) {
+    for(int component=0;component<=((a.cubic||a.lift.frame)?2:0);component+=a.lift.frame?1:2) {
         for(int k=0;k<n;k++) {
             if(i>=k && i<n) {
                 T sum=a.entry(i+first,k+first,component);
@@ -140,11 +140,11 @@ __global__ void factors(Mass<T>* data,int* err) {
             __syncwarp();
         }
         if(i<n) {
-            int base=component==2 ? 171 : 0;
+            auto inverse=a.triangle(component);
             for(int j=i;j<n;j++) {
                 T q=double(i==j);
-                for(int k=i;k<j;k++)q=q-L[j*n+k]*a.factor[base+k*(k+1)/2+i];
-                a.factor[base+j*(j+1)/2+i]=q/L[j*n+j];
+                for(int k=i;k<j;k++)q=q-L[j*n+k]*inverse[k*(k+1)/2+i];
+                inverse[j*(j+1)/2+i]=q/L[j*n+j];
             }
         }
         __syncwarp();

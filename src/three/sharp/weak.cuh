@@ -9,9 +9,16 @@ namespace arborflow::three::sharp::weak {
 // mean multiplies the cell average of the test, not its point value.
 template<class T> struct Term {
     Vec<T> x,source,flux[3],mean;
-    T prescribed;
+    T prescribed,velocityZ;
     __device__ void weight(T w,bool cubic,CurvedWall<T> lift={}) {
-        if(lift.active()) {
+        velocityZ=x.z;
+        if(lift.frame) {
+            auto m=lift.mapping(x);
+            source=m.map.project(source)+m.dx.project(flux[0])+m.dz.project(flux[2]);
+            velocityZ=lift.factor(x);
+            flux[2]=flux[0]*(2.*lift.b*x.x)+flux[2]*(1.+2.*lift.a*x.z);
+            for(auto& v:flux)v=m.map.project(v);
+        } else if(lift.active()) {
             T h=lift.factor(x);
             source=source*h+flux[0]*(2.*lift.b*x.x)+flux[2]*(1.+2.*lift.a*x.z);
             for(auto& v:flux)v=v*h;
@@ -33,11 +40,11 @@ template<class T> struct Moments {
 
 template<class T>
 __device__ T power(T x,int n) {
-    return n==2 ? x*x : n==1 ? x : T(1.);
+    return n==3 ? x*x*x : n==2 ? x*x : n==1 ? x : T(1.);
 }
 template<class T>
 __device__ T derivative(T x,int n) {
-    return n==2 ? x*2. : T(double(n));
+    return n==3 ? x*x*3. : n==2 ? x*2. : T(double(n));
 }
 
 constexpr int nq=TriangleRule::count;
@@ -48,12 +55,13 @@ template<class T> struct Sum {
     Vec<T> v{};
     T b{};
     template<bool loadOnly=false,bool integrateMean=false>
-    __device__ void add(Term<T>* samples,const Term<T>& term,bool lift=false) {
+    __device__ void add(Term<T>* samples,const Term<T>& term,CurvedWall<T> lift={}) {
         int i=threadIdx.x,k=i%32;
         samples[i]=term;
         __syncthreads();
         if(k<=nodes) {
-            int x=k%3,y=k/3%3,z=k/9-int(lift && k>=9);
+            int x=lift.surfaceOrder(k),y=k/3%3;
+            int z=lift.radialOrder(k)-int(lift.skipsConstant() && k>=9);
             #pragma unroll 1
             for(int j=i-k;j<i-k+32;j++) {
                 auto& q=samples[j];
@@ -62,12 +70,12 @@ template<class T> struct Sum {
                     if constexpr(!loadOnly || integrateMean)v=v+q.mean;
                     continue;
                 }
-                T a=power(p.x,x),c=power(p.y,y),d=power(p.z,z);
+                T a=power(p.x,x),c=power(p.y,y),d=power(q.velocityZ,z);
                 v=v+q.source*(a*c*d);
                 if constexpr(!loadOnly) {
                     v=v+q.flux[0]*(derivative(p.x,x)*c*d)
                        +q.flux[1]*(a*derivative(p.y,y)*d)
-                       +q.flux[2]*(a*c*derivative(p.z,z));
+                       +q.flux[2]*(a*c*derivative(q.velocityZ,z));
                 }
                 if(k<np) {
                     T h=q.prescribed;
@@ -138,9 +146,10 @@ __global__ void collect(Space<T> s,const Moments<T>* data,Vec<T>* rhs,T* prescri
     if(k<nodes) {
         Vec<T> x{};
         for(int j=a.first();j<=k;j++) {
+            auto mean=a.testSource(j,raw[nodes]);
             #pragma unroll
             for(int d=0;d<3;d++) {
-                T r=raw[j][d]+raw[nodes][d]*(a.testMoment(j,d)/g.volume);
+                T r=raw[j][d]+mean[d]/g.volume;
                 x[d]=x[d]+a.inverse(k,j,d)*r;
             }
         }

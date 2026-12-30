@@ -22,7 +22,7 @@ __global__ void expand(Space<T> s,const Vec<T>* u,Field<T>* field) {
         if(i>=a.first())for(int j=i;j<nodes;j++) {
             auto q=u[c*nodes+j];
             T b=a.inverse(j,i,0);
-            v=v+Vec<T>{b*q.x,b*q.y,a.inverse(j,i,2)*q.z};
+            v=v+Vec<T>{b*q.x,(a.lift.frame?a.inverse(j,i,1):b)*q.y,a.inverse(j,i,2)*q.z};
         }
         out.coefficient[i]=v;
     }
@@ -30,7 +30,7 @@ __global__ void expand(Space<T> s,const Vec<T>* u,Field<T>* field) {
     if(i<3) {
         T sum=0.;
         for(int j=a.first();j<nodes;j++)
-            sum=sum+out.coefficient[j][i]*a.testMoment(j,i);
+            sum=sum+a.integralAction(j,out.coefficient[j])[i];
         out.mean[i]=sum/group.volume;
     }
     if(i==3) {

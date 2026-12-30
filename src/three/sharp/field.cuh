@@ -45,23 +45,39 @@ __device__ Vec<T> pressureGradient(const T* p,Vec<T> x,const Axes<T>& d,Vec<T> q
 template<class T>
 __device__ Sample<T> evaluate(const Field<T>& f,Vec<T> x,const Axes<T>& d,bool cubic) {
     Vec<T> u{},dx{},dy{},dz{};
+    T z=f.lift.frame?f.lift.factor(x):x.z;
     #pragma unroll 1
-    for(int k=2;k>=int(f.lift.active());k--) {
+    for(int k=2;k>=int(f.lift.skipsConstant());k--) {
         Vec<T> p{},px{},py{};
         #pragma unroll
         for(int j=2;j>=0;j--) {
             auto a=f.coefficient+9*k+3*j;
-            Vec<T> r=a[1]+a[2]*x.x;
+            auto sq=f.lift.frame && k==2 ? Vec<T>{}:a[2]*x.x;
+            Vec<T> r=a[1]+sq;
+            auto rx=r+sq;
+            if(f.lift.frame && k==0) {
+                auto extra=a[20]*(x.x*x.x);
+                r=r+extra;
+                rx=rx+extra*3.;
+            }
             py=p+py*x.y;
             p=a[0]+r*x.x+p*x.y;
-            px=r+a[2]*x.x+px*x.y;
+            px=rx+px*x.y;
         }
-        dz=u+dz*x.z;
-        u=p+u*x.z;
-        dx=px+dx*x.z;
-        dy=py+dy*x.z;
+        dz=u+dz*z;
+        u=p+u*z;
+        dx=px+dx*z;
+        dy=py+dy*z;
     }
-    if(f.lift.active()) {
+    if(f.lift.frame) {
+        auto w=f.lift.mapping(x);
+        dx=dx+dz*(2.*f.lift.b*x.x);
+        dz=dz*(1.+2.*f.lift.a*x.z);
+        dx=w.map.world(dx)+w.dx.world(u);
+        dy=w.map.world(dy);
+        dz=w.map.world(dz)+w.dz.world(u);
+        u=w.map.world(u);
+    } else if(f.lift.active()) {
         auto w=f.lift;
         T h=w.factor(x);
         dx=dx*h+u*(2.*w.b*x.x);

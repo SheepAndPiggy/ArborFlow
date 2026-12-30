@@ -8,7 +8,8 @@
 
 ## 选择入口
 
-- [圆柱外流](docs/three/sharp-cylinder.md)可用 `arborflow_cylinder` 运行带开放出口的低雷诺数基准并导出周向压力和剪切。相关的[圆环解析检验](docs/three/sharp-rings.md)与[跨格平移](docs/three/sharp-motion.md)分别核对曲面和运动，暂不能合并解释为任意运动曲面已经通过验证。
+- [圆柱外流](docs/three/sharp-cylinder.md)可用 `arborflow_cylinder` 导出周向压力和剪切。`--rotating-basis` 让速度基向量沿静止圆弧转向，强制壁面法向速度和它的法向导数为零。[同网格对照](docs/three/sharp-rings.md#随圆弧旋转的向量基)中不同局部量各有得失，默认保留原空间。[跨格平移](docs/three/sharp-motion.md)目前在平板上单独验证。
+- [固定通道长时间对照](docs/three/resolved-validation.md#两档雷诺数的长时间对照)覆盖标称 Reτ=180、550。应同时检查最近点与整个内层的脉动、雷诺剪切、压力和 Cf，四分片细网格还需留意[显式时间步](docs/three/resolved-validation.md#黏性模态和时间步)。
 - [斜切平板](docs/three/sharp-slab.md)使用 ArborMesh 的 `FacePatches3D`、真实流体片和多层 DG 空间。用 `test_sharp_spatial duration recover` 检查非定常压力和壁面剪切，用 `test_sharp_spatial isolate recover` 检查纯梯度体力产生的虚假流动。去掉 `recover` 可比较原 Q1 压力。当前为单卡研究入口。
 - 检验固定通道内壁带与核心的有限元耦合时，运行 [arborflow_resolved_channel](docs/three/resolved-channel.md)。壁带与核心共同求解三维非定常动量和压力，可在 GPU 上累计[两壁的冲量及方向导数](docs/three/resolved-channel.md#可微的壁面冲量)。这个平板通道算例使用真实无滑移边界，关闭经验壁面模型和自适应。
 - 快速检查编译与动态网格可先直接运行 `build/arborflow_les`。需要真实物面和变形时用下面的[有限翼示例](#运行示例)。物面将越过周期缝时开启 [--periodic-surface](docs/three/periodic.md)。

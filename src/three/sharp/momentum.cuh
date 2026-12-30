@@ -1,7 +1,7 @@
 #pragma once
 #include "field.cuh"
+#include "column.cuh"
 #include "tetrahedron.cuh"
-#include "weak.cuh"
 #include <stdexcept>
 
 namespace arborflow::three::sharp {
@@ -64,7 +64,7 @@ __device__ Vec<T> boxSample(int i,const Mass<T>& a,T& weight) {
     return z;
 }
 
-template<bool initial,class T,class Data>
+template<bool initial,bool columns,class T,class Data>
 __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data,
                        double time,Moments<T>* out,bool compact,Vec<T>* integrated) {
     int id=blockIdx.x,tid=threadIdx.x;
@@ -97,7 +97,15 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
     auto tmp=reinterpret_cast<Term<T>*>(buf);
     TriangleRule q(tid);
     int patches=box?1:extrude?f.tiles:f.polygon.count-2;
+    int direction=2;
+    // boxSample varies chart z. In an annular chart the physical
+    // extrusion axis is local y, in a bulk chart the axes coincide.
+    if constexpr(columns) {
+        if(extrude)direction=value(a.chart.grad.e[1][axis])!=0.?1:axis;
+    }
     for(int i=0;i<patches;i++) {
+        Column<T> column{};
+        Vec<T> average{};
         Vec<T> b{},e{},ray{};
         T jac=0.;
         if(!box && !extrude) {
@@ -135,8 +143,12 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
                 volumeTerm(term,field[c],d,a.cubic,p);
             }
             term.weight(w,a.cubic,a.lift);
-            sum.template add<initial>(tmp,term,a.lift.active());
+            if constexpr(columns) {
+                column.add(term,direction);
+                average=average+term.mean;
+            } else sum.template add<initial>(tmp,term,a.lift);
         }
+        if constexpr(columns)reinterpret_cast<Stack<T>*>(buf)->add(sum,column,average,direction,a.lift);
     }
     sum.template store<false>(out[id],tmp);
     if(integrated) {
@@ -273,10 +285,10 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
                 else a.prescribed=dot(n,data.velocity(xB,target));
             }
             a.weight(w,s.mass[c].cubic,s.mass[c].lift);
-            left.template add<initial>(tmp,a,s.mass[c].lift.active());
+            left.template add<initial>(tmp,a,s.mass[c].lift);
             if(r>=0) {
                 z.weight(w,s.mass[r].cubic,s.mass[r].lift);
-                right.template add<initial>(tmp,z,s.mass[r].lift.active());
+                right.template add<initial>(tmp,z,s.mass[r].lift);
             }
         }
     }
@@ -338,7 +350,13 @@ private:
     void assemble(Vec<T>* y,Data data,double time,double target,Transport<T> p,Vec<T>* integrated=nullptr) {
         int faces=s_.domain.mesh.faceCount;
         constexpr auto bytes=weak::nq*sizeof(weak::Term<T>);
-        weak::volume<initial><<<2*faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,moments_.data(),compact_,integrated);
+        if(!initial && compact_ && s_.domain.mesh.axis>=0) {
+            weak::volume<initial,true><<<2*faces,weak::nq,sizeof(weak::Stack<T>)>>>(
+                s_,field_.data(),p,data,time,moments_.data(),true,integrated);
+        } else {
+            weak::volume<initial,false><<<2*faces,weak::nq,bytes>>>(
+                s_,field_.data(),p,data,time,moments_.data(),compact_,integrated);
+        }
         weak::surface<initial,rate><<<faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,target,
                                                              moments_.data(),exchange_.data());
         gather(y);

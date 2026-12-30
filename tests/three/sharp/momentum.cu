@@ -1,4 +1,4 @@
-#include "fixture.cuh"
+#include "ring_fixture.cuh"
 #include "three/sharp/momentum.cuh"
 #include "check.hpp"
 #include <algorithm>
@@ -55,13 +55,13 @@ __global__ void perturb(Space<double> m,Point* v) {
     v[index]={a*cos(index*.371),a*sin(.673*index),a*sin(index*1.37)};
 }
 
-void budget(Fixture<double>& grid,bool bench) {
-    auto s=grid.space;
+void budget(Coupling<double> coupling,bool bench) {
+    auto s=coupling.space;
     auto& m=s.domain;
     int n=m.count;
-    Projection<double> solver(grid.op,true);
-    Momentum<double> residual(grid.op);
-    Momentum<double> reference(grid.op,false);
+    Projection<double> solver(coupling,true);
+    Momentum<double> residual(coupling);
+    Momentum<double> reference(coupling,false);
     gpu::DeviceArray<Point> v(n*nodes),r(n*nodes);
     perturb<<<n,32>>>(s,v.data());
     solver.project(v.data(),nullptr,1.e-12,1.e-12);
@@ -76,6 +76,10 @@ void budget(Fixture<double>& grid,bool bench) {
         };
         run(residual);
         auto y=r.download();
+        // No imposed normal flow in this check. The acceleration
+        // correction must do no work on the projected velocity.
+        solver.project(r.data(),nullptr,1.e-12,1.e-12,4096);
+        auto projected=r.download();
         run(reference);
         auto ref=r.download();
         double err=0.,norm=0.;
@@ -86,9 +90,13 @@ void budget(Fixture<double>& grid,bool bench) {
         std::cout<<"relative_delta="<<std::sqrt(err/norm)<<" ";
         require(err<2.5e-7*norm,"volume quadrature sensitivity on rough fields");
         auto f=copy(residual.exchanges(),m.mesh.faceCount);
-        long double work=0,diss=0.;
+        long double work=0,diss=0.,pressureWork=0.,scale=0.;
         for(auto q:f)diss+=q.upwind;
-        for(int i=0;i<n*nodes;i++)for(int j=0;j<3;j++)work+=u[i][j]*y[i][j];
+        for(int i=0;i<n*nodes;i++)for(int j=0;j<3;j++) {
+            work+=u[i][j]*y[i][j];
+            double w=u[i][j]*(projected[i][j]-y[i][j]);
+            pressureWork+=w;scale+=std::abs(w);
+        }
         // Check every control volume independently. On strongly constrained
         // cells the constant velocity test is not in the active space.
         std::vector<Point> balance(n);
@@ -110,7 +118,9 @@ void budget(Fixture<double>& grid,bool bench) {
         }
         std::cout<<"nu="<<param.viscosity<<" cw="<<param.cw<<" work="<<double(work)
                  <<" upwind="<<double(diss)<<" balance="<<double(work+diss)
-                 <<" cell_mass="<<dm<<" free_momentum="<<dp<<'\n';
+                 <<" cell_mass="<<dm<<" free_momentum="<<dp
+                 <<" pressure_work="<<double(pressureWork)<<" pressure_scale="<<double(scale)<<'\n';
+        require(fabsl(pressureWork)<1.e-10*(1.+scale),"pressure work on a divergence-free state");
         require(dm<1.e-10 && dp<1.e-10,"nonconservative interface");
         require(diss>0.,"missing interface dissipation");
         if(param.viscosity)require(work+diss<0.,"viscous energy growth");
@@ -191,7 +201,7 @@ void steady(int roots,bool cubic,bool periodic,bool bench,bool recovery=false) {
     }
     std::cout<<" acceleration_L2="<<sqrt(error)<<" max_pressure_error="<<dp<<'\n';
     require(error<1.e-12 && dp<1.e-6,"tilted Poiseuille balance");
-    budget(grid,bench);
+    budget(grid.op,bench);
 }
 }
 
@@ -206,6 +216,12 @@ int main(int argc,char**) {
     steady(2,false,true,false);
     steady(2,true,false,false);
     steady(2,true,false,false,true);
+    for(bool frame:{false,true}) {
+        RingSpace<double> ring(8,2,.49,.503,{.1871,.224,.261,.32,.361,.421},true,2,.35,frame);
+        arborflow::three::sharp::Gradient<double> gradient;
+        std::cout<<"annulus groups="<<ring.s.domain.count<<" frame="<<frame<<'\n';
+        budget(gradient.build(ring.s,true),false);
+    }
     if(argc>1) {
         steady(4,true,false,true);
         steady(8,true,false,true);

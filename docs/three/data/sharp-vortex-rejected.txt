@@ -1,0 +1,43 @@
+axial=0 source_fd=7.0056266e-11
+axial=1 source_fd=1.17058142e-10
+n=8 z=2 axial=0 rec=1 groups=392 steps=0 t=0 side=0 shear=0.0826965284 normal=0.00875667851 p=0.250804967 dpdn=3.55536951 sign=0.0787655411 slip=1.48894425e-17 ms_step=0
+n=8 z=2 axial=0 rec=1 groups=392 steps=0 t=0 side=1 shear=0.0358776528 normal=0.00135995035 p=0.0708927958 dpdn=2.48511141 sign=0.00533474545 slip=3.65083462e-16 ms_step=0
+n=8 z=2 axial=0 rec=1 groups=392 steps=16 t=0.0004 side=0 shear=0.0806141514 normal=0.00819536766 p=0.235619121 dpdn=3.36178269 sign=0.0773937163 slip=1.49092387e-17 ms_step=31.4418047
+n=8 z=2 axial=0 rec=1 groups=392 steps=16 t=0.0004 side=1 shear=0.0384101285 normal=0.00127291905 p=0.0720699621 dpdn=2.46115635 sign=0.00533474545 slip=3.64122191e-16 ms_step=31.4418047
+n=12 z=2 axial=0 rec=1 groups=726 steps=0 t=0 side=0 shear=0.0991041519 normal=0.00679157802 p=0.22837714 dpdn=5.03106893 sign=0.0613148227 slip=1.86007986e-17 ms_step=0
+n=12 z=2 axial=0 rec=1 groups=726 steps=0 t=0 side=1 shear=0.0163905115 normal=0.000526307771 p=0.0276344861 dpdn=1.28378692 sign=0.00599659381 slip=3.74809347e-16 ms_step=0
+n=12 z=2 axial=0 rec=1 groups=726 steps=16 t=0.0004 side=0 shear=0.0912917219 normal=0.00643644929 p=0.204300168 dpdn=4.51655417 sign=0.0613148227 slip=1.86020487e-17 ms_step=43.2171063
+n=12 z=2 axial=0 rec=1 groups=726 steps=16 t=0.0004 side=1 shear=0.019569029 normal=0.000522727196 p=0.0262064781 dpdn=1.1847824 sign=0.00599659381 slip=3.73888178e-16 ms_step=43.2171063
+n=16 z=2 axial=0 rec=1 groups=1178 steps=0 t=0 side=0 shear=0.00524754862 normal=0.00133156027 p=0.01181449 dpdn=0.24561651 sign=0.00488106524 slip=1.62172128e-17 ms_step=0
+n=16 z=2 axial=0 rec=1 groups=1178 steps=0 t=0 side=1 shear=0.00949425806 normal=0.00054956422 p=0.0343947523 dpdn=1.97196178 sign=0 slip=3.95355541e-16 ms_step=0
+n=16 z=2 axial=0 rec=1 groups=1178 steps=16 t=0.0004 side=0 shear=0.0061565846 normal=0.0012754307 p=0.00740267621 dpdn=0.185738701 sign=0.00488106524 slip=1.62386477e-17 ms_step=60.8968189
+n=16 z=2 axial=0 rec=1 groups=1178 steps=16 t=0.0004 side=1 shear=0.0127461784 normal=0.000517544235 p=0.0324848953 dpdn=1.77825459 sign=0 slip=3.94306105e-16 ms_step=60.8968189
+n=24 z=2 axial=0 rec=1 groups=2478 steps=0 t=0 side=0 shear=0.00289581659 normal=0.000236623062 p=0.00973689866 dpdn=0.374337843 sign=0.0036182196 slip=1.459534e-17 ms_step=0
+n=24 z=2 axial=0 rec=1 groups=2478 steps=0 t=0 side=1 shear=0.00460645542 normal=0.000100554012 p=0.0337399331 dpdn=2.79615248 sign=0 slip=3.29031532e-16 ms_step=0
+n=24 z=2 axial=0 rec=1 groups=2478 steps=16 t=0.0004 side=0 shear=0.0033549846 normal=0.000223258197 p=0.00612526886 dpdn=0.270997953 sign=0.00750179154 slip=1.46088558e-17 ms_step=108.93567
+n=24 z=2 axial=0 rec=1 groups=2478 steps=16 t=0.0004 side=1 shear=0.0069319107 normal=0.000100352039 p=0.025444171 dpdn=2.06860471 sign=0 slip=3.2846623e-16 ms_step=108.93567
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  inner wall refinement
+
+Rejections on the coarse 3D vortex, 4 steps, inner wall
+affine_tensor
+n=8 z=4 axial=1 rec=1 groups=784 steps=4 t=0.0001 side=0 shear=0.043248557 normal=1.18884297e-15 p=0.0158191866 dpdn=0.2180108 sign=0.041448276 slip=1.85042432e-17 ms_step=54.5989895
+  what():  coarse vortex wall resolution
+chi_tensor
+n=8 z=4 axial=1 rec=1 groups=784 steps=4 t=0.0001 side=0 shear=0.0473020231 normal=1.42739989e-15 p=0.0161244544 dpdn=0.207709163 sign=0.031744253 slip=1.85738279e-17 ms_step=58.8323938
+  what():  coarse vortex wall resolution
+polar_tensor
+n=8 z=4 axial=1 rec=1 groups=784 steps=4 t=0.0001 side=0 shear=0.0520592605 normal=1.80982129e-15 p=0.0156338091 dpdn=0.197031763 sign=0.040545507 slip=1.85558462e-17 ms_step=55.9815775
+  what():  coarse vortex wall resolution
+tangent_plane_cubic
+n=8 z=4 axial=1 rec=1 groups=784 steps=4 t=0.0001 side=0 shear=0.0453348345 normal=1.40656616e-15 p=0.0145374624 dpdn=0.203248873 sign=0.0312557472 slip=1.86036265e-17 ms_step=58.2575328
+  what():  coarse vortex wall resolution
+full_sagitta
+n=8 z=4 axial=1 rec=1 groups=784 steps=4 t=0.0001 side=0 shear=0.0449446525 normal=1.41736347e-15 p=0.0159266741 dpdn=0.207224996 sign=0.023558972 slip=1.85629003e-17 ms_step=59.8356787
+  what():  coarse vortex wall resolution
+half_sagitta
+n=8 z=4 axial=1 rec=1 groups=784 steps=4 t=0.0001 side=0 shear=0.04088916 normal=1.23785239e-15 p=0.0143118949 dpdn=0.185000984 sign=0.024670506 slip=1.85659189e-17 ms_step=53.145454
+  what():  coarse vortex wall resolution
+third_sagitta
+n=8 z=4 axial=1 frame=1 groups=784 steps=4 t=0.0001 side=0 shear=0.0409058823 normal=1.23695719e-15 p=0.0143721687 dpdn=0.185167121 sign=0.024670506 slip=1.85658848e-17 ms_step=52.7519588
+  what():  coarse vortex wall resolution

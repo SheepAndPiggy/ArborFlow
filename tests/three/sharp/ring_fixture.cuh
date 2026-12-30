@@ -41,10 +41,10 @@ template<class T> struct RingSpace {
     ModalSpace<T> modal;
     Space<T> s;
     RingSpace(int n,int axis,T x,T y,const std::vector<T>& radii,bool refine=true,int axial=2,
-              double threshold=.2)
+              double threshold=.2,bool rotating=false)
         :channel(n,axis,x,y,radii,refine,axial) {
         auto g=groups.build(channel.tree.deviceView(),channel.rings,channel.cut,threshold);
-        s=modal.build(g,channel.rings,channel.rings.layers/2);
+        s=modal.build(g,channel.rings,channel.rings.layers/2,rotating);
     }
 };
 } // namespace sharp_test

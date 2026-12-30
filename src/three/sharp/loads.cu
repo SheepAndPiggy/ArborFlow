@@ -116,9 +116,17 @@ __global__ void account(Space<T> s,const Vec<T>* acceleration,const Vec<T>* body
     auto& a=s.mass[c];
     Balance<T> b{};
     for(int k=a.first();k<nodes;k++) {
-        auto weight=a.meanTest(k);
         auto rate=acceleration[c*nodes+k];
-        for(int d=0;d<3;d++)b.rate[d]=b.rate[d]+rate[d]*weight[d];
+        if(a.lift.frame) {
+            for(int j=a.first();j<=k;j++) {
+                Vec<T> v{};
+                for(int h=0;h<3;h++)v[h]=a.inverse(k,j,h)*rate[h];
+                b.rate=b.rate+a.integralAction(j,v);
+            }
+        } else {
+            auto weight=a.meanTest(k);
+            for(int d=0;d<3;d++)b.rate[d]=b.rate[d]+rate[d]*weight[d];
+        }
     }
     for(int j=0;j<group.count;j++) {
         auto& cell=m.mesh.cells[m.member[group.first+j]];
