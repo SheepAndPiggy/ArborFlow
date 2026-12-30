@@ -158,7 +158,7 @@ __global__ void crossings(octree::OcTreeDeviceView tree,Space<double> space,
     result[k]=r;
 }
 
-Norms run(int n,int steps,double dt,double axial,bool rotating,double thickness=.16,double support=.4) {
+Norms run(int n,int steps,double dt,double axial,bool rotating,Penalty method,double thickness=.16,double support=.4) {
     Flow data{axial};
     double h=thickness/n;
     int z=axial?std::max(2,n/2):2;
@@ -167,7 +167,7 @@ Norms run(int n,int steps,double dt,double axial,bool rotating,double thickness=
     auto& m=s.domain;
     arborflow::three::sharp::Gradient<double> grad;
     auto op=grad.build(s,true);
-    Advance<double> flow(op,{nu,0.,Diffusion::Laplace});
+    Advance<double> flow(op,{nu,0.,Diffusion::Laplace,method});
     flow.enablePressurePrediction();
     flow.initialize(data,0.);
     Loads<double> loads;
@@ -194,7 +194,8 @@ Norms run(int n,int steps,double dt,double axial,bool rotating,double thickness=
         auto angles=roots.download();
         for(int j=0;j<2;j++) {
             auto v=norms[j];
-            std::cout<<"n="<<n<<" z="<<z<<" axial="<<axial<<" frame="<<rotating<<" groups="<<m.count
+            std::cout<<"n="<<n<<" z="<<z<<" axial="<<axial<<" frame="<<rotating
+                     <<" trace="<<(method==Penalty::Trace)<<" groups="<<m.count
                      <<" steps="<<it<<" t="<<it*dt<<" side="<<j
                      <<" shear="<<sqrt(v.shear/v.stress)<<" normal="<<sqrt(v.normal/v.stress)
                      <<" p="<<sqrt(v.pressure/v.p)<<" dpdn="<<sqrt(v.slope/v.g)
@@ -233,25 +234,31 @@ int main(int argc,char** argv) {
         require(max<1.e-8,"incorrect source");
     }
     if(argc==1) {
-        for(bool rotating:{false,true}) {
-            auto v=run(8,4,.000025,1.,rotating);
+        for(bool rotating:{false,true})for(auto method:{Penalty::Area,Penalty::Trace}) {
+            auto v=run(8,4,.000025,1.,rotating,method);
             require(v.shear<.04*.04*v.stress && v.normal<.1*.1*v.stress && v.wrong<.025*v.area &&
                     v.pressure<.04*.04*v.p && v.slope<.2*.2*v.g,"coarse vortex wall resolution");
         }
         return 0;
     }
+    auto method=Penalty::Area;
+    if(std::string_view(argv[argc-1])=="trace") {
+        method=Penalty::Trace;
+        --argc;
+    }
     if(std::string_view(argv[1])=="offset") {
+        require(argc==2,"use offset [trace]");
         for(int n:{10,14,20})for(bool frame:{false,true})
-            run(n,40,.000025,1.,frame,.19,.45);
+            run(n,40,.000025,1.,frame,method,.19,.45);
         return 0;
     }
     bool full=std::string_view(argv[1])=="full";
     require((full || std::string_view(argv[1])=="sweep") &&
-            (argc==2 || (argc==3 && std::string_view(argv[2])=="frame")),"use sweep or full [frame]");
+            (argc==2 || (argc==3 && std::string_view(argv[2])=="frame")),"use sweep or full [frame] [trace]");
     for(double axial:{0.,1.}) {
         Norms first{};
         for(int n:{8,12,16,24}) {
-            auto v=run(n,full?160:16,.000025,axial,argc>2);
+            auto v=run(n,full?160:16,.000025,axial,argc>2,method);
             if(n==8)first=v;
             if(n==24)require(v.shear<.005*.005*v.stress && v.normal<.01*.01*v.stress &&
                              v.pressure<.002*.002*v.p && v.slope<.015*.015*v.g &&

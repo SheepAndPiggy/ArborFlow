@@ -69,7 +69,8 @@ void budget(Coupling<double> coupling,bool bench) {
     auto faces=copy(m.mesh.faces,m.mesh.faceCount);
     auto groups=copy(m.group,m.mesh.count);
     auto cells=copy(m.groups,m.count);
-    for(auto param:{Transport<double>{0.,0.},{nu,0.},{nu,.5}}) {
+    for(auto param:{Transport<double>{0.,0.},{nu,0.},{nu,.5},{nu,0.,Diffusion::Laplace,Penalty::Trace}}) {
+        if(param.penalty==Penalty::Trace && m.mesh.axis<0)continue;
         auto run=[&](auto& op) {
             op.residual(v.data(),r.data(),Rest{},0.,0.,param);
             gpu::check(cudaDeviceSynchronize(),"finish residual");
@@ -116,7 +117,8 @@ void budget(Coupling<double> coupling,bool bench) {
             for(int j=0;j<3;j++)
                 dp=std::max(dp,std::abs(balance[c][j]+std::sqrt(cells[c].volume)*y[c*nodes][j]));
         }
-        std::cout<<"nu="<<param.viscosity<<" cw="<<param.cw<<" work="<<double(work)
+        std::cout<<"nu="<<param.viscosity<<" cw="<<param.cw<<" trace="<<(param.penalty==Penalty::Trace)
+                 <<" work="<<double(work)
                  <<" upwind="<<double(diss)<<" balance="<<double(work+diss)
                  <<" cell_mass="<<dm<<" free_momentum="<<dp
                  <<" pressure_work="<<double(pressureWork)<<" pressure_scale="<<double(scale)<<'\n';

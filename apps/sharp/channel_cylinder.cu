@@ -12,9 +12,10 @@ namespace {
 constexpr int stations=720;
 struct Options {
     int rows=4,levels=1,steps=100,report=100;
-    double dt=.0002,re=20.,depth=.017,threshold=.35;
+    double dt=.0002,re=20.,depth=.017,threshold=.35,stageAtol=1.e-12;
     std::string history,wall;
     bool recovery=true,predict=true,rotating=false;
+    Penalty penalty=Penalty::Area;
 };
 struct Trace {
     double pressure,shear,weight,x,y,cp,cf;
@@ -132,7 +133,8 @@ void run(Options o) {
     auto& op=grid.op;
     auto& m=op.space.domain;
     auto tree=grid.tree.deviceView();
-    Advance<double> flow(op,{viscosity,0.,Diffusion::Laplace});
+    Advance<double> flow(op,{viscosity,0.,Diffusion::Laplace,o.penalty});
+    flow.setStageAbsoluteTolerance(o.stageAtol);
     if(o.predict)flow.enablePressurePrediction();
     Inlet<double> problem{1.5*U,radius};
     flow.initialize(problem,0.);
@@ -154,7 +156,8 @@ void run(Options o) {
     std::cout<<std::unitbuf<<std::setprecision(11)<<"re="<<o.re<<" roots="<<tree.grid.rootCount[0]<<"x"
              <<tree.grid.rootCount[1]<<"x"<<tree.grid.rootCount[2]<<" leaves="<<tree.count
              <<" groups="<<m.count<<" wall_depth="<<o.depth<<" support="<<o.threshold
-             <<" recovery="<<o.recovery<<" predict="<<o.predict<<" rotating="<<o.rotating<<" dt="<<o.dt<<'\n';
+             <<" recovery="<<o.recovery<<" predict="<<o.predict<<" rotating="<<o.rotating
+             <<" trace_penalty="<<(o.penalty==Penalty::Trace)<<" stage_atol="<<o.stageAtol<<" dt="<<o.dt<<'\n';
     out<<"step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step,"
          "stage_iterations,predicted_stages,wake_length,wake_pockets,wake_group_change,wake_du\n"
        <<std::setprecision(16);
@@ -215,9 +218,11 @@ int main(int argc,char** argv) try {
         if(name=="--q1") {o.recovery=false;continue;}
         if(name=="--cold") {o.predict=false;continue;}
         if(name=="--rotating-basis") {o.rotating=true;continue;}
+        if(name=="--trace-penalty") {o.penalty=cylinder::Penalty::Trace;continue;}
         if(name=="--help") {
             std::cout<<"arborflow_cylinder [--re UmeanD/nu] [--rows N] [--levels N] [--depth D] [--support S] "
-                       "[--dt T] [--steps N] [--report N] [--history FILE] [--wall FILE] [--q1] [--cold] [--rotating-basis]\n";
+                       "[--dt T] [--steps N] [--report N] [--history FILE] [--wall FILE] [--q1] [--cold] "
+                       "[--rotating-basis] [--trace-penalty] [--stage-atol X]\n";
             return 0;
         }
         if(++i>=argc)throw std::invalid_argument("missing option value");
@@ -229,6 +234,7 @@ int main(int argc,char** argv) try {
         else if(name=="--dt")o.dt=cli::number<double>(argv[i]);
         else if(name=="--depth")o.depth=cli::number<double>(argv[i]);
         else if(name=="--support")o.threshold=cli::number<double>(argv[i]);
+        else if(name=="--stage-atol")o.stageAtol=cli::number<double>(argv[i]);
         else if(name=="--history")o.history=argv[i];
         else if(name=="--wall")o.wall=argv[i];
         else throw std::invalid_argument("unknown cylinder option");

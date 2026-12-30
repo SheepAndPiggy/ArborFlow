@@ -66,10 +66,11 @@ template<class T> struct Sensitivity {
 };
 
 template<class T>
-Sensitivity<T> perturbed(const std::vector<T>& radii) {
+Sensitivity<T> perturbed(const std::vector<T>& radii,Penalty method,double atol) {
     Domain<T> domain(4,1,radii,.4,true,true);
     auto& m=domain.op.space.domain;
-    Advance<T> solver(domain.op,{viscosity,0.,Diffusion::Laplace});
+    Advance<T> solver(domain.op,{viscosity,0.,Diffusion::Laplace,method});
+    solver.setStageAbsoluteTolerance(atol);
     solver.enablePressurePrediction();
     Inlet<T> inlet{.3,radii.front()};
     solver.initialize(inlet,0.);
@@ -88,13 +89,14 @@ Sensitivity<T> perturbed(const std::vector<T>& radii) {
     return result;
 }
 
-void shape() {
+void shape(Penalty method,double atol) {
     constexpr double r=.0501,d=.02;
-    auto ad=perturbed<Dual>({{r,d},{r+.017,d},{r+.034,d},3.});
+    auto ad=perturbed<Dual>({{r,d},{r+.017,d},{r+.034,d},3.},method,atol);
     auto solve=[&](double h) {
-        return perturbed<double>({r+h*d,r+.017+h*d,r+.034+h*d,3.});
+        return perturbed<double>({r+h*d,r+.017+h*d,r+.034+h*d,3.},method,atol);
     };
-    for(double h:{1.e-5,2.e-6}) {
+    for(double h:{4.e-4,2.e-4,1.e-4,1.e-5,2.e-6}) {
+        if(atol==1.e-12 && h>1.e-5)continue;
         auto a=solve(-h),b=solve(h);
         require(!ad.arcs.empty() && ad.groups==a.groups && a.groups==b.groups &&
                 ad.arcs==a.arcs && a.arcs==b.arcs,"changing cut signature");
@@ -113,11 +115,13 @@ void shape() {
                 check(3,u.flux[j],x.flux[j],y.flux[j]);
             }
         }
-        std::cout<<"h="<<h<<" arcs="<<ad.arcs.size();
+        std::cout<<"trace="<<(method==Penalty::Trace)<<" stage_atol="<<atol<<" h="<<h<<" arcs="<<ad.arcs.size();
         constexpr const char* names[]{" p="," dpdn="," shear="," force="};
         for(int k=0;k<4;k++)std::cout<<names[k]<<sqrt(error[k]/total[k]);
         std::cout<<'\n';
         for(int k=0;k<4;k++)require(error[k]<1.e-8*total[k],"arc shape derivative");
+        if(atol<1.e-12 && h<=1.e-5)
+            for(int k=0;k<4;k++)require(error[k]<2.5e-11*total[k],"tight stage derivative");
     }
 }
 
@@ -193,5 +197,7 @@ int main() {
     test<double>(radius,.37,true);
     test<Dual>({.0501,.02},{.37,-.21},true);
     test<Dual>({.0501,.02},{.37,-.21},true,true);
-    shape();
+    shape(Penalty::Area,1.e-12);
+    shape(Penalty::Trace,1.e-12);
+    shape(Penalty::Trace,2.e-14);
 }

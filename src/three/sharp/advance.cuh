@@ -76,6 +76,13 @@ public:
     // Hold impulses from matching SSPRK stages only. An instantaneous
     // pressure sample has different units and never enters this history.
     void enablePressurePrediction() {predict_=true;}
+    // A small warm-start residual can hit the absolute floor before
+    // the relative tolerance matters. Keep the instantaneous solve
+    // for acceleration and the initial velocity projection separate.
+    void setStageAbsoluteTolerance(double atol) {
+        if(!(atol>=0. && std::isfinite(atol)))throw std::invalid_argument("invalid stage tolerance");
+        stageAtol_=atol;
+    }
     int stageIterations() const {return iterations_;}
     int predictedStages() const {return accepted_;}
     template<class Data>
@@ -99,7 +106,7 @@ public:
             auto next=predict_?older_.data()+i*count:nullptr;
             auto last=depth?previous_.data()+i*count:nullptr;
             if(depth==2)weak::extrapolate<<<blocks(count),threads>>>(count,last,next);
-            project(stage_.data(),depth==2?next:last);
+            pressure_.project(stage_.data(),momentum_.prescribed(),1.e-11,stageAtol_,4096,depth==2?next:last);
             iterations_+=pressure_.stats().steps;
             accepted_+=pressure_.stats().predicted;
             if(predict_)weak::remember<<<blocks(count),threads>>>(count,pressure_.impulse(),next);
@@ -135,13 +142,13 @@ public:
 private:
     static double scalar(double x){return x;}
     static double scalar(Dual x){return x.v;}
-    void project(Vec<T>* u,const double* guess=nullptr) {
-        pressure_.project(u,momentum_.prescribed(),1.e-11,1.e-12,4096,guess);
+    void project(Vec<T>* u) {
+        pressure_.project(u,momentum_.prescribed(),1.e-11,1.e-12,4096);
     }
     int n_;
     bool ready_=false,predict_=false;
     int depth_=0,iterations_=0,accepted_=0;
-    double lastDt_=0.,end_=0.;
+    double lastDt_=0.,end_=0.,stageAtol_=1.e-12;
     gpu::DeviceArray<double> previous_,older_;
     Transport<T> p_;
     Momentum<T> momentum_;

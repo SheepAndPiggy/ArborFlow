@@ -1,5 +1,6 @@
 #pragma once
 #include "field.cuh"
+#include "laplace_trace.cuh"
 #include "column.cuh"
 #include "tetrahedron.cuh"
 #include <stdexcept>
@@ -7,9 +8,11 @@
 namespace arborflow::three::sharp {
 
 enum class Diffusion { Symmetric, Laplace };
+enum class Penalty { Area, Trace };
 template<class T> struct Transport {
     T viscosity,cw; // cw=0 disables WALE
     Diffusion form=Diffusion::Symmetric;
+    Penalty penalty=Penalty::Area;
 };
 
 template<class T> struct Exchange {
@@ -179,7 +182,8 @@ __device__ Term<T> surfaceTerm(const Field<T>& f,Vec<T> x,const Axes<T>& d,Vec<T
 
 template<class T>
 __device__ Exchange<T> numericalFlux(Space<T> s,const Field<T>* field,Transport<T> p,int c,int r,
-                                     Vec<T> uB,Vec<T> x,Vec<T> y,Vec<T> n,Term<T>& a,Term<T>& b) {
+                                     Vec<T> uB,Vec<T> x,Vec<T> y,Vec<T> n,Term<T>& a,Term<T>& b,
+                                     const TraceBound<T>* bounds) {
     auto& l=field[c];
     auto dl=directions(s.mass[c].chart,*s.frame);
     auto u=evaluate(l,x,dl,s.mass[c].cubic);
@@ -198,6 +202,12 @@ __device__ Exchange<T> numericalFlux(Space<T> s,const Field<T>* field,Transport<
         T other=right.penalty*mur;
         if(value(other)>value(eta))eta=other;
     }
+    if(bounds) {
+        // Twice the sufficient scale from the two local trace bounds.
+        int axis=s.domain.mesh.axis;
+        T left=bounds[c].scale(s.mass[c],n,axis);
+        eta=mu*(r<0 ? 4.*left:left+bounds[r].scale(s.mass[r],n,axis));
+    }
     // At a prescribed boundary the advecting velocity is the datum,
     // not a blend with the interior. At an interface h matches K^T.
     T h=dot(r>=0 ? (u.u+v)*.5:v,n);
@@ -213,7 +223,8 @@ __device__ Exchange<T> numericalFlux(Space<T> s,const Field<T>* field,Transport<
 
 template<bool initial,bool rate,class T,class Data>
 __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data data,
-                        double time,double target,Moments<T>* out,Exchange<T>* exchange) {
+                        double time,double target,Moments<T>* out,Exchange<T>* exchange,
+                        const TraceBound<T>* bounds=nullptr) {
     int id=blockIdx.x,tid=threadIdx.x;
     auto& m=s.domain;
     auto& f=m.mesh.faces[id];
@@ -272,7 +283,7 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
                 Vec<T> g{},y{};
                 if(r<0)g=data.velocity(s.frame->project(point),time);
                 else y=s.mass[r].chart.local(point-shift);
-                trace=numericalFlux(s,field,p,c,r,g,x,y,n,a,z);
+                trace=numericalFlux(s,field,p,c,r,g,x,y,n,a,z,bounds);
             }
             local.momentum=local.momentum+trace.momentum*w;
             local.mass=local.mass+trace.mass*w;
@@ -318,6 +329,7 @@ public:
     explicit Momentum(Coupling<T> op,bool compact=true):compact_(compact) {bind(op);}
     void bind(Coupling<T> op) {
         op_=op;s_=op.space;
+        haveBounds_=false;
         field_.resizeDiscard(s_.domain.count);
         moments_.resizeDiscard(2ull*s_.domain.mesh.faceCount);
         bc_.resizeDiscard(np*s_.domain.count);
@@ -339,6 +351,15 @@ public:
     template<bool rate=false,class Data>
     void residual(const Vec<T>* u,Vec<T>* rhs,Data data,double time,double target,
                   Transport<T> p,Vec<T>* integrated=nullptr) {
+        if(p.penalty==Penalty::Trace) {
+            if(p.form!=Diffusion::Laplace || Dual(p.cw).v!=0. || Dual(p.cw).d!=0.)
+                throw std::invalid_argument("trace penalty requires constant Laplace diffusion");
+            if(!haveBounds_) {
+                bounds_.resizeDiscard(s_.domain.count);
+                traceBounds(s_,bounds_.data());
+                haveBounds_=true;
+            }
+        }
         reconstruct(s_,u,field_.data());
         assemble<false,rate>(rhs,data,time,target,p,integrated);
     }
@@ -357,8 +378,9 @@ private:
             weak::volume<initial,false><<<2*faces,weak::nq,bytes>>>(
                 s_,field_.data(),p,data,time,moments_.data(),compact_,integrated);
         }
-        weak::surface<initial,rate><<<faces,weak::nq,bytes>>>(s_,field_.data(),p,data,time,target,
-                                                             moments_.data(),exchange_.data());
+        weak::surface<initial,rate><<<faces,weak::nq,bytes>>>(
+            s_,field_.data(),p,data,time,target,moments_.data(),exchange_.data(),
+            p.penalty==Penalty::Trace?bounds_.data():nullptr);
         gather(y);
     }
     void gather(Vec<T>* y) {
@@ -370,6 +392,8 @@ private:
     Coupling<T> op_;
     Space<T> s_;
     bool compact_;
+    bool haveBounds_=false;
+    gpu::DeviceArray<TraceBound<T>> bounds_;
     gpu::DeviceArray<Field<T>> field_;
     gpu::DeviceArray<weak::Moments<T>> moments_;
     gpu::DeviceArray<T> bc_,extendedBc_;

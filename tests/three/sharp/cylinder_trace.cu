@@ -59,7 +59,7 @@ __global__ void functional(Coupling<double> op,int a,int b,double* out) {
 // Independent face quadrature for the dual work of the jump term.
 // Split by incidence with the two target groups, not Euclidean distance.
 __global__ void work(Space<double> s,const Field<double>* u,const Field<double>* dual,
-                     int a,int b,Point* parts) {
+                     int a,int b,Point* parts,const TraceBound<double>* bounds) {
     auto& m=s.domain;
     int i=blockIdx.x,k=threadIdx.x;
     auto& f=m.mesh.faces[i];
@@ -73,6 +73,15 @@ __global__ void work(Space<double> s,const Field<double>* u,const Field<double>*
     double v=0.;
     for(int j=0;j<f.tiles;j++) {
         auto q=f.samples[weak::nq*j+k];
+        if(bounds) {
+            auto local=[&](int g) {
+                if(q.normal[m.mesh.axis]!=0.)return bounds[g].axial;
+                auto v=s.mass[g].chart.grad.project(q.normal);
+                if(s.mass[g].wall)v.z*=2.;
+                return bounds[g].transverse*sqrt(dot(v,v));
+            };
+            eta=r<0?4.*local(c):local(c)+local(r);
+        }
         auto difference=[&](const Field<double>* field) {
             auto& p=s.mass[c].chart;
             auto left=evaluate(field[c],p.local(flip?q.x-f.shift:q.x),p.grad,false).u;
@@ -108,7 +117,8 @@ __global__ void totals(int n,Point* parts) {
     if(!k)*parts=sum[0];
 }
 
-Point attribute(Coupling<double> op,Projection<double>& solver,const Field<double>* field,int a,int b) {
+Point attribute(Coupling<double> op,Projection<double>& solver,const Field<double>* field,
+                int a,int b,const TraceBound<double>* bounds) {
     int n=op.space.domain.count,f=op.space.domain.mesh.faceCount;
     gpu::DeviceArray<double> test(n*op.width()),rhs(np*n);
     test.fillBytes(0);
@@ -120,7 +130,7 @@ Point attribute(Coupling<double> op,Projection<double>& solver,const Field<doubl
     solver.project(weights.data(),op.square?rhs.data():test.data(),1.e-12,1.e-12,4096);
     gpu::DeviceArray<Field<double>> dual(n);
     reconstruct(op.space,weights.data(),dual.data());
-    work<<<f,weak::nq>>>(op.space,field,dual.data(),a,b,parts.data());
+    work<<<f,weak::nq>>>(op.space,field,dual.data(),a,b,parts.data(),bounds);
     totals<<<1,threads>>>(f,parts.data());
     gpu::check(cudaGetLastError(),"dual pressure-jump work");
     Point total{};
@@ -142,23 +152,23 @@ __global__ void subtract(int n,Point* a,const Point* b) {
 // velocity rate is zero. Isolate the SIP jump contribution by subtracting
 // two surface assemblies of the same state. Never advance an unpenalized
 // state or change the production wall operator.
-void penaltyRate(Coupling<double> op,Field<double>* field,Point* out) {
+void penaltyRate(Coupling<double> op,Field<double>* field,Point* out,const TraceBound<double>* bounds) {
     auto s=op.space;
     int n=s.domain.count,faces=s.domain.mesh.faceCount;
     gpu::DeviceArray<weak::Moments<double>> rows(2*faces);
     gpu::DeviceArray<Exchange<double>> flux(faces);
     gpu::DeviceArray<Point> other(n*nodes);
     gpu::DeviceArray<double> bc(n*op.width());
-    auto assemble=[&](Point* dst) {
+    auto assemble=[&](Point* dst,const TraceBound<double>* scales) {
         rows.fillBytes(0);
         weak::surface<false,true><<<faces,weak::nq,weak::nq*sizeof(weak::Term<double>)>>>(
             s,field,Transport<double>{viscosity,0.,Diffusion::Laplace},Manufactured{viscosity,false},
-            0.,0.,rows.data(),flux.data());
+            0.,0.,rows.data(),flux.data(),scales);
         weak::collect<<<n,32,32*sizeof(Point)>>>(s,rows.data(),dst,bc.data(),op.width());
     };
-    assemble(out);
+    assemble(out,bounds);
     omitPenalty<<<blocks(n),threads>>>(n,field);
-    assemble(other.data());
+    assemble(other.data(),nullptr);
     subtract<<<blocks(n*nodes),threads>>>(n*nodes,out,other.data());
     gpu::check(cudaGetLastError(),"isolate penalty residual");
 }
@@ -189,7 +199,7 @@ __global__ void sample(octree::OcTreeDeviceView tree,Coupling<double> op,
     out[k]={c,m.groups[c].count,p,v.y*nx-v.x*ny};
 }
 
-void check(int rows,double support,bool frame,bool recover) {
+double check(int rows,double support,bool frame,bool recover,Penalty method=Penalty::Area) {
     double h=rows==6?.007:.005;
     Domain<double> grid(rows,2,{radius,radius+h,radius+2.*h,3.},support,recover,frame);
     auto op=grid.op;
@@ -205,7 +215,7 @@ void check(int rows,double support,bool frame,bool recover) {
         return v;
     };
     auto solve=[&](Manufactured data) {
-        Advance<double> flow(op,{data.nu,0.,Diffusion::Laplace});
+        Advance<double> flow(op,{data.nu,0.,Diffusion::Laplace,method});
         flow.initialize(data,0.);
         auto p=flow.pressure(data,0.);
         return read(flow.velocity(),p);
@@ -222,8 +232,13 @@ void check(int rows,double support,bool frame,bool recover) {
     auto inviscid=solve({0.,false}),viscous=solve({viscosity,false});
     // read() left the projected viscous state in field.
     Projection<double> projection(op,true);
-    auto parts=attribute(op,projection,field.data(),raw[0].group,raw[1].group);
-    penaltyRate(op,field.data(),u.data());
+    gpu::DeviceArray<TraceBound<double>> bounds;
+    if(method==Penalty::Trace) {
+        bounds.resizeDiscard(count);
+        traceBounds(op.space,bounds.data());
+    }
+    auto parts=attribute(op,projection,field.data(),raw[0].group,raw[1].group,bounds.data());
+    penaltyRate(op,field.data(),u.data(),bounds.data());
     projection.project(u.data(),nullptr,1.e-11,1.e-12,4096);
     sample<<<1,2>>>(grid.tree.deviceView(),op,field.data(),projection.impulse(),pair.data());
     auto penalty=pair.download();
@@ -239,13 +254,14 @@ void check(int rows,double support,bool frame,bool recover) {
              <<" projected_shear_jump="<<shear(viscous)<<" inviscid_dp="<<jump(inviscid)
              <<" penalty_dp="<<jump(penalty)<<" other_viscous_dp="<<consistent
              <<" net_dp="<<jump(viscous)<<" shared="<<parts.x<<" adjacent="<<parts.y
-             <<" distant="<<parts.z<<" closure="<<closure<<'\n';
+             <<" distant="<<parts.z<<" closure="<<closure<<" trace="<<(method==Penalty::Trace)<<'\n';
     require(std::abs(closure)<1.e-10,"dual work differs from direct penalty subtraction");
     if(rows==8)require(raw[0].group==raw[1].group && jump(viscous)==0.,"intra-element trace mismatch");
     if(rows==6 && recover && support==.45) {
         require(raw[0].group!=raw[1].group,"expected a support change");
         require(std::abs(shear(viscous))<.01 && std::abs(jump(viscous))<.0005,"swirl trace accuracy");
     }
+    return std::abs(jump(viscous));
 }
 }
 
@@ -253,7 +269,11 @@ int main() {
     std::cout<<std::unitbuf<<std::setprecision(10);
     for(bool frame:{false,true}) {
         check(6,.45,frame,false);
-        for(double support:{.30,.45,.50})check(6,support,frame,true);
+        for(double support:{.30,.45,.50}) {
+            double area=check(6,support,frame,true);
+            double trace=check(6,support,frame,true,Penalty::Trace);
+            if(support==.45)require(trace<.65*area,"manufactured jump did not decrease");
+        }
         check(8,.45,frame,true);
     }
 }

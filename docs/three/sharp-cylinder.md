@@ -114,4 +114,4 @@ python3 -B tests/verify_cylinder.py
 
 - [ExaDG 的面积体积比](https://github.com/exadg/exadg/blob/c72fc5e292b06781d8277b6eddef71ffe45cbeeb/include/exadg/operators/interior_penalty_parameter.h#L76-L103)和[黏性面两侧取大值](https://github.com/exadg/exadg/blob/c72fc5e292b06781d8277b6eddef71ffe45cbeeb/include/exadg/incompressible_navier_stokes/spatial_discretization/operators/viscous_operator.h#L231-L246)与当前离散有共同点。[各向异性 SIP-DG 研究，第 8 页起](https://arxiv.org/pdf/2010.09312#page=8)提示应考察面方向和支撑几何。其椭圆问题结论不能直接给出本例向量基的安全系数。
 - [ngsxfem 的 2D-1](https://github.com/ngsxfem/ngsxfem/blob/8fad0e77a3fce8894cc1f5d03069083b6ec51751/tests/pytests/test_navier_stokes_2d1.py#L181-L210)同时处理物面 Nitsche 项和相邻切割单元上的速度、压力稳定化。[GridapEmbedded 的 Stokes 例](https://github.com/gridap/GridapEmbedded.jl/blob/99225419bd055830744fef90479927f2365e986f/test/GridapEmbeddedTests/StokesAgFEMTests.jl#L62-L81)分别构造速度、压力聚合空间。[Jaiswal 与 Hsu，第 4 页](https://doi.org/10.1016/j.cma.2026.119552)区分小切割稳定化和物面弱条件。这里保留唯一的真实壁面算子，不叠加第二套物面强迫。
-- 下一步应把同侧面支撑、功配对和黏性谱一起纳入惩罚设计，先用同点试验筛查，再以未参与选择的网格、圆柱受力和运动薄壁做独立检验。尚未将冻结旋流的贡献比例外推到完整绕流或动态变形。
+- [按实际曲面空间估计法向导数迹界](sharp-laplace-trace.md)给出新的可选内罚项。已把同侧面支撑、功配对和黏性谱纳入对照。冻结旋流的贡献比例不能外推到完整绕流或动态变形。

@@ -1,0 +1,257 @@
+FP64. Area and normal trace estimates on the same three-dimensional extruded cuts.
+RTX 4090 D, CUDA 12.9
+a354a04e5cbc5431b0884d6e12bf4c8dd743d6c6fb01b3d3e5afb2da87ee93d5  test_sharp_laplace_trace
+a6909f557c24e8217af1b1086c679e9555c4d9d6a67d07acfdd5cf8635daf829  test_sharp_outlet
+e1cf9fb2d08dcb8fdf3ecbcc8c6ed900b89089b2e081b7b777ea57f7d2c6d6f5  test_sharp_cylinder_trace
+edb100c3f5dfd08a9916d46c06e8d5003811a2a84160d831464551f9fe1364f1  test_sharp_viscous
+a37a2935c22d6e8996e682499b4ffc1b49f45935a72ee243c54986d54aa414c8  test_sharp_ring_vortex
+09ab062ce5e64569a795fdca890dbb9308001e341a4f7ee14f7d8ca699eef011  arborflow_cylinder
+test_sharp_laplace_trace
+groups=784 unequal=4 blocks_checked=5 box=1 axis=2
+groups=784 unequal=4 blocks_checked=5 box=1 axis=0
+groups=784 unequal=4 blocks_checked=5 box=1 axis=1
+groups=249 unequal=0 blocks_checked=3 box=1 axis=2
+groups=784 unequal=4 blocks_checked=5 box=1 axis=2
+groups=784 unequal=4 blocks_checked=5 box=1 axis=0
+groups=784 unequal=4 blocks_checked=5 box=1 axis=1
+groups=249 unequal=0 blocks_checked=3 box=1 axis=2
+h=0.0001 transverse_fd=5.38769263e-08
+h=1e-05 transverse_fd=5.86961621e-08
+h=2e-06 transverse_fd=3.5258811e-07
+rebound=249 invalid_transports_rejected=2
+test_sharp_momentum, trace rows
+relative_delta=1.32188841e-15 nu=0.017 cw=0 trace=1 work=-17.5716662 upwind=0.853717776 balance=-16.7179485 cell_mass=1.02816044e-14 free_momentum=5.55111512e-17 pressure_work=-8.83317612e-14 pressure_scale=1.71912286
+relative_delta=6.61822112e-15 nu=0.017 cw=0 trace=1 work=-30.0484077 upwind=1.37446478 balance=-28.6739429 cell_mass=2.16072819e-14 free_momentum=1.31838984e-16 pressure_work=-4.58396925e-15 pressure_scale=2.78452083
+test_sharp_outlet, 16 per-arc sensitivities
+trace=0 stage_atol=1e-12 h=1e-05 arcs=16 p=1.842557805e-07 dpdn=1.546641951e-07 shear=5.838306364e-08 force=1.043111873e-07
+trace=0 stage_atol=1e-12 h=2e-06 arcs=16 p=1.59463075e-06 dpdn=3.925996188e-06 shear=3.946363538e-07 force=5.588065438e-07
+trace=1 stage_atol=1e-12 h=1e-05 arcs=16 p=9.937035446e-07 dpdn=8.900251372e-06 shear=7.316212167e-07 force=4.550426951e-07
+trace=1 stage_atol=1e-12 h=2e-06 arcs=16 p=6.240256749e-06 dpdn=6.197023668e-05 shear=3.795534027e-06 force=2.899832917e-06
+trace=1 stage_atol=2e-14 h=0.0004 arcs=16 p=2.431568199e-07 dpdn=7.954266492e-07 shear=1.385103471e-07 force=3.649671184e-07
+trace=1 stage_atol=2e-14 h=0.0002 arcs=16 p=6.245338073e-08 dpdn=1.980505197e-07 shear=3.480441982e-08 force=9.135569163e-08
+trace=1 stage_atol=2e-14 h=0.0001 arcs=16 p=2.255470525e-08 dpdn=5.667726875e-08 shear=9.328517284e-09 force=2.370728259e-08
+trace=1 stage_atol=2e-14 h=1e-05 arcs=16 p=1.421365894e-07 dpdn=5.542625369e-08 shear=6.593516027e-08 force=7.815130402e-08
+trace=1 stage_atol=2e-14 h=2e-06 arcs=16 p=4.58028389e-07 dpdn=6.313027299e-07 shear=1.886619431e-07 force=2.487983676e-07
+test_sharp_cylinder_trace, recovered D
+rows=6 support=0.3 frame=0 recovery=1 groups=980 ids=280,274 members=3,2 hydro_error=4.623038063e-15 raw_shear_jump=-0.001023658342 projected_shear_jump=-0.003517830986 inviscid_dp=8.637652626e-07 penalty_dp=0.0002669041515 other_viscous_dp=-1.95254592e-05 net_dp=0.0002482424575 shared=0.0001502704403 adjacent=3.69645987e-05 distant=7.96691125e-05 closure=-3.903073611e-15 trace=0
+rows=6 support=0.3 frame=0 recovery=1 groups=980 ids=280,274 members=3,2 hydro_error=4.623038063e-15 raw_shear_jump=-0.001023658342 projected_shear_jump=-0.003517830986 inviscid_dp=8.637652626e-07 penalty_dp=6.027745646e-05 other_viscous_dp=-1.95254592e-05 net_dp=4.161576252e-05 shared=3.131317355e-05 adjacent=9.275226522e-06 distant=1.968905639e-05 closure=-1.083897241e-15 trace=1
+rows=6 support=0.45 frame=0 recovery=1 groups=936 ids=270,265 members=3,2 hydro_error=1.284215789e-14 raw_shear_jump=-0.001023658342 projected_shear_jump=-0.004437904578 inviscid_dp=7.161321784e-07 penalty_dp=0.0002052323893 other_viscous_dp=1.905710111e-05 net_dp=0.0002250056226 shared=0.0001947532509 adjacent=-1.573044989e-05 distant=2.620958828e-05 closure=-3.975498316e-16 trace=0
+rows=6 support=0.45 frame=0 recovery=1 groups=936 ids=270,265 members=3,2 hydro_error=1.284215789e-14 raw_shear_jump=-0.001023658342 projected_shear_jump=-0.004437904578 inviscid_dp=7.161321784e-07 penalty_dp=2.181829784e-05 other_viscous_dp=1.905710111e-05 net_dp=4.159153112e-05 shared=4.058244811e-05 adjacent=-1.830336011e-05 distant=-4.607901595e-07 closure=-2.187862386e-15 trace=1
+rows=6 support=0.5 frame=0 recovery=1 groups=932 ids=266,261 members=3,2 hydro_error=4.492933803e-15 raw_shear_jump=-0.001023658342 projected_shear_jump=-0.00417597357 inviscid_dp=7.39489947e-07 penalty_dp=0.0002014488592 other_viscous_dp=1.992148698e-05 net_dp=0.0002221098361 shared=0.0001952234247 adjacent=-1.86475313e-05 distant=2.487296581e-05 closure=3.818560051e-16 trace=0
+rows=6 support=0.5 frame=0 recovery=1 groups=932 ids=266,261 members=3,2 hydro_error=4.492933803e-15 raw_shear_jump=-0.001023658342 projected_shear_jump=-0.00417597357 inviscid_dp=7.39489947e-07 penalty_dp=2.093355775e-05 other_viscous_dp=1.992148699e-05 net_dp=4.159453468e-05 shared=4.068042236e-05 adjacent=-1.860829741e-05 distant=-1.138567206e-06 closure=3.61645799e-16 trace=1
+rows=6 support=0.3 frame=1 recovery=1 groups=980 ids=280,274 members=3,2 hydro_error=1.634976876e-15 raw_shear_jump=1.300313459e-06 projected_shear_jump=-0.0006692523764 inviscid_dp=7.207806502e-07 penalty_dp=0.0001572759432 other_viscous_dp=-1.952524212e-05 net_dp=0.0001384714817 shared=3.405168231e-05 adjacent=1.725059477e-05 distant=0.0001059736661 closure=-3.512598198e-15 trace=0
+rows=6 support=0.3 frame=1 recovery=1 groups=980 ids=280,274 members=3,2 hydro_error=1.634976876e-15 raw_shear_jump=1.300313459e-06 projected_shear_jump=-0.0006692523764 inviscid_dp=7.207806502e-07 penalty_dp=5.909963102e-05 other_viscous_dp=-1.952524212e-05 net_dp=4.029516956e-05 shared=1.810422417e-05 adjacent=6.315894253e-06 distant=3.46795126e-05 closure=-6.470518565e-16 trace=1
+rows=6 support=0.45 frame=1 recovery=1 groups=936 ids=270,265 members=3,2 hydro_error=7.201704511e-15 raw_shear_jump=1.300313459e-06 projected_shear_jump=-0.001110879416 inviscid_dp=4.527653582e-07 penalty_dp=0.0001055542044 other_viscous_dp=-2.36702253e-06 net_dp=0.0001036399472 shared=5.458151153e-05 adjacent=-1.632586528e-06 distant=5.260527937e-05 closure=-4.60483702e-15 trace=0
+rows=6 support=0.45 frame=1 recovery=1 groups=936 ids=270,265 members=3,2 hydro_error=7.201704511e-15 raw_shear_jump=1.300313459e-06 projected_shear_jump=-0.001110879416 inviscid_dp=4.527653582e-07 penalty_dp=3.790208608e-05 other_viscous_dp=-2.367022531e-06 net_dp=3.59878289e-05 shared=2.901929812e-05 adjacent=-9.243527707e-06 distant=1.812631566e-05 closure=-1.174421346e-15 trace=1
+rows=6 support=0.5 frame=1 recovery=1 groups=932 ids=266,261 members=3,2 hydro_error=6.714247214e-15 raw_shear_jump=1.300313459e-06 projected_shear_jump=-0.0008610595495 inviscid_dp=4.604634868e-07 penalty_dp=0.0001113633115 other_viscous_dp=-4.593420774e-06 net_dp=0.0001072303542 shared=5.526600088e-05 adjacent=8.509321378e-08 distant=5.601221741e-05 closure=4.558582244e-15 trace=0
+rows=6 support=0.5 frame=1 recovery=1 groups=932 ids=266,261 members=3,2 hydro_error=6.714247214e-15 raw_shear_jump=1.300313459e-06 projected_shear_jump=-0.0008610595495 inviscid_dp=4.604634868e-07 penalty_dp=4.14203394e-05 other_viscous_dp=-4.593420772e-06 net_dp=3.728738211e-05 shared=2.938321989e-05 adjacent=-7.259863643e-06 distant=1.929698315e-05 closure=3.414505007e-15 trace=1
+test_sharp_viscous laplace, with and without frame
+n=24 groups=2762 frame=0 threshold=0.2 laplace=1 trace=0 depth=0.005 it=48 rayleigh=78241.9012 norm_ratio=78243.5372 rk3_ceiling=3.21150853e-05
+n=24 groups=2762 frame=0 threshold=0.2 laplace=1 trace=1 depth=0.005 it=48 rayleigh=36014.9159 norm_ratio=36015.2479 rk3_ceiling=6.97695737e-05
+n=24 groups=2680 frame=0 threshold=0.3 laplace=1 trace=0 depth=0.005 it=48 rayleigh=48437.3931 norm_ratio=48438.1653 rk3_ceiling=5.18761471e-05
+n=24 groups=2680 frame=0 threshold=0.3 laplace=1 trace=1 depth=0.005 it=48 rayleigh=26012.0747 norm_ratio=26012.7416 rk3_ceiling=9.65991894e-05
+n=24 groups=2558 frame=0 threshold=0.4 laplace=1 trace=0 depth=0.005 it=48 rayleigh=32100.2212 norm_ratio=32101.0064 rk3_ceiling=7.82781312e-05
+n=24 groups=2558 frame=0 threshold=0.4 laplace=1 trace=1 depth=0.005 it=48 rayleigh=17837.6716 norm_ratio=17837.8114 rk3_ceiling=0.000140867338
+n=24 groups=2398 frame=0 threshold=0.5 laplace=1 trace=0 depth=0.005 it=48 rayleigh=15911.7086 norm_ratio=15912.2591 rk3_ceiling=0.000157918008
+n=24 groups=2398 frame=0 threshold=0.5 laplace=1 trace=1 depth=0.005 it=48 rayleigh=7257.24028 norm_ratio=7257.25955 rk3_ceiling=0.000346239787
+n=24 groups=2762 frame=1 threshold=0.2 laplace=1 trace=0 depth=0.005 it=48 rayleigh=83983.502 norm_ratio=83991.4933 rk3_ceiling=2.99195112e-05
+n=24 groups=2762 frame=1 threshold=0.2 laplace=1 trace=1 depth=0.005 it=48 rayleigh=51212.3167 norm_ratio=51216.6423 rk3_ceiling=4.9065254e-05
+n=24 groups=2680 frame=1 threshold=0.3 laplace=1 trace=0 depth=0.005 it=48 rayleigh=53813.3996 norm_ratio=53817.239 rk3_ceiling=4.66936738e-05
+n=24 groups=2680 frame=1 threshold=0.3 laplace=1 trace=1 depth=0.005 it=48 rayleigh=47799.8917 norm_ratio=47800.3341 rk3_ceiling=5.25680129e-05
+n=24 groups=2558 frame=1 threshold=0.4 laplace=1 trace=0 depth=0.005 it=48 rayleigh=43667.7254 norm_ratio=43668.412 rk3_ceiling=5.75423909e-05
+n=24 groups=2558 frame=1 threshold=0.4 laplace=1 trace=1 depth=0.005 it=48 rayleigh=37322.0343 norm_ratio=37322.3557 rk3_ceiling=6.73260547e-05
+n=24 groups=2398 frame=1 threshold=0.5 laplace=1 trace=0 depth=0.005 it=48 rayleigh=19794.7336 norm_ratio=19795.2226 rk3_ceiling=0.000126940093
+n=24 groups=2398 frame=1 threshold=0.5 laplace=1 trace=1 depth=0.005 it=48 rayleigh=15379.6314 norm_ratio=15379.9513 rk3_ceiling=0.000163381375
+test_sharp_ring_vortex full trace, full frame trace, offset trace
+n=8 z=4 axial=1 frame=0 trace=1 groups=784 steps=160 t=0.004 side=0 shear=0.0283271194 normal=0.0808293853 p=0.0111038267 dpdn=0.051538012 sign=0.0120191024 slip=1.89382514e-17 upper_deg=1.02067047 lower_deg=1.16699469 ms_step=25.4240331
+n=8 z=4 axial=1 frame=0 trace=1 groups=784 steps=160 t=0.004 side=1 shear=0.033993168 normal=0.00749421119 p=0.00642361724 dpdn=0.0737774675 sign=0.00533474545 slip=3.74228653e-16 upper_deg=-0.386183097 lower_deg=0.491746121 ms_step=25.4240331
+n=12 z=6 axial=1 frame=0 trace=1 groups=2178 steps=160 t=0.004 side=0 shear=0.0163567312 normal=0.0913436287 p=0.00301936277 dpdn=0.0569326106 sign=0.00573523503 slip=2.24044435e-17 upper_deg=-0.404573341 lower_deg=-0.153217886 ms_step=56.8109031
+n=12 z=6 axial=1 frame=0 trace=1 groups=2178 steps=160 t=0.004 side=1 shear=0.0144103844 normal=0.00210020973 p=0.00156378855 dpdn=0.0219199316 sign=0 slip=3.8489683e-16 upper_deg=-0.0417789236 lower_deg=0.0456221733 ms_step=56.8109031
+n=16 z=8 axial=1 frame=0 trace=1 groups=4712 steps=160 t=0.004 side=0 shear=0.00509066112 normal=0.00329809739 p=0.000783379511 dpdn=0.00393472512 sign=0 slip=1.84001228e-17 upper_deg=-0.269769116 lower_deg=0.42781638 ms_step=118.917813
+n=16 z=8 axial=1 frame=0 trace=1 groups=4712 steps=160 t=0.004 side=1 shear=0.00644632748 normal=0.00185685411 p=0.00138968411 dpdn=0.0297711518 sign=0 slip=4.08804964e-16 upper_deg=-0.0248662469 lower_deg=0.0289188199 ms_step=118.917813
+n=24 z=12 axial=1 frame=0 trace=1 groups=14868 steps=160 t=0.004 side=0 shear=0.00180660604 normal=0.0022503926 p=0.00019455273 dpdn=0.0029073997 sign=0 slip=1.6615468e-17 upper_deg=-0.0419222018 lower_deg=0.0405711605 ms_step=316.809879
+n=24 z=12 axial=1 frame=0 trace=1 groups=14868 steps=160 t=0.004 side=1 shear=0.00209633413 normal=0.0016135536 p=0.000680561371 dpdn=0.0201413624 sign=0 slip=3.39988407e-16 upper_deg=0.00124140544 lower_deg=-0.000310054418 ms_step=316.809879
+n=8 z=4 axial=1 frame=1 trace=1 groups=784 steps=160 t=0.004 side=0 shear=0.0346912708 normal=1.15815082e-15 p=0.0120047116 dpdn=0.088133231 sign=0.0164859573 slip=1.87427713e-17 upper_deg=2.8387937 lower_deg=0.209868409 ms_step=30.131099
+n=8 z=4 axial=1 frame=1 trace=1 groups=784 steps=160 t=0.004 side=1 shear=0.0077931292 normal=2.17205334e-16 p=0.00658618009 dpdn=0.156241556 sign=0 slip=3.85169541e-16 upper_deg=-0.0409892496 lower_deg=0.0901852054 ms_step=30.131099
+n=12 z=6 axial=1 frame=1 trace=1 groups=2178 steps=160 t=0.004 side=0 shear=0.0140249458 normal=2.84886416e-15 p=0.00413865404 dpdn=0.099863893 sign=0.0112463689 slip=2.22049084e-17 upper_deg=-1.06430571 lower_deg=0.343111454 ms_step=66.2777496
+n=12 z=6 axial=1 frame=1 trace=1 groups=2178 steps=160 t=0.004 side=1 shear=0.00645830684 normal=2.22301603e-16 p=0.00146592223 dpdn=0.0443927148 sign=0 slip=3.88318558e-16 upper_deg=0.015146295 lower_deg=-0.0115874092 ms_step=66.2777496
+n=16 z=8 axial=1 frame=1 trace=1 groups=4712 steps=160 t=0.004 side=0 shear=0.00612155842 normal=3.346226e-16 p=0.00080705195 dpdn=0.00464329117 sign=0 slip=1.84349447e-17 upper_deg=0.303815958 lower_deg=0.172329931 ms_step=138.337997
+n=16 z=8 axial=1 frame=1 trace=1 groups=4712 steps=160 t=0.004 side=1 shear=0.00541588965 normal=2.74867933e-16 p=0.00140026403 dpdn=0.0393667721 sign=0 slip=4.09212672e-16 upper_deg=-0.0374448956 lower_deg=0.040224877 ms_step=138.337997
+n=24 z=12 axial=1 frame=1 trace=1 groups=14868 steps=160 t=0.004 side=0 shear=0.00285767184 normal=2.85878039e-16 p=0.000232364127 dpdn=0.00437104541 sign=0 slip=1.66064989e-17 upper_deg=0.400946996 lower_deg=-0.402864637 ms_step=349.080852
+n=24 z=12 axial=1 frame=1 trace=1 groups=14868 steps=160 t=0.004 side=1 shear=0.00187972342 normal=2.5712672e-16 p=0.000801563967 dpdn=0.0315910956 sign=0 slip=3.40079985e-16 upper_deg=-0.0419526499 lower_deg=0.0428481036 ms_step=349.080852
+n=10 z=5 axial=1 frame=0 trace=1 groups=1290 steps=40 t=0.001 side=0 shear=0.0190943343 normal=0.0669352144 p=0.00542373431 dpdn=0.0336187982 sign=0.0160685446 slip=1.60714364e-17 upper_deg=-2.26836486 lower_deg=2.23428253 ms_step=42.7791483
+n=10 z=5 axial=1 frame=0 trace=1 groups=1290 steps=40 t=0.001 side=1 shear=0.0306436203 normal=0.00575520501 p=0.00400677114 dpdn=0.0630279167 sign=0 slip=4.14799874e-16 upper_deg=-0.138464221 lower_deg=0.116817087 ms_step=42.7791483
+n=10 z=5 axial=1 frame=1 trace=1 groups=1290 steps=40 t=0.001 side=0 shear=0.0252571549 normal=7.04293238e-16 p=0.00861017286 dpdn=0.0861212821 sign=0.0126731684 slip=1.59001949e-17 upper_deg=-1.65183877 lower_deg=1.61126708 ms_step=48.1445263
+n=10 z=5 axial=1 frame=1 trace=1 groups=1290 steps=40 t=0.001 side=1 shear=0.00326311877 normal=2.39664104e-16 p=0.00526755695 dpdn=0.170603228 sign=0 slip=4.2751527e-16 upper_deg=-0.0503449302 lower_deg=0.00558482916 ms_step=48.1445263
+n=14 z=7 axial=1 frame=0 trace=1 groups=3325 steps=40 t=0.001 side=0 shear=0.00821484283 normal=0.01893912 p=0.00161919058 dpdn=0.0113776648 sign=0.00017245702 slip=1.91491078e-17 upper_deg=-0.232042857 lower_deg=-0.106968581 ms_step=88.9025428
+n=14 z=7 axial=1 frame=0 trace=1 groups=3325 steps=40 t=0.001 side=1 shear=0.0162476642 normal=0.00155784379 p=0.0010935372 dpdn=0.0155353687 sign=0 slip=3.00787153e-16 upper_deg=-0.0419577611 lower_deg=0.0466295665 ms_step=88.9025428
+n=14 z=7 axial=1 frame=1 trace=1 groups=3325 steps=40 t=0.001 side=0 shear=0.00707247431 normal=4.46884838e-16 p=0.00205598369 dpdn=0.0282556949 sign=0.000976397012 slip=1.90813704e-17 upper_deg=-0.661151816 lower_deg=-0.138383087 ms_step=106.447041
+n=14 z=7 axial=1 frame=1 trace=1 groups=3325 steps=40 t=0.001 side=1 shear=0.00134684139 normal=2.34947556e-16 p=0.00140053237 dpdn=0.043067171 sign=0 slip=3.05432628e-16 upper_deg=-0.0112066294 lower_deg=0.0181188125 ms_step=106.447041
+n=20 z=10 axial=1 frame=0 trace=1 groups=8480 steps=40 t=0.001 side=0 shear=0.00266568935 normal=0.00232931395 p=0.000705802682 dpdn=0.00341644102 sign=0.00722722357 slip=1.75370886e-17 upper_deg=0.0252298731 lower_deg=-0.0335417708 ms_step=199.852203
+n=20 z=10 axial=1 frame=0 trace=1 groups=8480 steps=40 t=0.001 side=1 shear=0.0078189617 normal=0.00158545525 p=0.00134777626 dpdn=0.0282517973 sign=0 slip=3.63144075e-16 upper_deg=-0.0223595199 lower_deg=0.0229788401 ms_step=199.852203
+n=20 z=10 axial=1 frame=1 trace=1 groups=8480 steps=40 t=0.001 side=0 shear=0.00190704478 normal=3.21969322e-16 p=0.000568916959 dpdn=0.00371972602 sign=0 slip=1.75221067e-17 upper_deg=-0.0890070156 lower_deg=0.0854675986 ms_step=236.728514
+n=20 z=10 axial=1 frame=1 trace=1 groups=8480 steps=40 t=0.001 side=1 shear=0.00219326462 normal=2.7318716e-16 p=0.00169824482 dpdn=0.0577544127 sign=0 slip=3.65429575e-16 upper_deg=0.0178567026 lower_deg=-0.0145164078 ms_step=236.728514
+
+RTX PRO 6000 Blackwell Server Edition, CUDA 13.4
+68d343b4d13bfaddc70ef3c7c383c6cbf5b29c099fc1fffb5d6bede25e6562d7  test_sharp_laplace_trace
+3feff0f984d43ece41f5af50384ada5cd8bb442c138469494869c59d17ec4db9  test_sharp_outlet
+604b38f9e33e66f2939742a584405b8003cc35612a448a3443fe760f0554d823  test_sharp_cylinder_trace
+5a532e6c5062db9cf909b9d160b6d54bff150d80c55161475c44d9acd03b297c  test_sharp_viscous
+8f025a28c0d3877cc4387aa95f94ec733bd41901e6368c1670aaf1a1115c3889  test_sharp_ring_vortex
+bfa66e40d25a353e41980995386d1af57eb33275af2ab2fb6f1df1a493bb7681  arborflow_cylinder
+test_sharp_laplace_trace
+groups=784 unequal=4 blocks_checked=5 box=1 axis=2
+groups=784 unequal=4 blocks_checked=5 box=1 axis=0
+groups=784 unequal=4 blocks_checked=5 box=1 axis=1
+groups=249 unequal=0 blocks_checked=3 box=1 axis=2
+groups=784 unequal=4 blocks_checked=5 box=1 axis=2
+groups=784 unequal=4 blocks_checked=5 box=1 axis=0
+groups=784 unequal=4 blocks_checked=5 box=1 axis=1
+groups=249 unequal=0 blocks_checked=3 box=1 axis=2
+h=0.0001 transverse_fd=5.38567212e-08
+h=1e-05 transverse_fd=5.80866926e-08
+h=2e-06 transverse_fd=2.81840776e-07
+rebound=249 invalid_transports_rejected=2
+test_sharp_momentum, trace rows
+relative_delta=1.31003924e-15 nu=0.017 cw=0 trace=1 work=-17.5716662 upwind=0.853717776 balance=-16.7179485 cell_mass=7.54184584e-15 free_momentum=6.9388939e-17 pressure_work=-1.4304051e-14 pressure_scale=1.71912286
+relative_delta=6.51220773e-15 nu=0.017 cw=0 trace=1 work=-30.0484077 upwind=1.37446478 balance=-28.6739429 cell_mass=2.16374228e-14 free_momentum=9.71445147e-17 pressure_work=-1.06311126e-13 pressure_scale=2.78452083
+test_sharp_outlet, 16 per-arc sensitivities
+trace=0 stage_atol=1e-12 h=1e-05 arcs=16 p=4.89191921e-07 dpdn=1.675536544e-06 shear=2.663018192e-07 force=2.984082783e-07
+trace=0 stage_atol=1e-12 h=2e-06 arcs=16 p=5.962320596e-07 dpdn=1.514984535e-06 shear=2.134206425e-07 force=2.661710395e-07
+trace=1 stage_atol=1e-12 h=1e-05 arcs=16 p=1.279635756e-06 dpdn=1.23972346e-05 shear=7.425211148e-07 force=6.310831027e-07
+trace=1 stage_atol=1e-12 h=2e-06 arcs=16 p=7.428139865e-07 dpdn=2.121546068e-06 shear=4.349844775e-07 force=4.295031942e-07
+trace=1 stage_atol=2e-14 h=0.0004 arcs=16 p=2.430856529e-07 dpdn=7.974163192e-07 shear=1.385450485e-07 force=3.649755007e-07
+trace=1 stage_atol=2e-14 h=0.0002 arcs=16 p=6.255067293e-08 dpdn=2.026331968e-07 shear=3.485947934e-08 force=9.139179433e-08
+trace=1 stage_atol=2e-14 h=0.0001 arcs=16 p=2.278565836e-08 dpdn=5.176354418e-08 shear=9.239834273e-09 force=2.375972732e-08
+trace=1 stage_atol=2e-14 h=1e-05 arcs=16 p=1.355395239e-07 dpdn=5.951361713e-08 shear=7.066676023e-08 force=7.283934847e-08
+trace=1 stage_atol=2e-14 h=2e-06 arcs=16 p=2.023713049e-07 dpdn=1.630429751e-07 shear=2.14896835e-07 force=1.050928582e-07
+test_sharp_cylinder_trace, recovered D
+rows=6 support=0.3 frame=0 recovery=1 groups=980 ids=280,274 members=3,2 hydro_error=4.503342144e-15 raw_shear_jump=-0.001023658342 projected_shear_jump=-0.003517830986 inviscid_dp=8.637652626e-07 penalty_dp=0.0002669041515 other_viscous_dp=-1.95254592e-05 net_dp=0.0002482424575 shared=0.0001502704403 adjacent=3.69645987e-05 distant=7.96691125e-05 closure=-3.918415072e-15 trace=0
+rows=6 support=0.3 frame=0 recovery=1 groups=980 ids=280,274 members=3,2 hydro_error=4.503342144e-15 raw_shear_jump=-0.001023658342 projected_shear_jump=-0.003517830986 inviscid_dp=8.637652626e-07 penalty_dp=6.027745646e-05 other_viscous_dp=-1.95254592e-05 net_dp=4.161576252e-05 shared=3.131317355e-05 adjacent=9.275226522e-06 distant=1.968905639e-05 closure=-1.068406702e-15 trace=1
+rows=6 support=0.45 frame=0 recovery=1 groups=936 ids=270,265 members=3,2 hydro_error=1.177530295e-14 raw_shear_jump=-0.001023658342 projected_shear_jump=-0.004437904578 inviscid_dp=7.161321784e-07 penalty_dp=0.0002052323893 other_viscous_dp=1.905710111e-05 net_dp=0.0002250056226 shared=0.0001947532509 adjacent=-1.573044989e-05 distant=2.620958828e-05 closure=-3.90773568e-16 trace=0
+rows=6 support=0.45 frame=0 recovery=1 groups=936 ids=270,265 members=3,2 hydro_error=1.177530295e-14 raw_shear_jump=-0.001023658342 projected_shear_jump=-0.004437904578 inviscid_dp=7.161321784e-07 penalty_dp=2.181829784e-05 other_viscous_dp=1.905710111e-05 net_dp=4.159153112e-05 shared=4.058244811e-05 adjacent=-1.830336011e-05 distant=-4.607901595e-07 closure=-2.191565614e-15 trace=1
+rows=6 support=0.5 frame=0 recovery=1 groups=932 ids=266,261 members=3,2 hydro_error=4.479923377e-15 raw_shear_jump=-0.001023658342 projected_shear_jump=-0.00417597357 inviscid_dp=7.39489947e-07 penalty_dp=0.0002014488592 other_viscous_dp=1.992148698e-05 net_dp=0.0002221098361 shared=0.0001952234247 adjacent=-1.86475313e-05 distant=2.487296581e-05 closure=4.326508769e-16 trace=0
+rows=6 support=0.5 frame=0 recovery=1 groups=932 ids=266,261 members=3,2 hydro_error=4.479923377e-15 raw_shear_jump=-0.001023658342 projected_shear_jump=-0.00417597357 inviscid_dp=7.39489947e-07 penalty_dp=2.093355775e-05 other_viscous_dp=1.992148699e-05 net_dp=4.159453468e-05 shared=4.068042236e-05 adjacent=-1.860829741e-05 distant=-1.138567206e-06 closure=3.616424109e-16 trace=1
+rows=6 support=0.3 frame=1 recovery=1 groups=980 ids=280,274 members=3,2 hydro_error=1.772020031e-15 raw_shear_jump=1.300313459e-06 projected_shear_jump=-0.0006692523647 inviscid_dp=7.207806499e-07 penalty_dp=0.0001572759429 other_viscous_dp=-1.952524238e-05 net_dp=0.0001384714811 shared=3.405168211e-05 adjacent=1.725059475e-05 distant=0.000105973666 closure=-5.894536161e-15 trace=0
+rows=6 support=0.3 frame=1 recovery=1 groups=980 ids=280,274 members=3,2 hydro_error=1.772020031e-15 raw_shear_jump=1.300313459e-06 projected_shear_jump=-0.0006692523647 inviscid_dp=7.207806499e-07 penalty_dp=5.909963087e-05 other_viscous_dp=-1.952524237e-05 net_dp=4.029516914e-05 shared=1.810422407e-05 adjacent=6.315894245e-06 distant=3.467951255e-05 closure=-1.586465605e-15 trace=1
+rows=6 support=0.45 frame=1 recovery=1 groups=936 ids=270,265 members=3,2 hydro_error=7.494005416e-15 raw_shear_jump=1.300313459e-06 projected_shear_jump=-0.001110879416 inviscid_dp=4.527653582e-07 penalty_dp=0.0001055542044 other_viscous_dp=-2.367022533e-06 net_dp=0.0001036399472 shared=5.458151153e-05 adjacent=-1.63258653e-06 distant=5.260527937e-05 closure=-5.166196247e-15 trace=0
+rows=6 support=0.45 frame=1 recovery=1 groups=936 ids=270,265 members=3,2 hydro_error=7.494005416e-15 raw_shear_jump=1.300313459e-06 projected_shear_jump=-0.001110879416 inviscid_dp=4.527653582e-07 penalty_dp=3.790208608e-05 other_viscous_dp=-2.367022532e-06 net_dp=3.59878289e-05 shared=2.901929812e-05 adjacent=-9.243527708e-06 distant=1.812631566e-05 closure=-1.553302571e-15 trace=1
+rows=6 support=0.5 frame=1 recovery=1 groups=932 ids=266,261 members=3,2 hydro_error=6.318730261e-15 raw_shear_jump=1.300313459e-06 projected_shear_jump=-0.0008610595494 inviscid_dp=4.604634868e-07 penalty_dp=0.0001113633115 other_viscous_dp=-4.593420774e-06 net_dp=0.0001072303542 shared=5.526600087e-05 adjacent=8.509321012e-08 distant=5.601221741e-05 closure=4.52509395e-15 trace=0
+rows=6 support=0.5 frame=1 recovery=1 groups=932 ids=266,261 members=3,2 hydro_error=6.318730261e-15 raw_shear_jump=1.300313459e-06 projected_shear_jump=-0.0008610595494 inviscid_dp=4.604634868e-07 penalty_dp=4.14203394e-05 other_viscous_dp=-4.593420772e-06 net_dp=3.728738211e-05 shared=2.938321989e-05 adjacent=-7.259863645e-06 distant=1.929698315e-05 closure=3.399949593e-15 trace=1
+test_sharp_viscous laplace, with and without frame
+n=24 groups=2762 frame=0 threshold=0.2 laplace=1 trace=0 depth=0.005 it=48 rayleigh=78241.9012 norm_ratio=78243.5372 rk3_ceiling=3.21150853e-05
+n=24 groups=2762 frame=0 threshold=0.2 laplace=1 trace=1 depth=0.005 it=48 rayleigh=36014.9159 norm_ratio=36015.2479 rk3_ceiling=6.97695737e-05
+n=24 groups=2680 frame=0 threshold=0.3 laplace=1 trace=0 depth=0.005 it=48 rayleigh=48437.3931 norm_ratio=48438.1653 rk3_ceiling=5.18761471e-05
+n=24 groups=2680 frame=0 threshold=0.3 laplace=1 trace=1 depth=0.005 it=48 rayleigh=26012.0747 norm_ratio=26012.7416 rk3_ceiling=9.65991894e-05
+n=24 groups=2558 frame=0 threshold=0.4 laplace=1 trace=0 depth=0.005 it=48 rayleigh=32100.2212 norm_ratio=32101.0064 rk3_ceiling=7.82781312e-05
+n=24 groups=2558 frame=0 threshold=0.4 laplace=1 trace=1 depth=0.005 it=48 rayleigh=17837.6716 norm_ratio=17837.8114 rk3_ceiling=0.000140867338
+n=24 groups=2398 frame=0 threshold=0.5 laplace=1 trace=0 depth=0.005 it=48 rayleigh=15911.7086 norm_ratio=15912.2591 rk3_ceiling=0.000157918008
+n=24 groups=2398 frame=0 threshold=0.5 laplace=1 trace=1 depth=0.005 it=48 rayleigh=7257.24028 norm_ratio=7257.25955 rk3_ceiling=0.000346239787
+n=24 groups=2762 frame=1 threshold=0.2 laplace=1 trace=0 depth=0.005 it=48 rayleigh=83983.502 norm_ratio=83991.4933 rk3_ceiling=2.99195112e-05
+n=24 groups=2762 frame=1 threshold=0.2 laplace=1 trace=1 depth=0.005 it=48 rayleigh=51212.3167 norm_ratio=51216.6423 rk3_ceiling=4.9065254e-05
+n=24 groups=2680 frame=1 threshold=0.3 laplace=1 trace=0 depth=0.005 it=48 rayleigh=53813.3996 norm_ratio=53817.239 rk3_ceiling=4.66936738e-05
+n=24 groups=2680 frame=1 threshold=0.3 laplace=1 trace=1 depth=0.005 it=48 rayleigh=47799.8917 norm_ratio=47800.3341 rk3_ceiling=5.25680129e-05
+n=24 groups=2558 frame=1 threshold=0.4 laplace=1 trace=0 depth=0.005 it=48 rayleigh=43667.7254 norm_ratio=43668.412 rk3_ceiling=5.75423909e-05
+n=24 groups=2558 frame=1 threshold=0.4 laplace=1 trace=1 depth=0.005 it=48 rayleigh=37322.0343 norm_ratio=37322.3557 rk3_ceiling=6.73260547e-05
+n=24 groups=2398 frame=1 threshold=0.5 laplace=1 trace=0 depth=0.005 it=48 rayleigh=19794.7336 norm_ratio=19795.2226 rk3_ceiling=0.000126940093
+n=24 groups=2398 frame=1 threshold=0.5 laplace=1 trace=1 depth=0.005 it=48 rayleigh=15379.6314 norm_ratio=15379.9513 rk3_ceiling=0.000163381375
+test_sharp_ring_vortex full trace, full frame trace, offset trace
+n=8 z=4 axial=1 frame=0 trace=1 groups=784 steps=160 t=0.004 side=0 shear=0.0283271194 normal=0.0808293853 p=0.0111038267 dpdn=0.051538012 sign=0.0120191024 slip=1.89382514e-17 upper_deg=1.02067047 lower_deg=1.16699469 ms_step=22.0456987
+n=8 z=4 axial=1 frame=0 trace=1 groups=784 steps=160 t=0.004 side=1 shear=0.033993168 normal=0.00749421119 p=0.00642361724 dpdn=0.0737774675 sign=0.00533474545 slip=3.45582323e-16 upper_deg=-0.386183097 lower_deg=0.491746121 ms_step=22.0456987
+n=12 z=6 axial=1 frame=0 trace=1 groups=2178 steps=160 t=0.004 side=0 shear=0.0163567312 normal=0.0913436287 p=0.00301936277 dpdn=0.0569326106 sign=0.00573523503 slip=2.09404425e-17 upper_deg=-0.404573341 lower_deg=-0.153217886 ms_step=44.1504429
+n=12 z=6 axial=1 frame=0 trace=1 groups=2178 steps=160 t=0.004 side=1 shear=0.0144103844 normal=0.00210020973 p=0.00156378855 dpdn=0.0219199316 sign=0 slip=3.88977327e-16 upper_deg=-0.0417789236 lower_deg=0.0456221733 ms_step=44.1504429
+n=16 z=8 axial=1 frame=0 trace=1 groups=4712 steps=160 t=0.004 side=0 shear=0.00509066112 normal=0.00329809739 p=0.000783379511 dpdn=0.00393472512 sign=0 slip=1.84471904e-17 upper_deg=-0.269769116 lower_deg=0.42781638 ms_step=84.7955824
+n=16 z=8 axial=1 frame=0 trace=1 groups=4712 steps=160 t=0.004 side=1 shear=0.00644632748 normal=0.00185685411 p=0.00138968411 dpdn=0.0297711519 sign=0 slip=4.08220468e-16 upper_deg=-0.0248662469 lower_deg=0.0289188199 ms_step=84.7955824
+n=24 z=12 axial=1 frame=0 trace=1 groups=14868 steps=160 t=0.004 side=0 shear=0.00180660604 normal=0.0022503926 p=0.00019455273 dpdn=0.0029073997 sign=0 slip=1.91439783e-17 upper_deg=-0.0419222021 lower_deg=0.0405711608 ms_step=226.973095
+n=24 z=12 axial=1 frame=0 trace=1 groups=14868 steps=160 t=0.004 side=1 shear=0.00209633413 normal=0.0016135536 p=0.000680561371 dpdn=0.0201413624 sign=0 slip=3.41815445e-16 upper_deg=0.00124140544 lower_deg=-0.000310054418 ms_step=226.973095
+n=8 z=4 axial=1 frame=1 trace=1 groups=784 steps=160 t=0.004 side=0 shear=0.0346912708 normal=1.15842245e-15 p=0.0120047116 dpdn=0.088133231 sign=0.0164859573 slip=1.87427713e-17 upper_deg=2.8387937 lower_deg=0.209868409 ms_step=26.4116857
+n=8 z=4 axial=1 frame=1 trace=1 groups=784 steps=160 t=0.004 side=1 shear=0.0077931292 normal=2.16941849e-16 p=0.00658618009 dpdn=0.156241556 sign=0 slip=3.56009976e-16 upper_deg=-0.0409892496 lower_deg=0.0901852054 ms_step=26.4116857
+n=12 z=6 axial=1 frame=1 trace=1 groups=2178 steps=160 t=0.004 side=0 shear=0.0140249458 normal=2.83063893e-15 p=0.00413865404 dpdn=0.099863893 sign=0.0112463689 slip=2.07080677e-17 upper_deg=-1.06430571 lower_deg=0.343111454 ms_step=51.1186391
+n=12 z=6 axial=1 frame=1 trace=1 groups=2178 steps=160 t=0.004 side=1 shear=0.00645830684 normal=2.20750359e-16 p=0.00146592223 dpdn=0.0443927148 sign=0 slip=3.92465286e-16 upper_deg=0.015146295 lower_deg=-0.0115874092 ms_step=51.1186391
+n=16 z=8 axial=1 frame=1 trace=1 groups=4712 steps=160 t=0.004 side=0 shear=0.00612155842 normal=3.34957211e-16 p=0.00080705195 dpdn=0.00464329117 sign=0 slip=1.84819324e-17 upper_deg=0.303815958 lower_deg=0.172329931 ms_step=98.3026693
+n=16 z=8 axial=1 frame=1 trace=1 groups=4712 steps=160 t=0.004 side=1 shear=0.00541588965 normal=2.75012224e-16 p=0.00140026403 dpdn=0.0393667721 sign=0 slip=4.08629675e-16 upper_deg=-0.0374448956 lower_deg=0.040224877 ms_step=98.3026693
+n=24 z=12 axial=1 frame=1 trace=1 groups=14868 steps=160 t=0.004 side=0 shear=0.00285767184 normal=2.84068393e-16 p=0.000232364126 dpdn=0.00437104541 sign=0 slip=1.91359064e-17 upper_deg=0.400946996 lower_deg=-0.402864637 ms_step=252.063731
+n=24 z=12 axial=1 frame=1 trace=1 groups=14868 steps=160 t=0.004 side=1 shear=0.00187972342 normal=2.55827222e-16 p=0.000801563967 dpdn=0.0315910956 sign=0 slip=3.4190596e-16 upper_deg=-0.0419526499 lower_deg=0.0428481036 ms_step=252.063731
+n=10 z=5 axial=1 frame=0 trace=1 groups=1290 steps=40 t=0.001 side=0 shear=0.0190943343 normal=0.0669352144 p=0.00542373431 dpdn=0.0336187982 sign=0.0160685446 slip=1.64392393e-17 upper_deg=-2.26836486 lower_deg=2.23428253 ms_step=34.7620028
+n=10 z=5 axial=1 frame=0 trace=1 groups=1290 steps=40 t=0.001 side=1 shear=0.0306436203 normal=0.00575520501 p=0.00400677114 dpdn=0.0630279167 sign=0 slip=3.96672827e-16 upper_deg=-0.138464221 lower_deg=0.116817087 ms_step=34.7620028
+n=10 z=5 axial=1 frame=1 trace=1 groups=1290 steps=40 t=0.001 side=0 shear=0.0252571549 normal=7.26478641e-16 p=0.00861017286 dpdn=0.0861212821 sign=0.0126731684 slip=1.62466484e-17 upper_deg=-1.65183877 lower_deg=1.61126708 ms_step=38.8832246
+n=10 z=5 axial=1 frame=1 trace=1 groups=1290 steps=40 t=0.001 side=1 shear=0.00326311877 normal=2.35021265e-16 p=0.00526755695 dpdn=0.170603228 sign=0 slip=4.08688974e-16 upper_deg=-0.0503449302 lower_deg=0.00558482916 ms_step=38.8832246
+n=14 z=7 axial=1 frame=0 trace=1 groups=3325 steps=40 t=0.001 side=0 shear=0.00821484284 normal=0.01893912 p=0.00161919058 dpdn=0.0113776648 sign=0.00017245702 slip=1.913836e-17 upper_deg=-0.232042859 lower_deg=-0.10696858 ms_step=62.6989072
+n=14 z=7 axial=1 frame=0 trace=1 groups=3325 steps=40 t=0.001 side=1 shear=0.0162476642 normal=0.00155784379 p=0.0010935372 dpdn=0.0155353687 sign=0 slip=3.00787153e-16 upper_deg=-0.0419577611 lower_deg=0.0466295665 ms_step=62.6989072
+n=14 z=7 axial=1 frame=1 trace=1 groups=3325 steps=40 t=0.001 side=0 shear=0.00707247431 normal=4.40069891e-16 p=0.00205598369 dpdn=0.0282556949 sign=0.000976397012 slip=1.90706179e-17 upper_deg=-0.661151816 lower_deg=-0.138383087 ms_step=74.8085536
+n=14 z=7 axial=1 frame=1 trace=1 groups=3325 steps=40 t=0.001 side=1 shear=0.00134684139 normal=2.34827536e-16 p=0.00140053237 dpdn=0.043067171 sign=0 slip=3.05432628e-16 upper_deg=-0.0112066294 lower_deg=0.0181188125 ms_step=74.8085536
+n=20 z=10 axial=1 frame=0 trace=1 groups=8480 steps=40 t=0.001 side=0 shear=0.00266568935 normal=0.00232931395 p=0.000705802682 dpdn=0.00341644102 sign=0.00722722357 slip=1.66646355e-17 upper_deg=0.0252298732 lower_deg=-0.0335417708 ms_step=144.567975
+n=20 z=10 axial=1 frame=0 trace=1 groups=8480 steps=40 t=0.001 side=1 shear=0.0078189617 normal=0.00158545525 p=0.00134777626 dpdn=0.0282517973 sign=0 slip=3.83121107e-16 upper_deg=-0.0223595199 lower_deg=0.0229788401 ms_step=144.567975
+n=20 z=10 axial=1 frame=1 trace=1 groups=8480 steps=40 t=0.001 side=0 shear=0.00190704478 normal=2.94337112e-16 p=0.000568916959 dpdn=0.00371972602 sign=0 slip=1.66472643e-17 upper_deg=-0.0890070156 lower_deg=0.0854675986 ms_step=174.580584
+n=20 z=10 axial=1 frame=1 trace=1 groups=8480 steps=40 t=0.001 side=1 shear=0.00219326462 normal=2.92534866e-16 p=0.00169824482 dpdn=0.0577544127 sign=0 slip=3.85533092e-16 upper_deg=0.0178567026 lower_deg=-0.0145164078 ms_step=174.580584
+
+RTX 4090 D. Fixed topology projection tolerance comparisons, rotation basis, trace penalty.
+file=fd
+trace=1 h=0.0004 arcs=16 p=2.462579399e-07 dpdn=5.97327995e-07 shear=1.403714285e-07 force=3.630698795e-07
+trace=1 h=0.0002 arcs=16 p=6.404977252e-08 dpdn=1.026652312e-07 shear=4.497686877e-08 force=9.045186444e-08
+trace=1 h=0.0001 arcs=16 p=6.442852837e-08 dpdn=4.00074423e-07 shear=5.837062389e-08 force=3.788147951e-08
+trace=1 h=1e-05 arcs=16 p=9.937035446e-07 dpdn=8.900251372e-06 shear=7.316212167e-07 force=4.550426951e-07
+trace=1 h=2e-06 arcs=16 p=6.240256749e-06 dpdn=6.197023668e-05 shear=3.795534027e-06 force=2.899832917e-06
+file=start
+trace=1 h=0.0004 arcs=16 p=2.453092526e-07 dpdn=7.921920215e-07 shear=1.385687413e-07 force=3.652282768e-07
+trace=1 h=0.0002 arcs=16 p=6.216797353e-08 dpdn=1.986786269e-07 shear=3.484053191e-08 force=9.134645543e-08
+trace=1 h=0.0001 arcs=16 p=1.148131769e-07 dpdn=8.658393457e-07 shear=7.334650575e-08 force=5.109367462e-08
+trace=1 h=1e-05 arcs=16 p=2.409818692e-07 dpdn=5.493270587e-07 shear=8.399360264e-08 force=1.339684395e-07
+trace=1 h=2e-06 arcs=16 p=3.226971468e-06 dpdn=2.243895257e-05 shear=2.941173816e-06 force=1.791047274e-06
+file=end
+trace=1 h=0.0004 arcs=16 p=2.462418714e-07 dpdn=5.974352635e-07 shear=1.403714285e-07 force=3.630751183e-07
+trace=1 h=0.0002 arcs=16 p=6.445026853e-08 dpdn=1.027764302e-07 shear=4.497686877e-08 force=9.048783612e-08
+trace=1 h=0.0001 arcs=16 p=6.442934366e-08 dpdn=4.006901586e-07 shear=5.837062389e-08 force=3.791210886e-08
+trace=1 h=1e-05 arcs=16 p=1.047513244e-06 dpdn=8.955697073e-06 shear=7.316212167e-07 force=4.638736446e-07
+trace=1 h=2e-06 arcs=16 p=6.19461327e-06 dpdn=6.191016876e-05 shear=3.795534027e-06 force=2.88177031e-06
+file=step
+trace=1 h=0.0004 arcs=16 p=2.431568199e-07 dpdn=7.954266492e-07 shear=1.385103471e-07 force=3.649671184e-07
+trace=1 h=0.0002 arcs=16 p=6.245338073e-08 dpdn=1.980505197e-07 shear=3.480441982e-08 force=9.135569163e-08
+trace=1 h=0.0001 arcs=16 p=2.255470525e-08 dpdn=5.667726875e-08 shear=9.328517284e-09 force=2.370728259e-08
+trace=1 h=1e-05 arcs=16 p=1.421365894e-07 dpdn=5.542625369e-08 shear=6.593516027e-08 force=7.815130402e-08
+trace=1 h=2e-06 arcs=16 p=4.58028389e-07 dpdn=6.313027299e-07 shear=1.886619431e-07 force=2.487983676e-07
+file=tight
+trace=1 h=0.0004 arcs=16 p=2.432006497e-07 dpdn=7.967627751e-07 shear=1.385327834e-07 force=3.649776206e-07
+trace=1 h=0.0002 arcs=16 p=6.235245752e-08 dpdn=1.993309589e-07 shear=3.481001403e-08 force=9.135496134e-08
+trace=1 h=0.0001 arcs=16 p=2.198886174e-08 dpdn=4.561866444e-08 shear=9.304157258e-09 force=2.35680678e-08
+trace=1 h=1e-05 arcs=16 p=1.463075919e-07 dpdn=4.768037853e-08 shear=7.045285979e-08 force=7.867470241e-08
+trace=1 h=2e-06 arcs=16 p=1.128680443e-07 dpdn=2.992671951e-07 shear=1.958177332e-07 force=6.167401001e-08
+file=stepA
+trace=1 h=0.0004 arcs=16 p=2.431568199e-07 dpdn=7.954266492e-07 shear=1.385103471e-07 force=3.649671184e-07
+trace=1 h=0.0002 arcs=16 p=6.245338073e-08 dpdn=1.980505197e-07 shear=3.480441982e-08 force=9.135569163e-08
+trace=1 h=0.0001 arcs=16 p=2.255470525e-08 dpdn=5.667726875e-08 shear=9.328517284e-09 force=2.370728259e-08
+trace=1 h=1e-05 arcs=16 p=1.421365894e-07 dpdn=5.542625369e-08 shear=6.593516027e-08 force=7.815130402e-08
+trace=1 h=2e-06 arcs=16 p=4.58028389e-07 dpdn=6.313027299e-07 shear=1.886619431e-07 force=2.487983676e-07
+file=stepR
+trace=1 h=0.0004 arcs=16 p=2.462579399e-07 dpdn=5.97327995e-07 shear=1.403714285e-07 force=3.630698795e-07
+trace=1 h=0.0002 arcs=16 p=6.404977252e-08 dpdn=1.026652312e-07 shear=4.497686877e-08 force=9.045186444e-08
+trace=1 h=0.0001 arcs=16 p=6.442852837e-08 dpdn=4.00074423e-07 shear=5.837062389e-08 force=3.788147951e-08
+trace=1 h=1e-05 arcs=16 p=9.937035446e-07 dpdn=8.900251372e-06 shear=7.316212167e-07 force=4.550426951e-07
+trace=1 h=2e-06 arcs=16 p=6.240256749e-06 dpdn=6.197023668e-05 shear=3.795534027e-06 force=2.899832917e-06
+file=stepM
+trace=1 h=0.0004 arcs=16 p=2.431631675e-07 dpdn=7.960128769e-07 shear=1.384995378e-07 force=3.649669877e-07
+trace=1 h=0.0002 arcs=16 p=6.234937616e-08 dpdn=1.987587013e-07 shear=3.481843305e-08 force=9.136286857e-08
+trace=1 h=0.0001 arcs=16 p=1.780661125e-08 dpdn=6.365269353e-08 shear=9.277650414e-09 force=2.311243768e-08
+trace=1 h=1e-05 arcs=16 p=1.495517739e-07 dpdn=1.942776606e-07 shear=6.46700891e-08 force=8.000467511e-08
+trace=1 h=2e-06 arcs=16 p=1.066923023e-07 dpdn=4.862372134e-07 shear=1.937206582e-07 force=5.444045186e-08
+fd = original, start/end/step = tighter initialization/sampling/stages only, tight = all tighter.
+Tighter uses relative 2e-13 and absolute 2e-14. stepA changes only the absolute floor to 2e-14, stepR only the relative tolerance, stepM only the floor to 1e-13.
+RTX 4090 D. D grid, rotating velocity basis, 240 steps, 40-step reports. Warmup 40 steps.
+O = area, B = trace, M = trace with atol 1e-13, A = trace with atol 2e-14.
+step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step,stage_iterations,predicted_stages,wake_length,wake_pockets,wake_group_change,wake_du
+speedO0 240,0.0192,1.680776835157733,0.2056906726333936,0.03005875239954223,1.69091170706573,0.2065652931012351,0.008200000000000002,1.465841337200402e-16,0.003231551790341996,0.002303872386398678,137,23.4691469125,145.275,3,0.01023870947494429,1,0,1.82987631926027e-05
+speedB0 240,0.0192,1.619856072858634,0.2062737962500592,0.02868875715704393,1.629834213159345,0.2075108250610911,0.008200000000000002,-2.01574867908505e-15,0.003228776463010161,0.002303396314209061,138,23.818010525,143.8,3,0.01028382382170116,1,0,1.846159182863465e-05
+speedM0 240,0.0192,1.619856072871594,0.2062737962316716,0.02868875715703673,1.629834213173233,0.2075108250471196,0.008200000000000002,1.994931997373328e-17,0.003228776463009786,0.002303396314209399,138,26.61147523333333,211.725,3,0.0102838238214331,1,0,1.846159182864051e-05
+speedA0 240,0.0192,1.619856072871603,0.2062737962318825,0.02868875715704052,1.629834213173325,0.2075108250472617,0.008200000000000002,1.821459649775647e-17,0.003228776463009794,0.002303396314209398,137,27.6771975375,230.9,3,0.01028382382143676,1,0,1.846159182871317e-05
+speedA1 240,0.0192,1.619856072871603,0.2062737962318825,0.02868875715704052,1.629834213173325,0.2075108250472617,0.008200000000000002,1.821459649775647e-17,0.003228776463009794,0.002303396314209398,137,27.66648840416666,230.9,3,0.01028382382143676,1,0,1.846159182871317e-05
+speedM1 240,0.0192,1.619856072871594,0.2062737962316716,0.02868875715703673,1.629834213173233,0.2075108250471196,0.008200000000000002,1.994931997373328e-17,0.003228776463009786,0.002303396314209399,138,26.62621155416667,211.725,3,0.0102838238214331,1,0,1.846159182864051e-05
+speedB1 240,0.0192,1.619856072858634,0.2062737962500592,0.02868875715704393,1.629834213159345,0.2075108250610911,0.008200000000000002,-2.01574867908505e-15,0.003228776463010161,0.002303396314209061,138,23.918388725,143.8,3,0.01028382382170116,1,0,1.846159182863465e-05
+speedO1 240,0.0192,1.680776835157733,0.2056906726333936,0.03005875239954223,1.69091170706573,0.2065652931012351,0.008200000000000002,1.465841337200402e-16,0.003231551790341996,0.002303872386398678,137,23.57942297916667,145.275,3,0.01023870947494429,1,0,1.82987631926027e-05
+speedM2 240,0.0192,1.619856072871594,0.2062737962316716,0.02868875715703673,1.629834213173233,0.2075108250471196,0.008200000000000002,1.994931997373328e-17,0.003228776463009786,0.002303396314209399,138,26.6535306,211.725,3,0.0102838238214331,1,0,1.846159182864051e-05
+speedB2 240,0.0192,1.619856072858634,0.2062737962500592,0.02868875715704393,1.629834213159345,0.2075108250610911,0.008200000000000002,-2.01574867908505e-15,0.003228776463010161,0.002303396314209061,138,23.89655358333333,143.8,3,0.01028382382170116,1,0,1.846159182863465e-05
+speedO2 240,0.0192,1.680776835157733,0.2056906726333936,0.03005875239954223,1.69091170706573,0.2065652931012351,0.008200000000000002,1.465841337200402e-16,0.003231551790341996,0.002303872386398678,137,23.60798885416666,145.275,3,0.01023870947494429,1,0,1.82987631926027e-05
+speedA2 240,0.0192,1.619856072871603,0.2062737962318825,0.02868875715704052,1.629834213173325,0.2075108250472617,0.008200000000000002,1.821459649775647e-17,0.003228776463009794,0.002303396314209398,137,27.64945568333334,230.9,3,0.01028382382143676,1,0,1.846159182871317e-05
+speedA3 240,0.0192,1.619856072871603,0.2062737962318825,0.02868875715704052,1.629834213173325,0.2075108250472617,0.008200000000000002,1.821459649775647e-17,0.003228776463009794,0.002303396314209398,137,27.6303767125,230.9,3,0.01028382382143676,1,0,1.846159182871317e-05
+speedO3 240,0.0192,1.680776835157733,0.2056906726333936,0.03005875239954223,1.69091170706573,0.2065652931012351,0.008200000000000002,1.465841337200402e-16,0.003231551790341996,0.002303872386398678,137,23.610600125,145.275,3,0.01023870947494429,1,0,1.82987631926027e-05
+speedB3 240,0.0192,1.619856072858634,0.2062737962500592,0.02868875715704393,1.629834213159345,0.2075108250610911,0.008200000000000002,-2.01574867908505e-15,0.003228776463010161,0.002303396314209061,138,23.91852065416667,143.8,3,0.01028382382170116,1,0,1.846159182863465e-05
+speedM3 240,0.0192,1.619856072871594,0.2062737962316716,0.02868875715703673,1.629834213173233,0.2075108250471196,0.008200000000000002,1.994931997373328e-17,0.003228776463009786,0.002303396314209399,138,26.68484407083333,211.725,3,0.0102838238214331,1,0,1.846159182864051e-05
