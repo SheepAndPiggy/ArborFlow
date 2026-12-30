@@ -11,7 +11,7 @@ namespace cylinder {
 namespace {
 constexpr int stations=720;
 struct Options {
-    int rows=4,levels=1,steps=100,report=100;
+    int rows=4,levels=1,steps=100,report=100,wallReports=1;
     double dt=.0002,re=20.,depth=.017,threshold=.35,stageAtol=1.e-12;
     std::string history,wall;
     bool recovery=true,predict=true,rotating=false;
@@ -121,7 +121,8 @@ __global__ void monitor(Partition<double> m,const FaceLoad<double>* loads,const 
 
 void run(Options o) {
     if(o.rows<2 || o.rows>2048 || o.levels<0 || o.levels>6 || o.steps<=0 || o.report<=0 ||
-       o.steps%o.report || !(o.dt>0. && o.re>0. && o.depth>0. && o.depth<.06 &&
+       o.steps%o.report || o.wallReports<1 || o.wallReports>o.steps/o.report ||
+       (o.wallReports>1 && o.wall.empty()) || !(o.dt>0. && o.re>0. && o.depth>0. && o.depth<.06 &&
                            std::isfinite(o.steps*o.dt+o.re)) ||
        (!o.history.empty() && !o.wall.empty() &&
         (std::filesystem::weakly_canonical(o.history)==std::filesystem::weakly_canonical(o.wall) ||
@@ -149,7 +150,7 @@ void run(Options o) {
     gpu::DeviceArray<Field<double>> field(m.count);
     gpu::check(cudaMemcpy(previous.data(),flow.velocity(),previous.size()*sizeof(Point),cudaMemcpyDeviceToDevice),
                "save previous cylinder state");
-    std::ofstream file;
+    std::ofstream file,profile;
     if(!o.history.empty()) {
         file.exceptions(std::ios::badbit|std::ios::failbit);
         file.open(o.history);
@@ -162,7 +163,7 @@ void run(Options o) {
              <<" cubic_band="<<(o.band==RingBand::TangentialCubic)
              <<" trace_penalty="<<(o.penalty==Penalty::Trace)<<" stage_atol="<<o.stageAtol<<" dt="<<o.dt<<'\n';
     out<<"step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step,"
-         "stage_iterations,predicted_stages,wake_length,wake_pockets,wake_group_change,wake_du\n"
+         "stage_iterations,predicted_stages,wake_length,wake_pockets,wake_group_change,wake_du,probe_v\n"
        <<std::setprecision(16);
     double elapsed=0.;
     for(int start=0;start<o.steps;start+=o.report) {
@@ -195,19 +196,23 @@ void run(Options o) {
            <<v.dp<<','<<v.reaction.x<<','<<v.reaction.y
            <<','<<-v.inlet<<','<<v.mass<<','<<v.delta<<','<<v.energy<<','<<flow.stats().steps
            <<','<<elapsed/i<<','<<iterations/o.report<<','<<accepted/o.report
-           <<','<<w.length<<','<<w.pockets<<','<<w.crossesGroup<<','<<w.jump<<'\n';
+           <<','<<w.length<<','<<w.pockets<<','<<w.crossesGroup<<','<<w.jump<<','<<w.probeV<<'\n';
         out.flush();
-        if(i==o.steps && !o.wall.empty()) {
+        if(!o.wall.empty() && i>o.steps-o.wallReports*o.report) {
             auto f=wall.download();
-            std::ofstream profile;
-            profile.exceptions(std::ios::badbit|std::ios::failbit);
-            profile.open(o.wall);
-            profile<<"theta_deg,x,y,p,cp_outlet,cf_ccw,group_before,group_after\n"<<std::setprecision(16);
+            if(!profile.is_open()) {
+                profile.exceptions(std::ios::badbit|std::ios::failbit);
+                profile.open(o.wall);
+                if(o.wallReports>1)profile<<"step,time,";
+                profile<<"theta_deg,x,y,p,cp_outlet,cf_ccw,group_before,group_after\n"<<std::setprecision(16);
+            }
             for(int j=0;j<stations;j++) {
+                if(o.wallReports>1)profile<<i<<','<<i*o.dt<<',';
                 profile<<j*360./stations<<','<<f[j].x<<','<<f[j].y<<','
                        <<f[j].pressure<<','<<f[j].cp<<','<<f[j].cf<<','
                        <<f[j].before<<','<<f[j].after<<'\n';
             }
+            profile.flush();
         }
     }
 }
@@ -226,7 +231,7 @@ int main(int argc,char** argv) try {
         if(name=="--help") {
             std::cout<<"arborflow_cylinder [--re UmeanD/nu] [--rows N] [--levels N] [--depth D] [--support S] "
                        "[--dt T] [--steps N] [--report N] [--history FILE] [--wall FILE] [--q1] [--cold] "
-                       "[--rotating-basis] [--cubic-band] [--trace-penalty] [--stage-atol X]\n";
+                       "[--rotating-basis] [--cubic-band] [--trace-penalty] [--stage-atol X] [--wall-reports N]\n";
             return 0;
         }
         if(++i>=argc)throw std::invalid_argument("missing option value");
@@ -234,6 +239,7 @@ int main(int argc,char** argv) try {
         else if(name=="--levels")o.levels=cli::number<int>(argv[i]);
         else if(name=="--steps")o.steps=cli::number<int>(argv[i]);
         else if(name=="--report")o.report=cli::number<int>(argv[i]);
+        else if(name=="--wall-reports")o.wallReports=cli::number<int>(argv[i]);
         else if(name=="--re")o.re=cli::number<double>(argv[i]);
         else if(name=="--dt")o.dt=cli::number<double>(argv[i]);
         else if(name=="--depth")o.depth=cli::number<double>(argv[i]);

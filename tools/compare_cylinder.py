@@ -8,25 +8,27 @@ from pathlib import Path
 REFERENCE = {"cd": 5.57953523384, "cl": 0.010618948146, "dp": 0.11752016697}
 
 
-def read_table(path, fields):
+def records(path, fields, reynolds=20):
     with path.open() as f:
         header = f.readline()
         if header.startswith("re="):  # stdout includes the run parameters
-            if float(header.split()[0][3:]) != 20:
-                raise ValueError("expected Re=20")
+            if float(header.split()[0][3:]) != reynolds:
+                raise ValueError(f"expected Re={reynolds}")
             header = f.readline()
         names = header.rstrip().split(",")
         if len(names) != len(set(names)) or not set(fields) <= set(names):
             raise ValueError(f"missing or duplicated fields in {path}")
-        rows = []
         for record in csv.DictReader(f, fieldnames=names):
             if None in record or None in record.values():
                 raise ValueError(f"incomplete record in {path}")
             row = {k: float(v) for k, v in record.items()}
             if not all(map(math.isfinite, row.values())):
                 raise ValueError(f"nonfinite data in {path}")
-            rows.append(row)
-    return rows
+            yield row
+
+
+def read_table(path, fields):
+    return list(records(path, fields))
 
 
 def crossings(wall):
@@ -72,17 +74,22 @@ def read_case(history, profile, end):
                 or (row["wake_length"] != -1 and not 0 <= row["wake_length"] <= .4)
                 or (row["wake_length"] == 0) != (row["wake_pockets"] == 0)):
             raise ValueError(f"invalid Re=20 report {i} or incomplete history")
+    check_wall(wall, data[-1]["dp"], .02)
+    return data, wall
+
+
+def check_wall(wall, pressure_drop, dynamic_pressure):
+    if len(wall) != 720:
+        raise ValueError("incomplete wall frame")
     for i, row in enumerate(wall):
         theta = math.pi*i/360
         if (row["theta_deg"] != .5*i or abs(row["x"]-.2-.05*math.cos(theta)) > 1.e-12
                 or abs(row["y"]-.2-.05*math.sin(theta)) > 1.e-12
-                or abs(row["p"]-.02*row["cp_outlet"]) > 1.e-11
+                or abs(row["p"]-dynamic_pressure*row["cp_outlet"]) > 1.e-11
                 or any(not row[k].is_integer() or row[k] < 0 for k in ("group_before", "group_after"))):
             raise ValueError(f"invalid cylinder station {i}")
-    last = data[-1]
-    if abs(wall[360]["p"]-wall[0]["p"]-last["dp"]) > 1.e-11:
+    if abs(wall[360]["p"]-wall[0]["p"]-pressure_drop) > 1.e-11:
         raise ValueError("front/rear pressure mismatch between wall and history")
-    return data, wall
 
 
 def compare(history, profile, end, against=None):

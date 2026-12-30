@@ -8,13 +8,18 @@ namespace cylinder {
 // crossing is a useful proxy for DFG La in the steady case only.
 constexpr int probes=8000;
 constexpr double spacing=8.*radius/probes;
+// The DFG transverse velocity probe is at x=0.5, five radii behind
+// the rear stagnation point. The first station is already one dx away.
+static_assert(probes%8==0);
+constexpr int wakeProbe=5*probes/8-1;
 struct WakePoint {
-    double u;
+    double u,v;
     int group;
 };
 struct Wake {
     double length,jump;
     int pockets,crossesGroup;
+    double probeV;
 };
 
 __global__ void centreline(octree::OcTreeDeviceView tree,Space<double> s,const Field<double>* field,
@@ -28,7 +33,7 @@ __global__ void centreline(octree::OcTreeDeviceView tree,Space<double> s,const F
     // downstream trace. The mesh in this benchmark is extruded along Z.
     double right=x+32.*DBL_EPSILON;
     while(layer+1<layers && right-cx>=radii[layer+1])++layer;
-    double u=0.,z=tree.grid.origin[2];
+    double u=0.,v=0.,z=tree.grid.origin[2];
     int group=-1;
     while(z<tree.grid.upper[2]) {
         unsigned leaf=octree::locateLeaf(tree,{right,cy,z});
@@ -43,18 +48,20 @@ __global__ void centreline(octree::OcTreeDeviceView tree,Space<double> s,const F
         double h=b.hi[2]-z;
         for(int k=0;k<2;k++) {
             auto xi=a.local({x,cy,z+h*(k?.7886751345948129:.21132486540518713)});
-            u+=.5*h*evaluate(field[c],xi,a.grad,false).u.x;
+            auto velocity=evaluate(field[c],xi,a.grad,false).u;
+            u+=.5*h*velocity.x;
+            v+=.5*h*velocity.y;
         }
         z=b.hi[2];
     }
-    line[i]={u/span,group};
+    line[i]={u/span,v/span,group};
 }
 
 __global__ void measureWake(const WakePoint* line,Wake* output) {
     __shared__ int end[threads],count[threads];
     int i=threadIdx.x,k=-1,n=0;
     for(int j=i;j<probes;j+=threads) {
-        if(line[j].group<0 || !isfinite(line[j].u))k=probes;
+        if(line[j].group<0 || !isfinite(line[j].u) || !isfinite(line[j].v))k=probes;
         else if(line[j].u<0.) {
             if(k<j)k=j;
             if(!j || line[j-1].u>=0.)++n;
@@ -70,7 +77,7 @@ __global__ void measureWake(const WakePoint* line,Wake* output) {
         }
     }
     if(i)return;
-    Wake w{0.,0.,n,0};
+    Wake w{0.,0.,n,0,line[wakeProbe].v};
     if(k==probes)w.pockets=-1;
     else if(k==probes-1)w.length=-1.;
     else if(k>=0) {

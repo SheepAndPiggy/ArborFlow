@@ -29,6 +29,7 @@ __global__ void artificialWake(Space<double> s,Field<double>* field,double xr) {
             f.coefficient[k+i*stride+(j==0?1:j==1?3:9)].x=b*v.x/dot(v,v);
         }
     }
+    for(auto& u:f.coefficient)u.y=2.*u.x;
 }
 void testWake() {
     Domain<double> domain(4,1,{radius,.067,.084,3.},.4,true);
@@ -43,6 +44,7 @@ void testWake() {
                                                domain.radiusTable.data(),3,line.data());
         measureWake<<<1,threads>>>(line.data(),stats.data());
         auto w=stats.download()[0];
+        closeTo(w.probeV,2.*(.5-cx-radius-d)*(1.+span*span/3.),1.e-12,"wake velocity at x=0.5");
         require(w.pockets==int(d>0.),"wake count");
         closeTo(w.length,d<0.?0.:d>.4?-1.:d,1.e-12,"wake exit");
         if(d>0. && d<.4) {

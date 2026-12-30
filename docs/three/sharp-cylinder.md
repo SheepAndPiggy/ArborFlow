@@ -1,5 +1,7 @@
 # 浸入圆柱外流
 
+[周期圆柱](sharp-cycle.md)给出 Re=100 的尾流速度、壁面时间序列和升力周期对照。下文的稳态参考值仅适用于 Re=20。
+
 `--cubic-band` 可在已有贴壁层与相邻径向层启用[切向三次基](sharp-cubic-band.md)，可以与 `--rotating-basis` 合用。历史表格未使用这个选项。
 
 [程序](../../apps/sharp/channel_cylinder.cu)及[八叉树与初场](../../apps/sharp/cylinder.cuh)使用三维 DG 投影，轴向周期。参考 [Schäfer 与 Turek 的原始算例](https://www.mathematik.tu-dortmund.de/lsiii/cms/papers/SchaeferTurek1996.pdf#page=4) 与 [FeatFlow 2D-1，Re=20](https://wwwold.mathematik.tu-dortmund.de/~featflow/en/benchmarks/cfdbenchmarking/flow/dfg_benchmark1_re20.html)。这是三维程序对二维层流的挤出试验。没有采用经验壁面模型，关闭亚格子黏度。
