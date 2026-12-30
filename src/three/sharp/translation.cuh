@@ -170,7 +170,7 @@ public:
         sample(tree.grid,data,t,0.,true);
         auto& frame=frames_[1-active_];
         build(frame,tree,patches,nullptr);
-        frame.flow->initialize(relative(frame,data,trial_.data(),t,t),t);
+        frame.flow->initialize(relative(frame,data,trial_.data(),t,t),t,fit_);
         accept(t);
         active_=1-active_;ready_=true;
     }
@@ -191,9 +191,14 @@ public:
         sample(tree.grid,data,time_,0.);
         build(b,tree,patches,a.origin.data());
         auto map=overlaps_.buildDevice(a.region,b.region,delta_.data());
-        b.flow->transfer(*a.flow,map,remap_,relative(b,data,b.origin.data(),time_,time_),time_);
+        b.flow->transfer(*a.flow,map,remap_,relative(b,data,b.origin.data(),time_,time_),time_,fit_);
         active_=1-active_;
         return map;
+    }
+    void setTransferFit(TransferFit fit) requires curved {
+        if(fit==TransferFit::WallGradient && !enriched_)
+            throw std::invalid_argument("wall-gradient transfer requires a rotating basis");
+        fit_=fit;
     }
     // A source snapshot contains only the old geometry needed for
     // overlap enumeration. The field and physical cut data stay resident.
@@ -279,6 +284,7 @@ private:
     Transport<T> transport_;
     bool enriched_,recovery_,ready_=false;
     double support_=.2;
+    TransferFit fit_=TransferFit::Mass;
     int active_=0;
     double time_=0.;
     Frame frames_[2];

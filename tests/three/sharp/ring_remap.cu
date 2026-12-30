@@ -70,7 +70,8 @@ auto means(Space<T> s,const Vec<T>* u) {
 }
 
 template<class T>
-TransferSample<T> run(int axis,bool frame,bool next,double h,bool bench=false) {
+TransferSample<T> run(int axis,bool frame,bool next,double h,bool bench=false,
+                      TransferFit fit=TransferFit::Mass) {
     Vec<T> delta{};
     delta[(axis+1)%3]=variable<T>(.0513,.014,h);
     delta[(axis+2)%3]=variable<T>(-.0251,-.011,h);
@@ -158,8 +159,22 @@ TransferSample<T> run(int axis,bool frame,bool next,double h,bool bench=false) {
     // A non-polynomial field with a nonzero axial mean. The total
     // periodic momentum is imposed after the joint pressure projection.
     Advance<T> old(op,{.001,0.}),now(target,{.001,0.});
-    old.initialize(Profile<T>{src.rings,true},0.);
-    now.transfer(old,map,remap,Profile<T>{dst.rings,true},0.);
+    old.initialize(Profile<T>{src.rings,true},0.,fit);
+    if(h==0. && frame && next) {
+        Overlaps<T> same;
+        auto identity=same.build(src,src,{});
+        Advance<T> repeated(op,{.001,0.});
+        repeated.transfer(old,identity,remap,Profile<T>{src.rings,true},0.,fit);
+        auto x=copy(old.velocity(),n*nodes),y=copy(repeated.velocity(),n*nodes);
+        double error=0.,norm=0.;
+        for(int i=0;i<n*nodes;i++)for(int j=0;j<3;j++) {
+            error+=std::pow(Dual(x[i][j]).v-Dual(y[i][j]).v,2);
+            norm+=std::pow(Dual(x[i][j]).v,2);
+        }
+        std::cout<<"joint_identity="<<sqrt(error/norm)<<'\n';
+        require(error<1.e-18*norm,"unchanged space filtered an admissible state");
+    }
+    now.transfer(old,map,remap,Profile<T>{dst.rings,true},0.,fit);
     auto report=copy(remap.report(),1).front();
     auto final=means(b,now.velocity()),start=means(a,old.velocity());
     double gap=0.,dgap=0.,initial=0.;
@@ -206,14 +221,17 @@ int main(int argc,char**) {
     run<double>(1,true,false,0.);
     run<double>(2,false,true,0.);
     run<double>(2,true,true,0.,argc>1);
-    auto ad=run<Dual>(2,true,true,0.);
-    for(double h:{1.e-5,2.e-6}) {
-        auto x=run<double>(2,true,true,-h),y=run<double>(2,true,true,h);
-        require(ad.groups==x.groups && x.groups==y.groups && ad.pairs==x.pairs && x.pairs==y.pairs,
-                "changed remap signature");
-        double a=difference(ad.raw,x.raw,y.raw,h);
-        double b=difference(ad.projected,x.projected,y.projected,h);
-        std::cout<<"h="<<h<<" raw_fd="<<a<<" joint_fd="<<b<<'\n';
-        require(a<1.e-4 && b<1.e-4,"annular remap sensitivity");
+    for(auto fit:{TransferFit::Mass,TransferFit::WallGradient}) {
+        std::cout<<"gradient_fit="<<(fit==TransferFit::WallGradient)<<'\n';
+        auto ad=run<Dual>(2,true,true,0.,false,fit);
+        for(double h:{1.e-5,2.e-6}) {
+            auto x=run<double>(2,true,true,-h,false,fit),y=run<double>(2,true,true,h,false,fit);
+            require(ad.groups==x.groups && x.groups==y.groups && ad.pairs==x.pairs && x.pairs==y.pairs,
+                    "changed remap signature");
+            double a=difference(ad.raw,x.raw,y.raw,h);
+            double b=difference(ad.projected,x.projected,y.projected,h);
+            std::cout<<"h="<<h<<" raw_fd="<<a<<" joint_fd="<<b<<'\n';
+            require(a<1.e-4 && b<1.e-4,"annular remap sensitivity");
+        }
     }
 }

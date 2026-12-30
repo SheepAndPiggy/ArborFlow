@@ -150,6 +150,7 @@ template<class T> struct Space {
     Partition<T> domain;
     const Axes<T>* frame;
     const Mass<T>* mass;
+    bool rotating=false;
 };
 
 template<class T> class ModalSpace {

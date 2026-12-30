@@ -188,6 +188,7 @@ if(EXISTS "${ARBOR}/include/FacePatches3D.hpp")
         src/three/sharp/normal_matrix.cu
         src/three/sharp/field.cu src/three/sharp/recovery.cu src/three/sharp/loads.cu
         src/three/sharp/overlap.cu src/three/sharp/sweep.cu src/three/sharp/remap.cu
+        src/three/sharp/trace_transfer.cu
         src/three/sharp/rings.cu src/three/sharp/ring_modal.cu src/three/sharp/laplace_trace.cu)
     target_link_libraries(arborflow_sharp PUBLIC arborflow3)
     target_include_directories(arborflow_sharp PRIVATE src)

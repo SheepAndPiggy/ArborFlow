@@ -27,6 +27,8 @@ __global__ void combine(int n,const Vec<T>* old,Vec<T>* stage,const Vec<T>* rhs,
 }
 } // namespace weak
 
+enum class TransferFit { Mass, WallGradient };
+
 // Fixed geometry SSPRK3 for the coupled system. Each substep enforces
 // the normal data at its own target time. An unsuccessful projection
 // leaves the last accepted state unchanged.
@@ -52,10 +54,11 @@ public:
         state_.resizeDiscard(n_);stage_.resizeDiscard(n_);rhs_.resizeDiscard(n_);
     }
     template<class Data>
-    void initialize(Data data,double t) {
+    void initialize(Data data,double t,TransferFit fit=TransferFit::Mass) {
         if(!std::isfinite(t))throw std::invalid_argument("invalid initial time");
         depth_=0;
         momentum_.initialize(stage_.data(),data,t);
+        if(fit==TransferFit::WallGradient)fitTrace();
         project(stage_.data());
         stage_.swap(state_);
         ready_=true;
@@ -63,12 +66,14 @@ public:
     // Called with the source at the desired physical time. Boundary
     // velocity and the input field refer to the same translating frame.
     template<class Data>
-    void transfer(const Advance& source,Overlay<T> map,Remap<T>& transfer,Data data,double t) {
+    void transfer(const Advance& source,Overlay<T> map,Remap<T>& transfer,Data data,double t,
+                  TransferFit fit=TransferFit::Mass) {
         if(!source.ready_ || !std::isfinite(t))throw std::invalid_argument("invalid transfer state");
         depth_=0;
         auto to=momentum_.coupling().space;
         transfer.apply(map,source.momentum_.coupling().space,source.velocity(),to,stage_.data());
         momentum_.boundary(data,t);
+        if(fit==TransferFit::WallGradient)fitTrace();
         transfer.constrain(map,to,pressure_,stage_.data(),momentum_.prescribed());
         stage_.swap(state_);
         ready_=true;
@@ -140,6 +145,19 @@ public:
     const Exchange<T>* exchanges() const {return momentum_.exchanges();}
     Iteration stats(bool derivative=false) const {return pressure_.stats(derivative);}
 private:
+    void fitTrace() {
+        auto space=momentum_.coupling().space;
+        if(!space.rotating || space.domain.mesh.open)
+            throw std::invalid_argument("wall-gradient transfer requires a closed rotating basis");
+        gpu::check(cudaMemcpyAsync(rhs_.data(),stage_.data(),n_*sizeof(Vec<T>),cudaMemcpyDeviceToDevice),
+                   "retain unprojected velocity");
+        // Two alternating corrections. The caller always projects once
+        // more, including any necessary periodic momentum compensation.
+        for(int pass=0;pass<2;pass++) {
+            project(stage_.data());
+            momentum_.fitTrace(rhs_.data(),stage_.data());
+        }
+    }
     static double scalar(double x){return x;}
     static double scalar(Dual x){return x.v;}
     void project(Vec<T>* u) {

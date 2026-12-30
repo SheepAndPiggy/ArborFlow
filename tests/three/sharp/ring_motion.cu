@@ -190,7 +190,8 @@ double inspect(TranslatingRings<T>& flow,const Motion<T>& data,Metrics& m,Loads<
     return force[0][(axis+1)%3];
 }
 template<class T>
-void run(int roots,int axis,bool frame,bool profile,int steps,int interval,double depth=1.,bool fixed=false) {
+void run(int roots,int axis,bool frame,bool profile,int steps,int interval,double depth=1.,bool fixed=false,
+         TransferFit fit=TransferFit::Mass) {
     auto make=[](double v,double d)->T {
         if constexpr(std::is_same_v<T,Dual>)return {v,d};
         else return v;
@@ -206,6 +207,7 @@ void run(int roots,int axis,bool frame,bool profile,int steps,int interval,doubl
     Rings<T> rest{centre,axis,radius.data(),5};
     Motion<T> data{rest,speed,g,profile};
     TranslatingRings<T> flow(rest,2,{nu,0.,Diffusion::Laplace,Penalty::Trace},frame,true,.35);
+    flow.setTransferFit(fit);
     octree::OcTreeData tree({{0,0,0},{1,1,1}},
         {mesh::rootSpacing(1.,axis==0?2:roots),mesh::rootSpacing(1.,axis==1?2:roots),
          mesh::rootSpacing(1.,axis==2?2:roots)},octree::PeriodicAxes(1u<<axis));
@@ -260,7 +262,7 @@ void run(int roots,int axis,bool frame,bool profile,int steps,int interval,doubl
     }
     std::cout<<"roots="<<roots<<" axis="<<axis<<" frame="<<frame<<" profile="<<profile
              <<" dual="<<std::is_same_v<T,Dual><<" groups="<<m.minCount<<".."<<m.maxCount
-             <<" depth="<<depth<<" initial_refinement="<<fixed
+             <<" depth="<<depth<<" initial_refinement="<<fixed<<" gradient_fit="<<(fit==TransferFit::WallGradient)
              <<" steps="<<steps<<" changes="<<changes<<" splits="<<split<<" events="<<contact
              <<" u="<<m.u<<" p="<<m.p<<" dpdn="<<m.slope<<" shear="<<m.shear
              <<" force="<<m.force<<" force_jump="<<m.jump<<" momentum="<<m.momentum
@@ -299,8 +301,12 @@ int main(int argc,char** argv) {
     run<double>(8,2,true,false,12,4);
     run<double>(8,0,false,false,12,4);
     run<Dual>(8,1,true,false,12,4);
+    run<Dual>(8,1,true,false,12,4,1.,false,TransferFit::WallGradient);
     if(argc==1)run<double>(12,2,true,true,24,6,.5,true);
-    if(argc>1 && std::string_view(argv[1])=="control") {
+    if(argc>1 && std::string_view(argv[1])=="fit") {
+        for(double depth:{1.,.5})for(int interval:{0,24,6,3})
+            run<double>(12,2,true,true,24,interval,depth,true,TransferFit::WallGradient);
+    } else if(argc>1 && std::string_view(argv[1])=="control") {
         for(double depth:{1.,.5})for(int interval:{0,24,6,3})
             run<double>(12,2,true,true,24,interval,depth,true);
     } else if(argc>1) {

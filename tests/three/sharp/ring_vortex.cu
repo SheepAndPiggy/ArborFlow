@@ -1,6 +1,6 @@
 #include "ring_fixture.cuh"
 #include "ring_reference.cuh"
-#include "three/sharp/advance.cuh"
+#include "three/sharp/translation.cuh"
 #include "check.hpp"
 #include <OctreeNeighbors.cuh>
 #include <algorithm>
@@ -47,7 +47,7 @@ struct Norms {
 };
 
 __global__ void wall(Coupling<double> op,const Field<double>* field,const double* pressure,
-                     const double* shift,Flow data,double time,Norms* partial) {
+                     const double* shift,Flow data,double time,Norms* partial,const Translation<double>* anchor=nullptr) {
     int face=blockIdx.x,i=threadIdx.x;
     auto& s=op.space;
     auto& m=s.domain;
@@ -65,7 +65,7 @@ __global__ void wall(Coupling<double> op,const Field<double>* field,const double
         auto q=f.samples[j*weak::nq+i];
         auto x=a.local(q.x);
         auto u=evaluate(field[c],x,a.grad,false);
-        auto ref=data.exact(q.x,time);
+        auto ref=data.exact(anchor?q.x-anchor->position:q.x,time);
         auto n=q.normal;
         Point t{-n.y,n.x,0.};
         auto gradient=u.grad.col[0]*n.x+u.grad.col[1]*n.y;
@@ -117,7 +117,7 @@ struct Crossing {
 static_assert(sizeof(Crossing)==2*sizeof(int)+sizeof(double));
 
 __global__ void crossings(octree::OcTreeDeviceView tree,Space<double> space,
-                          const Field<double>* field,Crossing* result) {
+                          const Field<double>* field,Crossing* result,const Translation<double>* anchor=nullptr) {
     constexpr int intervals=1024;
     int k=blockIdx.x;
     double radius=k<2?inner:outer;
@@ -130,6 +130,10 @@ __global__ void crossings(octree::OcTreeDeviceView tree,Space<double> space,
         double theta=exact+step*(j-intervals/2);
         double nx=cos(theta),ny=sin(theta);
         Point p{.5+radius*nx,.5+radius*ny,.37};
+        if(anchor) {
+            p=p+anchor->position;
+            p.z-=floor(p.z);
+        }
         auto id=octree::locateLeaf(tree,{p.x,p.y,p.z});
         auto& m=space.domain;
         group[j]=-1;
@@ -156,6 +160,134 @@ __global__ void crossings(octree::OcTreeDeviceView tree,Space<double> space,
         r.errorDegrees=step*(j-1-intervals/2+fraction)*180./pi;
     }
     result[k]=r;
+}
+
+// The exact velocity has three nonzero components in the translating
+// material frame. No inertial term for constant prescribed speed.
+struct Flight {
+    Flow flow{1.};
+    Point speed;
+    __device__ Translation<double> pose(double t) const {return {speed*t,speed,{}};}
+    __device__ Point velocity(Point x,double t) const {return speed+flow.velocity(x,t);}
+    __device__ Point rate(Point x,double t) const {return flow.rate(x,t);}
+    __device__ Point force(Point x,double t) const {return flow.force(x,t);}
+};
+
+__global__ void energy(const Point* u,int n,double* value) {
+    __shared__ double partial[threads];
+    int k=threadIdx.x;
+    double sum=0.;
+    for(int i=k;i<n;i+=threads)sum+=dot(u[i],u[i]);
+    partial[k]=sum;
+    for(int h=threads/2;h;h/=2) {
+        __syncthreads();
+        if(k<h)partial[k]+=partial[k+h];
+    }
+    if(!k)*value=.5*partial[0];
+}
+
+void flight(int n,int steps,int interval,double dt,TransferFit fit) {
+    constexpr bool frame=true;
+    double h=.16/n;
+    gpu::DeviceArray<double> radius;
+    radius.upload({inner,inner+h,inner+3*h,outer-3*h,outer-h,outer});
+    Rings<double> rings{{.5,.5,0.},2,radius.data(),5};
+    TranslatingRings<double> flow(rings,2,{nu,0.,Diffusion::Laplace,Penalty::Trace},frame,true,.4);
+    flow.setTransferFit(fit);
+    double end=steps*dt;
+    Flight data{{1.},{.0511/end,-.0235/end,.1037/end}};
+    octree::OcTreeData tree({{0,0,0},{1,1,1}},{1./n,1./n,2./n},octree::PeriodicAxes::Z);
+    mesh3d::FacePatches3D patches;
+    auto t=tree.deviceView();
+    gpu::DeviceArray<std::uint8_t> mask(t.count);
+    markRing<<<blocks(t.count),threads>>>(t,2,mask.data());
+    tree.splitLeaves(mask.data());tree.balance();
+    int split=0,events=0;
+    auto mesh=[&](int step) {
+        if(step)flow.captureTree();
+        for(int j=0;j<8;j++) {
+            auto count=tree.splitLeaves(flow.markDisconnected(tree.deviceView(),data,flow.time()));
+            if(!count)break;
+            split+=count;tree.balance();
+        }
+        auto treeView=tree.deviceView();
+        auto table=patches.build(treeView);
+        if(step)events+=flow.rezone(treeView,table,data).contact;
+        else flow.initialize(treeView,table,data);
+    };
+    mesh(0);
+    Loads<double> loads;
+    gpu::DeviceArray<double> kinetic(1);
+    gpu::DeviceArray<Field<double>> field;
+    gpu::DeviceArray<Norms> partial,result(2);
+    gpu::DeviceArray<Crossing> roots(4);
+    auto inspect=[&](int step,bool rezoned) {
+        auto op=flow.coupling();
+        auto& m=op.space.domain;
+        auto view=flow.view();
+        field.resizeDiscard(m.count);partial.resizeDiscard(m.mesh.faceCount);
+        auto p=flow.pressure(data,loads);
+        reconstruct(op.space,view.relative,field.data());
+        wall<<<m.mesh.faceCount,weak::nq>>>(op,field.data(),p,loads.pressureShift(),data.flow,flow.time(),
+                                           partial.data(),view.origin);
+        reduceWall<<<2,threads>>>(m.mesh,partial.data(),result.data());
+        crossings<<<4,threads>>>(view.region.tree,op.space,field.data(),roots.data(),view.origin);
+        gpu::check(cudaGetLastError(),"sample moving vortex");
+        auto norms=result.download();
+        auto angles=roots.download();
+        for(int j=0;j<2;j++) {
+            auto v=norms[j];
+            std::cout<<"moving n="<<n<<" fit="<<(fit==TransferFit::WallGradient)<<" step="<<step<<" interval="<<interval
+                     <<" rezone="<<rezoned<<" groups="<<m.count<<" extra="<<split<<" contact="<<events
+                     <<" side="<<j<<" shear="<<sqrt(v.shear/v.stress)<<" p="<<sqrt(v.pressure/v.p)
+                     <<" dpdn="<<sqrt(v.slope/v.g)<<" sign="<<v.wrong/v.area;
+            for(int k=0;k<2;k++) {
+                auto a=angles[2*j+k];
+                require(a.changes>=0,"invalid moving vortex sample");
+                if(n==24 && rezoned && step==steps && fit==TransferFit::WallGradient)
+                    require(a.changes==1 && !a.jumps && std::abs(a.errorDegrees)<1.,
+                            "unresolved moving fine-grid shear reversal");
+                std::cout<<(k?" lower_deg=":" upper_deg=");
+                if(a.changes==1 && !a.jumps)std::cout<<a.errorDegrees;
+                else std::cout<<"unresolved("<<a.changes<<","<<a.jumps<<")";
+            }
+            std::cout<<'\n';
+            closeTo(v.area,2.*pi*(j?outer:inner),1.e-10,"moving circular wall coverage");
+            require(std::isfinite(v.shear+v.pressure+v.slope) && v.slip<1.e-20,"moving vortex field");
+            require(v.normal<1.e-20*v.stress,"moving vortex wall normal derivative");
+            if(n==24 && rezoned && step==steps && fit==TransferFit::WallGradient)
+                require(v.shear<.004*.004*v.stress && v.pressure<.003*.003*v.p &&
+                        v.slope<.08*.08*v.g,"moving fine-grid wall accuracy");
+        }
+    };
+    using Clock=std::chrono::steady_clock;
+    double movingMs=0.,cutMs=0.;
+    for(int i=1;i<=steps;i++) {
+        auto t0=Clock::now();
+        flow.step(data,dt);
+        gpu::check(cudaDeviceSynchronize(),"advance translating vortex");
+        movingMs+=std::chrono::duration<double,std::milli>(Clock::now()-t0).count();
+        if(interval && i%interval==0) {
+            inspect(i,false);
+            auto v=flow.view();
+            energy<<<1,threads>>>(v.relative,v.space.domain.count*nodes,kinetic.data());
+            double before=kinetic.download()[0];
+            auto start=Clock::now();
+            mesh(i);
+            gpu::check(cudaDeviceSynchronize(),"transfer translating vortex");
+            cutMs+=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+            auto report=copy(flow.report(),1).front();
+            auto gap=report.remainingGap;
+            double error=std::sqrt(gap.x*gap.x+gap.y*gap.y+gap.z*gap.z);
+            std::cout<<"step="<<i<<" remap_energy_ratio="<<report.finalEnergy/before
+                     <<" projection_ratio="<<report.finalEnergy/report.mappedEnergy
+                     <<" gap="<<error<<'\n';
+            require(error<1.e-10 && report.finalEnergy>.995*before &&
+                    report.finalEnergy<=(1.+1.e-9)*before,"moving vortex conservation");
+            inspect(i,true);
+        } else if(i==steps)inspect(i,false);
+    }
+    std::cout<<"moving_steps="<<steps<<" step_ms="<<movingMs/steps<<" cuts_ms="<<cutMs<<'\n';
 }
 
 Norms run(int n,int steps,double dt,double axial,bool rotating,Penalty method,double thickness=.16,double support=.4) {
@@ -238,6 +370,18 @@ int main(int argc,char** argv) {
             auto v=run(8,4,.000025,1.,rotating,method);
             require(v.shear<.04*.04*v.stress && v.normal<.1*.1*v.stress && v.wrong<.025*v.area &&
                     v.pressure<.04*.04*v.p && v.slope<.2*.2*v.g,"coarse vortex wall resolution");
+        }
+        flight(8,4,2,.000025,TransferFit::WallGradient);
+        return 0;
+    }
+    if(std::string_view(argv[1])=="moving") {
+        bool full=argc>2 && std::string_view(argv[2])=="full";
+        require(argc==2 || (argc==3 && full),"use moving [full]");
+        int steps=full?160:16;
+        for(int n:{8,12,16,24}) {
+            flight(n,steps,0,.000025,TransferFit::Mass);
+            for(auto fit:{TransferFit::Mass,TransferFit::WallGradient})
+                flight(n,steps,steps/4,.000025,fit);
         }
         return 0;
     }

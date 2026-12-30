@@ -321,6 +321,8 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
 }
 } // namespace weak
 
+template<class T> class Advance;
+
 // Data supplies velocity(x,t) for initialization and box boundaries,
 // and force(x,t) for the volume. x and all returned vectors are expressed
 // in the orthonormal material frame. The two plates are fixed, no slip.
@@ -367,6 +369,11 @@ public:
     const T* prescribed() const {return bc_.data();}
     const Exchange<T>* exchanges() const {return exchange_.data();}
 private:
+    friend class Advance<T>;
+    // Reuse the face and reconstruction workspace between projections.
+    // This operation never enters a physical time-step residual.
+    void fitTrace(const Vec<T>* reference,Vec<T>* projected);
+    gpu::DeviceArray<Vec<T>> lift_;
     template<bool initial,bool rate=false,class Data>
     void assemble(Vec<T>* y,Data data,double time,double target,Transport<T> p,Vec<T>* integrated=nullptr) {
         int faces=s_.domain.mesh.faceCount;

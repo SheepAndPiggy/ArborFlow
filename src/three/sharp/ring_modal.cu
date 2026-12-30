@@ -209,7 +209,9 @@ Space<T> ModalSpace<T>::build(Partition<T> part,Rings<T> rings,int bulk,bool rot
         frameMoments<<<part.count,960,24*nq*sizeof(T)>>>(part,mass_.data(),cylinders_.data(),errors_.data()+1);
     }
     gpu::check(cudaGetLastError(),"annular moments");
-    return finish(part);
+    auto space=finish(part);
+    space.rotating=rotating;
+    return space;
 }
 
 template Space<double> ModalSpace<double>::build(Partition<double>,Rings<double>,int,bool);
