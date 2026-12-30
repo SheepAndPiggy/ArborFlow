@@ -29,20 +29,26 @@ __global__ void connect(Coupling<T> op,const Key* first,Key* key,int2* path) {
     }
 }
 
-template<int N,class T>
+template<int N,bool weighted=false,class T>
 __global__ void contract(Coupling<T> op,const Key* keys,const int* offsets,const int2* path,
-                         int* rows,int* col,double* data) {
+                         int* rows,int* col,double* data,const Symmetric<T>* metric=nullptr) {
     int i=blockIdx.x,k=threadIdx.x;
-    if(!k) {
+    if(!weighted && !k) {
         atomicAdd(rows+(keys[i]>>32),1);
         col[i]=int(unsigned(keys[i]));
     }
+    Symmetric<double> h{};
+    if constexpr(weighted)h=primalMetric(*metric);
     double s=0.;
     for(int j=offsets[i];j<offsets[i+1];j++) {
         int x=path[j].x,y=path[j].y;
         auto a=k%N<np ? op.block[x].a[k%N]:op.square[x].a[k%N-np];
         auto v=k/N<np ? op.block[y].a[k/N]:op.square[y].a[k/N-np];
-        for(int t=0;t<nodes;t++)s+=dot(value(a[t]),value(v[t]));
+        for(int t=0;t<nodes;t++) {
+            auto g=value(v[t]);
+            if constexpr(weighted)g=applyMetric(h,g);
+            s+=dot(value(a[t]),g);
+        }
     }
     data[std::size_t(i)*N*N+k]=s;
 }
@@ -88,7 +94,7 @@ void prefix(gpu::DeviceArray<T>& a,gpu::DeviceArray<std::byte>& work) {
 }
 
 template<class T>
-void NormalMatrix::build(Coupling<T> op,MatrixWork& scratch) {
+void NormalMatrix::build(Coupling<T> op,MatrixWork& scratch,bool keepPaths) {
     int n=op.space.domain.count;
     auto& work=scratch.scan;
     auto& first=scratch.first;
@@ -132,7 +138,26 @@ void NormalMatrix::build(Coupling<T> op,MatrixWork& scratch) {
     else contract<np><<<rows,64>>>(op,a.data(),offsets.data(),sorted.data(),offsets_.data(),columns_.data(),
                                    entries_.data());
     prefix(offsets_,work);
+    if(keepPaths) {
+        // These incidence products are independent of the affine pose.
+        // Keep indices, not six more pressure matrices.
+        pathStart_.swap(offsets);
+        paths_.swap(sorted);
+    }
     gpu::check(cudaGetLastError(),"assemble pressure cache");
+}
+
+template<class T>
+void NormalMatrix::updateMetric(Coupling<T> op,const Symmetric<T>* metric) {
+    int n=int(blockCount());
+    if(!metric || !n || !paths_.size() || pathStart_.size()!=std::size_t(n+1))
+        throw std::invalid_argument("missing pressure metric paths");
+    if(op.square)
+        contract<extended,true><<<n,extended*extended>>>(op,nullptr,pathStart_.data(),paths_.data(),
+                                                        nullptr,nullptr,entries_.data(),metric);
+    else contract<np,true><<<n,np*np>>>(op,nullptr,pathStart_.data(),paths_.data(),
+                                        nullptr,nullptr,entries_.data(),metric);
+    gpu::check(cudaGetLastError(),"update affine pressure metric");
 }
 
 void NormalMatrix::multiply(const double* p,double* out) const {
@@ -143,6 +168,8 @@ void NormalMatrix::multiply(const double* p,double* out) const {
     gpu::check(cudaGetLastError(),"cached pressure product");
 }
 
-template void NormalMatrix::build(Coupling<double>,MatrixWork&);
-template void NormalMatrix::build(Coupling<Dual>,MatrixWork&);
+template void NormalMatrix::build(Coupling<double>,MatrixWork&,bool);
+template void NormalMatrix::build(Coupling<Dual>,MatrixWork&,bool);
+template void NormalMatrix::updateMetric(Coupling<double>,const Symmetric<double>*);
+template void NormalMatrix::updateMetric(Coupling<Dual>,const Symmetric<Dual>*);
 } // namespace arborflow::three::sharp

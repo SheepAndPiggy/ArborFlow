@@ -76,7 +76,16 @@ __device__ double2 reduce(double2 x) {
 }
 
 template<class T>
-__global__ void start(int n,const T* div,const T* bc,double* r,double* x,Iteration* info,bool derivative,bool open) {
+__device__ bool positive(const Symmetric<T>& h) {
+    auto x=h.column(0),y=h.column(1),z=h.column(2);
+    T d=dot(x,cross(y,z));
+    return value(x.x)>0. && value(x.x*y.y-x.y*x.y)>0. && value(d)>0. &&
+           isfinite(value(d)) && isfinite(tangent(d)) && isfinite(tangent(h.square()));
+}
+
+template<class T>
+__global__ void start(int n,const T* div,const T* bc,double* r,double* x,Iteration* info,bool derivative,bool open,
+                      const Symmetric<T>* metric) {
     double2 sums{};
     for(int k=threadIdx.x;k<n*np;k+=threads) {
         T b=div[k]-(bc?bc[k]:T(0.));
@@ -89,6 +98,7 @@ __global__ void start(int n,const T* div,const T* bc,double* r,double* x,Iterati
         *info={};
         info->compatibility=total.x;
         if(!(fabs(total.x)<=1.e-10*(1.+total.y)))info->status=-2;
+        if(metric && !positive(*metric))info->status=-6;
     }
 }
 
@@ -214,6 +224,14 @@ __global__ void fixGauge(int n,double* x,T* q,bool derivative,bool open) {
 }
 
 template<class T,class V>
+__global__ void weight(int n,const Symmetric<T>* metric,Vec<V>* x) {
+    int k=blockIdx.x*threads+threadIdx.x;
+    if(k>=n)return;
+    if constexpr(std::is_same_v<T,V>)x[k]=applyMetric(*metric,x[k]);
+    else x[k]=applyMetric(primalMetric(*metric),x[k]);
+}
+
+template<class T,class V>
 __global__ void correct(int n,Vec<T>* u,const Vec<V>* g) {
     int k=blockIdx.x*threads+threadIdx.x;
     if(k>=n)return;
@@ -223,19 +241,22 @@ __global__ void correct(int n,Vec<T>* u,const Vec<V>* g) {
 }
 
 template<class T>
-Projection<T>::Projection(Coupling<T> op,bool cache,MatrixWork* scratch):cache_(cache) {
+Projection<T>::Projection(Coupling<T> op,bool cache,MatrixWork* scratch,const Symmetric<T>* metric)
+    :cache_(cache),metric_(metric) {
     rebuild(op,scratch);
 }
 
 template<class T>
 void Projection<T>::rebuild(Coupling<T> op,MatrixWork* scratch) {
+    if(metric_ && (op.space.rotating || op.space.domain.mesh.axis<0))
+        throw std::invalid_argument("affine pressure requires a scalar annular basis");
     op_=op;
     int n=op.space.domain.count;
     inverse_.resizeDiscard(64ull*n);
     iteration_.fillBytes(0);
     if(cache_) {
         MatrixWork local;
-        matrix_.build(op,scratch ? *scratch:local);
+        matrix_.build(op,scratch ? *scratch:local,metric_!=nullptr);
     }
     diagonal<<<n,64>>>(op,matrix_.view(),inverse_.data(),iteration_.data());
     if(iteration_.download()[0].status)throw std::runtime_error("rank-deficient pressure diagonal");
@@ -261,6 +282,8 @@ void Projection<T>::apply(const double* p) {
     } else if(matrix_.bytes())matrix_.multiply(p,ap_.data());
     else {
         gradient(op_,p,work_.data(),expanded_.data());
+        int n=op_.space.domain.count*nodes;
+        if(metric_)weight<<<blocks(n),threads>>>(n,metric_,work_.data());
         divergence(op_,work_.data(),ap_.data(),expanded_.data());
     }
 }
@@ -271,12 +294,15 @@ void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int li
         throw std::invalid_argument("invalid sharp projection arguments");
     int n=op_.space.domain.count,dofs=n*np,parts=std::min(blocks(n),512);
     auto info=iteration_.data();
+    // Reuse the reference preconditioner. Only K^T H K changes with
+    // pose, and both the primal and linearized solves use its values.
+    if(metric_ && cache_)matrix_.updateMetric(op_,metric_);
     constexpr int passes=std::is_same_v<T,double> ? 1 : 2;
     for(int pass=0;pass<passes;pass++) {
         // On pass two u.d already includes -dK*q. Differentiating K^T u
         // adds dK^T*u. Both passes use the same primal pressure operator.
         divergence(op_,u,rhs_.data(),extendedRhs_.data());
-        start<<<1,threads>>>(n,rhs_.data(),bc,r_.data(),x_.data(),info,pass,op_.space.domain.mesh.open);
+        start<<<1,threads>>>(n,rhs_.data(),bc,r_.data(),x_.data(),info,pass,op_.space.domain.mesh.open,metric_);
         if(!pass && guess) {
             apply(guess);
             seed<<<1,threads>>>(op_.space.domain,guess,ap_.data(),r_.data(),x_.data(),info);
@@ -289,7 +315,7 @@ void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int li
         state=iteration_.download()[0];
         for(int j=0;!grid_ && j<limit && state.status==0;j++) {
             apply(p_.data());
-            stepLength<<<1,threads>>>(n,matrix_.bytes()?nullptr:work_.data(),p_.data(),ap_.data(),info);
+            stepLength<<<1,threads>>>(n,(cache_ || metric_)?nullptr:work_.data(),p_.data(),ap_.data(),info);
             axpy<<<blocks(dofs),threads>>>(dofs,p_.data(),ap_.data(),x_.data(),r_.data(),info);
             precondition<false><<<parts,threads>>>(op_.space.domain,inverse_.data(),r_.data(),z_.data(),partial_.data(),info);
             residual<false><<<1,threads>>>(parts,partial_.data(),info,rtol,atol);
@@ -302,11 +328,13 @@ void Projection<T>::project(Vec<T>* u,const T* bc,double rtol,double atol,int li
         fixGauge<<<1,threads>>>(n,x_.data(),q_.data(),bool(pass),op_.space.domain.mesh.open);
         if(!pass) {
             gradient(op_,q_.data(),correction_.data(),extendedRhs_.data());
+            if(metric_)weight<<<blocks(nodes*n),threads>>>(nodes*n,metric_,correction_.data());
             correct<<<blocks(nodes*n),threads>>>(nodes*n,u,correction_.data());
         } else {
-            // Only K*dq remains. Applying the dual gradient to (q,dq)
-            // here would subtract dK*q a second time.
+            // Only H*K*dq remains. The first correction already
+            // includes the derivative of H*K at fixed q.
             gradient(op_,x_.data(),work_.data(),expanded_.data());
+            if(metric_)weight<<<blocks(nodes*n),threads>>>(nodes*n,metric_,work_.data());
             correct<<<blocks(nodes*n),threads>>>(nodes*n,u,work_.data());
         }
         gpu::check(cudaGetLastError(),"sharp pressure correction");

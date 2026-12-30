@@ -1,0 +1,71 @@
+FP64. F=[[a,b,0],[0,1/a,0],[0,0,1]], a=1.24, b=0.31, da=.17, db=-.18. test_sharp_metric bench.
+RTX 4090 D, CUDA 12.9
+41eb883b833605beb2a8d95827ca32b503989344bb6c7e3159ca63ece5d2d72e  test_sharp_metric
+metric_gradient=1.463002221e-10 du=3.185038336e-11
+groups=212 recovery=0 bytes=2622360 steps=224 div=1.251318949e-12 ddiv=3.14412048e-13 work=-9.308233149e-17 euclidean=-0.0197227658
+matrix_free_error=2.425121488e-14 derivative=1.623177028e-14
+groups=212 recovery=0 bytes=2622360 steps=224 div=1.308241601e-12 ddiv=0 work=-5.889972048e-17 euclidean=-0.0197223734
+groups=212 recovery=0 bytes=2622360 steps=224 div=1.215302709e-12 ddiv=0 work=2.020211026e-17 euclidean=-0.01972315827
+h=0.0001 u_fd=2.953948221e-09 p_fd=1.075563014e-09
+groups=212 recovery=0 bytes=2622360 steps=224 div=1.247970774e-12 ddiv=0 work=-2.426277948e-17 euclidean=-0.01972272656
+groups=212 recovery=0 bytes=2622360 steps=224 div=1.262765691e-12 ddiv=0 work=1.853524434e-18 euclidean=-0.01972280504
+h=1e-05 u_fd=1.025246326e-08 p_fd=3.241881538e-09
+metric_gradient=1.225642301e-10 du=2.84571847e-11
+groups=212 recovery=1 bytes=4836088 steps=185 div=1.561152941e-12 ddiv=3.284403342e-13 work=3.409906264e-16 euclidean=-0.01925503747
+matrix_free_error=4.806437239e-13 derivative=1.521851412e-13
+groups=212 recovery=1 bytes=4836088 steps=185 div=1.502510883e-12 ddiv=0 work=-1.537831642e-17 euclidean=-0.01925467079
+groups=212 recovery=1 bytes=4836088 steps=185 div=1.940050116e-12 ddiv=0 work=-6.204744852e-16 euclidean=-0.01925540422
+h=0.0001 u_fd=9.066136292e-09 p_fd=5.25559402e-09
+groups=212 recovery=1 bytes=4836088 steps=185 div=1.668500517e-12 ddiv=0 work=5.198855433e-16 euclidean=-0.0192550008
+groups=212 recovery=1 bytes=4836088 steps=185 div=1.297098053e-12 ddiv=0 work=2.754592981e-16 euclidean=-0.01925507414
+h=1e-05 u_fd=4.752608557e-08 p_fd=1.50576767e-08
+metric_gradient=3.336301219e-10 du=0
+groups=602 recovery=1 bytes=13949744 steps=255 div=1.581340604e-12 ddiv=0 work=2.086721918e-16 euclidean=-0.02063349722
+matrix_free_error=6.643756288e-13 derivative=0
+cached_ms=16.136468 free_ms=37.250911
+cached_ms=15.847593 free_ms=37.248137
+cached_ms=16.085402 free_ms=37.251242
+cached_ms=15.887252 free_ms=37.270161
+cached_ms=16.094184 free_ms=37.250792
+Sanitizer, CUDA 12.9 build
+memcheck
+========= ERROR SUMMARY: 0 errors
+initcheck
+========= ERROR SUMMARY: 0 errors
+synccheck
+========= ERROR SUMMARY: 0 errors
+RTX PRO 6000 Blackwell Server Edition, CUDA 13.4
+7030282ce125668dd710357caf4b9e0a73b246759def2a5040f66169fd30ed4e  test_sharp_metric
+metric_gradient=1.463679256e-10 du=3.185867672e-11
+groups=212 recovery=0 bytes=2622360 steps=224 div=1.25273753e-12 ddiv=3.26849295e-13 work=8.957569402e-17 euclidean=-0.0197227658
+matrix_free_error=4.349348973e-14 derivative=1.688127477e-14
+groups=212 recovery=0 bytes=2622360 steps=224 div=1.243159834e-12 ddiv=0 work=-1.157445235e-16 euclidean=-0.0197223734
+groups=212 recovery=0 bytes=2622360 steps=224 div=1.237565409e-12 ddiv=0 work=1.031220763e-16 euclidean=-0.01972315827
+h=0.0001 u_fd=1.78612455e-09 p_fd=8.207982539e-10
+groups=212 recovery=0 bytes=2622360 steps=224 div=1.247766306e-12 ddiv=0 work=-1.763106465e-17 euclidean=-0.01972272656
+groups=212 recovery=0 bytes=2622360 steps=224 div=1.233057935e-12 ddiv=0 work=4.157685293e-18 euclidean=-0.01972280504
+h=1e-05 u_fd=7.200097862e-09 p_fd=2.267013152e-09
+metric_gradient=1.228930526e-10 du=2.85225128e-11
+groups=212 recovery=1 bytes=4836088 steps=185 div=1.226449107e-12 ddiv=3.275533315e-13 work=1.073546301e-16 euclidean=-0.01925503747
+matrix_free_error=4.587760248e-13 derivative=1.464177893e-13
+groups=212 recovery=1 bytes=4836088 steps=185 div=1.432958351e-12 ddiv=0 work=-1.462832312e-16 euclidean=-0.01925467079
+groups=212 recovery=1 bytes=4836088 steps=185 div=1.258405913e-12 ddiv=0 work=2.191868743e-16 euclidean=-0.01925540422
+h=0.0001 u_fd=2.268718461e-09 p_fd=8.079278968e-10
+groups=212 recovery=1 bytes=4836088 steps=185 div=1.469898403e-12 ddiv=0 work=7.475059287e-16 euclidean=-0.0192550008
+groups=212 recovery=1 bytes=4836088 steps=185 div=1.470869212e-12 ddiv=0 work=-4.648376993e-16 euclidean=-0.01925507414
+h=1e-05 u_fd=6.345932855e-08 p_fd=1.170022218e-08
+metric_gradient=3.079416492e-10 du=0
+groups=602 recovery=1 bytes=13949744 steps=255 div=1.764139368e-12 ddiv=0 work=-4.010686716e-19 euclidean=-0.02063349722
+matrix_free_error=6.111359455e-13 derivative=0
+cached_ms=18.355617 free_ms=42.806125
+cached_ms=18.55026 free_ms=42.779665
+cached_ms=18.307535 free_ms=43.159406
+cached_ms=18.369198 free_ms=43.008909
+cached_ms=18.525563 free_ms=42.979155
+Sanitizer, CUDA 12.9 build
+memcheck
+========= ERROR SUMMARY: 0 errors
+initcheck
+========= ERROR SUMMARY: 0 errors
+synccheck
+========= ERROR SUMMARY: 0 errors

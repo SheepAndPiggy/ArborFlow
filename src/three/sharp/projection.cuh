@@ -12,7 +12,10 @@ struct Iteration {
 // spaces. One connected fluid. A traction outlet fixes absolute pressure.
 template<class T> class Projection {
 public:
-    explicit Projection(Coupling<T> op,bool cache=false,MatrixWork* scratch=nullptr);
+    // A borrowed device metric H is allowed when all velocity components
+    // share the same scalar basis. The caller updates it before project().
+    explicit Projection(Coupling<T> op,bool cache=false,MatrixWork* scratch=nullptr,
+                        const Symmetric<T>* metric=nullptr);
     void rebuild(Coupling<T> op,MatrixWork* scratch);
     std::size_t cacheBytes() const {return matrix_.bytes()+sizeof(double)*auxiliary_.size();}
     bool deviceLoop() const {return grid_>0;}
@@ -30,6 +33,7 @@ private:
     void iterate(double rtol,double atol,int limit);
     Coupling<T> op_;
     bool cache_;
+    const Symmetric<T>* metric_;
     NormalMatrix matrix_;
     gpu::DeviceArray<double> auxiliary_;
     gpu::DeviceArray<double> inverse_,r_,z_,p_,ap_,x_;
