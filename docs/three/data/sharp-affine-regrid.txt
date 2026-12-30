@@ -1,0 +1,61 @@
+FP64 test_sharp_affine_swirl remap. Accepted time .141. Two old steps, zero reference displacement, four new steps.
+SM89 CUDA 12.9, SM120 CUDA 13.4. SM120 sanitizer build uses CUDA 12.9 static runtime.
+91eccd8968cf229dcf6b605ba1245c3fa73c50f420d28d870cdcb7dc6edec4e8  b89/test_sharp_affine_swirl
+ded47cc8c0c16aaa8ce02510ddeeb38d36e89c7505a1414664bb1e4ce5f7e4e6  b120/test_sharp_affine_swirl
+ca4b9f46d4ebbf78b6ef06620620332b8e8c0b2c6ae5fda63ce85d20feed59f1  SM120-sanitizer/test_sharp_affine_swirl
+SM89
+source_fd=1.241064508e-10
+regrid=717->886 pairs=7614 contact=0 transfer_ms=60.648614 initial_gap=-1.789551932e-12 momentum=2.009677147e-15 tangent=3.018113916e-15 div=1.862542489e-14 ddiv=1.846370909e-14 relative_ratio=0.9999136169 absolute_ratio=0.9999981319 energy_error=-2.168404345e-19
+regrid=717->886 pairs=7614 contact=0 transfer_ms=28.870007 initial_gap=-1.789649253e-12 momentum=1.993197274e-15 tangent=0 div=1.856875388e-14 ddiv=0 relative_ratio=0.9999136167 absolute_ratio=0.999998132 energy_error=-1.301042607e-18
+n=8 t=0.1411 groups=886 u=0.007790236803 balance=9.974659987e-18 step_ms=53.408879 it=233 predictions=9 setup_ms=185.626701
+side=0 p=0.02039192582 dpdn=0.06351445505 shear=0.003527808586 area=1.222909225
+side=1 p=0.007396813881 dpdn=0.07717424469 shear=0.01067742127 area=2.751709159
+regrid=717->886 pairs=7614 contact=0 transfer_ms=28.541975 initial_gap=-1.789454801e-12 momentum=2.017483403e-15 tangent=0 div=1.857041794e-14 ddiv=0 relative_ratio=0.999913617 absolute_ratio=0.9999981319 energy_error=-6.505213035e-19
+n=8 t=0.1411 groups=886 u=0.007790217444 balance=9.107298249e-18 step_ms=53.27347925 it=233 predictions=9 setup_ms=185.515146
+side=0 p=0.02039182688 dpdn=0.06351338626 shear=0.003527816422 area=1.222906961
+side=1 p=0.007396694861 dpdn=0.07717234462 shear=0.01067740836 area=2.751704064
+h=0.0001 arcs=372 fd(v,p,dpdn,area,shear,force)= 3.918831542e-08 2.407826887e-08 3.710694043e-09 7.721978071e-11 5.898484798e-10 5.762768122e-10
+regrid=717->886 pairs=7614 contact=0 transfer_ms=28.690999 initial_gap=-1.789571475e-12 momentum=1.803245053e-15 tangent=0 div=1.920986678e-14 ddiv=0 relative_ratio=0.9999136168 absolute_ratio=0.999998132 energy_error=8.67361738e-19
+n=8 t=0.1411 groups=886 u=0.007790229059 balance=9.107298249e-18 step_ms=53.29236025 it=233 predictions=9 setup_ms=186.522546
+side=0 p=0.02039188623 dpdn=0.06351402753 shear=0.003527811721 area=1.222908319
+side=1 p=0.007396766272 dpdn=0.07717348466 shear=0.01067741611 area=2.751707121
+regrid=717->886 pairs=7614 contact=0 transfer_ms=28.499582 initial_gap=-1.789532383e-12 momentum=2.039167446e-15 tangent=0 div=1.899010755e-14 ddiv=0 relative_ratio=0.9999136169 absolute_ratio=0.9999981319 energy_error=2.168404345e-19
+n=8 t=0.1411 groups=886 u=0.007790225187 balance=8.239936511e-18 step_ms=53.362118 it=233 predictions=9 setup_ms=184.293194
+side=0 p=0.02039186645 dpdn=0.06351381377 shear=0.003527813289 area=1.222907866
+side=1 p=0.007396742468 dpdn=0.07717310464 shear=0.01067741352 area=2.751706102
+h=2e-05 arcs=372 fd(v,p,dpdn,area,shear,force)= 1.99797653e-07 4.866143402e-07 4.443948583e-08 1.863277515e-10 8.928734717e-10 1.657335422e-08
+regrid=462->2700 pairs=7848 contact=0 transfer_ms=52.985568 initial_gap=-2.499425539e-12 momentum=8.27463098e-16 tangent=0 div=1.135239649e-14 ddiv=0 relative_ratio=0.9999418081 absolute_ratio=0.9999987349 energy_error=4.33680869e-19
+n=12 t=0.1411 groups=2700 u=0.009111475167 balance=7.264154556e-18 step_ms=120.4319373 it=255 predictions=9 setup_ms=208.985081
+side=0 p=0.006769064555 dpdn=0.05165782602 shear=0.003690973208 area=1.222908093
+side=1 p=0.002168807894 dpdn=0.0405774733 shear=0.0120579791 area=2.751706611
+transfer-initcheck.log:========= ERROR SUMMARY: 0 errors
+transfer-memcheck.log:========= ERROR SUMMARY: 0 errors
+transfer-synccheck.log:========= ERROR SUMMARY: 0 errors
+SM120
+source_fd=1.311289622e-10
+regrid=717->886 pairs=7614 contact=0 transfer_ms=63.666017 initial_gap=-1.789552027e-12 momentum=2.0062077e-15 tangent=3.029899533e-15 div=1.874711868e-14 ddiv=1.846928386e-14 relative_ratio=0.9999136169 absolute_ratio=0.9999981319 energy_error=0
+regrid=717->886 pairs=7614 contact=0 transfer_ms=31.129013 initial_gap=-1.789649239e-12 momentum=1.961972251e-15 tangent=0 div=1.857964565e-14 ddiv=0 relative_ratio=0.9999136167 absolute_ratio=0.999998132 energy_error=-1.301042607e-18
+n=8 t=0.1411 groups=886 u=0.007790236803 balance=8.67361738e-18 step_ms=48.43901025 it=233 predictions=9 setup_ms=179.969641
+side=0 p=0.02039192582 dpdn=0.06351445505 shear=0.003527808586 area=1.222909225
+side=1 p=0.007396813881 dpdn=0.07717424469 shear=0.01067742127 area=2.751709159
+regrid=717->886 pairs=7614 contact=0 transfer_ms=30.959985 initial_gap=-1.789454761e-12 momentum=2.005340338e-15 tangent=0 div=1.858693329e-14 ddiv=0 relative_ratio=0.999913617 absolute_ratio=0.9999981319 energy_error=-1.084202172e-18
+n=8 t=0.1411 groups=886 u=0.007790217444 balance=9.107298249e-18 step_ms=48.60901725 it=233 predictions=9 setup_ms=179.990592
+side=0 p=0.02039182688 dpdn=0.06351338626 shear=0.003527816422 area=1.222906961
+side=1 p=0.007396694861 dpdn=0.07717234462 shear=0.01067740836 area=2.751704064
+h=0.0001 arcs=372 fd(v,p,dpdn,area,shear,force)= 3.935658007e-08 2.711684889e-08 3.519736561e-09 7.864731646e-11 5.891591647e-10 6.765664023e-10
+regrid=717->886 pairs=7614 contact=0 transfer_ms=30.928568 initial_gap=-1.78957157e-12 momentum=1.820592288e-15 tangent=0 div=1.85533887e-14 ddiv=0 relative_ratio=0.9999136168 absolute_ratio=0.999998132 energy_error=1.734723476e-18
+n=8 t=0.1411 groups=886 u=0.007790229059 balance=7.806255642e-18 step_ms=48.45982425 it=233 predictions=9 setup_ms=180.937668
+side=0 p=0.02039188623 dpdn=0.06351402753 shear=0.003527811721 area=1.222908319
+side=1 p=0.007396766272 dpdn=0.07717348466 shear=0.01067741611 area=2.751707121
+regrid=717->886 pairs=7614 contact=0 transfer_ms=30.872732 initial_gap=-1.789532457e-12 momentum=2.040902169e-15 tangent=0 div=1.861103194e-14 ddiv=0 relative_ratio=0.9999136169 absolute_ratio=0.9999981319 energy_error=4.33680869e-19
+n=8 t=0.1411 groups=886 u=0.007790225187 balance=9.540979118e-18 step_ms=48.8245035 it=233 predictions=9 setup_ms=179.919051
+side=0 p=0.02039186645 dpdn=0.06351381377 shear=0.003527813289 area=1.222907866
+side=1 p=0.007396742468 dpdn=0.07717310464 shear=0.01067741352 area=2.751706102
+h=2e-05 arcs=372 fd(v,p,dpdn,area,shear,force)= 1.912238371e-07 4.617902962e-07 1.685583301e-08 1.87483992e-10 1.027593014e-09 1.342833535e-08
+regrid=462->2700 pairs=7848 contact=0 transfer_ms=51.364142 initial_gap=-2.499425458e-12 momentum=1.075528555e-15 tangent=0 div=1.385908773e-14 ddiv=0 relative_ratio=0.9999418081 absolute_ratio=0.9999987349 energy_error=4.553649124e-18
+n=12 t=0.1411 groups=2700 u=0.009111475167 balance=7.589415207e-18 step_ms=94.37288425 it=255 predictions=9 setup_ms=201.372199
+side=0 p=0.006769064555 dpdn=0.05165782602 shear=0.003690973208 area=1.222908093
+side=1 p=0.002168807894 dpdn=0.0405774733 shear=0.0120579791 area=2.751706611
+transfer-initcheck.log:========= ERROR SUMMARY: 0 errors
+transfer-memcheck.log:========= ERROR SUMMARY: 0 errors
+transfer-synccheck.log:========= ERROR SUMMARY: 0 errors

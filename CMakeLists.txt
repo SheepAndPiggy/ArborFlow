@@ -210,6 +210,7 @@ if(EXISTS "${ARBOR}/include/FacePatches3D.hpp")
         target_include_directories(test_sharp_laplace_trace PRIVATE apps)
         add_test(NAME sharp_cylinder_smoke COMMAND arborflow_cylinder --steps 2 --report 1)
         add_test(NAME sharp_pressure_recovery COMMAND test_sharp_spatial recover)
+        add_test(NAME sharp_affine_remap COMMAND test_sharp_affine_swirl remap)
     endif()
 endif()
 

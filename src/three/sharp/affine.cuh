@@ -62,7 +62,8 @@ __global__ void evaluateStages(Mesh<T> m,Data data,double time,double dt,
     if(!valid(a,m.axis)) {atomicOr(error,1);return;}
     if(current && !i) {
         auto& prev=current->pose;
-        if(!same(a.shift,prev.shift) || !same(a.velocity,prev.velocity))atomicOr(error,2);
+        if(!same(m.centreAtCut(),current->centre) ||
+           !same(a.shift,prev.shift) || !same(a.velocity,prev.velocity))atomicOr(error,2);
         for(int d=0;d<3;d++)
             if(!same(a.F.e[d],prev.F.e[d]) || !same(a.Fdot.e[d],prev.Fdot.e[d]))atomicOr(error,2);
     }
@@ -76,8 +77,8 @@ __global__ void evaluateStages(Mesh<T> m,Data data,double time,double dt,
 }
 } // namespace affine
 
-// Fixed reference octree and a spatially uniform, area-preserving
-// transverse map. No re-cut, inlet or outlet is implied by this class.
+// Spatially uniform, area-preserving transverse map. Each instance
+// owns one material discretization, with no inlet or outlet.
 template<class T> class AffineRings {
 public:
     explicit AffineRings(Coupling<T> op,Transport<T> p,bool cache=true)
@@ -89,36 +90,47 @@ public:
     }
     template<class Data>
     void initialize(Data data,double t=0.) {
-        auto input=sample(data,t,0.,true);
+        auto input=sample(data,t,0.,nullptr);
         flow_.initialize(input,t);
+        accept(t);
+    }
+    // Regrid at the accepted time. Both regions cover the same reference
+    // annulus and X denotes the same material point on both trees.
+    template<class Data>
+    void transfer(const AffineRings& source,Overlay<T> map,Remap<T>& remap,Data data) {
+        double t=source.time();
+        auto input=sample(data,t,0.,source.frame());
+        flow_.transfer(source.flow_,map,remap,input,t);
         accept(t);
     }
     template<class Data>
     void step(Data data,double dt) {
         if(!(dt>0.))throw std::invalid_argument("invalid affine time step");
-        auto input=sample(data,time_,dt,false);
+        auto input=sample(data,time_,dt,frame());
         flow_.step(input,time_,dt);
         accept(time_+dt);
     }
     template<class Data>
     const T* pressure(Data data,Loads<T>& loads,T mean=0.) {
-        auto input=sample(data,time_,0.,false);
+        auto input=sample(data,time_,0.,frame());
         return flow_.pressure(input,time_,&loads,mean);
     }
     const Vec<T>* velocity() const {return flow_.velocity();} // reference Piola coefficients
-    const AffineStage<T>* frame() const {return current_.data();}
+    const AffineStage<T>* frame() const {
+        if(!ready_)throw std::logic_error("initialize affine flow first");
+        return current_.data();
+    }
     void enablePressurePrediction() {flow_.enablePressurePrediction();}
     int stageIterations() const {return flow_.stageIterations();}
     int predictedStages() const {return flow_.predictedStages();}
     double time() const {return time_;}
 private:
     template<class Data>
-    affine::Pullback<T,Data> sample(Data data,double t,double dt,bool initial) {
-        if(!initial && !ready_)throw std::logic_error("initialize affine flow first");
+    affine::Pullback<T,Data> sample(Data data,double t,double dt,const AffineStage<T>* current) {
         if(!std::isfinite(t+dt))throw std::invalid_argument("invalid affine time");
         status_.fillBytes(0);
         affine::evaluateStages<T><<<1,32>>>(op_.space.domain.mesh,data,t,dt,
-            initial?nullptr:current_.data(),stages_.data(),status_.data());
+            current,stages_.data(),status_.data());
         auto error=status_.download()[0];
         if(error&1)throw std::invalid_argument("affine motion must preserve volume and the periodic axis");
         if(error)throw std::invalid_argument("discontinuous affine motion");

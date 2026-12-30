@@ -163,6 +163,120 @@ __global__ void sampleFlow(Space<T> s,const Field<T>* field,const AffineStage<T>
     error[i]={value(piece.volume*dot(diff,diff)),value(piece.volume*dot(ref,ref))};
 }
 
+// Integrate the actual fields on the old and new cut pieces. This
+// reference does not use the algebraic coefficient norm in Remap.
+template<class T> struct Integral {
+    Vec<T> momentum;
+    T volume,relative,absolute;
+};
+template<class T>
+__global__ void measure(Space<T> s,const Field<T>* fields,Swirl<T> data,double t,Integral<T>* out) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    auto& m=s.domain.mesh;
+    if(i>=m.faceCount)return;
+    auto& f=m.faces[i];
+    out[i]={};
+    if(fabs(value(f.normal.z))<.5)return;
+    bool right=value(f.normal.z)<0.;
+    int cell=right?f.right:f.left;
+    if(cell<0)return;
+    int c=s.domain.group[cell];
+    auto& a=s.mass[c];
+    T h=m.cells[cell].height;
+    T scale=expT(data.k*t),b=data.amplitude*sin(wave*t),db=data.amplitude*(wave*cos(wave*t));
+    Integral<T> sum{};
+    for(int k=0;k<f.tiles*TriangleRule::count;k++)for(int l=-1;l<=1;l++) {
+        auto q=f.samples[k];
+        auto x=q.x;
+        x.z=x.z-(right?f.shift.z:0.)-h*(.5+l*sqrt(.15));
+        T w=q.weight*h*(l?5./18.:4./9.);
+        auto v=evaluate(fields[c],a.chart.local(x),a.chart.grad,a.cubic).u;
+        Vec<T> r{scale*v.x+b*v.y,v.y/scale,v.z};
+        Vec<T> u{r.x+.1*t+data.k*scale*(x.x-.5)+db*(x.y-.5),
+                 r.y-.22*t-data.k*(x.y-.5)/scale,r.z};
+        sum.momentum=sum.momentum+u*w;
+        sum.volume=sum.volume+w;
+        sum.relative=sum.relative+.5*w*dot(r,r);
+        sum.absolute=sum.absolute+.5*w*dot(u,u);
+    }
+    out[i]=sum;
+}
+
+template<class T>
+Integral<Dual> measure(Space<T> s,const AffineRings<T>& flow,Swirl<T> data) {
+    gpu::DeviceArray<Field<T>> fields(s.domain.count);
+    reconstruct(s,flow.velocity(),fields.data());
+    int n=s.domain.mesh.faceCount;
+    gpu::DeviceArray<Integral<T>> parts(n);
+    measure<<<blocks(n),threads>>>(s,fields.data(),data,flow.time(),parts.data());
+    Integral<Dual> sum{};
+    auto add=[](Dual& a,Dual b){a.v+=b.v;a.d+=b.d;};
+    for(auto p:parts.download()) {
+        add(sum.volume,p.volume);add(sum.relative,p.relative);add(sum.absolute,p.absolute);
+        for(int d=0;d<3;d++)add(sum.momentum[d],p.momentum[d]);
+    }
+    closeTo(sum.volume.v,pi*width,1.e-11,"integrated annulus");
+    return sum;
+}
+
+template<class T>
+void transfer(RingSpace<T>& grid,Coupling<T> target,AffineRings<T>& flow,
+              Swirl<T> data,int donor,double dt) {
+    RingSpace<T> old(donor,2,.5,.5,{inner,.21,.252,.38,outer},true,3,.4,false,true);
+    arborflow::three::sharp::Gradient<T> matrix;
+    auto op=matrix.build(old.s,true);
+    AffineRings<T> source(op,{nu,0.});
+    source.initialize(data,.141-2.*dt);
+    for(int i=0;i<2;i++)source.step(data,dt);
+    auto before=measure(old.s,source,data);
+    Overlaps<T> plan;
+    Remap<T> remap;
+    auto src=old.channel.region(),dst=grid.channel.region();
+    using Clock=std::chrono::steady_clock;
+    auto start=Clock::now();
+    auto map=plan.build(src,dst,{});
+    require(!map.contact,"regrid at a nondifferentiable contact");
+    flow.transfer(source,map,remap,data);
+    gpu::check(cudaDeviceSynchronize(),"finish affine transfer");
+    auto ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+    auto after=measure(grid.s,flow,data);
+    double gap=0.,dgap=0.,div=0.,ddiv=0.;
+    for(int d=0;d<3;d++) {
+        gap=std::max(gap,std::abs(before.momentum[d].v-after.momentum[d].v));
+        dgap=std::max(dgap,std::abs(before.momentum[d].d-after.momentum[d].d));
+    }
+    gpu::DeviceArray<T> residual(grid.s.domain.count*np);
+    divergence(target,flow.velocity(),residual.data());
+    for(Dual x:residual.download()){div+=x.v*x.v;ddiv+=x.d*x.d;}
+    auto report=copy(remap.report(),1)[0];
+    Dual energy=report.finalEnergy,defect=report.projectedGap.z;
+    double change=after.relative.v/before.relative.v,absolute=after.absolute.v/before.absolute.v;
+    std::cout<<"regrid="<<old.s.domain.count<<"->"<<grid.s.domain.count<<" pairs="<<map.count
+             <<" contact="<<map.contact<<" transfer_ms="<<ms<<" initial_gap="<<defect.v
+             <<" momentum="<<gap<<" tangent="<<dgap<<" div="<<sqrt(div)<<" ddiv="<<sqrt(ddiv)
+             <<" relative_ratio="<<change<<" absolute_ratio="<<absolute
+             <<" energy_error="<<energy.v-after.relative.v<<'\n';
+    require(flow.time()==source.time() && gap<1.e-10 && dgap<1.e-9 && div<1.e-18 &&
+            ddiv<1.e-16,"material momentum or weak divergence");
+    double axial=std::abs(before.momentum.z.v-after.momentum.z.v);
+    require(std::abs(defect.v)>1.e-13 && axial<.01*std::abs(defect.v),
+            "periodic correction inactive or inaccurate");
+    closeTo(energy.v,after.relative.v,1.e-12,"physical relative energy");
+    closeTo(energy.d,after.relative.d,1.e-11,"physical relative energy derivative");
+    require(std::abs(change-1.)<.005 && std::abs(absolute-1.)<.005,"resolved vortex energy change");
+
+    auto invalid=[&](Overlay<T> m,Swirl<T> bad) {
+        auto accepted=flow.velocity();
+        bool rejected=false;
+        try {flow.transfer(source,m,remap,bad);}catch(const std::invalid_argument&){rejected=true;}
+        require(rejected && flow.velocity()==accepted && flow.time()==source.time(),"invalid regrid");
+    };
+    invalid(map,{1.41,.37});
+    invalid(plan.build(src,dst,{0.,0.,.031}),data);
+    if constexpr(std::is_same_v<T,Dual>)
+        invalid(plan.build(src,dst,{0.,0.,Dual{0.,.01}}),data);
+}
+
 template<class T> struct Result {
     std::vector<FaceLoad<T>> loads;
     std::vector<Vec<T>> velocity;
@@ -170,19 +284,41 @@ template<class T> struct Result {
     double error[2][3]{};
 };
 
+// Break axial translation symmetry only on one side. With an extruded
+// partition the periodic mean is already solenoidal and the Schur
+// complement for the axial momentum would never be exercised.
+__global__ void splitDownstream(octree::OcTreeDeviceView tree,std::uint8_t* flags) {
+    unsigned i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=tree.count)return;
+    auto b=octree::cellBox(tree.grid,tree.codes[i],tree.levels[i]);
+    flags[i]=b.lo[0]>=.5 && b.lo[2]<.25;
+}
+
 template<class T>
-Result<T> run(int n,Swirl<T> data,int steps,double dt,bool predict=false) {
+Result<T> run(int n,Swirl<T> data,int steps,double dt,bool predict=false,int donor=0) {
     auto setup=std::chrono::steady_clock::now();
     double h=.18/n;
     RingSpace<T> grid(n,2,.5,.5,{inner,inner+h,inner+3*h,outer-3*h,outer-h,outer},
                       true,n/2,.4,false,true);
+    if(donor) {
+        auto& r=grid.channel;
+        auto t=r.tree.deviceView();
+        gpu::DeviceArray<std::uint8_t> flags(t.count);
+        splitDownstream<<<blocks(t.count),threads>>>(t,flags.data());
+        require(r.tree.splitLeaves(flags.data())>0,"missing axial refinement");
+        r.tree.balance();
+        t=r.tree.deviceView();
+        r.cut=r.mesh.build(t,r.patches.build(t),r.rings);
+        grid.s=grid.modal.build(grid.groups.build(t,r.rings,r.cut,.4),r.rings,2);
+    }
     auto s=grid.s;
     auto& mesh=s.domain.mesh;
     arborflow::three::sharp::Gradient<T> matrix;
     auto op=matrix.build(s,true);
     AffineRings<T> flow(op,{nu,0.});
     if(predict)flow.enablePressurePrediction();
-    flow.initialize(data,.141);
+    if(donor)transfer(grid,op,flow,data,donor,dt);
+    else flow.initialize(data,.141);
     gpu::check(cudaDeviceSynchronize(),"initialize affine vortex");
     int iterations=0,guesses=0;
     auto begin=std::chrono::steady_clock::now();
@@ -236,12 +372,12 @@ Result<T> run(int n,Swirl<T> data,int steps,double dt,bool predict=false) {
     return result;
 }
 
-void directions() {
+void directions(int donor=0) {
     constexpr double a=1.3,b=.37,da=.19,db=-.21,dt=2.5e-5;
-    auto ad=run<Dual>(8,{{a,da},{b,db}},4,dt);
+    auto ad=run<Dual>(8,{{a,da},{b,db}},4,dt,donor!=0,donor);
     for(double h:{1.e-4,2.e-5}) {
-        auto x=run<double>(8,{a-h*da,b-h*db},4,dt);
-        auto y=run<double>(8,{a+h*da,b+h*db},4,dt);
+        auto x=run<double>(8,{a-h*da,b-h*db},4,dt,donor!=0,donor);
+        auto y=run<double>(8,{a+h*da,b+h*db},4,dt,donor!=0,donor);
         require(!ad.wall.empty() && ad.groups==x.groups && ad.groups==y.groups &&
                 ad.wall==x.wall && ad.wall==y.wall,"shape signature changed");
         double error[6]{},norm[6]{};
@@ -318,10 +454,14 @@ int main(int argc,char** argv) {
     std::cout<<"source_fd="<<peak<<'\n';
     require(peak<1.e-7,"manufactured ALE equations");
     if(argc==1)directions();
+    else if(std::string_view(argv[1])=="remap") {
+        directions(10);
+        run(12,data,4,2.5e-5,true,8);
+    }
     else if(std::string_view(argv[1])=="temporal")temporal(data);
     else {
         const bool warm=std::string_view(argv[1])=="warm";
-        require(warm || std::string_view(argv[1])=="sweep","use sweep, warm or temporal");
+        require(warm || std::string_view(argv[1])=="sweep","use sweep, warm, temporal or remap");
         for(int n:{8,12,16,24}) {
             auto v=run(n,data,16,2.5e-5,warm);
             if(n==24)for(auto& e:v.error)

@@ -1,5 +1,6 @@
 #pragma once
 #include "field.cuh"
+#include "affine_map.cuh"
 #include "overlap.cuh"
 #include "projection.cuh"
 #include "weak.cuh"
@@ -9,7 +10,7 @@ namespace arborflow::three::sharp {
 template<class T> struct MeanConstraint {
     Vec<T> integral; // exact source integral over this destination group
     Vec<T> defect;   // integral minus the unconstrained L2 projection
-    T energy;
+    T energy; // relative kinetic energy, including the physical mass metric
 };
 
 template<class T> struct TransferReport {
@@ -23,12 +24,14 @@ template<class T> class Advance;
 // material axes. No projection of the pressure is implied.
 template<class T> class Remap {
 public:
-    void apply(Overlay<T> map,Space<T> from,const Vec<T>* u,Space<T> to,Vec<T>* result);
+    void apply(Overlay<T> map,Space<T> from,const Vec<T>* u,Space<T> to,Vec<T>* result,
+               const AffineStage<T>* frame=nullptr);
     const MeanConstraint<T>* means() const {return means_.data();}
     const TransferReport<T>* report() const {return report_.data();}
 private:
     friend class Advance<T>;
-    void constrain(Overlay<T> map,Space<T> target,Projection<T>& pressure,Vec<T>* u,const T* bc);
+    void constrain(Overlay<T> map,Space<T> target,Projection<T>& pressure,Vec<T>* u,const T* bc,
+                   const AffineStage<T>* frame);
     gpu::DeviceArray<Vec<T>> first_,second_;
     gpu::DeviceArray<TransferReport<T>> report_;
     gpu::DeviceArray<T> coefficients_;

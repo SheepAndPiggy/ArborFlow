@@ -69,19 +69,20 @@ public:
         ready_=true;
     }
     // Called with the source at the desired physical time. Boundary
-    // velocity and the input field refer to the same translating frame.
+    // velocity and the input field refer to the same moving frame.
     template<class Data>
     void transfer(const Advance& source,Overlay<T> map,Remap<T>& transfer,Data data,double t,
                   TransferFit fit=TransferFit::Mass) {
         if(!source.ready_ || !std::isfinite(t))throw std::invalid_argument("invalid transfer state");
-        if(source.pressure_.metric_ || pressure_.metric_)
-            throw std::invalid_argument("affine transfer requires a common physical mass metric");
+        if(bool(source.pressure_.metric_)!=bool(pressure_.metric_))
+            throw std::invalid_argument("transfer between incompatible velocity frames");
+        auto frame=selectFrame(data,t);
         depth_=0;
         auto to=momentum_.coupling().space;
-        transfer.apply(map,source.momentum_.coupling().space,source.velocity(),to,stage_.data());
+        transfer.apply(map,source.momentum_.coupling().space,source.velocity(),to,stage_.data(),frame);
         momentum_.boundary(data,t);
         if(fit==TransferFit::WallGradient)fitTrace();
-        transfer.constrain(map,to,pressure_,stage_.data(),momentum_.prescribed());
+        transfer.constrain(map,to,pressure_,stage_.data(),momentum_.prescribed(),frame);
         stage_.swap(state_);
         ready_=true;
     }

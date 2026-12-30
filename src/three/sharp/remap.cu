@@ -25,9 +25,15 @@ __device__ void coverageOf(const Overlay<T>& map,int i,const weak::Moments<T>* r
 template<class T>
 __global__ void mixedRings(const __grid_constant__ Overlay<T> map,Space<T> from,
                            const Field<T>* field,Space<T> to,weak::Moments<T>* rows,
-                           double* coverage,int* error) {
+                           double* coverage,int* error,bool material) {
     int i=blockIdx.x,k=threadIdx.x,axis=map.current.rings.axis;
     auto& pair=map.pairs[i];
+    // Regridding an affine map never transports a point to another X.
+    if(material)for(int d=0;d<3;d++)
+        if(value(pair.shift[d])!=0. || tangent(pair.shift[d])!=0.) {
+            if(!k)atomicOr(error,512);
+            return;
+        }
     int donor=from.domain.group[pair.source];
     auto& a=from.mass[donor];
     auto& b=to.mass[to.domain.group[pair.target]];
@@ -45,7 +51,8 @@ __global__ void mixedRings(const __grid_constant__ Overlay<T> map,Space<T> from,
             auto xi=a.chart.local(p-pair.shift);
             weak::Term<T> term{};
             term.x=b.chart.local(p);
-            // Both ring frames express physical velocities in world axes.
+            // Both fields use the same components, including for a
+            // common affine pullback with an identical scalar basis.
             term.source=evaluate(field[donor],xi,a.chart.grad,a.cubic).u;
             term.mean=term.source;
             term.prescribed=1.;
@@ -126,12 +133,19 @@ __device__ Axes<T> integrals(const Mass<T>& a,int k) {
     return result;
 }
 
+template<class T>
+__device__ Vec<T> physical(Vec<T> v,const AffineStage<T>* frame) {
+    return frame?frame->pose.F.world(v):v;
+}
+
 // A wall basis does not contain a constant. Add the minimum mass-norm
 // correction along the Riesz representative of the integral, preserving
 // all strong trace conditions. Interior constants already give the mean.
+// For a common scalar basis, the constant G = F^T F cancels from both
+// the mixed mass equations and the three simultaneous mean constraints.
 template<class T>
 __global__ void project(Overlay<T> map,Space<T> to,const weak::Moments<T>* rows,
-                        Vec<T>* output,MeanConstraint<T>* means,int* error) {
+                        Vec<T>* output,MeanConstraint<T>* means,int* error,const AffineStage<T>* frame) {
     int c=blockIdx.x,k=threadIdx.x;
     auto& g=to.domain.groups[c];
     auto& a=to.mass[c];
@@ -188,7 +202,10 @@ __global__ void project(Overlay<T> map,Space<T> to,const weak::Moments<T>* rows,
     __syncwarp();
     if(!k) {
         T energy=0.;
-        for(int j=0;j<nodes;j++)energy=energy+.5*dot(y[j],y[j]);
+        for(int j=0;j<nodes;j++) {
+            auto v=physical(y[j],frame);
+            energy=energy+.5*dot(v,v);
+        }
         means[c].energy=energy;
     }
 }
@@ -213,7 +230,7 @@ template<class T> struct Partial {
 template<bool final,class T>
 __global__ void totals(Space<T> s,const MeanConstraint<T>* means,const Vec<T>* u,
                        int x,int y,const Vec<T>* a,const Vec<T>* b,T* weights,
-                       TransferReport<T>* report,int* error) {
+                       TransferReport<T>* report,int* error,const AffineStage<T>* frame) {
     int k=threadIdx.x,n=s.domain.count;
     Partial<T> p{};
     for(int i=k;i<n*nodes;i+=blockDim.x) {
@@ -225,12 +242,17 @@ __global__ void totals(Space<T> s,const MeanConstraint<T>* means,const Vec<T>* u
         }
         auto v=u[i];
         p.gap=p.gap-m.world(v);
+        v=physical(v,frame);
         p.energy=p.energy+.5*dot(v,v);
         if constexpr(!final) {
-            if(x>=0)p.xx=p.xx+dot(a[i],a[i]);
-            if(y>=0) {
-                p.xy=p.xy+dot(a[i],b[i]);
-                p.yy=p.yy+dot(b[i],b[i]);
+            if(x>=0) {
+                auto ax=physical(a[i],frame);
+                p.xx=p.xx+dot(ax,ax);
+                if(y>=0) {
+                    auto ay=physical(b[i],frame);
+                    p.xy=p.xy+dot(ax,ay);
+                    p.yy=p.yy+dot(ay,ay);
+                }
             }
         }
     }
@@ -248,7 +270,7 @@ __global__ void totals(Space<T> s,const MeanConstraint<T>* means,const Vec<T>* u
         }
     }
     if(k)return;
-    auto gap=s.frame->world(p.gap);
+    auto gap=physical(s.frame->world(p.gap),frame);
     if constexpr(final) {
         report->remainingGap=gap;
         report->finalEnergy=p.energy;
@@ -282,11 +304,19 @@ __global__ void correct(int n,Vec<T>* u,const Vec<T>* a,const Vec<T>* b,const T*
 }
 
 template<class T>
-void Remap<T>::apply(Overlay<T> map,Space<T> from,const Vec<T>* u,Space<T> to,Vec<T>* result) {
+void Remap<T>::apply(Overlay<T> map,Space<T> from,const Vec<T>* u,Space<T> to,Vec<T>* result,
+                     const AffineStage<T>* frame) {
     if(!u || !result || map.count<1 || !map.pairs || !map.start ||
        map.old.fluid.cells!=from.domain.mesh.cells || map.current.fluid.cells!=to.domain.mesh.cells)
         throw std::invalid_argument("incompatible sharp remap");
     if(map.old.fluid.count>INT_MAX-map.current.fluid.count)throw std::overflow_error("remap piece count");
+    if(frame) {
+        int axis=to.domain.mesh.axis;
+        if(axis<0 || from.rotating || to.rotating)
+            throw std::invalid_argument("affine transfer requires scalar bases on annuli");
+        for(int d=0;d<3;d++)if(map.current.tree.grid.isPeriodic(d)!=(d==axis))
+            throw std::invalid_argument("only the invariant affine axis may be periodic");
+    }
     int n=map.old.fluid.count+map.current.fluid.count;
     field_.resizeDiscard(from.domain.count);moments_.resizeDiscard(map.count);
     coverage_.resizeDiscard(n);coverage_.fillBytes(0);
@@ -298,7 +328,7 @@ void Remap<T>::apply(Overlay<T> map,Space<T> from,const Vec<T>* u,Space<T> to,Ve
     if(rings) {
         if(!map.tileStart || !map.tiles)throw std::invalid_argument("missing annular quadrature");
         mixedRings<<<map.count,weak::nq,bytes>>>(
-            map,from,field_.data(),to,moments_.data(),coverage_.data(),status_.data());
+            map,from,field_.data(),to,moments_.data(),coverage_.data(),status_.data(),frame!=nullptr);
     } else {
         mixed<<<map.count,weak::nq,bytes+8*sizeof(Polygon<T>)>>>(
             map,from,field_.data(),to,moments_.data(),coverage_.data(),status_.data());
@@ -306,22 +336,26 @@ void Remap<T>::apply(Overlay<T> map,Space<T> from,const Vec<T>* u,Space<T> to,Ve
     verify<<<blocks(n),threads>>>(map.old.fluid,map.current.fluid,coverage_.data(),status_.data());
     gpu::check(cudaGetLastError(),"sharp mixed mass");
     int flags=status_.download()[0];
+    if(flags&512)throw std::invalid_argument("nonzero material displacement during affine transfer");
     if(flags)throw std::runtime_error("invalid or incomplete volume transfer: "+std::to_string(flags));
-    project<<<to.domain.count,32,160*sizeof(Vec<T>)>>>(map,to,moments_.data(),result,means_.data(),status_.data());
+    project<<<to.domain.count,32,160*sizeof(Vec<T>)>>>(
+        map,to,moments_.data(),result,means_.data(),status_.data(),frame);
     gpu::check(cudaGetLastError(),"sharp mean-constrained transfer");
     if(rings && status_.download()[0])throw std::runtime_error("singular vector integral constraint");
 }
 
 template<class T>
-void Remap<T>::constrain(Overlay<T> map,Space<T> s,Projection<T>& solver,Vec<T>* u,const T* bc) {
+void Remap<T>::constrain(Overlay<T> map,Space<T> s,Projection<T>& solver,Vec<T>* u,const T* bc,
+                         const AffineStage<T>* frame) {
     int n=s.domain.count,x=-1,y=-1;
     for(int d=0;d<3;d++)if(map.current.tree.grid.isPeriodic(d)) {
         if(x<0)x=d;
         else y=d;
     }
     report_.resizeDiscard(1);coefficients_.resizeDiscard(2);status_.fillBytes(0);
-    // For Q the orthogonal homogeneous projection, the minimum-norm
-    // correction is Q M (M^T Q M)^-1 times the missing momentum.
+    // Q is orthogonal in G. For the invariant periodic axis G^-1 M = M,
+    // so Q M still gives the constrained integral representative. Its
+    // squared norm in totals must use G, even if M itself is unchanged.
     for(int d:{x,y})if(d>=0) {
         auto& column=d==x?first_:second_;
         column.resizeDiscard(n*nodes);
@@ -332,9 +366,9 @@ void Remap<T>::constrain(Overlay<T> map,Space<T> s,Projection<T>& solver,Vec<T>*
     auto a=first_.data(),b=second_.data();
     auto w=coefficients_.data();
     constexpr auto bytes=threads*sizeof(Partial<T>);
-    totals<false><<<1,threads,bytes>>>(s,means_.data(),u,x,y,a,b,w,report_.data(),status_.data());
+    totals<false><<<1,threads,bytes>>>(s,means_.data(),u,x,y,a,b,w,report_.data(),status_.data(),frame);
     if(x>=0)correct<<<blocks(n*nodes),threads>>>(n*nodes,u,a,b,w,y>=0);
-    totals<true><<<1,threads,bytes>>>(s,means_.data(),u,x,y,a,b,w,report_.data(),status_.data());
+    totals<true><<<1,threads,bytes>>>(s,means_.data(),u,x,y,a,b,w,report_.data(),status_.data(),frame);
     gpu::check(cudaGetLastError(),"constrained velocity transfer");
     if(status_.download()[0])throw std::runtime_error("transfer momentum incompatible with boundary data");
 }
