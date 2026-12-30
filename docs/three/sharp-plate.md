@@ -33,6 +33,8 @@
 
 ## 尖端的独立反例
 
+本节保留普通 DG 的失败对照。后续的[端部速度和压力联合富集](sharp-tip.md)在同一方程内增加待求的奇异强度。
+
 [尖端试验](../../tests/three/sharp/plate_edge.cu)参考 [Carstensen 等的裂口域 Stokes 解，第 6.3 节](https://users.fmi.uni-jena.de/~gallistl/publikationen/pdf/2013-cgs-ps.pdf#page=17)。取右端点的极坐标，板面位于 θ=±π。引入两支流函数，分别给出压力与剪切的非零主导项。取 h(r)=max(1−r²/R²,0)⁴，R=0.205，U=0.05，ν=0.002。
 
     ψ = U r^(3/2) h(r) [cos(3θ/2)+3cos(θ/2)+sin(3θ/2)+sin(θ/2)]

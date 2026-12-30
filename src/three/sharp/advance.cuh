@@ -25,6 +25,51 @@ __global__ void combine(int n,const Vec<T>* old,Vec<T>* stage,const Vec<T>* rhs,
         stage[k]=old[k]*(1.-w)+(u+rhs[k]*dt)*w;
     }
 }
+
+// Only extrapolate impulses of matching SSPRK stages. The pressure
+// recovered for physical observations never enters this history.
+class StageHistory {
+public:
+    void enable() {enabled_=true;}
+    void reset() {depth_=0;}
+    int iterations() const {return iterations_;}
+    int accepted() const {return accepted_;}
+    void begin(int count,double t,double dt) {
+        count_=count;
+        if(enabled_ && !depth_) {
+            previous_.resizeDiscard(3ull*count);
+            older_.resizeDiscard(3ull*count);
+        }
+        available_=dt==dt_ && std::abs(t-end_)<=8.*std::numeric_limits<double>::epsilon()*
+                   (1.+std::abs(t)) ? depth_:0;
+        depth_=iterations_=accepted_=0; // a failed stage invalidates the history
+        dt_=dt;end_=t+dt;
+    }
+    const double* guess(int i) {
+        if(!available_)return nullptr;
+        auto last=previous_.data()+i*count_;
+        if(available_==1)return last;
+        auto next=older_.data()+i*count_;
+        extrapolate<<<blocks(count_),threads>>>(count_,last,next);
+        return next;
+    }
+    template<class T>
+    void record(int i,const Projection<T>& pressure) {
+        iterations_+=pressure.stats().steps;
+        accepted_+=pressure.stats().predicted;
+        if(enabled_)remember<<<blocks(count_),threads>>>(count_,pressure.impulse(),older_.data()+i*count_);
+    }
+    void finish() {
+        if(!enabled_)return;
+        previous_.swap(older_);
+        depth_=available_?2:1;
+    }
+private:
+    int depth_=0,available_=0,count_=0,iterations_=0,accepted_=0;
+    bool enabled_=false;
+    double dt_=0.,end_=0.;
+    gpu::DeviceArray<double> previous_,older_;
+};
 } // namespace weak
 
 enum class TransferFit { Mass, WallGradient };
@@ -51,7 +96,7 @@ public:
     // the operators, retaining only storage capacity.
     void rebind(Coupling<T> op,MatrixWork& scratch) {
         ready_=false;
-        depth_=0;
+        history_.reset();
         n_=op.space.domain.count*nodes;
         momentum_.bind(op);
         pressure_.rebuild(op,&scratch);
@@ -61,7 +106,7 @@ public:
     void initialize(Data data,double t,TransferFit fit=TransferFit::Mass) {
         if(!std::isfinite(t))throw std::invalid_argument("invalid initial time");
         selectFrame(data,t);
-        depth_=0;
+        history_.reset();
         momentum_.initialize(stage_.data(),data,t);
         if(fit==TransferFit::WallGradient)fitTrace();
         project(stage_.data());
@@ -77,7 +122,7 @@ public:
         if(bool(source.pressure_.metric_)!=bool(pressure_.metric_))
             throw std::invalid_argument("transfer between incompatible velocity frames");
         auto frame=selectFrame(data,t);
-        depth_=0;
+        history_.reset();
         auto to=momentum_.coupling().space;
         transfer.apply(map,source.momentum_.coupling().space,source.velocity(),to,stage_.data(),frame);
         momentum_.boundary(data,t);
@@ -88,7 +133,7 @@ public:
     }
     // Hold impulses from matching SSPRK stages only. An instantaneous
     // pressure sample has different units and never enters this history.
-    void enablePressurePrediction() {predict_=true;}
+    void enablePressurePrediction() {history_.enable();}
     // A small warm-start residual can hit the absolute floor before
     // the relative tolerance matters. Keep the instantaneous solve
     // for acceleration and the initial velocity projection separate.
@@ -96,20 +141,13 @@ public:
         if(!(atol>=0. && std::isfinite(atol)))throw std::invalid_argument("invalid stage tolerance");
         stageAtol_=atol;
     }
-    int stageIterations() const {return iterations_;}
-    int predictedStages() const {return accepted_;}
+    int stageIterations() const {return history_.iterations();}
+    int predictedStages() const {return history_.accepted();}
     template<class Data>
     void step(Data data,double t,double dt) {
         if(!ready_)throw std::logic_error("initialize before stepping");
         if(!(dt>0. && std::isfinite(t+dt)))throw std::invalid_argument("invalid sharp time step");
-        int count=n_/nodes*np;
-        if(predict_ && !depth_) {
-            previous_.resizeDiscard(3ull*count);
-            older_.resizeDiscard(3ull*count);
-        }
-        int depth=dt==lastDt_ && std::abs(t-end_)<=8.*std::numeric_limits<double>::epsilon()*
-                  (1.+std::abs(t)) ? depth_:0;
-        depth_=iterations_=accepted_=0; // an exception invalidates a partial history
+        history_.begin(n_/nodes*np,t,dt);
         for(int i=0;i<3;i++) {
             double w=i==0 ? 1.:i==1 ? .25:2./3.;
             double at=i==0 ? t:i==1 ? t+dt:t+.5*dt;
@@ -117,20 +155,10 @@ public:
             selectFrame(data,at);
             momentum_.residual(i ? stage_.data():state_.data(),rhs_.data(),data,at,target,p_);
             weak::combine<<<blocks(n_),threads>>>(n_,state_.data(),stage_.data(),rhs_.data(),dt,w);
-            auto next=predict_?older_.data()+i*count:nullptr;
-            auto last=depth?previous_.data()+i*count:nullptr;
-            if(depth==2)weak::extrapolate<<<blocks(count),threads>>>(count,last,next);
-            pressure_.project(stage_.data(),momentum_.prescribed(),1.e-11,stageAtol_,4096,depth==2?next:last);
-            iterations_+=pressure_.stats().steps;
-            accepted_+=pressure_.stats().predicted;
-            if(predict_)weak::remember<<<blocks(count),threads>>>(count,pressure_.impulse(),next);
+            pressure_.project(stage_.data(),momentum_.prescribed(),1.e-11,stageAtol_,4096,history_.guess(i));
+            history_.record(i,pressure_);
         }
-        if(predict_) {
-            previous_.swap(older_);
-            depth_=depth?2:1;
-            lastDt_=dt;
-            end_=t+dt;
-        }
+        history_.finish();
         stage_.swap(state_);
     }
     // Instantaneous pressure is the multiplier for the acceleration,
@@ -188,10 +216,9 @@ private:
         pressure_.project(u,momentum_.prescribed(),1.e-11,1.e-12,4096);
     }
     int n_;
-    bool ready_=false,predict_=false;
-    int depth_=0,iterations_=0,accepted_=0;
-    double lastDt_=0.,end_=0.,stageAtol_=1.e-12;
-    gpu::DeviceArray<double> previous_,older_;
+    bool ready_=false;
+    weak::StageHistory history_;
+    double stageAtol_=1.e-12;
     Transport<T> p_;
     Momentum<T> momentum_;
     Projection<T> pressure_;

@@ -20,6 +20,7 @@ template<class T> struct Balance {
 };
 
 template<class T> class Advance;
+template<class T> class TipAdvance;
 template<class T> class Loads {
 public:
     const FaceLoad<T>* faces() const {return faces_.data();}
@@ -27,6 +28,7 @@ public:
     const T* pressureShift() const {return shift_.data();}
 private:
     friend class Advance<T>;
+    friend class TipAdvance<T>;
     Vec<T>* prepare(int count) {
         force_.resizeDiscard(2ull*count);
         return force_.data();

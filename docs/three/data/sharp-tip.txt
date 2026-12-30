@@ -1,0 +1,164 @@
+Stationary full-span slit, FP64. Same nominal n=16, dt=.0001 for 800-step cases.
+SM89 CUDA 12.9
+f62d217dcfdae9310d4126035e2f4e2993c1399de4204dfb62d560573f099c91  test_sharp_plate_edge
+dbb59100ee62eb80cc030ce08b08ed9c1cd4d65cb780b0be0f01485f4610204e  test_sharp_tip
+step=1 energy=4.479470872e-06 loss=1.735243406e-05 rel_E0=-1.708934239e-07 rel_loss0=-5.309135771e-06
+step=2 energy=4.47945352e-06 loss=1.73523456e-05 rel_E0=-1.708934239e-07 rel_loss0=-1.040679958e-05
+step=3 energy=4.479436167e-06 loss=1.735225715e-05 rel_E0=-1.708934239e-07 rel_loss0=-1.550417051e-05
+step=4 energy=4.479418815e-06 loss=1.73521687e-05 rel_E0=-1.708934239e-07 rel_loss0=-2.060163907e-05
+axis=0 end=1 h=0 strength=1.436668555e-07 div=2.558646844e-15 tangent=0 pressure_work=3.099324485e-21 trace=2.428612866e-17 dtrace=0
+axis=0 end=-1 h=0 strength=8.117517393e-07 div=2.554255555e-15 tangent=2.61802794e-15 pressure_work=1.24870762e-18 trace=2.480654571e-16 dtrace=6.47268697e-16
+axis=1 end=1 h=0 strength=1.436668556e-07 div=2.564214502e-15 tangent=0 pressure_work=2.54329816e-21 trace=1.387778781e-17 dtrace=0
+axis=1 end=-1 h=0 strength=8.117517393e-07 div=2.562007846e-15 tangent=2.612794779e-15 pressure_work=1.315848603e-18 trace=3.920475056e-16 dtrace=1.040725665e-15
+mode_fd=5.362911496e-08
+axis=2 end=1 h=0 strength=1.436668554e-07 div=2.59451441e-15 tangent=2.62379684e-15 pressure_work=1.871344205e-20 trace=1.647987302e-17 dtrace=6.245004514e-17
+axis=2 end=1 h=-0.0001 strength=1.435723444e-07 div=2.563576696e-15 tangent=0 pressure_work=3.632427612e-22 trace=1.82145965e-17 dtrace=0
+axis=2 end=1 h=0.0001 strength=1.437614603e-07 div=2.55187881e-15 tangent=0 pressure_work=4.324734546e-21 trace=7.41594286e-17 dtrace=0
+h=0.0001 fd(regular,alpha,beta,p,tau)= 5.693333874e-07 2.371099134e-07 9.370440011e-08 1.982046972e-07 5.400073357e-07
+axis=2 end=1 h=-2e-05 strength=1.436479458e-07 div=2.553315171e-15 tangent=0 pressure_work=3.249780103e-21 trace=1.066854938e-16 dtrace=0
+axis=2 end=1 h=2e-05 strength=1.43685769e-07 div=2.556006483e-15 tangent=0 pressure_work=3.588084016e-21 trace=3.035766083e-17 dtrace=0
+h=2e-05 fd(regular,alpha,beta,p,tau)= 8.067543379e-07 9.449705957e-07 6.31154388e-08 3.991383906e-08 1.120232194e-06
+mode_fd=5.362911496e-08
+axis=2 end=-1 h=0 strength=8.117517393e-07 div=2.554459531e-15 tangent=2.616210739e-15 pressure_work=1.325755079e-18 trace=3.894454204e-16 dtrace=1.03291941e-15
+axis=2 end=-1 h=-0.0001 strength=8.112081098e-07 div=2.556208756e-15 tangent=0 pressure_work=1.805324861e-20 trace=1.431146868e-17 dtrace=0
+axis=2 end=-1 h=0.0001 strength=8.122950901e-07 div=2.559457337e-15 tangent=0 pressure_work=2.695882002e-20 trace=2.983724379e-16 dtrace=0
+h=0.0001 fd(regular,alpha,beta,p,tau)= 1.055966975e-06 1.388207078e-05 8.575642697e-06 1.393700318e-07 2.117697038e-07
+axis=2 end=-1 h=-2e-05 strength=8.116430343e-07 div=2.557523869e-15 tangent=0 pressure_work=1.815545823e-20 trace=5.611830445e-16 dtrace=0
+axis=2 end=-1 h=2e-05 strength=8.118604328e-07 div=2.554363274e-15 tangent=0 pressure_work=2.105983596e-20 trace=3.599551213e-17 dtrace=0
+h=2e-05 fd(regular,alpha,beta,p,tau)= 5.247406876e-07 1.003398112e-07 1.660342907e-07 1.31886331e-08 2.688806921e-07
+source_fd=2.029545104e-09
+alpha=0.05,0.05 beta/nu=0.04999921628,0.05000196206 n=8 levels=1 recovery=1 step=0 dt=1e-05 groups=504 pairs=32 jump_l1=3.656614167e-06 shear_l1=1.276922219e-12 jump_signed=-3.557689594e-06 shear_signed=3.557154571e-13 away_p=4.44770226e-07 away_tau=1.193224236e-12 radius=0.205 disk=0 alternate=0 warm=1 step_ms=0 it=0
+alpha=0.05000000022,0.04999999659 beta/nu=0.04999921929,0.05000198281 n=8 levels=1 recovery=1 step=4 dt=1e-05 groups=504 pairs=32 jump_l1=3.615349871e-06 shear_l1=6.128658325e-09 jump_signed=-3.529292228e-06 shear_signed=-3.205304355e-09 away_p=4.305282582e-07 away_tau=1.461676932e-09 radius=0.205 disk=0 alternate=0 warm=1 step_ms=15.6246705 it=24.25
+alpha=0.05051878814,0.05090808078 beta/nu=0.04924473913,0.04959565954 n=16 levels=1 recovery=1 step=0 dt=1e-05 groups=1932 pairs=64 jump_l1=0.01525684105 shear_l1=0.001848068361 jump_signed=-0.01525684105 shear_signed=0.001099558113 away_p=0.01352353143 away_tau=0.0004332959522 radius=0.235 disk=1 alternate=0 warm=1 step_ms=0 it=0
+alpha=0.05048492458,0.05081222827 beta/nu=0.04928896157,0.0495725178 n=16 levels=1 recovery=1 step=4 dt=1e-05 groups=1932 pairs=64 jump_l1=0.01538159929 shear_l1=0.001668408997 jump_signed=-0.01538159929 shear_signed=0.0009381188919 away_p=0.01361032339 away_tau=0.0004297315607 radius=0.235 disk=1 alternate=0 warm=1 step_ms=58.4693645 it=181.5
+alpha=0.05348014901,0.05347234892 beta/nu=0.04754063928,0.04710747985 n=16 levels=1 recovery=1 step=64 dt=0.0001 groups=1160 pairs=64 jump_l1=0.01228174344 shear_l1=0.00883693937 jump_signed=-0.004455582509 shear_signed=0.006349660124 away_p=0.005510459769 away_tau=0.001339247474 radius=0.235 disk=0 alternate=0 warm=0 step_ms=45.04325697 it=324.4375
+alpha=0.05348014901,0.05347234892 beta/nu=0.04754063928,0.04710747985 n=16 levels=1 recovery=1 step=64 dt=0.0001 groups=1160 pairs=64 jump_l1=0.01228174343 shear_l1=0.008836939371 jump_signed=-0.004455582508 shear_signed=0.006349660126 away_p=0.005510459766 away_tau=0.001339247475 radius=0.235 disk=0 alternate=0 warm=1 step_ms=39.10790819 it=202.328125
+alpha=0.05348014901,0.05347234892 beta/nu=0.04754063928,0.04710747985 n=16 levels=1 recovery=1 step=64 dt=0.0001 groups=1160 pairs=64 jump_l1=0.01228174344 shear_l1=0.00883693937 jump_signed=-0.004455582509 shear_signed=0.006349660124 away_p=0.005510459769 away_tau=0.001339247474 radius=0.235 disk=0 alternate=0 warm=0 step_ms=45.14814767 it=324.4375
+alpha=0.05348014901,0.05347234892 beta/nu=0.04754063928,0.04710747985 n=16 levels=1 recovery=1 step=64 dt=0.0001 groups=1160 pairs=64 jump_l1=0.01228174343 shear_l1=0.008836939371 jump_signed=-0.004455582508 shear_signed=0.006349660126 away_p=0.005510459766 away_tau=0.001339247475 radius=0.235 disk=0 alternate=0 warm=1 step_ms=39.1045157 it=202.328125
+alpha=0.05348014901,0.05347234892 beta/nu=0.04754063928,0.04710747985 n=16 levels=1 recovery=1 step=64 dt=0.0001 groups=1160 pairs=64 jump_l1=0.01228174344 shear_l1=0.00883693937 jump_signed=-0.004455582509 shear_signed=0.006349660124 away_p=0.005510459769 away_tau=0.001339247474 radius=0.235 disk=0 alternate=0 warm=0 step_ms=45.1462312 it=324.4375
+alpha=0.05348014901,0.05347234892 beta/nu=0.04754063928,0.04710747985 n=16 levels=1 recovery=1 step=64 dt=0.0001 groups=1160 pairs=64 jump_l1=0.01228174343 shear_l1=0.008836939371 jump_signed=-0.004455582508 shear_signed=0.006349660126 away_p=0.005510459766 away_tau=0.001339247475 radius=0.235 disk=0 alternate=0 warm=1 step_ms=39.11113581 it=202.328125
+source_fd=2.029545104e-09
+n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1160 pairs=64 jump_l1=3.542107 shear_l1=0.1103871502 jump_signed=3.542107 shear_signed=-0.08708759559 away_p=2.48221137 away_tau=0.01173392639 radius=0 disk=0 alternate=0 warm=1 step_ms=0 it=0
+n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.1763851846 shear_l1=0.139849971 jump_signed=-0.02261140386 shear_signed=-0.113719269 away_p=0.07688689038 away_tau=0.01361518392 radius=0 disk=0 alternate=0 warm=1 step_ms=28.59258889 it=69.58625
+alpha=-0.01580598987,-0.01548987829 beta/nu=0.09211742841,0.1809922193 n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1160 pairs=64 jump_l1=2.902071064 shear_l1=0.1434413492 jump_signed=2.902071064 shear_signed=-0.1112647398 away_p=2.068372517 away_tau=0.01621781349 radius=0.17 disk=0 alternate=0 warm=1 step_ms=0 it=0
+alpha=0.01588743114,0.0179803995 beta/nu=0.06555098619,0.07503778815 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.08533833085 shear_l1=0.0958768078 jump_signed=0.08533833085 shear_signed=-0.08044673211 away_p=0.05476797647 away_tau=0.008206089097 radius=0.17 disk=0 alternate=0 warm=1 step_ms=34.00625549 it=114.90875
+alpha=0.05513648147,0.05515403544 beta/nu=0.04661936152,0.03958799808 n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1160 pairs=64 jump_l1=0.1964703848 shear_l1=0.01104929872 jump_signed=-0.1964703848 shear_signed=0.008370251057 away_p=0.134403752 away_tau=0.001347388105 radius=0.235 disk=0 alternate=0 warm=1 step_ms=0 it=0
+alpha=0.05291281249,0.05262395011 beta/nu=0.04880160166,0.04804716722 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.004127399721 shear_l1=0.007549675088 jump_signed=-0.004127399721 shear_signed=0.005938303904 away_p=0.001867421281 away_tau=0.001004149092 radius=0.235 disk=0 alternate=0 warm=1 step_ms=32.47902674 it=75.055
+n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1932 pairs=64 jump_l1=3.650070267 shear_l1=0.1101635259 jump_signed=3.650070267 shear_signed=-0.08746956936 away_p=2.571065585 away_tau=0.01135915377 radius=0 disk=1 alternate=0 warm=1 step_ms=0 it=0
+n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1932 pairs=64 jump_l1=0.1775944944 shear_l1=0.1400916103 jump_signed=-0.02228531729 shear_signed=-0.1140698517 away_p=0.07765458855 away_tau=0.01348610188 radius=0 disk=1 alternate=0 warm=1 step_ms=43.73467821 it=71.21
+alpha=0.03684570614,0.03314250982 beta/nu=0.06235706564,0.06041213778 n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1932 pairs=64 jump_l1=0.5879109232 shear_l1=0.03897289103 jump_signed=0.5879109232 shear_signed=-0.03208743811 away_p=0.4491261033 away_tau=0.003453888647 radius=0.17 disk=1 alternate=0 warm=1 step_ms=0 it=0
+alpha=0.04492044778,0.04551348636 beta/nu=0.05052388421,0.05218527588 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1932 pairs=64 jump_l1=0.009074741334 shear_l1=0.01862769962 jump_signed=0.004910853677 shear_signed=-0.01619029675 away_p=0.006992797506 away_tau=0.002213759358 radius=0.17 disk=1 alternate=0 warm=1 step_ms=48.60380841 it=77.51375
+alpha=0.05051878814,0.05090808078 beta/nu=0.04924473913,0.04959565954 n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1932 pairs=64 jump_l1=0.01525684105 shear_l1=0.001848068361 jump_signed=-0.01525684105 shear_signed=0.001099558113 away_p=0.01352353143 away_tau=0.0004332959522 radius=0.235 disk=1 alternate=0 warm=1 step_ms=0 it=0
+alpha=0.05014468133,0.05015229963 beta/nu=0.04980859278,0.04973845945 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1932 pairs=64 jump_l1=0.0005843675798 shear_l1=0.0004340696421 jump_signed=-0.0005421948639 shear_signed=-0.0002150266979 away_p=0.0004373088155 away_tau=0.0003702716506 radius=0.235 disk=1 alternate=0 warm=1 step_ms=48.42518067 it=58.465
+source_fd=2.029545104e-09
+n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1932 pairs=64 jump_l1=3.986532895 shear_l1=0.1207408374 jump_signed=3.986532895 shear_signed=-0.09340003868 away_p=2.806933311 away_tau=0.01368487965 radius=0 disk=1 alternate=1 warm=1 step_ms=0 it=0
+n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1932 pairs=64 jump_l1=0.1997544447 shear_l1=0.1542917153 jump_signed=-0.02532277356 shear_signed=-0.1218619726 away_p=0.08721583558 away_tau=0.0168456639 radius=0 disk=1 alternate=1 warm=1 step_ms=43.71861761 it=70.775
+alpha=0.04899943582,-0.0340088034 beta/nu=0.05107383032,-0.03561627564 n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1932 pairs=64 jump_l1=0.04509196271 shear_l1=0.003485472111 jump_signed=0.04509196271 shear_signed=-0.002747014728 away_p=0.03465199107 away_tau=0.00037050427 radius=0.17 disk=1 alternate=1 warm=1 step_ms=0 it=0
+alpha=0.04961122629,-0.03473489163 beta/nu=0.05011260772,-0.03519693355 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1932 pairs=64 jump_l1=0.0005062795449 shear_l1=0.001338819419 jump_signed=0.0002218052434 shear_signed=-0.001219550346 away_p=0.0003640423941 away_tau=6.605693092e-05 radius=0.17 disk=1 alternate=1 warm=1 step_ms=46.60809114 it=52.0175
+alpha=0.04459181,-0.02858816433 beta/nu=0.05775565684,-0.03749832528 n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1932 pairs=64 jump_l1=0.1216430983 shear_l1=0.02118186139 jump_signed=0.1216430983 shear_signed=-0.01351206188 away_p=0.1004001171 away_tau=0.004308544794 radius=0.235 disk=1 alternate=1 warm=1 step_ms=0 it=0
+alpha=0.04848063195,-0.03383135684 beta/nu=0.0515773531,-0.03676780843 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1932 pairs=64 jump_l1=0.004311928331 shear_l1=0.004280613745 jump_signed=0.003657569023 shear_signed=0.0008368411197 away_p=0.003915178606 away_tau=0.003644387478 radius=0.235 disk=1 alternate=1 warm=1 step_ms=49.39020165 it=68.8875
+SM120 CUDA 13.4
+d79935826239113a7741b3f7d26abb5fbd48d6b9c356748dd9bd13e7a81d4329  test_sharp_plate_edge
+674f151fe3a2b06c3ead3ff0952179e5d1af92218da5aac012e7f9fad30ffad0  test_sharp_tip
+step=1 energy=4.479470872e-06 loss=1.735243406e-05 rel_E0=-1.708934236e-07 rel_loss0=-5.309086958e-06
+step=2 energy=4.47945352e-06 loss=1.73523456e-05 rel_E0=-1.708934236e-07 rel_loss0=-1.040684839e-05
+step=3 energy=4.479436167e-06 loss=1.735225715e-05 rel_E0=-1.708934236e-07 rel_loss0=-1.550407288e-05
+step=4 energy=4.479418815e-06 loss=1.735216869e-05 rel_E0=-1.708934236e-07 rel_loss0=-2.060173669e-05
+axis=0 end=1 h=0 strength=1.43666856e-07 div=2.603465871e-15 tangent=0 pressure_work=2.975608472e-21 trace=2.51534904e-17 dtrace=0
+axis=0 end=-1 h=0 strength=8.117517393e-07 div=2.564128603e-15 tangent=2.62297862e-15 pressure_work=1.233478581e-18 trace=2.454633719e-16 dtrace=6.466181757e-16
+axis=1 end=1 h=0 strength=1.436668556e-07 div=2.563349544e-15 tangent=0 pressure_work=2.546793888e-21 trace=1.474514955e-17 dtrace=0
+axis=1 end=-1 h=0 strength=8.117517393e-07 div=2.556904222e-15 tangent=2.574397958e-15 pressure_work=1.190910835e-18 trace=3.911801438e-16 dtrace=1.040075144e-15
+mode_fd=5.362911496e-08
+axis=2 end=1 h=0 strength=1.436668555e-07 div=2.556057612e-15 tangent=2.583302418e-15 pressure_work=1.065497651e-20 trace=1.474514955e-17 dtrace=6.245004514e-17
+axis=2 end=1 h=-0.0001 strength=1.435723444e-07 div=2.560301432e-15 tangent=0 pressure_work=3.771803673e-21 trace=1.82145965e-17 dtrace=0
+axis=2 end=1 h=0.0001 strength=1.437614602e-07 div=2.564750386e-15 tangent=0 pressure_work=1.186491477e-21 trace=7.329206686e-17 dtrace=0
+h=0.0001 fd(regular,alpha,beta,p,tau)= 4.630656518e-07 1.346292798e-07 9.271441458e-08 1.98139813e-07 2.141490982e-07
+axis=2 end=1 h=-2e-05 strength=1.436479459e-07 div=2.560730507e-15 tangent=0 pressure_work=8.054499653e-21 trace=1.066854938e-16 dtrace=0
+axis=2 end=1 h=2e-05 strength=1.436857691e-07 div=2.559749367e-15 tangent=0 pressure_work=1.986117814e-21 trace=3.382710778e-17 dtrace=0
+h=2e-05 fd(regular,alpha,beta,p,tau)= 2.524493834e-06 7.242340248e-07 1.335913491e-07 8.217805531e-08 2.524696754e-06
+mode_fd=5.362911496e-08
+axis=2 end=-1 h=0 strength=8.117517393e-07 div=2.59196164e-15 tangent=2.572552344e-15 pressure_work=1.320454962e-18 trace=3.903127821e-16 dtrace=1.03313625e-15
+axis=2 end=-1 h=-0.0001 strength=8.112081098e-07 div=2.564094383e-15 tangent=0 pressure_work=2.292996204e-20 trace=1.301042607e-17 dtrace=0
+axis=2 end=-1 h=0.0001 strength=8.122950901e-07 div=2.570906572e-15 tangent=0 pressure_work=2.726714739e-20 trace=2.983724379e-16 dtrace=0
+h=0.0001 fd(regular,alpha,beta,p,tau)= 1.120813818e-06 1.390062059e-05 8.575911918e-06 1.407283799e-07 6.191968354e-07
+axis=2 end=-1 h=-2e-05 strength=8.116430342e-07 div=2.559123194e-15 tangent=0 pressure_work=2.337475995e-20 trace=5.620504062e-16 dtrace=0
+axis=2 end=-1 h=2e-05 strength=8.118604328e-07 div=2.552667401e-15 tangent=0 pressure_work=1.808235616e-20 trace=3.599551213e-17 dtrace=0
+h=2e-05 fd(regular,alpha,beta,p,tau)= 1.254608296e-06 7.736090475e-08 1.471527197e-07 3.832943461e-08 1.250128017e-06
+source_fd=2.029545104e-09
+alpha=0.05,0.05 beta/nu=0.04999921628,0.05000196206 n=8 levels=1 recovery=1 step=0 dt=1e-05 groups=504 pairs=32 jump_l1=3.656614179e-06 shear_l1=1.275537464e-12 jump_signed=-3.557689593e-06 shear_signed=3.557154571e-13 away_p=4.447702465e-07 away_tau=1.191657793e-12 radius=0.205 disk=0 alternate=0 warm=1 step_ms=0 it=0
+alpha=0.05000000022,0.04999999659 beta/nu=0.04999921929,0.05000198281 n=8 levels=1 recovery=1 step=4 dt=1e-05 groups=504 pairs=32 jump_l1=3.615349896e-06 shear_l1=6.128658064e-09 jump_signed=-3.529292267e-06 shear_signed=-3.205303134e-09 away_p=4.305282662e-07 away_tau=1.461677428e-09 radius=0.205 disk=0 alternate=0 warm=1 step_ms=12.9915375 it=24.25
+alpha=0.05051878814,0.05090808078 beta/nu=0.04924473913,0.04959565954 n=16 levels=1 recovery=1 step=0 dt=1e-05 groups=1932 pairs=64 jump_l1=0.01525684105 shear_l1=0.001848068361 jump_signed=-0.01525684105 shear_signed=0.001099558113 away_p=0.01352353143 away_tau=0.0004332959522 radius=0.235 disk=1 alternate=0 warm=1 step_ms=0 it=0
+alpha=0.05048492458,0.05081222827 beta/nu=0.04928896157,0.0495725178 n=16 levels=1 recovery=1 step=4 dt=1e-05 groups=1932 pairs=64 jump_l1=0.01538159929 shear_l1=0.001668408997 jump_signed=-0.01538159929 shear_signed=0.0009381188918 away_p=0.01361032339 away_tau=0.0004297315607 radius=0.235 disk=1 alternate=0 warm=1 step_ms=45.94614575 it=181.75
+alpha=0.05348014901,0.05347234892 beta/nu=0.04754063928,0.04710747985 n=16 levels=1 recovery=1 step=64 dt=0.0001 groups=1160 pairs=64 jump_l1=0.01228174344 shear_l1=0.00883693937 jump_signed=-0.004455582509 shear_signed=0.006349660124 away_p=0.005510459769 away_tau=0.001339247474 radius=0.235 disk=0 alternate=0 warm=0 step_ms=40.86210995 it=324.46875
+alpha=0.05348014901,0.05347234892 beta/nu=0.04754063928,0.04710747985 n=16 levels=1 recovery=1 step=64 dt=0.0001 groups=1160 pairs=64 jump_l1=0.01228174343 shear_l1=0.008836939371 jump_signed=-0.004455582508 shear_signed=0.006349660126 away_p=0.005510459766 away_tau=0.001339247475 radius=0.235 disk=0 alternate=0 warm=1 step_ms=33.61596069 it=202.28125
+alpha=0.05348014901,0.05347234892 beta/nu=0.04754063928,0.04710747985 n=16 levels=1 recovery=1 step=64 dt=0.0001 groups=1160 pairs=64 jump_l1=0.01228174344 shear_l1=0.00883693937 jump_signed=-0.004455582509 shear_signed=0.006349660124 away_p=0.005510459769 away_tau=0.001339247474 radius=0.235 disk=0 alternate=0 warm=0 step_ms=39.81893662 it=324.46875
+alpha=0.05348014901,0.05347234892 beta/nu=0.04754063928,0.04710747985 n=16 levels=1 recovery=1 step=64 dt=0.0001 groups=1160 pairs=64 jump_l1=0.01228174343 shear_l1=0.008836939371 jump_signed=-0.004455582508 shear_signed=0.006349660126 away_p=0.005510459766 away_tau=0.001339247475 radius=0.235 disk=0 alternate=0 warm=1 step_ms=32.39288264 it=202.28125
+alpha=0.05348014901,0.05347234892 beta/nu=0.04754063928,0.04710747985 n=16 levels=1 recovery=1 step=64 dt=0.0001 groups=1160 pairs=64 jump_l1=0.01228174344 shear_l1=0.00883693937 jump_signed=-0.004455582509 shear_signed=0.006349660124 away_p=0.005510459769 away_tau=0.001339247474 radius=0.235 disk=0 alternate=0 warm=0 step_ms=39.39578892 it=324.46875
+alpha=0.05348014901,0.05347234892 beta/nu=0.04754063928,0.04710747985 n=16 levels=1 recovery=1 step=64 dt=0.0001 groups=1160 pairs=64 jump_l1=0.01228174343 shear_l1=0.008836939371 jump_signed=-0.004455582508 shear_signed=0.006349660126 away_p=0.005510459766 away_tau=0.001339247475 radius=0.235 disk=0 alternate=0 warm=1 step_ms=32.39022644 it=202.28125
+source_fd=2.029545104e-09
+n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1160 pairs=64 jump_l1=3.542107 shear_l1=0.1103871502 jump_signed=3.542107 shear_signed=-0.08708759559 away_p=2.48221137 away_tau=0.01173392639 radius=0 disk=0 alternate=0 warm=1 step_ms=0 it=0
+n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.1763851839 shear_l1=0.139849971 jump_signed=-0.02261140485 shear_signed=-0.113719269 away_p=0.07688688951 away_tau=0.01361518392 radius=0 disk=0 alternate=0 warm=1 step_ms=21.61065715 it=69.355
+alpha=-0.01580598987,-0.01548987829 beta/nu=0.09211742841,0.1809922193 n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1160 pairs=64 jump_l1=2.902071064 shear_l1=0.1434413492 jump_signed=2.902071064 shear_signed=-0.1112647398 away_p=2.068372517 away_tau=0.01621781349 radius=0.17 disk=0 alternate=0 warm=1 step_ms=0 it=0
+alpha=0.01588743114,0.0179803995 beta/nu=0.06555098619,0.07503778815 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.08533833085 shear_l1=0.0958768078 jump_signed=0.08533833085 shear_signed=-0.08044673211 away_p=0.05476797647 away_tau=0.008206089097 radius=0.17 disk=0 alternate=0 warm=1 step_ms=26.60841321 it=114.8975
+alpha=0.05513648147,0.05515403544 beta/nu=0.04661936152,0.03958799808 n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1160 pairs=64 jump_l1=0.1964703848 shear_l1=0.01104929872 jump_signed=-0.1964703848 shear_signed=0.008370251057 away_p=0.134403752 away_tau=0.001347388105 radius=0.235 disk=0 alternate=0 warm=1 step_ms=0 it=0
+alpha=0.05291281249,0.05262395011 beta/nu=0.04880160166,0.04804716722 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.00412739976 shear_l1=0.007549675087 jump_signed=-0.00412739976 shear_signed=0.005938303907 away_p=0.001867421323 away_tau=0.001004149091 radius=0.235 disk=0 alternate=0 warm=1 step_ms=24.54519391 it=74.735
+n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1932 pairs=64 jump_l1=3.650070267 shear_l1=0.110163526 jump_signed=3.650070267 shear_signed=-0.08746956935 away_p=2.571065585 away_tau=0.01135915378 radius=0 disk=1 alternate=0 warm=1 step_ms=0 it=0
+n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1932 pairs=64 jump_l1=0.1775944944 shear_l1=0.1400916103 jump_signed=-0.02228531722 shear_signed=-0.1140698517 away_p=0.07765458861 away_tau=0.01348610189 radius=0 disk=1 alternate=0 warm=1 step_ms=30.92443453 it=70.66375
+alpha=0.03684570614,0.03314250982 beta/nu=0.06235706564,0.06041213778 n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1932 pairs=64 jump_l1=0.5879109232 shear_l1=0.03897289103 jump_signed=0.5879109232 shear_signed=-0.03208743811 away_p=0.4491261033 away_tau=0.003453888647 radius=0.17 disk=1 alternate=0 warm=1 step_ms=0 it=0
+alpha=0.04492044778,0.04551348636 beta/nu=0.05052388421,0.05218527588 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1932 pairs=64 jump_l1=0.009074741345 shear_l1=0.01862769962 jump_signed=0.004910853627 shear_signed=-0.01619029675 away_p=0.006992797486 away_tau=0.002213759358 radius=0.17 disk=1 alternate=0 warm=1 step_ms=35.38602403 it=77.58375
+alpha=0.05051878814,0.05090808078 beta/nu=0.04924473913,0.04959565954 n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1932 pairs=64 jump_l1=0.01525684105 shear_l1=0.001848068361 jump_signed=-0.01525684105 shear_signed=0.001099558113 away_p=0.01352353143 away_tau=0.0004332959522 radius=0.235 disk=1 alternate=0 warm=1 step_ms=0 it=0
+alpha=0.05014468133,0.05015229963 beta/nu=0.04980859279,0.04973845945 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1932 pairs=64 jump_l1=0.0005843675769 shear_l1=0.0004340696404 jump_signed=-0.0005421948614 shear_signed=-0.0002150266999 away_p=0.0004373088324 away_tau=0.0003702716491 radius=0.235 disk=1 alternate=0 warm=1 step_ms=35.02116287 it=58.2825
+source_fd=2.029545104e-09
+n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1932 pairs=64 jump_l1=3.986532895 shear_l1=0.1207408374 jump_signed=3.986532895 shear_signed=-0.09340003868 away_p=2.806933311 away_tau=0.01368487965 radius=0 disk=1 alternate=1 warm=1 step_ms=0 it=0
+n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1932 pairs=64 jump_l1=0.1997544448 shear_l1=0.1542917153 jump_signed=-0.02532277363 shear_signed=-0.1218619726 away_p=0.08721583558 away_tau=0.01684566391 radius=0 disk=1 alternate=1 warm=1 step_ms=30.9247456 it=70.34125
+alpha=0.04899943582,-0.0340088034 beta/nu=0.05107383032,-0.03561627564 n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1932 pairs=64 jump_l1=0.0450919627 shear_l1=0.003485472111 jump_signed=0.0450919627 shear_signed=-0.002747014728 away_p=0.03465199107 away_tau=0.00037050427 radius=0.17 disk=1 alternate=1 warm=1 step_ms=0 it=0
+alpha=0.04961122629,-0.03473489163 beta/nu=0.05011260772,-0.03519693355 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1932 pairs=64 jump_l1=0.0005062796557 shear_l1=0.001338819421 jump_signed=0.0002218052754 shear_signed=-0.001219550347 away_p=0.0003640424655 away_tau=6.605693144e-05 radius=0.17 disk=1 alternate=1 warm=1 step_ms=33.50475045 it=51.76625
+alpha=0.04459181,-0.02858816433 beta/nu=0.05775565684,-0.03749832528 n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1932 pairs=64 jump_l1=0.1216430983 shear_l1=0.02118186139 jump_signed=0.1216430983 shear_signed=-0.01351206188 away_p=0.1004001171 away_tau=0.004308544794 radius=0.235 disk=1 alternate=1 warm=1 step_ms=0 it=0
+alpha=0.04848063194,-0.03383135684 beta/nu=0.0515773531,-0.03676780843 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1932 pairs=64 jump_l1=0.004311928334 shear_l1=0.004280613745 jump_signed=0.003657569026 shear_signed=0.0008368411193 away_p=0.003915178599 away_tau=0.003644387479 radius=0.235 disk=1 alternate=1 warm=1 step_ms=35.76590453 it=68.6875
+SM120 CUDA 12.9 static runtime, independent rebuild of pulse and energy cases.
+202fb2e0af35e5e199e0422c12d671218be100353f1f97ec91ca041204785b8b  test_sharp_tip
+step=1 energy=4.479470872e-06 loss=1.735243406e-05 rel_E0=-1.708934236e-07 rel_loss0=-5.309184584e-06
+step=2 energy=4.47945352e-06 loss=1.73523456e-05 rel_E0=-1.708934236e-07 rel_loss0=-1.040665314e-05
+step=3 energy=4.479436167e-06 loss=1.735225715e-05 rel_E0=-1.708934236e-07 rel_loss0=-1.550426814e-05
+step=4 energy=4.479418815e-06 loss=1.73521687e-05 rel_E0=-1.708934236e-07 rel_loss0=-2.060163907e-05
+axis=0 end=1 h=0 strength=1.436668555e-07 div=2.556410351e-15 tangent=0 pressure_work=6.187285401e-21 trace=2.385244779e-17 dtrace=0
+axis=0 end=-1 h=0 strength=8.117517393e-07 div=2.556864709e-15 tangent=2.598095826e-15 pressure_work=1.201002367e-18 trace=2.445960101e-16 dtrace=6.466181757e-16
+axis=1 end=1 h=0 strength=1.436668556e-07 div=2.563349544e-15 tangent=0 pressure_work=2.546793888e-21 trace=1.474514955e-17 dtrace=0
+axis=1 end=-1 h=0 strength=8.117517393e-07 div=2.56167808e-15 tangent=2.650773075e-15 pressure_work=1.171828743e-18 trace=3.920475056e-16 dtrace=1.041809868e-15
+mode_fd=5.362911496e-08
+axis=2 end=1 h=0 strength=1.436668568e-07 div=2.635466967e-15 tangent=2.613593793e-15 pressure_work=1.300483527e-20 trace=1.561251128e-17 dtrace=6.310056644e-17
+axis=2 end=1 h=-0.0001 strength=1.435723445e-07 div=2.555523402e-15 tangent=0 pressure_work=3.945145873e-21 trace=1.561251128e-17 dtrace=0
+axis=2 end=1 h=0.0001 strength=1.437614603e-07 div=2.556220032e-15 tangent=0 pressure_work=3.906335778e-21 trace=7.372574773e-17 dtrace=0
+h=0.0001 fd(regular,alpha,beta,p,tau)= 4.824948856e-07 5.537029721e-07 1.10401607e-07 1.984974334e-07 2.187056484e-07
+axis=2 end=1 h=-2e-05 strength=1.436479458e-07 div=2.55429258e-15 tangent=0 pressure_work=2.24187261e-21 trace=1.062518129e-16 dtrace=0
+axis=2 end=1 h=2e-05 strength=1.436857691e-07 div=2.556658831e-15 tangent=0 pressure_work=1.32362975e-21 trace=3.209238431e-17 dtrace=0
+h=2e-05 fd(regular,alpha,beta,p,tau)= 1.683071798e-06 2.606098586e-06 2.259913497e-07 1.73334934e-08 6.076353242e-07
+mode_fd=5.362911496e-08
+axis=2 end=-1 h=0 strength=8.117517393e-07 div=2.566650581e-15 tangent=2.626341513e-15 pressure_work=1.312475907e-18 trace=3.920475056e-16 dtrace=1.033461511e-15
+axis=2 end=-1 h=-0.0001 strength=8.112081098e-07 div=2.55679165e-15 tangent=0 pressure_work=2.648468311e-20 trace=1.387778781e-17 dtrace=0
+axis=2 end=-1 h=0.0001 strength=8.122950902e-07 div=2.617481837e-15 tangent=0 pressure_work=1.576945158e-20 trace=2.975050761e-16 dtrace=0
+h=0.0001 fd(regular,alpha,beta,p,tau)= 1.2570603e-06 1.392888893e-05 8.56650246e-06 1.404786005e-07 4.731280648e-07
+axis=2 end=-1 h=-2e-05 strength=8.116430343e-07 div=2.57082834e-15 tangent=0 pressure_work=2.529385058e-20 trace=5.603156827e-16 dtrace=0
+axis=2 end=-1 h=2e-05 strength=8.118604328e-07 div=2.554455432e-15 tangent=0 pressure_work=1.927923344e-20 trace=3.556183126e-17 dtrace=0
+h=2e-05 fd(regular,alpha,beta,p,tau)= 2.543512699e-06 1.577104377e-07 1.598195069e-07 9.058540888e-08 2.742371088e-06
+Development comparisons. SM89, work at t=.08, disk refinement off.
+edgeOne89
+strength=0.02319291436,0.02364544924 pressure=0.0959687957,0.08725290822 rad=0.17 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.1219805719 shear_l1=0.08189821395 jump_signed=0.1219805719 shear_signed=-0.06932033856 away_p=0.04353530547 away_tau=0.006743674484 step_ms=45.87432588
+strength=0.04567080918,0.04529017289 pressure=0.057538686,0.05730848316 rad=0.235 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.02166953061 shear_l1=0.01457039095 jump_signed=0.02166953061 shear_signed=-0.009890389786 away_p=0.008309474187 away_tau=0.002992286438 step_ms=44.6782337
+edgeDuffy89
+strength=0.02037203535,0.02312593392 pressure=0.06274359422,0.07109877289 rad=0.17 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.05799839433 shear_l1=0.08231203812 jump_signed=0.05799839433 shear_signed=-0.0694911218 away_p=0.04346778342 away_tau=0.006854542731 step_ms=45.97848687
+strength=0.04516170267,0.04518470282 pressure=0.05219659779,0.05419615861 rad=0.235 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.0113698434 shear_l1=0.01466609716 jump_signed=0.0113698434 shear_signed=-0.009945688187 away_p=0.008356590528 away_tau=0.003007369318 step_ms=44.7691637
+edgeFour89
+strength=0.01588743114,0.0179803995,0.02743207089,0.02830257239 pressure=0.06555098619,0.07503778815 rad=0.17 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.08533833086 shear_l1=0.0958768078 jump_signed=0.08533833086 shear_signed=-0.08044673211 away_p=0.05476797648 away_tau=0.008206089096 step_ms=46.2322082
+strength=0.05291281249,0.05262395011,-0.09133770805,-0.09154660269 pressure=0.04880160166,0.04804716722 rad=0.235 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.004127399724 shear_l1=0.007549675087 jump_signed=-0.004127399724 shear_signed=0.005938303906 away_p=0.001867421283 away_tau=0.001004149091 step_ms=44.22303552
+edgePower89
+strength=0.02368283435,0.0248514111,0.02291847279,0.0193669932 pressure=0.06204372921,0.06988894861 rad=0.17 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.05752447855 shear_l1=0.07590897643 jump_signed=0.05752447855 shear_signed=-0.06449109992 away_p=0.0376799256 away_tau=0.006061324696 step_ms=46.08145504
+strength=0.04172095448,0.04157279151,-0.01469389153,-0.01760574959 pressure=0.05388334818,0.05680603027 rad=0.235 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.03007103259 shear_l1=0.02541347169 jump_signed=0.03007103259 shear_signed=-0.01895894933 away_p=0.02323864243 away_tau=0.003538285448 step_ms=45.88587323
+SM120. 4 modes, grade 1 and 2, widths 0.17 and 0.235. Before stage impulse prediction.
+strength=0.04492044778,0.04551348636,-0.02365920032,-0.03037387535 pressure=0.05052388421,0.05218527588 rad=0.17 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1932 pairs=64 jump_l1=0.009074741326 shear_l1=0.01862769962 jump_signed=0.004910853661 shear_signed=-0.01619029675 away_p=0.006992797493 away_tau=0.002213759358 step_ms=59.18548264
+strength=0.05014468133,0.05015229963,-0.08204030573,-0.08223856213 pressure=0.04980859278,0.04973845945 rad=0.235 n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1932 pairs=64 jump_l1=0.0005843675638 shear_l1=0.0004340696404 jump_signed=-0.0005421948487 shear_signed=-0.0002150266983 away_p=0.0004373087945 away_tau=0.0003702716496 step_ms=53.57285625
+strength=0.04934137063,0.04956354625,-0.03251287481,-0.0277110978 pressure=0.0495922124,0.05030425604 rad=0.17 n=16 levels=1 recovery=1 step=1600 dt=5e-05 groups=8456 pairs=160 jump_l1=0.001995197292 shear_l1=0.00864297927 jump_signed=0.001969743693 shear_signed=-0.006335661759 away_p=0.00111143513 away_tau=0.003186067251 step_ms=236.9706494
+strength=0.04999268815,0.0500011067,-0.07866611369,-0.07868217455 pressure=0.04998489756,0.0499854958 rad=0.235 n=16 levels=1 recovery=1 step=1600 dt=5e-05 groups=8456 pairs=160 jump_l1=0.0004275839862 shear_l1=0.0006785967942 jump_signed=0.0003949823361 shear_signed=-0.00046748367 away_p=0.0001407365977 away_tau=0.0002856011779 step_ms=220.0733345
+full-initcheck.log:========= ERROR SUMMARY: 0 errors
+full-memcheck.log:========= ERROR SUMMARY: 0 errors
+full-synccheck.log:========= ERROR SUMMARY: 0 errors

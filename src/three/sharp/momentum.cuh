@@ -1,6 +1,7 @@
 #pragma once
 #include "field.cuh"
 #include "affine_map.cuh"
+#include "tip_modes.cuh"
 #include "laplace_trace.cuh"
 #include "column.cuh"
 #include "tetrahedron.cuh"
@@ -25,6 +26,23 @@ template<class T> struct Exchange {
 };
 
 namespace weak {
+template<class Data>
+inline constexpr bool tipModes=requires(const Data& d) {d.edgeTests;};
+
+template<class T>
+__device__ void reduceTip(TipVector<T> a,Term<T>* memory,TipVector<T>* output) {
+    auto tmp=reinterpret_cast<TipVector<T>*>(memory);
+    int k=threadIdx.x;
+    tmp[k]=a;
+    __syncthreads();
+    if(k<tipCount) {
+        T sum=0.;
+        for(int i=0;i<nq;i++)sum=sum+tmp[i][k];
+        (*output)[k]=sum;
+    }
+    __syncthreads();
+}
+
 template<class T>
 __device__ T effective(Transport<T> p,const Field<T>& f,const three::Gradient<T>& g) {
     if(value(p.cw)==0.)return p.viscosity;
@@ -49,9 +67,10 @@ __device__ Vec<T> stressFlux(const three::Gradient<T>& physical,Vec<T> n,T mu,Di
     else return traction(physical,n,mu,form);
 }
 
-template<bool moving,class T>
+template<bool moving,class T,class Data>
 __device__ void volumeTerm(Term<T>& q,const Field<T>& f,const Axes<T>& d,bool cubic,Transport<T> p,
-                           const AffineStage<T>* map,T w,Vec<T>* force) {
+                           const AffineStage<T>* map,T w,Vec<T>* force,
+                           const Data& data,Vec<T> point,TipVector<T>& extra) {
     auto s=evaluate(f,q.x,d,cubic);
     auto physical=s.grad;
     if constexpr(moving) {
@@ -59,6 +78,9 @@ __device__ void volumeTerm(Term<T>& q,const Field<T>& f,const Axes<T>& d,bool cu
         q.source=q.source-map->connection(s.u);
     }
     if(force)*force=*force+q.source*w;
+    // With a singular lifting only advection uses the total velocity.
+    // The analytic Stokes pair has its own regularized volume source.
+    if constexpr(tipModes<Data>)data.volume(point,s,f.mean,q.source,w,extra);
     auto mu=effective(p,f,physical);
     // Mean-subtracted skew pair. The matching surface term makes the
     // constant test reduce to the net common flux on every free cell.
@@ -86,6 +108,7 @@ template<bool initial,bool columns,class T,class Data>
 __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data,
                        double time,Moments<T>* out,bool compact,Vec<T>* integrated) {
     int id=blockIdx.x,tid=threadIdx.x;
+    if constexpr(tipModes<Data>)if(!tid)data.edgeTests[id]={};
     bool right=id%2;
     auto& f=s.domain.mesh.faces[id/2];
     int cell=right ? f.right:f.left;
@@ -107,6 +130,7 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
         return;
     }
     Vec<T> force{};
+    TipVector<T> extra{};
     auto centre=piece.centre;
     auto v=f.vertex(0,right);
     T h=dot(v-centre,f.normal)*(right ? -1.:1.);
@@ -154,11 +178,15 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
             }
             Term<T> term{};
             term.x=a.chart.local(x);
-            if constexpr(initial)term.source=data.velocity(s.frame->project(x),time);
+            auto point=s.frame->project(x);
+            if constexpr(initial) {
+                term.source=data.velocity(point,time);
+                if constexpr(tipModes<Data>)data.initial(point,term.source,w,extra);
+            }
             else {
-                term.source=data.force(s.frame->project(x),time);
+                term.source=data.force(point,time);
                 volumeTerm<affine::active<Data>>(term,field[c],d,a.cubic,p,affine::stage<T>(data,time),
-                                                 w,integrated?&force:nullptr);
+                                                 w,integrated?&force:nullptr,data,point,extra);
             }
             term.weight(w,a.cubic,a.lift);
             if constexpr(columns) {
@@ -169,6 +197,7 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
         if constexpr(columns)reinterpret_cast<Stack<T>*>(buf)->add(sum,column,average,direction,a.lift);
     }
     sum.template store<false>(out[id],tmp);
+    if constexpr(tipModes<Data>)reduceTip(extra,tmp,data.edgeTests+id);
     if(integrated) {
         tmp[tid].source=force;
         __syncthreads();
@@ -195,10 +224,10 @@ __device__ Term<T> surfaceTerm(const Field<T>& f,Vec<T> x,const Axes<T>& d,Vec<T
     return q;
 }
 
-template<bool moving,class T>
+template<bool moving,bool liftActive,class T>
 __device__ Exchange<T> numericalFlux(Space<T> s,const Field<T>* field,Transport<T> p,int c,int r,
                                      Vec<T> uB,Vec<T> x,Vec<T> y,Vec<T> n,Term<T>& a,Term<T>& b,
-                                     const TraceBound<T>* bounds,const AffineStage<T>* map) {
+                                     const TraceBound<T>* bounds,const AffineStage<T>* map,Vec<T> lift) {
     auto& l=field[c];
     auto dl=directions(s.mass[c].chart,*s.frame);
     auto u=evaluate(l,x,dl,s.mass[c].cubic);
@@ -227,6 +256,7 @@ __device__ Exchange<T> numericalFlux(Space<T> s,const Field<T>* field,Transport<
     }
     // At a prescribed boundary the advecting velocity is the datum,
     // not a blend with the interior. At an interface h matches K^T.
+    if constexpr(liftActive){u.u=u.u+lift;v=v+lift;}
     T h=dot(r>=0 ? (u.u+v)*.5:v,n);
     Vec<T> j=u.u-v;
     Vec<T> normal=n;
@@ -259,6 +289,7 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
     int r=m.other(c,flip ? -id-1:id+1);
     bool wall=f.boundary==Boundary::Lower || f.boundary==Boundary::Upper;
     bool open=f.boundary==Boundary::Outflow;
+    if constexpr(tipModes<Data>)if(!tid)data.edgeTests[2*m.mesh.faceCount+id]={};
     if(r==-2 || (initial && f.boundary!=Boundary::Box)) {
         if(!tid)exchange[id]={};
         return;
@@ -267,6 +298,7 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
     Vec<T> shift{f.shift.x,f.shift.y,f.shift.z};
     Sum<T> left,right;
     Exchange<T> local{};
+    TipVector<T> extra{};
     extern __shared__ double buf[];
     auto tmp=reinterpret_cast<Term<T>*>(buf);
     TriangleRule q(tid);
@@ -317,7 +349,14 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
                 Vec<T> g{},y{};
                 if(r<0)g=data.velocity(s.frame->project(point),time);
                 else y=s.mass[r].chart.local(point-shift);
-                trace=numericalFlux<affine::active<Data>>(s,field,p,c,r,g,x,y,n,a,z,bounds,map);
+                Vec<T> lift{},basis[tipCount]{};
+                if constexpr(tipModes<Data>)if(r>=0)lift=data.surface(s.frame->project(point),basis);
+                trace=numericalFlux<affine::active<Data>,tipModes<Data>>(s,field,p,c,r,g,x,y,n,a,z,bounds,map,lift);
+                if constexpr(tipModes<Data>)if(r>=0) {
+                    // The common flux cancels for a continuous test.
+                    auto transport=-(a.mean+z.mean)*w;
+                    for(int k=0;k<tipCount;k++)extra[k]=extra[k]+dot(basis[k],transport);
+                }
             }
             local.momentum=local.momentum+trace.momentum*w;
             local.mass=local.mass+trace.mass*w;
@@ -339,6 +378,7 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
     }
     if(!wall)left.template store<true>(out[2*id+int(flip)],tmp);
     if(r>=0)right.template store<true>(out[2*id+1],tmp);
+    if constexpr(tipModes<Data>)reduceTip(extra,tmp,data.edgeTests+2*m.mesh.faceCount+id);
     auto shared=reinterpret_cast<Exchange<T>*>(buf);
     shared[tid]=local;
     __syncthreads();
@@ -356,6 +396,7 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
 } // namespace weak
 
 template<class T> class Advance;
+template<class T> class TipAdvance;
 
 // Data supplies velocity(x,t) for initialization and box boundaries,
 // and force(x,t) for the volume. x and all returned vectors are expressed
@@ -404,6 +445,7 @@ public:
     const Exchange<T>* exchanges() const {return exchange_.data();}
 private:
     friend class Advance<T>;
+    friend class TipAdvance<T>;
     // Reuse the face and reconstruction workspace between projections.
     // This operation never enters a physical time-step residual.
     void fitTrace(const Vec<T>* reference,Vec<T>* projected);
