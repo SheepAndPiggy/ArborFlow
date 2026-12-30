@@ -14,6 +14,10 @@ template<class T> struct Rings {
     // -1: closed annulus. For an exterior cylinder the last radius
     // encloses the box, and this direction (2*axis+positive) is open.
     int outlet=-1;
+    // A translating frame supplies its absolute centre on device. The
+    // pointer must outlive the cut mesh and any transfer from this pose.
+    const Vec<T>* deviceCentre=nullptr;
+    __device__ Vec<T> centreAtCut() const {return deviceCentre?*deviceCentre:centre;}
     __device__ int u() const {return (axis+1)%3;}
     __device__ int v() const {return (axis+2)%3;}
 };

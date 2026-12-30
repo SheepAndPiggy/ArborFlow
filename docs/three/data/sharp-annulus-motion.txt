@@ -1,0 +1,175 @@
+Closed moving annulus, FP64. h=0.0001. Maximum errors over all checked poses and transformations.
+RTX 4090 D, CUDA 12.9
+85c0c1006be05230733b803a8c6a7ba4bc1e52b2c15305bb6fc121f17bb4441d  test_sharp_viscous
+f6234d2d991a91fc435358efdb4a821cfaf0868d6e7427e26cdf10d055ba69b2  test_sharp_ring_motion
+test_sharp_viscous grazing
+covered_fans=20
+n=12 groups=636 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.01165 it=1 rayleigh=307.71085 norm_ratio=524.815581 rk3_ceiling=0.00816593022
+n=12 groups=636 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.01165 it=16 rayleigh=2171.10253 norm_ratio=2172.72815 rk3_ceiling=0.00115735913
+n=12 groups=636 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.01165 it=32 rayleigh=2240.64973 norm_ratio=2241.31056 rk3_ceiling=0.00112143603
+n=12 groups=636 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.01165 it=48 rayleigh=2265.29411 norm_ratio=2265.47335 rk3_ceiling=0.0011092358
+n=12 groups=636 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.01165 it=64 rayleigh=2271.77325 norm_ratio=2271.82314 rk3_ceiling=0.00110607224
+n=12 groups=636 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.01165 it=80 rayleigh=2273.80217 norm_ratio=2273.82143 rk3_ceiling=0.00110508529
+test_sharp_ring_motion control
+roots=8 axis=2 frame=1 profile=0 dual=0 groups=110..328 depth=1 initial_refinement=0 steps=12 changes=3 splits=8 events=0 u=1.84741111e-13 p=4.2081269e-13 dpdn=1.30188915e-11 shear=2.94717954e-14 force=3.96210842e-14 force_jump=1.39471767e-14 momentum=1.26961627e-16 du=0 dp=0 dshear=0 dforce=0 ms_step=26.7512892 ms_rezone=21.0645663
+side=0 stations=720 p_max=4.51130571e-13 dpdn_max=2.67531049e-11 shear_max=2.00890918e-14 shear_L2=4.58867608e-15 p_jump=4.22537005e-13 shear_jump=1.03706311e-14
+side=1 stations=720 p_max=6.75429791e-13 dpdn_max=2.88687143e-11 shear_max=3.03884791e-14 shear_L2=1.01872855e-14 p_jump=5.23248112e-13 shear_jump=1.99554904e-14
+roots=8 axis=0 frame=0 profile=0 dual=0 groups=110..328 depth=1 initial_refinement=0 steps=12 changes=3 splits=8 events=0 u=2.13162821e-13 p=2.7797209e-13 dpdn=9.63906732e-12 shear=1.49663669e-14 force=3.89549504e-14 force_jump=3.82888166e-14 momentum=3.69778549e-32 du=0 dp=0 dshear=0 dforce=0 ms_step=22.9684812 ms_rezone=16.599695
+side=0 stations=720 p_max=2.62883055e-13 dpdn_max=2.13489652e-11 shear_max=2.86427982e-14 shear_L2=4.48579534e-15 p_jump=3.16399684e-13 shear_jump=2.48673927e-14
+side=1 stations=720 p_max=4.95036199e-13 dpdn_max=3.01707177e-11 shear_max=2.49887492e-14 shear_L2=4.6916605e-15 p_jump=5.80868686e-13 shear_jump=1.97845926e-14
+roots=8 axis=1 frame=1 profile=0 dual=1 groups=110..328 depth=1 initial_refinement=0 steps=12 changes=3 splits=8 events=0 u=1.24344979e-13 p=4.23966418e-13 dpdn=1.77372561e-11 shear=2.95588577e-14 force=4.01345623e-14 force_jump=1.95676808e-14 momentum=3.3896367e-32 du=1.24456001e-13 dp=1.71977016e-13 dshear=3.23600329e-14 dforce=1.38153378e-14 ms_step=68.3853599 ms_rezone=48.9302883
+side=0 stations=720 p_max=4.53878373e-13 dpdn_max=2.79392466e-11 shear_max=2.01213335e-14 shear_L2=4.54850648e-15 p_jump=4.51336885e-13 shear_jump=1.03119093e-14
+side=1 stations=720 p_max=5.72539872e-13 dpdn_max=2.30410885e-11 shear_max=3.05736326e-14 shear_L2=1.02116767e-14 p_jump=3.95822264e-13 shear_jump=1.99026395e-14
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=580..580 depth=1 initial_refinement=1 steps=24 changes=0 splits=0 events=0 u=0.00037533607 p=1.22041266e-13 dpdn=8.41526848e-12 shear=9.11296448e-07 force=1.79063915e-07 force_jump=0 momentum=0 du=0 dp=0 dshear=0 dforce=0 ms_step=44.3133847 ms_rezone=0
+side=0 stations=720 p_max=2.44141851e-13 dpdn_max=1.69179046e-11 shear_max=0.00120364595 shear_L2=0.000301455182 p_jump=0 shear_jump=0
+side=1 stations=720 p_max=3.20869149e-13 dpdn_max=1.38612287e-11 shear_max=0.000552242905 shear_L2=0.000153384043 p_jump=0 shear_jump=0
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=412..580 depth=1 initial_refinement=1 steps=24 changes=1 splits=0 events=0 u=0.000398821789 p=1.22735155e-13 dpdn=4.69679851e-12 shear=3.17038938e-06 force=3.46505548e-07 force_jump=1.79717352e-15 momentum=8.42797783e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=44.3432121 ms_rezone=20.312532
+side=0 stations=720 p_max=2.38221247e-13 dpdn_max=7.35125259e-12 shear_max=0.00120364595 shear_L2=0.000305864784 p_jump=2.87353474e-13 shear_jump=0.00115203062
+side=1 stations=720 p_max=2.96252969e-13 dpdn_max=8.61884288e-12 shear_max=0.00167792335 shear_L2=0.000223721677 p_jump=3.29070104e-13 shear_jump=0.00200685031
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=412..580 depth=1 initial_refinement=1 steps=24 changes=4 splits=0 events=0 u=0.000892491254 p=2.22294405e-13 dpdn=8.55182591e-12 shear=1.32407939e-06 force=3.77909646e-07 force_jump=9.07607323e-15 momentum=8.27974706e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=39.078718 ms_rezone=21.028204
+side=0 stations=720 p_max=2.85520538e-13 dpdn_max=2.41094584e-11 shear_max=0.00125749923 shear_L2=0.000306691624 p_jump=3.88605814e-13 shear_jump=0.00158271096
+side=1 stations=720 p_max=3.09603745e-13 dpdn_max=1.4207995e-11 shear_max=0.00140312782 shear_L2=0.000206828871 p_jump=3.72396558e-13 shear_jump=0.00147772456
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=412..580 depth=1 initial_refinement=1 steps=24 changes=8 splits=0 events=0 u=0.00088200226 p=2.34035014e-13 dpdn=1.68297598e-11 shear=1.63753846e-06 force=3.94557925e-07 force_jump=1.2816137e-14 momentum=7.28448335e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=38.6496044 ms_rezone=21.7750571
+side=0 stations=720 p_max=3.69851476e-13 dpdn_max=2.5436208e-11 shear_max=0.00134377888 shear_L2=0.000312259966 p_jump=3.529399e-13 shear_jump=0.00157230339
+side=1 stations=720 p_max=3.36190227e-13 dpdn_max=2.54658785e-11 shear_max=0.00194569355 shear_L2=0.000225776477 p_jump=3.96016553e-13 shear_jump=0.00180455053
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=636..636 depth=0.5 initial_refinement=1 steps=24 changes=0 splits=8 events=0 u=0.00161888762 p=2.97997738e-13 dpdn=1.40388812e-11 shear=2.52970726e-06 force=8.02182311e-07 force_jump=0 momentum=0 du=0 dp=0 dshear=0 dforce=0 ms_step=50.133747 ms_rezone=0
+side=0 stations=720 p_max=2.85599866e-13 dpdn_max=1.08462001e-11 shear_max=0.00826016385 shear_L2=0.000949439833 p_jump=0 shear_jump=0
+side=1 stations=720 p_max=3.21923861e-13 dpdn_max=1.62379001e-11 shear_max=0.0034546005 shear_L2=0.000515524125 p_jump=0 shear_jump=0
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=540..636 depth=0.5 initial_refinement=1 steps=24 changes=1 splits=8 events=0 u=0.00190150018 p=2.55732935e-13 dpdn=1.05304654e-11 shear=2.57749943e-06 force=8.16943741e-07 force_jump=1.98660532e-14 momentum=7.38771549e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=50.1940951 ms_rezone=21.919311
+side=0 stations=720 p_max=2.50877641e-13 dpdn_max=1.08462001e-11 shear_max=0.00757024542 shear_L2=0.000946141547 p_jump=3.13696985e-13 shear_jump=0.00656580619
+side=1 stations=720 p_max=2.0803352e-13 dpdn_max=1.24537045e-11 shear_max=0.0034546005 shear_L2=0.000515524125 p_jump=2.52284305e-13 shear_jump=0.00246643184
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=540..636 depth=0.5 initial_refinement=1 steps=24 changes=4 splits=8 events=0 u=0.00210644446 p=2.77007584e-13 dpdn=1.8199886e-11 shear=2.86902707e-06 force=1.07650361e-06 force_jump=2.65898414e-14 momentum=1.19643404e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=47.8610524 ms_rezone=22.101629
+side=0 stations=720 p_max=4.91818644e-13 dpdn_max=1.85418332e-11 shear_max=0.00586929675 shear_L2=0.000734909657 p_jump=6.94069802e-13 shear_jump=0.00397347167
+side=1 stations=720 p_max=3.2122559e-13 dpdn_max=4.76728117e-11 shear_max=0.00301514702 shear_L2=0.000511011934 p_jump=3.93643451e-13 shear_jump=0.00241093017
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=572..688 depth=0.5 initial_refinement=1 steps=24 changes=8 splits=14 events=0 u=0.00269597562 p=3.06150938e-13 dpdn=7.98363597e-11 shear=2.76985179e-06 force=1.44510145e-06 force_jump=1.88599136e-14 momentum=1.13925931e-19 du=0 dp=0 dshear=0 dforce=0 ms_step=48.2174342 ms_rezone=22.9212532
+side=0 stations=720 p_max=5.11998201e-13 dpdn_max=6.79581216e-11 shear_max=0.00423458739 shear_L2=0.000905698186 p_jump=6.29871155e-13 shear_jump=0.00279301938
+side=1 stations=720 p_max=4.72377222e-13 dpdn_max=4.07337348e-11 shear_max=0.00242097295 shear_L2=0.000589881981 p_jump=5.36015676e-13 shear_jump=0.00256826578
+test_sharp_ring_motion profile (nonzero axial profile only)
+roots=8 axis=2 frame=0 profile=1 dual=0 groups=110..314 depth=1 initial_refinement=0 steps=24 changes=4 splits=0 events=0 u=0.00137917706 p=3.19209936e-13 dpdn=1.24992794e-11 shear=6.6671783e-06 force=9.72819463e-06 force_jump=2.45706233e-14 momentum=2.85371922e-16 du=0 dp=0 dshear=0 dforce=0 ms_step=22.6344585 ms_rezone=14.6877417
+side=0 stations=720 p_max=3.7939445e-13 dpdn_max=2.32234227e-11 shear_max=0.00965503475 shear_L2=0.00432442445 p_jump=3.0080799e-13 shear_jump=0.00461700692
+side=1 stations=720 p_max=3.53081236e-13 dpdn_max=1.38308284e-11 shear_max=0.00429588926 shear_L2=0.00312081769 p_jump=4.20552482e-13 shear_jump=0.00315665804
+roots=8 axis=2 frame=1 profile=1 dual=0 groups=110..314 depth=1 initial_refinement=0 steps=24 changes=4 splits=0 events=0 u=0.00137916962 p=4.18821228e-13 dpdn=1.68924874e-11 shear=3.94079443e-06 force=6.95278491e-07 force_jump=1.223327e-14 momentum=5.16690098e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=26.3556625 ms_rezone=16.699796
+side=0 stations=720 p_max=4.55980858e-13 dpdn_max=7.99019459e-12 shear_max=0.0104843875 shear_L2=0.002007385 p_jump=2.98656933e-13 shear_jump=0.00651659621
+side=1 stations=720 p_max=4.47749237e-13 dpdn_max=2.56882224e-11 shear_max=0.00245049834 shear_L2=0.000400567652 p_jump=5.30048228e-13 shear_jump=0.00220166699
+roots=12 axis=2 frame=0 profile=1 dual=0 groups=154..538 depth=1 initial_refinement=0 steps=24 changes=4 splits=0 events=0 u=0.000780028458 p=2.05807593e-13 dpdn=1.35085276e-11 shear=5.91333158e-06 force=9.70750552e-06 force_jump=1.10467191e-14 momentum=2.71050543e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=28.5260327 ms_rezone=18.1834392
+side=0 stations=720 p_max=3.83983607e-13 dpdn_max=1.68877836e-11 shear_max=0.00570176034 shear_L2=0.00420421575 p_jump=4.01512157e-13 shear_jump=0.00181946769
+side=1 stations=720 p_max=2.25929156e-13 dpdn_max=1.45134478e-11 shear_max=0.00371879571 shear_L2=0.00309181123 p_jump=2.97761815e-13 shear_jump=0.00151326023
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=154..538 depth=1 initial_refinement=0 steps=24 changes=4 splits=0 events=0 u=0.000780026394 p=1.98008276e-13 dpdn=9.30455712e-12 shear=7.69104457e-07 force=2.85889697e-07 force_jump=1.14352972e-14 momentum=5.51696778e-17 du=0 dp=0 dshear=0 dforce=0 ms_step=32.6122754 ms_rezone=20.7814177
+side=0 stations=720 p_max=4.77478098e-13 dpdn_max=3.0719836e-11 shear_max=0.00129582333 shear_L2=0.000299837082 p_jump=5.75650638e-13 shear_jump=0.00152859015
+side=1 stations=720 p_max=2.94034255e-13 dpdn_max=8.44453634e-12 shear_max=0.000917945829 shear_L2=0.0001609332 p_jump=3.21104254e-13 shear_jump=0.000837672744
+roots=16 axis=2 frame=0 profile=1 dual=0 groups=220..806 depth=1 initial_refinement=0 steps=24 changes=4 splits=0 events=0 u=0.000517483109 p=2.16437979e-13 dpdn=9.15045817e-12 shear=6.03244757e-06 force=9.78753869e-06 force_jump=1.58692504e-14 momentum=8.80914265e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=36.4571929 ms_rezone=25.143134
+side=0 stations=720 p_max=2.04347257e-13 dpdn_max=1.26116494e-11 shear_max=0.00543129445 shear_L2=0.00432060163 p_jump=2.29496977e-13 shear_jump=0.00309985729
+side=1 stations=720 p_max=2.72804362e-13 dpdn_max=1.88923083e-11 shear_max=0.00373880968 shear_L2=0.0031165149 p_jump=3.63487018e-13 shear_jump=0.00507680057
+roots=16 axis=2 frame=1 profile=1 dual=0 groups=220..806 depth=1 initial_refinement=0 steps=24 changes=4 splits=0 events=0 u=0.000517482618 p=2.74654431e-13 dpdn=9.60576063e-12 shear=1.36064094e-06 force=2.31024618e-07 force_jump=4.60048666e-15 momentum=1.52305072e-16 du=0 dp=0 dshear=0 dforce=0 ms_step=41.0296098 ms_rezone=27.8734098
+side=0 stations=720 p_max=3.41981894e-13 dpdn_max=1.67512014e-11 shear_max=0.00304867779 shear_L2=0.000507862245 p_jump=3.13374326e-13 shear_jump=0.00282546477
+side=1 stations=720 p_max=4.01093954e-13 dpdn_max=1.71311785e-11 shear_max=0.00120241465 shear_L2=0.00018221819 p_jump=3.43659129e-13 shear_jump=0.00114175477
+RTX PRO 6000 Blackwell Server Edition, CUDA 13.4
+9b5e0a13a47c21010894b0952eec92fd8bb2faa732b8f9c44f7f50e369adf0f9  test_sharp_viscous
+cc068a19520258f4e1cfb8de6fc030b1625c05eed11004ba4af3ef4cc835bece  test_sharp_ring_motion
+test_sharp_viscous grazing
+covered_fans=20
+n=12 groups=636 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.01165 it=1 rayleigh=307.71085 norm_ratio=524.815581 rk3_ceiling=0.00816593022
+n=12 groups=636 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.01165 it=16 rayleigh=2171.10253 norm_ratio=2172.72815 rk3_ceiling=0.00115735913
+n=12 groups=636 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.01165 it=32 rayleigh=2240.64973 norm_ratio=2241.31056 rk3_ceiling=0.00112143603
+n=12 groups=636 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.01165 it=48 rayleigh=2265.29411 norm_ratio=2265.47335 rk3_ceiling=0.0011092358
+n=12 groups=636 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.01165 it=64 rayleigh=2271.77325 norm_ratio=2271.82314 rk3_ceiling=0.00110607224
+n=12 groups=636 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.01165 it=80 rayleigh=2273.80217 norm_ratio=2273.82143 rk3_ceiling=0.00110508529
+test_sharp_ring_motion control
+roots=8 axis=2 frame=1 profile=0 dual=0 groups=110..328 depth=1 initial_refinement=0 steps=12 changes=3 splits=8 events=0 u=1.98951966e-13 p=4.14064616e-13 dpdn=1.31968325e-11 shear=2.1768647e-14 force=3.8649639e-14 force_jump=1.18099974e-14 momentum=1.27688003e-16 du=0 dp=0 dshear=0 dforce=0 ms_step=31.7981241 ms_rezone=19.5664357
+side=0 stations=720 p_max=4.57007815e-13 dpdn_max=2.86918674e-11 shear_max=2.02270614e-14 shear_L2=4.18434973e-15 p_jump=4.21232493e-13 shear_jump=1.03828554e-14
+side=1 stations=720 p_max=4.58742012e-13 dpdn_max=2.70298688e-11 shear_max=2.26694956e-14 shear_L2=7.58681559e-15 p_jump=4.2602033e-13 shear_jump=1.47441816e-14
+roots=8 axis=0 frame=0 profile=0 dual=0 groups=110..328 depth=1 initial_refinement=0 steps=12 changes=3 splits=8 events=0 u=2.27373675e-13 p=2.765288e-13 dpdn=1.54246615e-11 shear=1.5344602e-14 force=2.01366701e-14 force_jump=1.82215354e-14 momentum=2.55962228e-16 du=0 dp=0 dshear=0 dforce=0 ms_step=27.1604443 ms_rezone=16.572322
+side=0 stations=720 p_max=2.64001181e-13 dpdn_max=2.8682116e-11 shear_max=2.71274871e-14 shear_L2=4.10071327e-15 p_jump=2.68465805e-13 shear_jump=2.35588247e-14
+side=1 stations=720 p_max=2.77795123e-13 dpdn_max=2.12576792e-11 shear_max=2.56971529e-14 shear_L2=4.80413584e-15 p_jump=3.11278781e-13 shear_jump=1.84060188e-14
+roots=8 axis=1 frame=1 profile=0 dual=1 groups=110..328 depth=1 initial_refinement=0 steps=12 changes=3 splits=8 events=0 u=1.84741111e-13 p=2.92793567e-13 dpdn=1.42290624e-11 shear=2.95479753e-14 force=2.46469511e-14 force_jump=1.55153668e-14 momentum=1.32912735e-16 du=1.52322599e-13 dp=1.69825959e-13 dshear=3.19411149e-14 dforce=1.31088716e-14 ms_step=75.3624246 ms_rezone=94.746405
+side=0 stations=720 p_max=4.10622535e-13 dpdn_max=2.66325226e-11 shear_max=2.01612243e-14 shear_L2=4.59094272e-15 p_jump=4.40571191e-13 shear_jump=1.03734842e-14
+side=1 stations=720 p_max=7.32661788e-13 dpdn_max=3.10140563e-11 shear_max=3.04633791e-14 shear_L2=1.01867816e-14 p_jump=5.52696777e-13 shear_jump=1.97881219e-14
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=580..580 depth=1 initial_refinement=1 steps=24 changes=0 splits=0 events=0 u=0.00037533607 p=1.25482957e-13 dpdn=9.6050945e-12 shear=9.11296448e-07 force=1.79063915e-07 force_jump=0 momentum=0 du=0 dp=0 dshear=0 dforce=0 ms_step=48.233072 ms_rezone=0
+side=0 stations=720 p_max=2.36555912e-13 dpdn_max=1.50277289e-11 shear_max=0.00120364595 shear_L2=0.000301455182 p_jump=0 shear_jump=0
+side=1 stations=720 p_max=3.31447039e-13 dpdn_max=1.46562442e-11 shear_max=0.000552242905 shear_L2=0.000153384044 p_jump=0 shear_jump=0
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=412..580 depth=1 initial_refinement=1 steps=24 changes=1 splits=0 events=0 u=0.000398821789 p=1.14713794e-13 dpdn=9.6050945e-12 shear=3.17038938e-06 force=3.46505548e-07 force_jump=2.90739655e-15 momentum=9.19030748e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=48.3379162 ms_rezone=18.514625
+side=0 stations=720 p_max=2.36228239e-13 dpdn_max=1.50277289e-11 shear_max=0.00120364595 shear_L2=0.000305864784 p_jump=2.63615518e-13 shear_jump=0.00115203062
+side=1 stations=720 p_max=3.31447039e-13 dpdn_max=1.15031e-11 shear_max=0.00167792335 shear_L2=0.000223721677 p_jump=3.27210481e-13 shear_jump=0.00200685031
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=412..580 depth=1 initial_refinement=1 steps=24 changes=4 splits=0 events=0 u=0.000892491254 p=2.23543406e-13 dpdn=1.17104104e-11 shear=1.32407938e-06 force=3.77909646e-07 force_jump=9.28424004e-15 momentum=7.9621097e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=44.9858531 ms_rezone=19.2674498
+side=0 stations=720 p_max=4.46835943e-13 dpdn_max=3.36401808e-11 shear_max=0.00125749923 shear_L2=0.000306691624 p_jump=5.59538527e-13 shear_jump=0.00158271096
+side=1 stations=720 p_max=3.06578388e-13 dpdn_max=1.46562442e-11 shear_max=0.00140312782 shear_L2=0.000206828871 p_jump=3.73909237e-13 shear_jump=0.00147772456
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=412..580 depth=1 initial_refinement=1 steps=24 changes=8 splits=0 events=0 u=0.00088200226 p=2.3217539e-13 dpdn=1.79067317e-11 shear=1.63753846e-06 force=3.94557925e-07 force_jump=1.83603133e-14 momentum=3.91752738e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=44.2242228 ms_rezone=19.6113686
+side=0 stations=720 p_max=3.3387075e-13 dpdn_max=2.2820942e-11 shear_max=0.00134377888 shear_L2=0.000312259966 p_jump=3.4885983e-13 shear_jump=0.00157230339
+side=1 stations=720 p_max=3.24033285e-13 dpdn_max=1.43436251e-11 shear_max=0.00194569356 shear_L2=0.000225776477 p_jump=3.77448073e-13 shear_jump=0.00180455053
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=636..636 depth=0.5 initial_refinement=1 steps=24 changes=0 splits=8 events=0 u=0.00161888762 p=2.90434343e-13 dpdn=1.49874557e-11 shear=2.52970726e-06 force=8.02182311e-07 force_jump=0 momentum=0 du=0 dp=0 dshear=0 dforce=0 ms_step=57.3759435 ms_rezone=0
+side=0 stations=720 p_max=2.81529224e-13 dpdn_max=1.29472016e-11 shear_max=0.00826016385 shear_L2=0.000949439833 p_jump=0 shear_jump=0
+side=1 stations=720 p_max=3.62002912e-13 dpdn_max=1.98378042e-11 shear_max=0.0034546005 shear_L2=0.000515524124 p_jump=0 shear_jump=0
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=540..636 depth=0.5 initial_refinement=1 steps=24 changes=1 splits=8 events=0 u=0.00190150018 p=2.89622493e-13 dpdn=1.49874557e-11 shear=2.57749943e-06 force=8.16943741e-07 force_jump=2.48620569e-14 momentum=1.19563994e-19 du=0 dp=0 dshear=0 dforce=0 ms_step=57.2946411 ms_rezone=19.865888
+side=0 stations=720 p_max=2.81529224e-13 dpdn_max=1.29472016e-11 shear_max=0.00757024542 shear_L2=0.000946141547 p_jump=3.2947256e-13 shear_jump=0.00656580619
+side=1 stations=720 p_max=3.62002912e-13 dpdn_max=1.98378042e-11 shear_max=0.0034546005 shear_L2=0.000515524124 p_jump=3.28903571e-13 shear_jump=0.00246643185
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=540..636 depth=0.5 initial_refinement=1 steps=24 changes=4 splits=8 events=0 u=0.00210644446 p=2.78853329e-13 dpdn=1.56535895e-11 shear=2.86902707e-06 force=1.07650361e-06 force_jump=2.91364155e-14 momentum=2.86932411e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=54.9401004 ms_rezone=41.076441
+side=0 stations=720 p_max=4.98350599e-13 dpdn_max=1.96510875e-11 shear_max=0.00586929675 shear_L2=0.000734909657 p_jump=7.01223801e-13 shear_jump=0.00397347167
+side=1 stations=720 p_max=3.79393882e-13 dpdn_max=6.11636459e-11 shear_max=0.00301514702 shear_L2=0.000511011934 p_jump=3.95683486e-13 shear_jump=0.00241093017
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=572..688 depth=0.5 initial_refinement=1 steps=24 changes=8 splits=14 events=0 u=0.00269597562 p=4.47669679e-13 dpdn=8.28465074e-11 shear=2.76985179e-06 force=1.44510145e-06 force_jump=2.08097428e-14 momentum=1.24302085e-19 du=0 dp=0 dshear=0 dforce=0 ms_step=55.3396408 ms_rezone=23.2393212
+side=0 stations=720 p_max=4.88217358e-13 dpdn_max=7.41086075e-11 shear_max=0.00423458739 shear_L2=0.000905698186 p_jump=5.88071258e-13 shear_jump=0.00279301938
+side=1 stations=720 p_max=6.85787681e-13 dpdn_max=4.86855886e-11 shear_max=0.00242097295 shear_L2=0.000589881981 p_jump=8.13932255e-13 shear_jump=0.00256826578
+test_sharp_ring_motion profile (nonzero axial profile only)
+roots=8 axis=2 frame=0 profile=1 dual=0 groups=110..314 depth=1 initial_refinement=0 steps=24 changes=4 splits=0 events=0 u=0.00137917706 p=3.16406623e-13 dpdn=1.125533e-11 shear=6.6671783e-06 force=9.72819463e-06 force_jump=2.37865283e-14 momentum=5.42101086e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=26.387896 ms_rezone=14.9672925
+side=0 stations=720 p_max=3.83530031e-13 dpdn_max=1.31093459e-11 shear_max=0.00965503475 shear_L2=0.00432442445 p_jump=3.08933434e-13 shear_jump=0.00461700692
+side=1 stations=720 p_max=3.9415856e-13 dpdn_max=1.02445833e-11 shear_max=0.00429588926 shear_L2=0.00312081769 p_jump=4.68063088e-13 shear_jump=0.00315665804
+roots=8 axis=2 frame=1 profile=1 dual=0 groups=110..314 depth=1 initial_refinement=0 steps=24 changes=4 splits=0 events=0 u=0.00137916962 p=3.26847924e-13 dpdn=1.63730141e-11 shear=3.94079443e-06 force=6.95278491e-07 force_jump=3.21270788e-15 momentum=7.09390093e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=31.2803124 ms_rezone=16.8681075
+side=0 stations=720 p_max=3.07040609e-13 dpdn_max=7.60722293e-12 shear_max=0.0104843875 shear_L2=0.002007385 p_jump=3.61238817e-13 shear_jump=0.00651659621
+side=1 stations=720 p_max=4.84025775e-13 dpdn_max=2.49614e-11 shear_max=0.00245049834 shear_L2=0.000400567651 p_jump=5.71820369e-13 shear_jump=0.00220166699
+roots=12 axis=2 frame=0 profile=1 dual=0 groups=154..538 depth=1 initial_refinement=0 steps=24 changes=4 splits=0 events=0 u=0.000780028458 p=1.76414439e-13 dpdn=1.37623246e-11 shear=5.91333158e-06 force=9.70750552e-06 force_jump=8.83321194e-15 momentum=3.38813179e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=33.5372523 ms_rezone=21.537514
+side=0 stations=720 p_max=3.36681167e-13 dpdn_max=1.61773421e-11 shear_max=0.00570176034 shear_L2=0.00420421575 p_jump=3.55479535e-13 shear_jump=0.00181946769
+side=1 stations=720 p_max=1.89972725e-13 dpdn_max=1.46554494e-11 shear_max=0.00371879571 shear_L2=0.00309181123 p_jump=2.64038791e-13 shear_jump=0.00151326023
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=154..538 depth=1 initial_refinement=0 steps=24 changes=4 splits=0 events=0 u=0.000780026394 p=2.37906916e-13 dpdn=1.17040544e-11 shear=7.69104456e-07 force=2.85889697e-07 force_jump=1.59178226e-14 momentum=5.44272719e-17 du=0 dp=0 dshear=0 dforce=0 ms_step=38.4491771 ms_rezone=19.093243
+side=0 stations=720 p_max=3.16509638e-13 dpdn_max=2.30768466e-11 shear_max=0.00129582333 shear_L2=0.000299837082 p_jump=4.00415812e-13 shear_jump=0.00152859015
+side=1 stations=720 p_max=2.82439363e-13 dpdn_max=2.16791691e-11 shear_max=0.000917945829 shear_L2=0.0001609332 p_jump=3.4333647e-13 shear_jump=0.000837672744
+roots=16 axis=2 frame=0 profile=1 dual=0 groups=220..806 depth=1 initial_refinement=0 steps=24 changes=4 splits=0 events=0 u=0.000517483109 p=1.82270865e-13 dpdn=9.44039291e-12 shear=6.03244757e-06 force=9.78753869e-06 force_jump=1.26496036e-14 momentum=4.40457133e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=39.8505942 ms_rezone=22.629783
+side=0 stations=720 p_max=1.96631207e-13 dpdn_max=1.22389876e-11 shear_max=0.00543129445 shear_L2=0.00432060163 p_jump=2.19574359e-13 shear_jump=0.00309985729
+side=1 stations=720 p_max=2.33219789e-13 dpdn_max=1.93589333e-11 shear_max=0.00373880968 shear_L2=0.0031165149 p_jump=3.26683125e-13 shear_jump=0.00507680057
+roots=16 axis=2 frame=1 profile=1 dual=0 groups=220..806 depth=1 initial_refinement=0 steps=24 changes=4 splits=0 events=0 u=0.000517482618 p=2.7671615e-13 dpdn=9.99850897e-12 shear=1.36064094e-06 force=2.31024618e-07 force_jump=9.00668429e-15 momentum=1.52307485e-16 du=0 dp=0 dshear=0 dforce=0 ms_step=45.1257847 ms_rezone=25.0963662
+side=0 stations=720 p_max=3.2588366e-13 dpdn_max=1.45324815e-11 shear_max=0.00304867779 shear_L2=0.000507862245 p_jump=3.39991924e-13 shear_jump=0.00282546477
+side=1 stations=720 p_max=4.01041933e-13 dpdn_max=1.7558345e-11 shear_max=0.00120241465 shear_L2=0.00018221819 p_jump=3.65239089e-13 shear_jump=0.00114175477
+RTX 4090 D. Diagnostic before this change. Same geometry, selected one fine root, constant Laplace and trace penalty.
+n=12 groups=604 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.0233 it=80 rayleigh=8696.96491 norm_ratio=8697.0102 rk3_ceiling=0.000288922096
+n=12 groups=674 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.01165 it=80 rayleigh=651058.55 norm_ratio=651058.594 rk3_ceiling=3.85947674e-06
+dt=0.0001 it=1 energy=0.000293975258 group=470 peak=8.48287094e-06
+dt=0.0001 it=2 energy=1.61668568 group=535 peak=0.401289279
+dt=6.25e-06 it=1 energy=0.000293974435 group=470 peak=8.48288111e-06
+dt=6.25e-06 it=2 energy=0.000293974426 group=470 peak=8.48288053e-06
+dt=6.25e-06 it=3 energy=0.000293974416 group=470 peak=8.48287994e-06
+dt=6.25e-06 it=4 energy=0.000293974407 group=470 peak=8.48287932e-06
+dt=6.25e-06 it=5 energy=0.000293974423 group=470 peak=8.4828787e-06
+dt=6.25e-06 it=6 energy=0.000293975349 group=470 peak=8.48287806e-06
+dt=6.25e-06 it=7 energy=0.000294009156 group=478 peak=8.48287741e-06
+dt=6.25e-06 it=8 energy=0.000295231988 group=470 peak=8.48287674e-06
+dt=6.25e-06 it=9 energy=0.00033952405 group=535 peak=1.13074697e-05
+dt=6.25e-06 it=10 energy=0.00196072727 group=535 peak=0.00041405702
+dt=6.25e-06 it=11 energy=0.0688628133 group=535 peak=0.0170340132
+dt=6.25e-06 it=12 energy=1479344.31 group=535 peak=326677.709
+Largest individual piece in one recurrent mode and its overhanging sliver, per-face maximum scales
+group 535 0.3437998 0.6181734 w=-1 tier=0 vol=3.458e-05 members=2 scales=61.64,76.05 bound=103.7566
+  chunk=875 root=875 v=3.43e-05 h=0.125 at 0.34371,0.61811,0.81250
+  peer=430 width=0.01328479 n=1,0 eta=6467.5:264.58
+  peer=536 width=0.01300429 n=1,0 eta=6467.5:390.73
+  peer=540 width=0.01321236 n=-0.0905,0.996 eta=15780:195.59
+  chunk=885 root=875 v=3.31e-07 h=0.25 at 0.35310,0.62506,0.87500
+  peer=536 width=0.002773194 n=0,-1 eta=15751:648.31
+  peer=537 width=0.003839861 n=0,-1 eta=15751:648.24
+  peer=538 width=0.002773194 n=0,-1 eta=15751:648.31
+  peer=540 width=0.01323065 n=6.18e-17,1 eta=15777:195.81
+Alternative with the unsupported coarse leaves split and balanced to completion
+n=12 groups=792 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.0233 it=80 rayleigh=1555.38033 norm_ratio=1555.40536 rk3_ceiling=0.00161551827
+n=12 groups=758 frame=1 threshold=0.35 laplace=1 trace=1 depth=0.01165 it=80 rayleigh=2272.75456 norm_ratio=2272.76982 rk3_ceiling=0.00110559467
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=684..778 depth=0.5 initial_refinement=1 steps=24 changes=4 splits=34 events=0 u=0.00223732264 p=3.79959952e-13 dpdn=3.43161055e-11 shear=2.86903613e-06 force=1.08152814e-06 force_jump=2.57363575e-14 momentum=9.19030748e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=55.010762 ms_rezone=28.4758993
+side=0 stations=720 p_max=2.94785605e-13 dpdn_max=4.80907727e-11 shear_max=0.0058688848 shear_L2=0.000673343103 p_jump=3.80799559e-13 shear_jump=0.0040276572
+side=1 stations=720 p_max=4.48999028e-13 dpdn_max=2.60539201e-11 shear_max=0.00302508037 shear_L2=0.000511127694 p_jump=4.73204809e-13 shear_jump=0.00242255762
+Compact support prototype, same comparison
+roots=12 axis=2 frame=1 profile=1 dual=0 groups=540..636 depth=0.5 initial_refinement=1 steps=24 changes=4 splits=8 events=0 u=0.00210644446 p=2.77007584e-13 dpdn=1.8199886e-11 shear=2.86902707e-06 force=1.07650361e-06 force_jump=2.65898414e-14 momentum=1.19643404e-20 du=0 dp=0 dshear=0 dforce=0 ms_step=48.0173985 ms_rezone=22.4405935
+side=0 stations=720 p_max=4.91818644e-13 dpdn_max=1.85418332e-11 shear_max=0.00586929675 shear_L2=0.000734909657 p_jump=6.94069802e-13 shear_jump=0.00397347167
+side=1 stations=720 p_max=3.2122559e-13 dpdn_max=4.76728117e-11 shear_max=0.00301514702 shear_L2=0.000511011934 p_jump=3.93643451e-13 shear_jump=0.00241093017
+motion-initcheck.log
+========= ERROR SUMMARY: 0 errors
+motion-memcheck.log
+========= ERROR SUMMARY: 0 errors
+motion-synccheck.log
+========= ERROR SUMMARY: 0 errors
+supports-racecheck.log
+========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)

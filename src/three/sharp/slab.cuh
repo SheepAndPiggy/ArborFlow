@@ -64,6 +64,8 @@ template<class T> struct Mesh {
     int axis=-1; // extrusion axis or -1 for plane stacks
     Vec<T> centre{};
     bool open=false;
+    const Vec<T>* deviceCentre=nullptr;
+    __device__ Vec<T> centreAtCut() const {return deviceCentre?*deviceCentre:centre;}
 };
 
 template<class T> class SlabMesh {

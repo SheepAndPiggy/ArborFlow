@@ -41,10 +41,8 @@ __global__ void normalize(int n,Point* v,const Point* y,double2* stats) {
 // A power iteration on the projected constant-viscosity stiffness.
 // Subtract two residuals of the very same vector so all advective and
 // normal-jump terms cancel. This probes the actual production operator.
-double spectrum(int n,int count,double threshold=.2,bool rotating=false,
-                Transport<double> diffusion={nu,0.}) {
-    double h=.12/n;
-    RingSpace<double> g(n,2,.5,.5,{.1871,.1871+h,.1871+3*h,.421-3*h,.421-h,.421},true,2,threshold,rotating);
+double measure(RingSpace<double>& g,int n,double h,int count,double threshold,bool rotating,
+               Transport<double> diffusion) {
     arborflow::three::sharp::Gradient<double> matrix;
     auto op=matrix.build(g.s,true);
     Projection<double> pressure(op,true);
@@ -75,6 +73,41 @@ double spectrum(int n,int count,double threshold=.2,bool rotating=false,
     }
     return previous;
 }
+
+double spectrum(int n,int count,double threshold=.2,bool rotating=false,
+                Transport<double> diffusion={nu,0.}) {
+    double h=.12/n;
+    RingSpace<double> g(n,2,.5,.5,{.1871,.1871+h,.1871+3*h,.421-3*h,.421-h,.421},true,2,threshold,rotating);
+    return measure(g,n,h,count,threshold,rotating,diffusion);
+}
+
+// A grazing inner band touches four fine roots at a transverse 2:1
+// face. Attaching it to just one of them gives lambda ~6.51e5.
+void grazing(int count) {
+    constexpr double a=.1327,b=.2963,k=.5;
+    RingSpace<double> grid(12,2,.3531,.4793,{a,a+.0263*k,a+.0613*k,b-.0473*k,b-.0233*k,b},
+                           true,2,.35,true,true);
+    auto& m=grid.s.domain;
+    auto pieces=copy(m.mesh.cells,m.mesh.count);
+    auto groups=copy(m.group,m.mesh.count);
+    auto faces=copy(m.mesh.faces,m.mesh.faceCount);
+    int complete=0;
+    for(const auto& p:pieces) {
+        int same=0;
+        for(int k=0;k<p.count;k++) {
+            int id=p.face[k];
+            auto& f=faces[std::abs(id)-1];
+            int peer=id>0?f.right:f.left;
+            if(peer>=0 && pieces[peer].layer==p.layer && p.height>1.5*pieces[peer].height &&
+               groups[f.left]==groups[f.right] && !f.normal.z)++same;
+        }
+        if(same==4)++complete;
+    }
+    std::cout<<"covered_fans="<<complete<<'\n';
+    require(complete>0,"no complete 2:1 support");
+    double lambda=measure(grid,12,.0233*k,count,.35,true,{.001,0.,Diffusion::Laplace,Penalty::Trace});
+    require(lambda*1.e-4<2.5127453266,"unstable thin layer mode");
+}
 }
 int main(int argc,char** argv) {
     std::cout<<std::unitbuf<<std::setprecision(9);
@@ -89,6 +122,11 @@ int main(int argc,char** argv) {
         for(double threshold:{.2,.3,.4,.5})spectrum(24,48,threshold,argc==3);
         return 0;
     }
+    if(argc>1 && std::string_view(argv[1])=="grazing") {
+        grazing(80);
+        return 0;
+    }
+    grazing(16);
     spectrum(4,8);
     if(argc>1)for(int n:{8,12,16,24})spectrum(n,64);
 }

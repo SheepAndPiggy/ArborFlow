@@ -31,8 +31,9 @@ template<class T> struct Rect {
     T x0,x1,y0,y1;
     template<class Box>
     __device__ Rect(const Box& b,const Rings<T>& r) {
-        x0=b.lo[r.u()]-r.centre[r.u()];x1=b.hi[r.u()]-r.centre[r.u()];
-        y0=b.lo[r.v()]-r.centre[r.v()];y1=b.hi[r.v()]-r.centre[r.v()];
+        auto c=r.centreAtCut();
+        x0=b.lo[r.u()]-c[r.u()];x1=b.hi[r.u()]-c[r.u()];
+        y0=b.lo[r.v()]-c[r.v()];y1=b.hi[r.v()]-c[r.v()];
     }
     __device__ double near2() const {
         double x=fmax(0.,fmax(value(x0),-value(x1))),y=fmax(0.,fmax(value(y0),-value(y1)));
@@ -224,7 +225,7 @@ __device__ SurfacePoint<T> sample(const Tile<T>& a,const Rings<T>& r,Vec<T> norm
     int u=r.u(),v=r.v(),z=r.axis;
     Gauss8 i(id&7),j(id>>3);
     T s=a.a+(a.b-a.a)*i.point;
-    auto p=r.centre;
+    auto p=r.centreAtCut();
     T w=(a.b-a.a)*(i.w*j.w);
     if(a.kind==Kind::Full) {
         p[u]=p[u]+s;p[v]=p[v]+a.lo.c+(a.hi.c-a.lo.c)*j.point;

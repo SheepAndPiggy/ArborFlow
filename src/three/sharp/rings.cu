@@ -22,7 +22,7 @@ __global__ void validate(octree::GridGeometry g,Rings<T> r,int* status) {
     if(!i) {
         double far2=0.;
         for(int d=0;d<3;d++)if(d!=r.axis) {
-            T c=r.centre[d];
+            T c=r.centreAtCut()[d];
             double outer=value(r.radius[r.layers-(r.outlet>=0)]);
             if(!isfinite(tangent(c)) || g.isPeriodic(d) ||
                !(value(c)-outer>g.origin[d] && value(c)+outer<g.upper[d]))atomicOr(status,1);
@@ -299,7 +299,7 @@ Mesh<T> RingMesh<T>::build(Tree tree,Table table,Rings<T> rings) {
     gpu::check(cudaGetLastError(),"assemble ring mesh");
     check(status_.data());
     return {cells_.data(),faces_.data(),cells,faces,read(status_.data()+1)!=0,
-            start_.data(),rings.axis,rings.centre,rings.outlet>=0};
+            start_.data(),rings.axis,rings.centre,rings.outlet>=0,rings.deviceCentre};
 }
 template class RingMesh<double>;
 template class RingMesh<Dual>;

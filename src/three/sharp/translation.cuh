@@ -1,6 +1,7 @@
 #pragma once
 #include "advance.cuh"
 #include <optional>
+#include <type_traits>
 
 namespace arborflow::three::sharp {
 
@@ -52,14 +53,41 @@ struct Relative {
 // Sliding a side across a fixed exterior would require open-boundary
 // extension data. For a nonperiodic direction of motion require both
 // end planes of the box to be strictly outside the material slab.
-template<class T,class Data>
-__global__ void stages(octree::GridGeometry grid,Slab<T> reference,Data data,double t,double dt,
+template<class T>
+__device__ bool contained(const octree::GridGeometry& grid,const Slab<T>& reference,
+                          const Translation<T>& state,int d) {
+    T x=state.position[d],v=state.velocity[d],a=state.acceleration[d];
+    if(grid.isPeriodic(d) || (!value(x) && !value(v) && !value(a) &&
+       !tangent(x) && !tangent(v) && !tangent(a)))return true;
+    double lo=0.,hi=0.;
+    for(int j=0;j<3;j++)if(j!=d) {
+        double n=value(reference.normal[j]);
+        lo+=n*(n>0.?grid.origin[j]:grid.upper[j]);
+        hi+=n*(n>0.?grid.upper[j]:grid.origin[j]);
+    }
+    double n=value(reference.normal[d]);
+    double below=hi+n*(n>0.?grid.origin[d]:grid.upper[d]);
+    double above=lo+n*(n>0.?grid.upper[d]:grid.origin[d]);
+    T offset=dot(reference.normal,state.position);
+    return value(reference.cut[0]+offset)>below && value(reference.cut[reference.layers]+offset)<above;
+}
+
+template<class T>
+__device__ bool contained(const octree::GridGeometry& grid,const Rings<T>& reference,
+                          const Translation<T>& state,int d) {
+    if(d==reference.axis)return grid.isPeriodic(d);
+    double c=value(reference.centre[d]+state.position[d]);
+    double r=value(reference.radius[reference.layers]);
+    return !grid.isPeriodic(d) && c-r>grid.origin[d] && c+r<grid.upper[d];
+}
+
+template<class T,class Shape,class Data>
+__global__ void stages(octree::GridGeometry grid,Shape reference,Data data,double t,double dt,
                        Translation<T>* poses,const Translation<T>* accepted,int* status) {
     int k=threadIdx.x;
     if(k>=3)return;
     auto state=data.pose(k==0?t:k==1?t+dt:t+.5*dt);
     poses[k]=state;
-    T offset=dot(reference.normal,state.position);
     for(int d=0;d<3;d++) {
         T x=state.position[d],v=state.velocity[d],a=state.acceleration[d];
         if(accepted && !k) {
@@ -69,20 +97,15 @@ __global__ void stages(octree::GridGeometry grid,Slab<T> reference,Data data,dou
         }
         if(!isfinite(value(x)+value(v)+value(a)) || !isfinite(tangent(x)+tangent(v)+tangent(a)))
             atomicOr(status,1);
-        if(grid.isPeriodic(d) || (!value(x) && !value(v) && !value(a) &&
-           !tangent(x) && !tangent(v) && !tangent(a)))continue;
-        double lo=0.,hi=0.;
-        for(int j=0;j<3;j++)if(j!=d) {
-            double n=value(reference.normal[j]);
-            lo+=n*(n>0.?grid.origin[j]:grid.upper[j]);
-            hi+=n*(n>0.?grid.upper[j]:grid.origin[j]);
-        }
-        double n=value(reference.normal[d]);
-        double below=hi+n*(n>0.?grid.origin[d]:grid.upper[d]);
-        double above=lo+n*(n>0.?grid.upper[d]:grid.origin[d]);
-        if(!(value(reference.cut[0]+offset)>below &&
-             value(reference.cut[reference.layers]+offset)<above))atomicOr(status,2);
+        if(!contained(grid,reference,state,d))atomicOr(status,2);
     }
+}
+
+template<class T>
+__global__ void poseRings(Rings<T> rest,const Translation<T>* pose,const Translation<T>* previous,
+                          Vec<T>* centre,Vec<T>* shift) {
+    *centre=rest.centre+pose->position;
+    if(previous)*shift=pose->position-previous->position;
 }
 
 template<class T>
@@ -97,11 +120,13 @@ __global__ void posePlanes(Slab<T> rest,const Translation<T>* pose,const Transla
 // Fully translating reference system. Rezone only when the background
 // or cut configuration must be refreshed. Each accepted state remains
 // usable until the entire successor, including transfer, has succeeded.
-template<class T> class TranslatingSlab {
+template<class T,class Shape> class TranslatingLayers {
+    static constexpr bool curved=std::is_same_v<Shape,Rings<T>>;
     using Tree=octree::OcTreeDeviceView;
     using Patches=mesh3d::FacePatchView3D;
     struct Frame {
-        SlabMesh<T> mesh;
+        std::conditional_t<curved,RingMesh<T>,SlabMesh<T>> mesh;
+        gpu::DeviceArray<Vec<T>> centre;
         Aggregates<T> groups;
         ModalSpace<T> modes;
         Gradient<T> gradient;
@@ -114,12 +139,31 @@ template<class T> class TranslatingSlab {
 public:
     // The rest cut array and current tree stay borrowed. If a mesh
     // update overwrites its previous arrays, call captureTree() first.
-    TranslatingSlab(Slab<T> rest,Vec<T> tangent,int bulk,Transport<T> transport,
-                    bool cubic,bool recovery)
+    TranslatingLayers(Slab<T> rest,Vec<T> tangent,int bulk,Transport<T> transport,
+                      bool cubic,bool recovery) requires (!curved)
         :rest_(rest),tangent_(tangent),bulk_(bulk),transport_(transport),
-         cubic_(cubic),recovery_(recovery) {
+         enriched_(cubic),recovery_(recovery) {
         if(!rest.cut || rest.layers<1 || bulk<0 || bulk>=rest.layers)
             throw std::invalid_argument("invalid material layers");
+    }
+    TranslatingLayers(Rings<T> rest,int bulk,Transport<T> transport,bool rotating,bool recovery,
+                      double support=.2) requires curved
+        :rest_(rest),bulk_(bulk),transport_(transport),enriched_(rotating),
+         recovery_(recovery),support_(support) {
+        if(!rest.radius || rest.layers<2 || rest.axis<0 || rest.axis>2 || rest.outlet!=-1 ||
+           rest.deviceCentre || bulk<0 || bulk>=rest.layers || !(support>=0. && support<=1.))
+            throw std::invalid_argument("expected a closed material annulus");
+    }
+    // Preview on the device before changing the tree. If the active
+    // background will be overwritten, captureTree() before splitting.
+    template<class Data>
+    const std::uint8_t* markDisconnected(Tree tree,Data data,double t) requires curved {
+        sample(tree.grid,data,t,0.,true);
+        preview_.resizeDiscard(1);
+        motion::poseRings<T><<<1,1>>>(rest_,trial_.data(),nullptr,preview_.data(),nullptr);
+        auto r=rest_;
+        r.deviceCentre=preview_.data();
+        return frames_[1-active_].mesh.markDisconnected(tree,r);
     }
     template<class Data>
     void initialize(Tree tree,Patches patches,Data data,double t=0.) {
@@ -174,6 +218,10 @@ public:
         auto& f=frames_[active_];
         return {f.region,f.op.space,f.flow->velocity(),f.origin.data(),current_.data()};
     }
+    Coupling<T> coupling() const {
+        requireState();
+        return frames_[active_].op;
+    }
     const TransferReport<T>* report() const {return remap_.report();}
     double time() const {return time_;}
 private:
@@ -195,14 +243,25 @@ private:
         if(flags)throw std::invalid_argument("translation is not contained or finite");
     }
     void build(Frame& a,Tree tree,Patches patches,const Translation<T>* previous) {
-        a.cuts.resizeDiscard(rest_.layers+1);
         copy(a.origin.data(),trial_.data());
-        motion::posePlanes<<<blocks(rest_.layers+1),threads>>>(rest_,a.origin.data(),previous,
-                                                            a.cuts.data(),delta_.data());
-        Slab<T> slab{rest_.normal,a.cuts.data(),rest_.layers};
-        a.region={tree,slab,a.mesh.build(tree,patches,slab)};
-        auto part=a.groups.build(tree,slab,a.region.fluid);
-        auto space=a.modes.build(part,slab,tangent_,bulk_,cubic_);
+        Space<T> space;
+        if constexpr(curved) {
+            a.centre.resizeDiscard(1);
+            motion::poseRings<<<1,1>>>(rest_,a.origin.data(),previous,a.centre.data(),delta_.data());
+            auto rings=rest_;
+            rings.deviceCentre=a.centre.data();
+            a.region={tree,{},a.mesh.build(tree,patches,rings),rings};
+            auto part=a.groups.build(tree,rings,a.region.fluid,support_);
+            space=a.modes.build(part,rings,bulk_,enriched_);
+        } else {
+            a.cuts.resizeDiscard(rest_.layers+1);
+            motion::posePlanes<<<blocks(rest_.layers+1),threads>>>(rest_,a.origin.data(),previous,
+                                                                   a.cuts.data(),delta_.data());
+            Slab<T> slab{rest_.normal,a.cuts.data(),rest_.layers};
+            a.region={tree,slab,a.mesh.build(tree,patches,slab)};
+            auto part=a.groups.build(tree,slab,a.region.fluid);
+            space=a.modes.build(part,slab,tangent_,bulk_,enriched_);
+        }
         a.op=a.gradient.build(space,recovery_);
         if(a.flow)a.flow->rebind(a.op,matrixWork_);
         else a.flow.emplace(a.op,transport_,true,&matrixWork_);
@@ -214,21 +273,25 @@ private:
     void accept(double t) {
         copy(current_.data(),trial_.data()+1);time_=t;
     }
-    Slab<T> rest_;
-    Vec<T> tangent_;
+    Shape rest_;
+    Vec<T> tangent_{};
     int bulk_;
     Transport<T> transport_;
-    bool cubic_,recovery_,ready_=false;
+    bool enriched_,recovery_,ready_=false;
+    double support_=.2;
     int active_=0;
     double time_=0.;
     Frame frames_[2];
     MatrixWork matrixWork_;
     gpu::DeviceArray<Translation<T>> trial_{3},current_{1};
-    gpu::DeviceArray<Vec<T>> delta_{1};
+    gpu::DeviceArray<Vec<T>> delta_{1},preview_;
     gpu::DeviceArray<octree::MortonCode> codes_;
     gpu::DeviceArray<octree::Level> levels_;
     gpu::DeviceArray<int> status_{1};
     Overlaps<T> overlaps_;
     Remap<T> remap_;
 };
+
+template<class T> using TranslatingSlab=TranslatingLayers<T,Slab<T>>;
+template<class T> using TranslatingRings=TranslatingLayers<T,Rings<T>>;
 } // namespace arborflow::three::sharp

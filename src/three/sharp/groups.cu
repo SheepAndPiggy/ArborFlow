@@ -7,13 +7,13 @@ namespace arborflow::three::sharp {
 namespace {
 template<class T>
 __global__ void seeds(octree::OcTreeDeviceView tree,Vec<T> normal,const T* cut,Mesh<T> m,double threshold,
-                      int* label,int* root,int* counts) {
+                      int* label,int* root,int* counts,int* parent) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=m.count)return;
     auto& a=m.cells[i];
     auto b=octree::cellBox(tree.grid,tree.codes[a.leaf],tree.levels[a.leaf]);
     if(m.axis>=0) {
-        auto radial=a.centre-m.centre;
+        auto radial=a.centre-m.centreAtCut();
         radial[m.axis]=0.;
         double norm=sqrt(value(dot(radial,radial)));
         if(norm>0.)normal=radial*(1./norm);
@@ -29,6 +29,7 @@ __global__ void seeds(octree::OcTreeDeviceView tree,Vec<T> normal,const T* cut,M
     bool good=value(a.volume)>=threshold*support;
     label[i]=good?i:-1;
     root[i]=good;
+    if(m.axis>=0)parent[i]=i;
     if(!good)atomicAdd(counts,1);
 }
 
@@ -56,6 +57,68 @@ __global__ void extend(Mesh<T> m,const int* old,int* next,int* unresolved) {
         if(best<0)atomicAdd(unresolved,1);
     }
     next[i]=best;
+}
+
+// On a coarse/fine transverse face a tiny cylindrical fragment can
+// reach outside its selected root in both the axial and tangential
+// directions. Use the full set of direct fine roots on that same
+// subface fan. No fluid or velocity is transferred across a wall.
+__device__ int representative(int* parent,int i) {
+    for(;;) {
+        int j=atomicAdd(parent+i,0);
+        if(i==j)return i;
+        i=j;
+    }
+}
+
+__device__ void unite(int* parent,int i,int j) {
+    // Strictly decreasing links prevent cycles. Simultaneous fans
+    // touching the same seed converge to the minimum seed id.
+    for(;;) {
+        int a=representative(parent,i),b=representative(parent,j);
+        if(a==b)return;
+        int hi=max(a,b);
+        if(atomicCAS(parent+hi,hi,min(a,b))==hi)return;
+    }
+}
+
+template<class T>
+__global__ void supportFace(Mesh<T> m,const octree::Level* levels,const int* label,int* parent) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=m.count)return;
+    int j=label[i];
+    auto& cell=m.cells[i];
+    auto level=levels[m.cells[j].leaf];
+    if(level!=levels[cell.leaf]+1)return;
+    int axis=-1,sign=0;
+    for(int k=0;k<cell.count;k++) {
+        int id=cell.face[k];
+        auto& f=m.faces[abs(id)-1];
+        if((id>0?f.right:f.left)!=j)continue;
+        for(int d=0;d<3;d++)if(d!=m.axis && fabs(value(f.normal[d]))>.5 && !f.shift[d]) {
+            axis=d;
+            sign=value(f.normal[d])*(id>0?1.:-1.)>0.?1:-1;
+        }
+    }
+    if(axis<0)return; // no direct transverse attachment
+    for(int k=0;k<cell.count;k++) {
+        int id=cell.face[k];
+        auto& f=m.faces[abs(id)-1];
+        int h=id>0?f.right:f.left;
+        if(h<0 || h==j || label[h]!=h || m.cells[h].layer!=cell.layer ||
+           levels[m.cells[h].leaf]!=level || f.shift[axis] ||
+           value(f.normal[axis])*(id>0?1.:-1.)*sign<.5)continue;
+        unite(parent,j,h);
+    }
+}
+
+__global__ void relabel(int n,const int* parent,int* label,int* root) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=n)return;
+    int j=label[i];
+    while(j!=parent[j])j=parent[j];
+    label[i]=j;
+    root[i]=j==i;
 }
 
 __global__ void assign(int n,const int* label,const int* prefix,int* group,int* id) {
@@ -122,7 +185,8 @@ Partition<T> Aggregates<T>::aggregate(octree::OcTreeDeviceView tree,Vec<T> norma
     root_.resizeDiscard(n+1);prefix_.resizeDiscard(n+1);
     sorted_.resizeDiscard(n);id_.resizeDiscard(n);
     counts_.resizeDiscard(1);counts_.fillBytes(0);
-    seeds<<<blocks(n),threads>>>(tree,normal,cut,mesh,threshold,label_.data(),root_.data(),counts_.data());
+    seeds<<<blocks(n),threads>>>(tree,normal,cut,mesh,threshold,label_.data(),root_.data(),counts_.data(),
+                                 id_.data());
     gpu::check(cudaMemsetAsync(root_.data()+n,0,sizeof(int)),"root sentinel");
     int missing=counts_.download()[0],rounds=0;
     while(missing && rounds<maxRings) {
@@ -135,6 +199,11 @@ Partition<T> Aggregates<T>::aggregate(octree::OcTreeDeviceView tree,Vec<T> norma
         ++rounds;
     }
     if(missing)throw std::runtime_error("no same-layer support for "+std::to_string(missing)+" pieces");
+
+    if(mesh.axis>=0 && rounds) {
+        supportFace<<<blocks(n),threads>>>(mesh,tree.levels,label_.data(),id_.data());
+        relabel<<<blocks(n),threads>>>(n,id_.data(),label_.data(),root_.data());
+    }
 
     size_t a=0,b=0;
     gpu::check(cub::DeviceScan::ExclusiveSum(nullptr,a,root_.data(),prefix_.data(),n+1),"plan root scan");

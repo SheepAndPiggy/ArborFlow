@@ -157,7 +157,7 @@ template<class T> struct Query {
 template<class T>
 __device__ bool aligned(const Rings<T>& a,const Rings<T>& b,Vec<T> shift) {
     for(int d=0;d<3;d++)if(d!=a.axis) {
-        T x=a.centre[d]+shift[d],y=b.centre[d];
+        T x=a.centreAtCut()[d]+shift[d],y=b.centreAtCut()[d];
         double eps=32.*DBL_EPSILON;
         if(!(fabs(value(x-y))<=eps*(1.+fabs(value(x))+fabs(value(y))) &&
              fabs(tangent(x-y))<=eps*(1.+fabs(tangent(x))+fabs(tangent(y)))))return false;
@@ -257,9 +257,10 @@ Overlay<T> Overlaps<T>::make(Region<T> a,Region<T> b,Vec<T> shift,const Vec<T>* 
     for(const auto& region:{a,b}) {
         if(!rings && !region.slab.cut)throw std::invalid_argument("missing slab limits");
         if(rings && (region.fluid.open || region.rings.axis!=region.fluid.axis ||
+                     region.fluid.deviceCentre!=region.rings.deviceCentre ||
                      !region.rings.radius || region.rings.layers<2 || region.rings.outlet!=-1))
             throw std::invalid_argument("overlap requires two closed annuli");
-        if(rings)for(int d=0;d<3;d++) {
+        if(rings && !region.rings.deviceCentre)for(int d=0;d<3;d++) {
             Dual x=region.fluid.centre[d],y=region.rings.centre[d];
             if(x.v!=y.v || x.d!=y.d)throw std::invalid_argument("inconsistent annular centre");
         }

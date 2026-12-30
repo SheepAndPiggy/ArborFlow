@@ -20,7 +20,7 @@ __global__ void charts(Partition<T> part,Rings<T> rings,int bulk,Axes<T>* frame,
     auto origin=group.centre;
     T radius=0.;
     if(!outer) {
-        auto radial=origin-rings.centre;
+        auto radial=origin-rings.centreAtCut();
         radial[rings.axis]=0.;
         T norm=dot(radial,radial);
         if(!(value(norm)>1.e-30)) {
@@ -32,7 +32,7 @@ __global__ void charts(Partition<T> part,Rings<T> rings,int bulk,Axes<T>* frame,
         if(group.wall) {
             radius=rings.radius[group.wall<0?0:rings.layers];
             auto z=origin[rings.axis];
-            origin=rings.centre+n*radius;
+            origin=rings.centreAtCut()+n*radius;
             origin[rings.axis]=z;
         }
     }
