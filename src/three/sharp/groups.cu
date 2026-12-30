@@ -47,7 +47,7 @@ __global__ void extend(Mesh<T> m,const int* old,int* next,int* unresolved) {
             int id=a.face[k];
             auto& f=m.faces[abs(id)-1];
             int j=id>0?f.right:f.left;
-            if(j<0 || old[j]<0 || a.layer!=m.cells[j].layer ||
+            if(j<0 || old[j]<0 || a.layer!=m.cells[j].layer || a.strip!=m.cells[j].strip ||
                f.shift.x || f.shift.y || f.shift.z)continue;
             double area=value(f.area);
             if(area>score || (area==score && old[j]<best)) {

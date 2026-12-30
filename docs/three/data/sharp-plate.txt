@@ -1,0 +1,166 @@
+Stationary, finite-chord plate. ArborMesh 6e51f8b. FP64. Manufactured smooth and slit solutions.
+SM89
+42d60a2f47473b4395f8806a876f763dcdf6baba9e083be3000c8281c35113fb  test_sharp_plate
+910f7dc0a9d6667586e22cfbcc67d269c8284a149496eb9766a54f293c02bd1a  test_sharp_plate_flow
+85f78a4d6be741ab21941b1ba8792beb78d8931fd79cd32ef08490b0698f9e45  test_sharp_plate_edge
+triangles=72 polygon_error=3.469446952e-18 axis=2 angle=0 skew=0 leaves=144 cells=272 mesh_contact=1 wall=16 openings=16 area=0.5 da=0 closure=0 dclosure=0 volume=1 dvolume=0
+triangles=38 polygon_error=5.377642776e-17 axis=2 angle=0.371 skew=0 leaves=218 cells=518 mesh_contact=0 wall=28 openings=36 area=0.467 da=0.063 closure=2.428612866e-17 dclosure=3.512815039e-17 volume=1 dvolume=2.059984128e-17
+triangles=58 polygon_error=5.377642776e-17 axis=2 angle=0.371 skew=1 leaves=274 cells=707 mesh_contact=0 wall=44 openings=51 area=0.4845386462 da=0.06536602722 closure=2.428612866e-17 dclosure=4.683753385e-17 volume=1 dvolume=-4.370690008e-19
+triangles=13 polygon_error=2.081668171e-17 axis=2 angle=-0.492 skew=0 leaves=88 cells=262 mesh_contact=0 wall=8 openings=30 area=0.107 da=0 closure=1.249000903e-16 dclosure=0 volume=1 dvolume=0
+triangles=72 polygon_error=3.469446952e-18 axis=0 angle=0 skew=0 leaves=144 cells=272 mesh_contact=1 wall=16 openings=16 area=0.5 da=0 closure=0 dclosure=0 volume=1 dvolume=0
+triangles=38 polygon_error=5.377642776e-17 axis=0 angle=0.371 skew=0 leaves=218 cells=518 mesh_contact=0 wall=28 openings=36 area=0.467 da=0.063 closure=2.428612866e-17 dclosure=3.512815039e-17 volume=1 dvolume=1.604619215e-17
+triangles=58 polygon_error=3.295974604e-17 axis=0 angle=0.371 skew=1 leaves=274 cells=707 mesh_contact=0 wall=44 openings=51 area=0.4845386462 da=0.06536602722 closure=2.602085214e-17 dclosure=4.33680869e-17 volume=1 dvolume=-2.795208726e-19
+triangles=13 polygon_error=1.387778781e-17 axis=0 angle=-0.492 skew=0 leaves=88 cells=262 mesh_contact=0 wall=8 openings=30 area=0.107 da=0 closure=1.249000903e-16 dclosure=0 volume=1 dvolume=0
+triangles=72 polygon_error=3.469446952e-18 axis=1 angle=0 skew=0 leaves=144 cells=272 mesh_contact=1 wall=16 openings=16 area=0.5 da=0 closure=0 dclosure=0 volume=1 dvolume=0
+triangles=38 polygon_error=4.163336342e-17 axis=1 angle=0.371 skew=0 leaves=218 cells=518 mesh_contact=0 wall=28 openings=36 area=0.467 da=0.063 closure=2.428612866e-17 dclosure=3.512815039e-17 volume=1 dvolume=2.341876693e-17
+triangles=58 polygon_error=2.602085214e-17 axis=1 angle=0.371 skew=1 leaves=274 cells=707 mesh_contact=0 wall=44 openings=51 area=0.4845386462 da=0.06536602722 closure=1.908195824e-17 dclosure=3.989863995e-17 volume=1 dvolume=9.249599784e-18
+triangles=13 polygon_error=2.081668171e-17 axis=1 angle=-0.492 skew=0 leaves=88 cells=262 mesh_contact=0 wall=8 openings=30 area=0.107 da=0 closure=1.249000903e-16 dclosure=0 volume=1 dvolume=0
+roots=8 leaves=443 layers=1046 finite=1097 faces=3772 slab_ms=0.332138 plate_ms=0.516274
+roots=8 leaves=443 layers=1046 finite=1097 faces=3772 slab_ms=0.330415 plate_ms=0.526811
+roots=8 leaves=443 layers=1046 finite=1097 faces=3772 slab_ms=0.331097 plate_ms=0.523575
+roots=8 leaves=443 layers=1046 finite=1097 faces=3772 slab_ms=0.329865 plate_ms=0.523675
+roots=8 leaves=443 layers=1046 finite=1097 faces=3772 slab_ms=0.330626 plate_ms=0.523515
+roots=16 leaves=1205 layers=2665 finite=2743 faces=9315 slab_ms=0.348543 plate_ms=0.531567
+roots=16 leaves=1205 layers=2665 finite=2743 faces=9315 slab_ms=0.3469 plate_ms=0.531798
+roots=16 leaves=1205 layers=2665 finite=2743 faces=9315 slab_ms=0.352469 plate_ms=0.530205
+roots=16 leaves=1205 layers=2665 finite=2743 faces=9315 slab_ms=0.348093 plate_ms=0.550736
+roots=16 leaves=1205 layers=2665 finite=2743 faces=9315 slab_ms=0.347912 plate_ms=0.532549
+roots=32 leaves=3938 layers=8177 finite=8301 faces=27875 slab_ms=0.439449 plate_ms=0.673831
+roots=32 leaves=3938 layers=8177 finite=8301 faces=27875 slab_ms=0.429544 plate_ms=0.672118
+roots=32 leaves=3938 layers=8177 finite=8301 faces=27875 slab_ms=0.430175 plate_ms=0.662323
+roots=32 leaves=3938 layers=8177 finite=8301 faces=27875 slab_ms=0.435803 plate_ms=0.668283
+roots=32 leaves=3938 layers=8177 finite=8301 faces=27875 slab_ms=0.436435 plate_ms=0.671006
+roots=64 leaves=14114 layers=27994 finite=28224 faces=94023 slab_ms=0.785077 plate_ms=1.274051
+roots=64 leaves=14114 layers=27994 finite=28224 faces=94023 slab_ms=0.795744 plate_ms=1.275933
+roots=64 leaves=14114 layers=27994 finite=28224 faces=94023 slab_ms=0.791748 plate_ms=1.266249
+roots=64 leaves=14114 layers=27994 finite=28224 faces=94023 slab_ms=0.800841 plate_ms=1.26001
+roots=64 leaves=14114 layers=27994 finite=28224 faces=94023 slab_ms=0.800912 plate_ms=1.270105
+axis=2 jump=1 skew=0 groups=272 cells=272 step=0 u=4.30211422e-16 p=3.125277814e-14 dpdn=9.206524432e-13 shear=2.646329336e-18 dv=0 pressure_jump_integral=0.09125 aperture_flow=0.008333333333 free=2.031523821e-17 tangent=0 step_ms=0
+axis=2 jump=1 skew=0 groups=272 cells=272 step=4 u=1.157240066e-13 p=6.046552148e-14 dpdn=3.83174048e-12 shear=2.687679268e-14 dv=0 pressure_jump_integral=0.09125 aperture_flow=0.008333333333 free=1.99628725e-17 tangent=0 step_ms=7.80458875
+axis=1 jump=1 skew=0 groups=272 cells=272 step=0 u=3.469446952e-16 p=3.119726699e-14 dpdn=9.200695761e-13 shear=2.619224282e-18 dv=0 pressure_jump_integral=0.09125 aperture_flow=0.008333333333 free=2.522125304e-17 tangent=0 step_ms=0
+axis=1 jump=1 skew=0 groups=272 cells=272 step=4 u=1.356477394e-13 p=5.684341886e-14 dpdn=6.746214698e-12 shear=3.104880264e-14 dv=0 pressure_jump_integral=0.09125 aperture_flow=0.008333333333 free=3.547373983e-17 tangent=0 step_ms=7.78857975
+axis=0 jump=1 skew=0 groups=272 cells=272 step=0 u=5.412337245e-16 p=3.108624469e-14 dpdn=9.197365092e-13 shear=2.619224282e-18 dv=0 pressure_jump_integral=0.09125 aperture_flow=0.008333333333 free=2.988332238e-17 tangent=0 step_ms=0
+axis=0 jump=1 skew=0 groups=272 cells=272 step=4 u=1.349576911e-13 p=6.10067552e-14 dpdn=6.66069977e-12 shear=3.104722338e-14 dv=0 pressure_jump_integral=0.09125 aperture_flow=0.008333333333 free=1.961050679e-17 tangent=0 step_ms=7.84655925
+axis=2 jump=0 skew=0 groups=386 cells=518 step=0 u=5.222151063e-16 p=1.927407886e-14 dpdn=8.252565298e-13 shear=4.787628627e-18 dv=3.63856315e-17 pressure_jump_integral=-1.371759694e-15 aperture_flow=-2.219303777e-21 free=6.491660508e-18 tangent=0 step_ms=0
+axis=2 jump=0 skew=0 groups=386 cells=518 step=4 u=1.378036127e-13 p=4.940869762e-13 dpdn=3.577624308e-11 shear=7.672823877e-14 dv=3.638609975e-17 pressure_jump_integral=-1.749972102e-14 aperture_flow=5.498234428e-15 free=7.318364664e-18 tangent=0 step_ms=15.7237695
+axis=2 jump=0 skew=0 groups=386 cells=518 step=0 u=5.222151063e-16 p=1.935246668e-14 dpdn=8.27532487e-13 shear=4.787628627e-18 dv=3.63856315e-17 pressure_jump_integral=-1.36599987e-15 aperture_flow=-2.219303777e-21 free=7.643625316e-18 tangent=1.228557917e-11 step_ms=0
+axis=2 jump=0 skew=0 groups=386 cells=518 step=4 u=1.344149388e-13 p=5.039727316e-13 dpdn=4.212671878e-11 shear=7.468812265e-14 dv=3.638609974e-17 pressure_jump_integral=-1.354623878e-14 aperture_flow=5.164866976e-15 free=5.651403824e-18 tangent=6.272308481e-10 step_ms=46.76396475
+axis=2 jump=0 skew=1 groups=454 cells=707 step=0 u=8.440549624e-16 p=1.730616518e-13 dpdn=1.656508264e-12 shear=1.090535995e-16 dv=4.722970332e-17 pressure_jump_integral=1.595308629e-15 aperture_flow=1.217303232e-20 free=4.987329993e-18 tangent=1.130264146e-11 step_ms=0
+axis=2 jump=0 skew=1 groups=454 cells=707 step=4 u=2.091652711e-13 p=8.044303071e-13 dpdn=3.238473378e-11 shear=2.837401612e-14 dv=4.723031126e-17 pressure_jump_integral=-4.256469987e-14 aperture_flow=1.88292672e-15 free=6.627185779e-18 tangent=1.240020258e-10 step_ms=62.677416
+test_sharp_plate_edge and test_sharp_plate_edge relax
+source_fd=1.986268119e-09
+n=4 levels=1 recovery=0 step=0 dt=1e-05 groups=272 pairs=16 jump_l1=4.298191105 shear_l1=0.1262242915 jump_signed=4.298191105 shear_signed=-0.1215817064 away_p=0.7914940369 away_tau=0.002470152082 step_ms=0
+n=4 levels=1 recovery=0 step=4 dt=1e-05 groups=272 pairs=16 jump_l1=4.29848438 shear_l1=0.1264477609 jump_signed=4.29848438 shear_signed=-0.1217287714 away_p=0.8068920512 away_tau=0.00250808835 step_ms=9.584894
+n=4 levels=1 recovery=1 step=0 dt=1e-05 groups=272 pairs=16 jump_l1=6.425819326 shear_l1=0.1266147225 jump_signed=6.425819326 shear_signed=-0.1215633358 away_p=2.414764669 away_tau=0.005368626942 step_ms=0
+n=4 levels=1 recovery=1 step=4 dt=1e-05 groups=272 pairs=16 jump_l1=6.415022036 shear_l1=0.1267520776 jump_signed=6.415022036 shear_signed=-0.1217090504 away_p=2.417969883 away_tau=0.005327293993 step_ms=10.556341
+n=8 levels=1 recovery=0 step=0 dt=1e-05 groups=504 pairs=32 jump_l1=1.828202648 shear_l1=0.1332329243 jump_signed=1.789050528 shear_signed=-0.1013324174 away_p=0.6094614123 away_tau=0.01599303163 step_ms=0
+n=8 levels=1 recovery=0 step=4 dt=1e-05 groups=504 pairs=32 jump_l1=1.794249191 shear_l1=0.1337043786 jump_signed=1.794249191 shear_signed=-0.1014797853 away_p=0.601980194 away_tau=0.01615532059 step_ms=16.276706
+n=8 levels=1 recovery=1 step=0 dt=1e-05 groups=504 pairs=32 jump_l1=3.513943217 shear_l1=0.1365731871 jump_signed=3.513943217 shear_signed=-0.1034004735 away_p=1.979021308 away_tau=0.01666094823 step_ms=0
+n=8 levels=1 recovery=1 step=4 dt=1e-05 groups=504 pairs=32 jump_l1=3.478443501 shear_l1=0.1370057505 jump_signed=3.478443501 shear_signed=-0.1035633127 away_p=1.974121488 away_tau=0.0167959251 step_ms=17.6079355
+n=16 levels=1 recovery=0 step=0 dt=1e-05 groups=1160 pairs=64 jump_l1=2.275469742 shear_l1=0.1098892147 jump_signed=2.275469742 shear_signed=-0.08709169911 away_p=1.352551791 away_tau=0.01148473477 step_ms=0
+n=16 levels=1 recovery=0 step=4 dt=1e-05 groups=1160 pairs=64 jump_l1=2.26203307 shear_l1=0.1111764802 jump_signed=2.26203307 shear_signed=-0.08742274596 away_p=1.412197918 away_tau=0.01197068529 step_ms=31.00061075
+n=16 levels=1 recovery=1 step=0 dt=1e-05 groups=1160 pairs=64 jump_l1=3.542107 shear_l1=0.1103871502 jump_signed=3.542107 shear_signed=-0.08708759559 away_p=2.48221137 away_tau=0.01173392639 step_ms=0
+n=16 levels=1 recovery=1 step=4 dt=1e-05 groups=1160 pairs=64 jump_l1=3.401378757 shear_l1=0.1118191549 jump_signed=3.401378757 shear_signed=-0.087534856 away_p=2.417973171 away_tau=0.0122275555 step_ms=35.67480175
+source_fd=1.986268119e-09
+n=8 levels=1 recovery=1 step=0 dt=0.0004 groups=504 pairs=32 jump_l1=3.513943217 shear_l1=0.1365731871 jump_signed=3.513943217 shear_signed=-0.1034004735 away_p=1.979021308 away_tau=0.01666094823 step_ms=0
+n=8 levels=1 recovery=1 step=200 dt=0.0004 groups=504 pairs=32 jump_l1=0.24709772 shear_l1=0.1636665053 jump_signed=0.0320771949 shear_signed=-0.120948728 away_p=0.1395874574 away_tau=0.02195807503 step_ms=17.06328235
+n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1160 pairs=64 jump_l1=3.542107 shear_l1=0.1103871502 jump_signed=3.542107 shear_signed=-0.08708759559 away_p=2.48221137 away_tau=0.01173392639 step_ms=0
+n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.1763851846 shear_l1=0.139849971 jump_signed=-0.02261140394 shear_signed=-0.113719269 away_p=0.07688689032 away_tau=0.01361518392 step_ms=28.56598147
+n=16 levels=1 recovery=0 step=0 dt=0.0001 groups=1160 pairs=64 jump_l1=2.275469742 shear_l1=0.1098892147 jump_signed=2.275469742 shear_signed=-0.08709169911 away_p=1.352551791 away_tau=0.01148473477 step_ms=0
+n=16 levels=1 recovery=0 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.1959653009 shear_l1=0.1393013411 jump_signed=-0.03074511756 shear_signed=-0.1139724654 away_p=0.08261009165 away_tau=0.01329048688 step_ms=27.16487919
+n=16 levels=2 recovery=1 step=0 dt=5e-05 groups=2024 pairs=256 jump_l1=3.815288405 shear_l1=0.1241232332 jump_signed=3.815288405 shear_signed=-0.08631694624 away_p=2.857603559 away_tau=0.0117391638 step_ms=0
+n=16 levels=2 recovery=1 step=1600 dt=5e-05 groups=2024 pairs=256 jump_l1=0.1822602509 shear_l1=0.1435864389 jump_signed=-0.04800878181 shear_signed=-0.1078187589 away_p=0.05857763555 away_tau=0.01154479298 step_ms=64.50232655
+SM120
+88f8d82522ef0cfeb13506bad567ea366243968f3ab608eec30d6e10cea3c54b  test_sharp_plate
+9c41742eb569f2bbea18c7e1acdded981b6e1651f5fbee65a722ec6e1bffe02f  test_sharp_plate_flow
+662c8f732f639f5b501da26c7b87b6dbd8975819ff39fe0b7b6f40fad2db3f17  test_sharp_plate_edge
+triangles=72 polygon_error=3.469446952e-18 axis=2 angle=0 skew=0 leaves=144 cells=272 mesh_contact=1 wall=16 openings=16 area=0.5 da=0 closure=0 dclosure=0 volume=1 dvolume=0
+triangles=38 polygon_error=5.377642776e-17 axis=2 angle=0.371 skew=0 leaves=218 cells=518 mesh_contact=0 wall=28 openings=36 area=0.467 da=0.063 closure=2.428612866e-17 dclosure=3.512815039e-17 volume=1 dvolume=2.059984128e-17
+triangles=58 polygon_error=5.377642776e-17 axis=2 angle=0.371 skew=1 leaves=274 cells=707 mesh_contact=0 wall=44 openings=51 area=0.4845386462 da=0.06536602722 closure=2.428612866e-17 dclosure=4.683753385e-17 volume=1 dvolume=-3.906515953e-18
+triangles=13 polygon_error=2.081668171e-17 axis=2 angle=-0.492 skew=0 leaves=88 cells=262 mesh_contact=0 wall=8 openings=30 area=0.107 da=0 closure=1.249000903e-16 dclosure=0 volume=1 dvolume=0
+triangles=72 polygon_error=3.469446952e-18 axis=0 angle=0 skew=0 leaves=144 cells=272 mesh_contact=1 wall=16 openings=16 area=0.5 da=0 closure=0 dclosure=0 volume=1 dvolume=0
+triangles=38 polygon_error=5.377642776e-17 axis=0 angle=0.371 skew=0 leaves=218 cells=518 mesh_contact=0 wall=28 openings=36 area=0.467 da=0.063 closure=2.428612866e-17 dclosure=3.512815039e-17 volume=1 dvolume=1.517883041e-17
+triangles=58 polygon_error=3.295974604e-17 axis=0 angle=0.371 skew=1 leaves=274 cells=707 mesh_contact=0 wall=44 openings=51 area=0.4845386462 da=0.06536602722 closure=2.602085214e-17 dclosure=4.33680869e-17 volume=1 dvolume=8.046812999e-19
+triangles=13 polygon_error=1.387778781e-17 axis=0 angle=-0.492 skew=0 leaves=88 cells=262 mesh_contact=0 wall=8 openings=30 area=0.107 da=0 closure=1.249000903e-16 dclosure=0 volume=1 dvolume=0
+triangles=72 polygon_error=3.469446952e-18 axis=1 angle=0 skew=0 leaves=144 cells=272 mesh_contact=1 wall=16 openings=16 area=0.5 da=0 closure=0 dclosure=0 volume=1 dvolume=0
+triangles=38 polygon_error=4.163336342e-17 axis=1 angle=0.371 skew=0 leaves=218 cells=518 mesh_contact=0 wall=28 openings=36 area=0.467 da=0.063 closure=2.428612866e-17 dclosure=3.512815039e-17 volume=1 dvolume=1.994931997e-17
+triangles=58 polygon_error=2.602085214e-17 axis=1 angle=0.371 skew=1 leaves=274 cells=707 mesh_contact=0 wall=44 openings=51 area=0.4845386462 da=0.06536602722 closure=1.908195824e-17 dclosure=3.989863995e-17 volume=1 dvolume=8.163703546e-18
+triangles=13 polygon_error=2.081668171e-17 axis=1 angle=-0.492 skew=0 leaves=88 cells=262 mesh_contact=0 wall=8 openings=30 area=0.107 da=0 closure=1.249000903e-16 dclosure=0 volume=1 dvolume=0
+roots=8 leaves=443 layers=1046 finite=1097 faces=3772 slab_ms=0.321928 plate_ms=0.514451
+roots=8 leaves=443 layers=1046 finite=1097 faces=3772 slab_ms=0.315539 plate_ms=0.523364
+roots=8 leaves=443 layers=1046 finite=1097 faces=3772 slab_ms=0.31687 plate_ms=0.532398
+roots=8 leaves=443 layers=1046 finite=1097 faces=3772 slab_ms=0.321538 plate_ms=0.532357
+roots=8 leaves=443 layers=1046 finite=1097 faces=3772 slab_ms=0.321307 plate_ms=0.511246
+roots=16 leaves=1205 layers=2665 finite=2743 faces=9315 slab_ms=0.344603 plate_ms=0.539789
+roots=16 leaves=1205 layers=2665 finite=2743 faces=9315 slab_ms=0.34235 plate_ms=0.541822
+roots=16 leaves=1205 layers=2665 finite=2743 faces=9315 slab_ms=0.347547 plate_ms=0.543465
+roots=16 leaves=1205 layers=2665 finite=2743 faces=9315 slab_ms=0.339605 plate_ms=0.550866
+roots=16 leaves=1205 layers=2665 finite=2743 faces=9315 slab_ms=0.344152 plate_ms=0.554922
+roots=32 leaves=3938 layers=8177 finite=8301 faces=27875 slab_ms=0.361288 plate_ms=0.571177
+roots=32 leaves=3938 layers=8177 finite=8301 faces=27875 slab_ms=0.358824 plate_ms=0.566249
+roots=32 leaves=3938 layers=8177 finite=8301 faces=27875 slab_ms=0.36956 plate_ms=0.569204
+roots=32 leaves=3938 layers=8177 finite=8301 faces=27875 slab_ms=0.367989 plate_ms=0.570936
+roots=32 leaves=3938 layers=8177 finite=8301 faces=27875 slab_ms=0.360577 plate_ms=0.584597
+roots=64 leaves=14114 layers=27994 finite=28224 faces=94023 slab_ms=0.557977 plate_ms=0.853965
+roots=64 leaves=14114 layers=27994 finite=28224 faces=94023 slab_ms=0.557696 plate_ms=0.854166
+roots=64 leaves=14114 layers=27994 finite=28224 faces=94023 slab_ms=0.552659 plate_ms=0.856279
+roots=64 leaves=14114 layers=27994 finite=28224 faces=94023 slab_ms=0.559099 plate_ms=0.860996
+roots=64 leaves=14114 layers=27994 finite=28224 faces=94023 slab_ms=0.556774 plate_ms=0.862319
+axis=2 jump=1 skew=0 groups=272 cells=272 step=0 u=4.30211422e-16 p=3.14193116e-14 dpdn=9.190148642e-13 shear=2.646329336e-18 dv=0 pressure_jump_integral=0.09125 aperture_flow=0.008333333333 free=1.713717059e-17 tangent=0 step_ms=0
+axis=2 jump=1 skew=0 groups=272 cells=272 step=4 u=1.157222718e-13 p=6.074307723e-14 dpdn=3.8286041e-12 shear=2.687692821e-14 dv=0 pressure_jump_integral=0.09125 aperture_flow=0.008333333333 free=2.223969706e-17 tangent=0 step_ms=7.266304
+axis=1 jump=1 skew=0 groups=272 cells=272 step=0 u=3.469446952e-16 p=3.133604487e-14 dpdn=9.200695761e-13 shear=2.619224282e-18 dv=0 pressure_jump_integral=0.09125 aperture_flow=0.008333333333 free=2.581756423e-17 tangent=0 step_ms=0
+axis=1 jump=1 skew=0 groups=272 cells=272 step=4 u=1.356464383e-13 p=5.697525784e-14 dpdn=6.747852277e-12 shear=3.104869422e-14 dv=0 pressure_jump_integral=0.09125 aperture_flow=0.008333333333 free=3.834687559e-17 tangent=0 step_ms=7.2188895
+axis=0 jump=1 skew=0 groups=272 cells=272 step=0 u=5.412337245e-16 p=3.108624469e-14 dpdn=9.19486709e-13 shear=2.619224282e-18 dv=0 pressure_jump_integral=0.09125 aperture_flow=0.008333333333 free=2.641387543e-17 tangent=0 step_ms=0
+axis=0 jump=1 skew=0 groups=272 cells=272 step=4 u=1.3495639e-13 p=6.095124405e-14 dpdn=6.659478524e-12 shear=3.104725048e-14 dv=0 pressure_jump_integral=0.09125 aperture_flow=0.008333333333 free=2.104707467e-17 tangent=0 step_ms=7.20029625
+axis=2 jump=0 skew=0 groups=386 cells=518 step=0 u=5.222151063e-16 p=1.945817639e-14 dpdn=8.34138314e-13 shear=4.787628627e-18 dv=3.63856315e-17 pressure_jump_integral=-1.363963602e-15 aperture_flow=-2.219303777e-21 free=7.57586268e-18 tangent=0 step_ms=0
+axis=2 jump=0 skew=0 groups=386 cells=518 step=4 u=2.915690679e-13 p=1.299571345e-13 dpdn=1.759986601e-11 shear=1.679823643e-13 dv=3.638609977e-17 pressure_jump_integral=-2.737060592e-14 aperture_flow=-4.532959701e-16 free=8.145068821e-18 tangent=0 step_ms=13.1111085
+axis=2 jump=0 skew=0 groups=386 cells=518 step=0 u=5.222151063e-16 p=1.946793421e-14 dpdn=8.340272917e-13 shear=4.787628627e-18 dv=3.63856315e-17 pressure_jump_integral=-1.363048807e-15 aperture_flow=-2.219303777e-21 free=7.223496974e-18 tangent=1.317070076e-11 step_ms=0
+axis=2 jump=0 skew=0 groups=386 cells=518 step=4 u=2.568421834e-13 p=2.005886776e-13 dpdn=3.821193362e-11 shear=1.484702489e-13 dv=3.638609976e-17 pressure_jump_integral=-2.708641281e-14 aperture_flow=-5.533708421e-16 free=5.363412622e-18 tangent=5.948089309e-10 step_ms=44.140767
+axis=2 jump=0 skew=1 groups=454 cells=707 step=0 u=8.440549624e-16 p=1.71793569e-13 dpdn=1.649652637e-12 shear=1.090535995e-16 dv=4.722970332e-17 pressure_jump_integral=1.588078356e-15 aperture_flow=1.217303232e-20 free=7.365798509e-18 tangent=1.156295371e-11 step_ms=0
+axis=2 jump=0 skew=1 groups=454 cells=707 step=4 u=3.011203331e-13 p=9.676278875e-13 dpdn=1.988911813e-11 shear=2.133703458e-14 dv=4.723031131e-17 pressure_jump_integral=-3.511865684e-14 aperture_flow=4.355989645e-15 free=7.128629284e-18 tangent=1.29314936e-10 step_ms=59.86161675
+test_sharp_plate_edge and test_sharp_plate_edge relax
+source_fd=1.984829922e-09
+n=4 levels=1 recovery=0 step=0 dt=1e-05 groups=272 pairs=16 jump_l1=4.298191105 shear_l1=0.1262242915 jump_signed=4.298191105 shear_signed=-0.1215817064 away_p=0.7914940369 away_tau=0.002470152082 step_ms=0
+n=4 levels=1 recovery=0 step=4 dt=1e-05 groups=272 pairs=16 jump_l1=4.29848438 shear_l1=0.1264477609 jump_signed=4.29848438 shear_signed=-0.1217287714 away_p=0.8068920512 away_tau=0.00250808835 step_ms=8.349907
+n=4 levels=1 recovery=1 step=0 dt=1e-05 groups=272 pairs=16 jump_l1=6.425819326 shear_l1=0.1266147225 jump_signed=6.425819326 shear_signed=-0.1215633358 away_p=2.414764669 away_tau=0.005368626943 step_ms=0
+n=4 levels=1 recovery=1 step=4 dt=1e-05 groups=272 pairs=16 jump_l1=6.415022036 shear_l1=0.1267520776 jump_signed=6.415022036 shear_signed=-0.1217090504 away_p=2.417969883 away_tau=0.005327293993 step_ms=9.8602745
+n=8 levels=1 recovery=0 step=0 dt=1e-05 groups=504 pairs=32 jump_l1=1.828202648 shear_l1=0.1332329243 jump_signed=1.789050528 shear_signed=-0.1013324174 away_p=0.6094614123 away_tau=0.01599303163 step_ms=0
+n=8 levels=1 recovery=0 step=4 dt=1e-05 groups=504 pairs=32 jump_l1=1.794249191 shear_l1=0.1337043786 jump_signed=1.794249191 shear_signed=-0.1014797853 away_p=0.601980194 away_tau=0.01615532059 step_ms=14.2122125
+n=8 levels=1 recovery=1 step=0 dt=1e-05 groups=504 pairs=32 jump_l1=3.513943217 shear_l1=0.1365731871 jump_signed=3.513943217 shear_signed=-0.1034004735 away_p=1.979021308 away_tau=0.01666094823 step_ms=0
+n=8 levels=1 recovery=1 step=4 dt=1e-05 groups=504 pairs=32 jump_l1=3.478443501 shear_l1=0.1370057505 jump_signed=3.478443501 shear_signed=-0.1035633127 away_p=1.974121488 away_tau=0.0167959251 step_ms=16.5276655
+n=16 levels=1 recovery=0 step=0 dt=1e-05 groups=1160 pairs=64 jump_l1=2.275469742 shear_l1=0.1098892147 jump_signed=2.275469742 shear_signed=-0.08709169911 away_p=1.352551791 away_tau=0.01148473477 step_ms=0
+n=16 levels=1 recovery=0 step=4 dt=1e-05 groups=1160 pairs=64 jump_l1=2.26203307 shear_l1=0.1111764802 jump_signed=2.26203307 shear_signed=-0.08742274596 away_p=1.412197918 away_tau=0.01197068529 step_ms=25.54865025
+n=16 levels=1 recovery=1 step=0 dt=1e-05 groups=1160 pairs=64 jump_l1=3.542107 shear_l1=0.1103871502 jump_signed=3.542107 shear_signed=-0.08708759559 away_p=2.48221137 away_tau=0.01173392639 step_ms=0
+n=16 levels=1 recovery=1 step=4 dt=1e-05 groups=1160 pairs=64 jump_l1=3.401378757 shear_l1=0.1118191549 jump_signed=3.401378757 shear_signed=-0.087534856 away_p=2.417973171 away_tau=0.0122275555 step_ms=31.31829775
+source_fd=1.984829922e-09
+n=8 levels=1 recovery=1 step=0 dt=0.0004 groups=504 pairs=32 jump_l1=3.513943217 shear_l1=0.1365731871 jump_signed=3.513943217 shear_signed=-0.1034004735 away_p=1.979021308 away_tau=0.01666094823 step_ms=0
+n=8 levels=1 recovery=1 step=200 dt=0.0004 groups=504 pairs=32 jump_l1=0.24709772 shear_l1=0.1636665053 jump_signed=0.03207719493 shear_signed=-0.120948728 away_p=0.1395874575 away_tau=0.02195807503 step_ms=15.8527535
+n=16 levels=1 recovery=1 step=0 dt=0.0001 groups=1160 pairs=64 jump_l1=3.542107 shear_l1=0.1103871502 jump_signed=3.542107 shear_signed=-0.08708759559 away_p=2.48221137 away_tau=0.01173392639 step_ms=0
+n=16 levels=1 recovery=1 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.1763851842 shear_l1=0.139849971 jump_signed=-0.02261140439 shear_signed=-0.113719269 away_p=0.07688688992 away_tau=0.01361518392 step_ms=22.56560695
+n=16 levels=1 recovery=0 step=0 dt=0.0001 groups=1160 pairs=64 jump_l1=2.275469742 shear_l1=0.1098892147 jump_signed=2.275469742 shear_signed=-0.08709169911 away_p=1.352551791 away_tau=0.01148473477 step_ms=0
+n=16 levels=1 recovery=0 step=800 dt=0.0001 groups=1160 pairs=64 jump_l1=0.1959653002 shear_l1=0.1393013411 jump_signed=-0.03074511855 shear_signed=-0.1139724655 away_p=0.0826100908 away_tau=0.01329048691 step_ms=20.39048069
+n=16 levels=2 recovery=1 step=0 dt=5e-05 groups=2024 pairs=256 jump_l1=3.815288405 shear_l1=0.1241232332 jump_signed=3.815288405 shear_signed=-0.08631694624 away_p=2.857603559 away_tau=0.0117391638 step_ms=0
+n=16 levels=2 recovery=1 step=1600 dt=5e-05 groups=2024 pairs=256 jump_l1=0.1822602506 shear_l1=0.1435864389 jump_signed=-0.04800878237 shear_signed=-0.1078187589 away_p=0.05857763513 away_tau=0.01154479298 step_ms=45.26550888
+SM89, isolated 48-iteration stiffness estimate. Width=0.26/n, support=.25, nu=.002.
+plateSpectrum89/m0.log:n=8 groups=504 frame=0 threshold=0.25 laplace=0 trace=0 depth=0.0325 it=48 rayleigh=3312.599361 norm_ratio=3313.327121 rk3_ceiling=0.0007585418739
+plateSpectrum89/m0.log:n=8 groups=504 frame=0 threshold=0.25 laplace=1 trace=0 depth=0.0325 it=48 rayleigh=2055.481245 norm_ratio=2055.754527 rk3_ceiling=0.001222460839
+plateSpectrum89/m1.log:n=16 groups=1160 frame=0 threshold=0.25 laplace=0 trace=0 depth=0.01625 it=48 rayleigh=12347.91045 norm_ratio=12349.56873 rk3_ceiling=0.0002034955904
+plateSpectrum89/m1.log:n=16 groups=1160 frame=0 threshold=0.25 laplace=1 trace=0 depth=0.01625 it=48 rayleigh=7479.833022 norm_ratio=7482.513052 rk3_ceiling=0.0003359360188
+plateSpectrum89/m2.log:n=16 groups=2024 frame=0 threshold=0.25 laplace=0 trace=0 depth=0.01625 it=48 rayleigh=19483.03208 norm_ratio=19484.15996 rk3_ceiling=0.0001289709587
+plateSpectrum89/m2.log:n=16 groups=2024 frame=0 threshold=0.25 laplace=1 trace=0 depth=0.01625 it=48 rayleigh=13241.05184 norm_ratio=13242.23565 rk3_ceiling=0.0001897693142
+Development attempts beyond the estimated diffusion ceiling. n=16, depth=1, dt=.00025 recovered and Q1.
+  what():  sharp pressure failed: code=-3 steps=0 residual=inf
+  what():  sharp pressure failed: code=-3 steps=0 residual=inf
+CUDA 12.9, test_sharp_plate and test_sharp_plate_flow before adding timers
+flow-initcheck.log:========= ERROR SUMMARY: 0 errors
+flow-memcheck.log:========= ERROR SUMMARY: 0 errors
+flow-synccheck.log:========= ERROR SUMMARY: 0 errors
+plate-initcheck.log:========= ERROR SUMMARY: 0 errors
+plate-memcheck.log:========= ERROR SUMMARY: 0 errors
+plate-synccheck.log:========= ERROR SUMMARY: 0 errors
+flow-initcheck.log:========= ERROR SUMMARY: 0 errors
+flow-memcheck.log:========= ERROR SUMMARY: 0 errors
+flow-synccheck.log:========= ERROR SUMMARY: 0 errors
+plate-initcheck.log:========= ERROR SUMMARY: 0 errors
+plate-memcheck.log:========= ERROR SUMMARY: 0 errors
+plate-synccheck.log:========= ERROR SUMMARY: 0 errors

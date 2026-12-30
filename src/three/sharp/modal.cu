@@ -24,7 +24,8 @@ __global__ void charts(Partition<T> part,Slab<T> slab,const Axes<T>* frame,
     auto& a=mass[i];
     auto& m=part.mesh;
     a.wall=g.wall;a.cubic=g.wall && cubic;
-    bool outer=(!g.wall && m.cells[g.root].layer==bulk);
+    int layer=m.cells[g.root].layer;
+    bool outer=!g.wall && (m.plate>=0 ? layer==0 || layer==slab.layers-1:layer==bulk);
     Axes<T> dir=*frame;
     if(outer)dir={{{1.,0.,0.},{0.,1.,0.},{0.,0.,1.}}};
     if(g.wall>0)dir.e[2]=-dir.e[2];
@@ -51,7 +52,8 @@ __global__ void charts(Partition<T> part,Slab<T> slab,const Axes<T>* frame,
         T centre=.5*(lo[d]+hi[d]),radius=.5*(hi[d]-lo[d]);
         if(d==2 && g.wall) {
             // Keep the coordinate exactly zero on the physical plane.
-            centre=g.wall*(dot(slab.normal,g.centre)-slab.cut[g.wall<0?0:slab.layers]);
+            int plane=m.plate>=0?m.plate:(g.wall<0?0:slab.layers);
+            centre=g.wall*(dot(slab.normal,g.centre)-slab.cut[plane]);
             radius=hi[d]-centre;
         }
         if(!(value(radius)>0.)) {atomicOr(error,2);return;}

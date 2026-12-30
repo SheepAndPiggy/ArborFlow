@@ -130,20 +130,6 @@ __global__ void facets(Tree tree,Table table,Slab<T> s,Runs r,Facet<T>* faces,in
 }
 
 template<class T>
-__device__ void attach(Piece<T>& cell,int c,int id,bool right,const Facet<T>* faces,
-                       Vec<T> origin,int* error) {
-    auto& f=faces[id];
-    if((right?f.right:f.left)!=c || cell.count==26) {atomicOr(error,64);return;}
-    cell.face[cell.count++]=right ? -id-1 : id+1;
-    auto offset=f.centre-origin;
-    if(right)offset=offset-Vec<T>{f.shift.x,f.shift.y,f.shift.z};
-    T distance=dot(offset,f.normal)*(right?-1.:1.);
-    T v=f.area*distance/3.;
-    cell.volume=cell.volume+v;
-    cell.centre=cell.centre+offset*(.75*v);
-}
-
-template<class T>
 __global__ void pieces(Tree tree,Table table,Slab<T> s,Runs r,const Facet<T>* faces,
                        Piece<T>* cells,int* err) {
     int leaf=blockIdx.x*blockDim.x+threadIdx.x,n=tree.count;
@@ -172,12 +158,12 @@ __global__ void pieces(Tree tree,Table table,Slab<T> s,Runs r,const Facet<T>* fa
                 if(row<0)continue;
                 int f=row-r.start[n];
                 if(r.first[id]<0 && (right?faces[f].right:faces[f].left)!=c)continue;
-                attach(a,c,f,right,faces,origin,err);
+                clip::attach(a,c,f,right,faces,origin,err);
             }
         }
         for(int b=0;b<2;b++) {
             int row=r.index(cap,k+b);
-            if(row>=0)attach(a,c,row-r.start[n],!b,faces,origin,err);
+            if(row>=0)clip::attach(a,c,row-r.start[n],!b,faces,origin,err);
         }
         if(!(value(a.volume)>0.) || !isfinite(value(a.volume)) || !isfinite(tangent(a.volume)) ||
            a.count<4) {atomicOr(err,128);continue;}

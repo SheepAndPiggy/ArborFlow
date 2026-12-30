@@ -50,7 +50,7 @@ __device__ bool opposite(T a,T b) {
 
 template<class T>
 __device__ void append(Polygon<T>& p,Vec<T> x,int* error) {
-    if(p.count==6) {atomicOr(error,1);return;}
+    if(p.count==Polygon<T>::capacity) {atomicOr(error,1);return;}
     p.point[p.count++]=x;
 }
 
@@ -100,7 +100,7 @@ __device__ void section(Polygon<T>& p,const Box& b,Vec<T> n,T d,int* error) {
     for(int i=0;i<p.count;i++)mean=mean+value(p.point[i]-p.point[0]);
     mean=mean*(1./p.count);
     auto origin=p.point[0];
-    double angle[6];
+    double angle[Polygon<T>::capacity];
     for(int i=0;i<p.count;i++) {
         auto x=p.point[i];
         auto diff=value(x-origin)-mean;
@@ -135,4 +135,18 @@ __device__ T measure(const Polygon<T>& p,Vec<T> n,Vec<T>& centre,int* error) {
     centre=base+moment*(1./(3.*area));
     return area;
 }
+template<class T>
+__device__ void attach(Piece<T>& cell,int c,int id,bool right,const Facet<T>* faces,
+                       Vec<T> origin,int* error) {
+    auto& f=faces[id];
+    if((right?f.right:f.left)!=c || cell.count==Piece<T>::capacity) {atomicOr(error,64);return;}
+    cell.face[cell.count++]=right ? -id-1 : id+1;
+    auto offset=f.centre-origin;
+    if(right)offset=offset-Vec<T>{f.shift.x,f.shift.y,f.shift.z};
+    T distance=dot(offset,f.normal)*(right?-1.:1.);
+    T v=f.area*distance/3.;
+    cell.volume=cell.volume+v;
+    cell.centre=cell.centre+offset*(.75*v);
+}
+
 } // namespace arborflow::three::sharp::clip

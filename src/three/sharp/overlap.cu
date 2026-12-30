@@ -255,6 +255,7 @@ Overlay<T> Overlaps<T>::make(Region<T> a,Region<T> b,Vec<T> shift,const Vec<T>* 
         throw std::invalid_argument("incompatible overlap regions");
     bool rings=a.fluid.axis>=0;
     for(const auto& region:{a,b}) {
+        if(region.fluid.plate>=0)throw std::invalid_argument("plane overlap omits finite plate tips");
         if(!rings && !region.slab.cut)throw std::invalid_argument("missing slab limits");
         if(rings && (region.fluid.open || region.rings.axis!=region.fluid.axis ||
                      region.fluid.deviceCentre!=region.rings.deviceCentre ||

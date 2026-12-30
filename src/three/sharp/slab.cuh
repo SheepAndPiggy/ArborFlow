@@ -23,8 +23,9 @@ template<class T> struct SurfacePoint {
 };
 
 template<class T> struct Polygon {
-    // A plane section of a box, or a rectangle clipped by two planes.
-    Vec<T> point[6];
+    // A box section may gain two vertices at the tips of a finite plate.
+    static constexpr int capacity=8;
+    Vec<T> point[capacity];
     int count;
 };
 
@@ -48,8 +49,12 @@ template<class T> struct Facet {
 
 template<class T> struct Piece {
     int leaf,layer;
-    int count,face[26]; // signed (id+1), positive for the left incidence
+    // 24 possible background patches, two layer sections and at most
+    // two extra chord cuts on each quadrant of a neighbouring layer.
+    static constexpr int capacity=34;
+    int count,face[capacity]; // signed (id+1), positive for the left incidence
     bool fullLeaf;
+    unsigned char strip; // separate aggregation across a plate tip
     double height; // axial extent for extruded cuts
     Vec<T> centre;
     T volume;
@@ -65,6 +70,7 @@ template<class T> struct Mesh {
     Vec<T> centre{};
     bool open=false;
     const Vec<T>* deviceCentre=nullptr;
+    int plate=-1; // internal plane with a finite solid footprint
     __device__ Vec<T> centreAtCut() const {return deviceCentre?*deviceCentre:centre;}
 };
 

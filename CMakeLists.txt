@@ -183,7 +183,8 @@ endif()
 # Conforming and cut faces share ArborMesh's complete background table.
 # The sharp discretization does not require cuFFT or a layered grid.
 if(EXISTS "${ARBOR}/include/FacePatches3D.hpp")
-    add_library(arborflow_sharp STATIC src/three/sharp/slab.cu src/three/sharp/groups.cu src/three/sharp/modal.cu
+    add_library(arborflow_sharp STATIC src/three/sharp/slab.cu src/three/sharp/plate.cu
+        src/three/sharp/groups.cu src/three/sharp/modal.cu
         src/three/sharp/coupling.cu src/three/sharp/projection.cu src/three/sharp/resident.cu
         src/three/sharp/normal_matrix.cu
         src/three/sharp/field.cu src/three/sharp/recovery.cu src/three/sharp/loads.cu
@@ -199,7 +200,7 @@ if(EXISTS "${ARBOR}/include/FacePatches3D.hpp")
     if(BUILD_TESTING)
         foreach(name geometry mass projection momentum advance spatial loads overlap remap translation oscillation
                      rings ring_mass ring_flow ring_vortex column viscous outlet cylinder_trace laplace_trace
-                     ring_overlap ring_remap ring_motion metric affine affine_swirl)
+                     ring_overlap ring_remap ring_motion metric affine affine_swirl plate plate_flow plate_edge)
             add_executable(test_sharp_${name} tests/three/sharp/${name}.cu)
             target_include_directories(test_sharp_${name} PRIVATE src tests)
             target_link_libraries(test_sharp_${name} PRIVATE arborflow_sharp)
@@ -208,6 +209,12 @@ if(EXISTS "${ARBOR}/include/FacePatches3D.hpp")
         target_include_directories(test_sharp_outlet PRIVATE apps)
         target_include_directories(test_sharp_cylinder_trace PRIVATE apps)
         target_include_directories(test_sharp_laplace_trace PRIVATE apps)
+        if(EXISTS "${ARBOR}/include/CutFaces3D.hpp")
+            file(STRINGS "${ARBOR}/include/CutFaces3D.hpp" ARBORFLOW_CUT_POLYGON REGEX "struct CutPolygon3D")
+            if(ARBORFLOW_CUT_POLYGON)
+                target_compile_definitions(test_sharp_plate PRIVATE ARBORFLOW_CUT_POLYGON=1)
+            endif()
+        endif()
         add_test(NAME sharp_cylinder_smoke COMMAND arborflow_cylinder --steps 2 --report 1)
         add_test(NAME sharp_pressure_recovery COMMAND test_sharp_spatial recover)
         add_test(NAME sharp_affine_remap COMMAND test_sharp_affine_swirl remap)
