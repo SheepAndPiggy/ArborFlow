@@ -29,7 +29,8 @@ template<class T> struct Tile {
 
 template<class T> struct Rect {
     T x0,x1,y0,y1;
-    __device__ Rect(const surface::BoxD& b,const Rings<T>& r) {
+    template<class Box>
+    __device__ Rect(const Box& b,const Rings<T>& r) {
         x0=b.lo[r.u()]-r.centre[r.u()];x1=b.hi[r.u()]-r.centre[r.u()];
         y0=b.lo[r.v()]-r.centre[r.v()];y1=b.hi[r.v()]-r.centre[r.v()];
     }
@@ -101,6 +102,7 @@ template<class T> struct Writer {
     int face,capacity;
     int* status;
     int count=0;
+    bool disjoint=false;
     __device__ void add(Tile<T> a) {
         a.face=face;
         if(out) {
@@ -137,14 +139,15 @@ template<class T> struct Writer {
     // A ray on a box side meets the near and far curves at the same
     // angle, but the two endpoints acquire different angular velocities
     // when the centre moves. Differentiate x=r cos(t) or y=r sin(t)
-    // separately at each endpoint. The Cartesian box itself stays fixed.
+    // separately at each endpoint. In a common refinement the upper
+    // and lower limits may be supplied by different moving boxes.
     __device__ T endpoint(const Rect<T>& b,Limit<T> r,T t) {
         if constexpr(std::is_same_v<T,Dual>) {
             double x=cos(t.v),y=sin(t.v);
             if(fabs(x)<32.*DBL_EPSILON && (b.x0.v==0. || b.x1.v==0.))
-                t.d=-b.x0.d/(value(r.at(x,y))*y);
+                t.d=-(b.x0.v==0.?b.x0.d:b.x1.d)/(value(r.at(x,y))*y);
             if(fabs(y)<32.*DBL_EPSILON && (b.y0.v==0. || b.y1.v==0.))
-                t.d=b.y0.d/(value(r.at(x,y))*x);
+                t.d=(b.y0.v==0.?b.y0.d:b.y1.d)/(value(r.at(x,y))*x);
         }
         return t;
     }
@@ -203,7 +206,7 @@ template<class T> struct Writer {
             }
         }
         if(first && last && runs>1)--runs;
-        if(check && runs!=1)atomicOr(status,8);
+        if(check && runs!=1)disjoint=true;
     }
 };
 

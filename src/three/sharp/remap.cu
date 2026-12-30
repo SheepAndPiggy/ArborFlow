@@ -6,6 +6,57 @@
 
 namespace arborflow::three::sharp {
 namespace {
+// Atomic accumulation is solely a coverage check. Every integral
+// contributing to the solution is reduced in deterministic order.
+template<class T>
+__device__ void coverageOf(const Overlay<T>& map,int i,const weak::Moments<T>* rows,
+                           double* coverage,int* error) {
+    if(threadIdx.x)return;
+    auto& pair=map.pairs[i];
+    double v=value(rows[i].prescribed[0]);
+    if(!(v>0. && isfinite(v)))atomicOr(error,32);
+    atomicAdd(coverage+pair.source,v);
+    atomicAdd(coverage+map.old.fluid.count+pair.target,v);
+}
+
+// The curved coordinate and rotating vector map are independent of
+// the extrusion direction. Three Gauss points integrate products of
+// both Q2 axial polynomials, even on a shorter common interval.
+template<class T>
+__global__ void mixedRings(const __grid_constant__ Overlay<T> map,Space<T> from,
+                           const Field<T>* field,Space<T> to,weak::Moments<T>* rows,
+                           double* coverage,int* error) {
+    int i=blockIdx.x,k=threadIdx.x,axis=map.current.rings.axis;
+    auto& pair=map.pairs[i];
+    int donor=from.domain.group[pair.source];
+    auto& a=from.mass[donor];
+    auto& b=to.mass[to.domain.group[pair.target]];
+    extern __shared__ double buf[];
+    auto tmp=reinterpret_cast<weak::Term<T>*>(buf);
+    weak::Sum<T> sum;
+    for(Offset t=map.tileStart[i];t<map.tileStart[i+1];t++) {
+        auto& tile=map.tiles[t];
+        auto node=radial::sample(tile,map.current.rings,{},k);
+        T h=tile.z1-tile.z0;
+        #pragma unroll 1
+        for(int j=0;j<3;j++) {
+            auto p=node.x;
+            p[axis]=tile.z0+h*(.5+(j-1)*sqrt(.15));
+            auto xi=a.chart.local(p-pair.shift);
+            weak::Term<T> term{};
+            term.x=b.chart.local(p);
+            // Both ring frames express physical velocities in world axes.
+            term.source=evaluate(field[donor],xi,a.chart.grad,a.cubic).u;
+            term.mean=term.source;
+            term.prescribed=1.;
+            term.weight(node.weight*h*(j==1?4./9.:5./18.),b.cubic,b.lift);
+            sum.template add<true,true>(tmp,term,b.lift);
+        }
+    }
+    sum.template store<false>(rows[i],tmp);
+    coverageOf(map,i,rows,coverage,error);
+}
+
 // One CTA per common polytope. The eight polygons, never the entire
 // mixed matrix, live in shared memory. Integrate in destination space.
 template<class T>
@@ -48,14 +99,7 @@ __global__ void mixed(Overlay<T> map,Space<T> from,const Field<T>* field,Space<T
         }
     }
     sum.template store<false>(rows[i],tmp);
-    if(!k) {
-        // Atomic sums are only an independent validity check. Neither the
-        // remapped coefficients nor their tangents depend on this order.
-        double v=value(rows[i].prescribed[0]);
-        if(!(v>0. && isfinite(v)))atomicOr(error,32);
-        atomicAdd(coverage+pair.source,v);
-        atomicAdd(coverage+map.old.fluid.count+pair.target,v);
-    }
+    coverageOf(map,i,rows,coverage,error);
 }
 
 template<class T>
@@ -66,19 +110,35 @@ __global__ void verify(Mesh<T> a,Mesh<T> b,const double* coverage,int* error) {
     if(!(coverage[i]>0. && fabs(coverage[i]-v)<=1.e-9*v))atomicOr(error,i<a.count ? 64:128);
 }
 
+// Each column is the physical integral of a mass-orthonormal vector
+// mode. Only the rotating wall basis couples different components.
+template<class T>
+__device__ Axes<T> integrals(const Mass<T>& a,int k) {
+    if(!a.lift.frame) {
+        auto w=a.meanTest(k);
+        return {{{w.x,0.,0.},{0.,w.y,0.},{0.,0.,w.z}}};
+    }
+    Axes<T> result{};
+    for(int j=0;j<=k;j++) {
+        auto w=a.momentMap(j);
+        for(int d=0;d<3;d++)result.e[d]=result.e[d]+w.e[d]*a.inverse(k,j,d);
+    }
+    return result;
+}
+
 // A wall basis does not contain a constant. Add the minimum mass-norm
 // correction along the Riesz representative of the integral, preserving
 // all strong trace conditions. Interior constants already give the mean.
 template<class T>
 __global__ void project(Overlay<T> map,Space<T> to,const weak::Moments<T>* rows,
-                        Vec<T>* output,MeanConstraint<T>* means) {
+                        Vec<T>* output,MeanConstraint<T>* means,int* error) {
     int c=blockIdx.x,k=threadIdx.x;
     auto& g=to.domain.groups[c];
     auto& a=to.mass[c];
     extern __shared__ double buf[];
     auto raw=reinterpret_cast<Vec<T>*>(buf);
     auto y=raw+32;
-    auto w=y+32;
+    auto w=reinterpret_cast<Axes<T>*>(y+32);
     Vec<T> v{};
     if(k<=nodes)for(int j=0;j<g.count;j++) {
         int i=to.domain.member[g.first+j];
@@ -91,24 +151,37 @@ __global__ void project(Overlay<T> map,Space<T> to,const weak::Moments<T>* rows,
         for(int j=a.first();j<=k;j++)for(int d=0;d<3;d++)
             coeff[d]=coeff[d]+a.inverse(k,j,d)*raw[j][d];
         y[k]=coeff;
-        w[k]=a.meanTest(k);
+        w[k]=integrals(a,k);
     }
     __syncwarp();
     if(k<3) {
-        T sum=0.,norm=0.;
+        T sum=0.;
+        Vec<T> row{};
         for(int j=a.first();j<nodes;j++) {
-            sum=sum+w[j][k]*y[j][k];
-            norm=norm+w[j][k]*w[j][k];
+            auto col=w[j].e;
+            Vec<T> test{col[0][k],col[1][k],col[2][k]};
+            sum=sum+dot(test,y[j]);
+            row=row+w[j].world(test);
         }
         T integral=raw[nodes][k],gap=integral-sum;
         means[c].integral[k]=integral;
         means[c].defect[k]=gap;
-        raw[0][k]=gap/norm;
+        raw[0][k]=a.lift.frame?gap:gap/row[k];
+        raw[k+1]=row;
+    }
+    __syncwarp();
+    if(a.lift.frame && !k) {
+        // Solve (M M^T) z = gap for the three physical moments together.
+        auto a0=raw[1],a1=raw[2],a2=raw[3],gap=raw[0];
+        auto column=cross(a1,a2);
+        T det=dot(a0,column);
+        if(!(value(det)>1.e-12*value(a0.x*a1.y*a2.z)) ||
+           !isfinite(value(det)) || !isfinite(tangent(det)))atomicOr(error,256);
+        else raw[0]=(column*gap.x+cross(a2,a0)*gap.y+cross(a0,a1)*gap.z)*(1./det);
     }
     __syncwarp();
     if(k<nodes) {
-        auto result=y[k];
-        for(int d=0;d<3;d++)result[d]=result[d]+w[k][d]*raw[0][d];
+        auto result=y[k]+w[k].project(raw[0]);
         y[k]=result;
         output[c*nodes+k]=result;
     }
@@ -125,9 +198,8 @@ template<class T>
 __global__ void integral(Space<T> s,int axis,Vec<T>* u) {
     int c=blockIdx.x,k=threadIdx.x;
     if(k>=nodes)return;
-    auto a=s.mass[c].meanTest(k);
-    for(int d=0;d<3;d++)a[d]=a[d]*s.frame->e[d][axis];
-    u[c*nodes+k]=a;
+    Vec<T> e{};e[axis]=1.;
+    u[c*nodes+k]=integrals(s.mass[c],k).project(s.frame->project(e));
 }
 
 template<class T> struct Partial {
@@ -146,13 +218,13 @@ __global__ void totals(Space<T> s,const MeanConstraint<T>* means,const Vec<T>* u
     Partial<T> p{};
     for(int i=k;i<n*nodes;i+=blockDim.x) {
         int c=i/nodes,j=i%nodes;
-        auto m=s.mass[c].meanTest(j);
+        auto m=integrals(s.mass[c],j);
         if(!j) {
             p.gap=p.gap+means[c].integral;
             p.mapped=p.mapped+means[c].energy;
         }
         auto v=u[i];
-        for(int d=0;d<3;d++)p.gap[d]=p.gap[d]-v[d]*m[d];
+        p.gap=p.gap-m.world(v);
         p.energy=p.energy+.5*dot(v,v);
         if constexpr(!final) {
             if(x>=0)p.xx=p.xx+dot(a[i],a[i]);
@@ -221,14 +293,23 @@ void Remap<T>::apply(Overlay<T> map,Space<T> from,const Vec<T>* u,Space<T> to,Ve
     means_.resizeDiscard(to.domain.count);
     status_.resizeDiscard(1);status_.fillBytes(0);
     reconstruct(from,u,field_.data());
-    constexpr auto bytes=8*sizeof(Polygon<T>)+weak::nq*sizeof(weak::Term<T>);
-    mixed<<<map.count,weak::nq,bytes>>>(map,from,field_.data(),to,moments_.data(),coverage_.data(),status_.data());
+    constexpr auto bytes=weak::nq*sizeof(weak::Term<T>);
+    bool rings=to.domain.mesh.axis>=0;
+    if(rings) {
+        if(!map.tileStart || !map.tiles)throw std::invalid_argument("missing annular quadrature");
+        mixedRings<<<map.count,weak::nq,bytes>>>(
+            map,from,field_.data(),to,moments_.data(),coverage_.data(),status_.data());
+    } else {
+        mixed<<<map.count,weak::nq,bytes+8*sizeof(Polygon<T>)>>>(
+            map,from,field_.data(),to,moments_.data(),coverage_.data(),status_.data());
+    }
     verify<<<blocks(n),threads>>>(map.old.fluid,map.current.fluid,coverage_.data(),status_.data());
     gpu::check(cudaGetLastError(),"sharp mixed mass");
     int flags=status_.download()[0];
     if(flags)throw std::runtime_error("invalid or incomplete volume transfer: "+std::to_string(flags));
-    project<<<to.domain.count,32,96*sizeof(Vec<T>)>>>(map,to,moments_.data(),result,means_.data());
+    project<<<to.domain.count,32,160*sizeof(Vec<T>)>>>(map,to,moments_.data(),result,means_.data(),status_.data());
     gpu::check(cudaGetLastError(),"sharp mean-constrained transfer");
+    if(rings && status_.download()[0])throw std::runtime_error("singular vector integral constraint");
 }
 
 template<class T>

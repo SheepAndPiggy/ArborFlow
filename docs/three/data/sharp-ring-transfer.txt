@@ -1,0 +1,115 @@
+FP64. Closed annulus. Post-step shape transfer and independent overlap geometry checks.
+RTX 4090 D, CUDA 12.9
+23f008f1b5026ff27dfad8ea789a24bcc59ebaf0f53df3f4cff68a77d294b4d1  test_sharp_ring_remap
+fd6f8faec23928518df436966e778d9b8d185ea8187efaca51aa2dba47016551  test_sharp_ring_overlap
+axis=2 old=520 new=520 pairs=520 splits=4,0 contact=1 volume=4.33680869e-19 moment=1.73472348e-18 dv=6.50521303e-19 dm=6.50521303e-19
+axis=2 old=520 new=520 pairs=520 splits=4,0 contact=0 volume=4.33680869e-19 moment=1.73472348e-18 dv=6.50521303e-19 dm=6.50521303e-19
+axis=0 old=520 new=242 pairs=876 splits=4,0 contact=0 volume=3.03576608e-18 moment=1.73472348e-18 dv=6.07153217e-18 dm=5.74627151e-18
+axis=0 old=520 new=1230 pairs=6029 splits=4,0 contact=0 volume=4.33680869e-18 moment=6.07153217e-18 dv=6.39679282e-18 dm=4.66206934e-18
+axis=1 old=520 new=1230 pairs=6029 splits=4,0 contact=0 volume=4.33680869e-18 moment=5.20417043e-18 dv=6.50521303e-18 dm=4.77048956e-18
+axis=2 old=520 new=1230 pairs=6029 splits=4,0 contact=0 volume=4.33680869e-18 moment=5.20417043e-18 dv=6.39679282e-18 dm=4.66206934e-18
+axis=0 frame=0 identity=5.57214342e-10
+groups=332->786 pairs=6689 rotating=0->0 gap=9.79894749e-06 corrected=3.25260652e-19 global=2.1136172e-17 derivative=0 energy=0.408729768
+profile=1.7696234e-13 tangent=0
+periodic_deficit=3.7947076e-19 final=3.9355785e-15 tangent=0 div=1.05023824e-14 ddiv=0 mixed_ratio=0.999896382 joint_ratio=0.999995516 total_ratio=0.999891898
+axis=1 frame=1 identity=4.80913669e-10
+groups=332->786 pairs=6689 rotating=1->0 gap=2.56585501e-05 corrected=2.57667423e-18 global=1.04338747e-15 derivative=0 energy=0.40160359
+profile=1.76987993e-13 tangent=0
+periodic_deficit=6.50521303e-19 final=9.08843821e-15 tangent=0 div=1.05512284e-14 ddiv=0 mixed_ratio=0.999904694 joint_ratio=0.999995529 total_ratio=0.999900224
+axis=2 frame=0 identity=5.85618984e-10
+groups=332->786 pairs=6689 rotating=0->1 gap=1.3142618e-05 corrected=6.23416249e-19 global=2.48738636e-17 derivative=0 energy=0.426591834
+profile=1.80673656e-13 tangent=0
+periodic_deficit=7.04307896e-19 final=6.69382948e-15 tangent=0 div=1.29799199e-14 ddiv=0 mixed_ratio=0.999895897 joint_ratio=0.999995676 total_ratio=0.999891574
+axis=2 frame=1 identity=5.51038608e-10
+groups=332->786 pairs=6689 rotating=1->1 gap=8.23585246e-06 corrected=9.62229428e-19 global=1.36690471e-15 derivative=0 energy=0.420834671
+profile=1.80523844e-13 tangent=0
+periodic_deficit=7.03037346e-20 final=1.20747558e-14 tangent=0 div=1.31817473e-14 ddiv=0 mixed_ratio=0.999896058 joint_ratio=0.999995722 total_ratio=0.99989178
+axis=2 frame=1 identity=5.51038605e-10
+groups=332->786 pairs=6689 rotating=1->1 gap=8.23585246e-06 corrected=7.58941521e-19 global=1.36657236e-15 derivative=5.44025677e-16 energy=0.420834671
+profile=1.80539175e-13 tangent=5.56387349e-13
+periodic_deficit=9.25807011e-19 final=1.12835965e-14 tangent=4.61857285e-15 div=1.38973459e-14 ddiv=1.38155852e-14 mixed_ratio=0.999896058 joint_ratio=0.999995722 total_ratio=0.99989178
+groups=332->786 pairs=6689 rotating=1->1 gap=8.23585847e-06 corrected=9.82558219e-19 global=1.37102722e-15 derivative=0 energy=0.42083434
+profile=1.80655899e-13 tangent=0
+periodic_deficit=-6.62803281e-19 final=1.2053015e-14 tangent=0 div=1.3098714e-14 ddiv=0 mixed_ratio=0.999896057 joint_ratio=0.999995722 total_ratio=0.99989178
+groups=332->786 pairs=6689 rotating=1->1 gap=8.23584646e-06 corrected=9.75781955e-19 global=1.35859839e-15 derivative=0 energy=0.420835002
+profile=1.80475288e-13 tangent=0
+periodic_deficit=1.23285645e-18 final=1.20569624e-14 tangent=0 div=1.31459273e-14 ddiv=0 mixed_ratio=0.999896058 joint_ratio=0.999995722 total_ratio=0.999891781
+h=1e-05 raw_fd=3.21936772e-08 joint_fd=9.70710651e-09
+groups=332->786 pairs=6689 rotating=1->1 gap=8.23585367e-06 corrected=1.35525272e-18 global=1.36800342e-15 derivative=0 energy=0.420834605
+profile=1.8060031e-13 tangent=0
+periodic_deficit=5.0440812e-19 final=1.2050815e-14 tangent=0 div=1.31512909e-14 ddiv=0 mixed_ratio=0.999896058 joint_ratio=0.999995722 total_ratio=0.99989178
+groups=332->786 pairs=6689 rotating=1->1 gap=8.23585126e-06 corrected=8.40256684e-19 global=1.36485299e-15 derivative=0 energy=0.420834737
+profile=1.80528895e-13 tangent=0
+periodic_deficit=3.85399991e-19 final=1.2063507e-14 tangent=0 div=1.29750768e-14 ddiv=0 mixed_ratio=0.999896058 joint_ratio=0.999995722 total_ratio=0.99989178
+h=2e-06 raw_fd=1.51920091e-07 joint_fd=4.77946691e-08
+overlap_ms=0.857345 remap_ms=8.48628
+overlap_ms=0.86028 remap_ms=8.635855
+overlap_ms=0.858968 remap_ms=8.624317
+overlap_ms=0.859098 remap_ms=8.616375
+overlap_ms=0.857295 remap_ms=8.557418
+RTX PRO 6000 Blackwell Server Edition, CUDA 13.4
+b61780546d08cce14640753ba51d7afec3f69554571e3a322bf723c313b63d6a  test_sharp_ring_remap
+2b5a84567cfd31ea0d92d97eeb94172b7ed6b48552e795b148ae02cef37e7b07  test_sharp_ring_overlap
+axis=2 old=520 new=520 pairs=520 splits=4,0 contact=1 volume=0 moment=1.73472348e-18 dv=4.33680869e-19 dm=4.33680869e-19
+axis=2 old=520 new=520 pairs=520 splits=4,0 contact=0 volume=0 moment=1.73472348e-18 dv=4.33680869e-19 dm=4.33680869e-19
+axis=0 old=520 new=242 pairs=876 splits=4,0 contact=0 volume=3.03576608e-18 moment=1.73472348e-18 dv=3.90312782e-18 dm=3.7947076e-18
+axis=0 old=520 new=1230 pairs=6029 splits=4,0 contact=0 volume=4.33680869e-18 moment=6.07153217e-18 dv=6.17995238e-18 dm=4.77048956e-18
+axis=1 old=520 new=1230 pairs=6029 splits=4,0 contact=0 volume=4.33680869e-18 moment=5.20417043e-18 dv=6.39679282e-18 dm=4.77048956e-18
+axis=2 old=520 new=1230 pairs=6029 splits=4,0 contact=0 volume=4.33680869e-18 moment=5.20417043e-18 dv=6.17995238e-18 dm=4.77048956e-18
+axis=0 frame=0 identity=5.57214278e-10
+groups=332->786 pairs=6689 rotating=0->0 gap=9.79894749e-06 corrected=4.33680869e-19 global=2.0484433e-17 derivative=0 energy=0.408729768
+profile=1.7697041e-13 tangent=0
+periodic_deficit=7.04731412e-19 final=3.59533807e-15 tangent=0 div=1.11417815e-14 ddiv=0 mixed_ratio=0.999896382 joint_ratio=0.999995516 total_ratio=0.999891898
+axis=1 frame=1 identity=4.80914376e-10
+groups=332->786 pairs=6689 rotating=1->0 gap=2.56585501e-05 corrected=1.72117095e-18 global=1.02921205e-15 derivative=0 energy=0.40160359
+profile=1.76993163e-13 tangent=0
+periodic_deficit=-4.33680869e-19 final=8.40478267e-15 tangent=0 div=1.06216177e-14 ddiv=0 mixed_ratio=0.999904694 joint_ratio=0.999995529 total_ratio=0.999900224
+axis=2 frame=0 identity=5.85618976e-10
+groups=332->786 pairs=6689 rotating=0->1 gap=1.3142618e-05 corrected=5.08219768e-19 global=2.60460514e-17 derivative=0 energy=0.426591834
+profile=1.80661113e-13 tangent=0
+periodic_deficit=5.62853393e-19 final=6.67858882e-15 tangent=0 div=1.32786376e-14 ddiv=0 mixed_ratio=0.999895897 joint_ratio=0.999995676 total_ratio=0.999891574
+axis=2 frame=1 identity=5.51039233e-10
+groups=332->786 pairs=6689 rotating=1->1 gap=8.23585246e-06 corrected=6.09863722e-19 global=1.36337989e-15 derivative=0 energy=0.420834671
+profile=1.80528211e-13 tangent=0
+periodic_deficit=7.8308196e-19 final=1.11564543e-14 tangent=0 div=1.41085184e-14 ddiv=0 mixed_ratio=0.999896058 joint_ratio=0.999995722 total_ratio=0.99989178
+axis=2 frame=1 identity=5.51039233e-10
+groups=332->786 pairs=6689 rotating=1->1 gap=8.23585246e-06 corrected=6.09863722e-19 global=1.36337989e-15 derivative=5.4255896e-16 energy=0.420834671
+profile=1.80528211e-13 tangent=5.5638545e-13
+periodic_deficit=6.03934491e-19 final=1.13351582e-14 tangent=4.01716359e-15 div=1.29897708e-14 ddiv=1.25083021e-14 mixed_ratio=0.999896058 joint_ratio=0.999995722 total_ratio=0.99989178
+groups=332->786 pairs=6689 rotating=1->1 gap=8.23585847e-06 corrected=1.12528327e-18 global=1.37063663e-15 derivative=0 energy=0.42083434
+profile=1.80657698e-13 tangent=0
+periodic_deficit=-4.31986803e-20 final=1.1141303e-14 tangent=0 div=1.31619501e-14 ddiv=0 mixed_ratio=0.999896057 joint_ratio=0.999995722 total_ratio=0.99989178
+groups=332->786 pairs=6689 rotating=1->1 gap=8.23584646e-06 corrected=1.00627514e-18 global=1.36205217e-15 derivative=0 energy=0.420835002
+profile=1.80462101e-13 tangent=0
+periodic_deficit=1.01686305e-18 final=1.10740677e-14 tangent=0 div=1.31167195e-14 ddiv=0 mixed_ratio=0.999896058 joint_ratio=0.999995722 total_ratio=0.999891781
+h=1e-05 raw_fd=3.23499226e-08 joint_fd=1.15687192e-08
+groups=332->786 pairs=6689 rotating=1->1 gap=8.23585367e-06 corrected=9.75781955e-19 global=1.36777927e-15 derivative=0 energy=0.420834605
+profile=1.8059675e-13 tangent=0
+periodic_deficit=-7.68258883e-19 final=1.10698122e-14 tangent=0 div=1.33045351e-14 ddiv=0 mixed_ratio=0.999896058 joint_ratio=0.999995722 total_ratio=0.99989178
+groups=332->786 pairs=6689 rotating=1->1 gap=8.23585126e-06 corrected=1.30104261e-18 global=1.36533865e-15 derivative=0 energy=0.420834737
+profile=1.80528013e-13 tangent=0
+periodic_deficit=-3.49824607e-19 final=1.12403546e-14 tangent=0 div=1.37862075e-14 ddiv=0 mixed_ratio=0.999896058 joint_ratio=0.999995722 total_ratio=0.99989178
+h=2e-06 raw_fd=1.56047914e-07 joint_fd=9.47210083e-08
+overlap_ms=0.677701 remap_ms=6.897583
+overlap_ms=0.670901 remap_ms=6.733961
+overlap_ms=0.669398 remap_ms=6.828267
+overlap_ms=0.672803 remap_ms=6.801956
+overlap_ms=0.67061 remap_ms=6.762646
+cover-initcheck.log
+========= ERROR SUMMARY: 0 errors
+cover-memcheck.log
+========= ERROR SUMMARY: 0 errors
+cover-racecheck.log
+========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+cover-synccheck.log
+========= ERROR SUMMARY: 0 errors
+mixed-racecheck.log
+========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+projection-racecheck.log
+========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)
+whole-initcheck.log
+========= ERROR SUMMARY: 0 errors
+whole-memcheck.log
+========= ERROR SUMMARY: 0 errors
+whole-synccheck.log
+========= ERROR SUMMARY: 0 errors

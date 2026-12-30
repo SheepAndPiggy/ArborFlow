@@ -50,6 +50,32 @@ template<class T> struct Query {
             atomicExch(event,1);
     }
 
+    // In the translated material frame only the radial limits differ.
+    // The common box may contain several disjoint angular intervals.
+    __device__ void annular(const Bounds<T>& b,Vec<T> shift,int first,int end) {
+        int k=to.fluid.cells[target].layer;
+        if(k<0 || k>=to.rings.layers){atomicOr(event+1,8);return;}
+        T lower=to.rings.radius[k],upper=to.rings.radius[k+1];
+        radial::Rect<T> rect(b,to.rings);
+        double near2=rect.near2(),far2=rect.far2();
+        for(int j=first;j<end;j++) {
+            int h=from.fluid.cells[j].layer;
+            if(h<0 || h>=from.rings.layers){atomicOr(event+1,8);return;}
+            T a=from.rings.radius[h],z=from.rings.radius[h+1];
+            compare(a,upper);compare(z,lower);
+            if(value(a)>=value(upper))break;
+            if(value(z)<=value(lower))continue;
+            compare(a,lower);compare(z,upper);
+            T lo=radial::maximum(a,lower),hi=radial::minimum(z,upper);
+            double d0=value(lo*lo),d1=value(hi*hi);
+            if(fabs(d0-far2)<=radial::fuzz(d0,far2) || fabs(d1-near2)<=radial::fuzz(d1,near2))
+                atomicExch(event,1);
+            if(far2-d0<=radial::fuzz(d0,far2) || d1-near2<=radial::fuzz(d1,near2))continue;
+            if(pairs)pairs[count]={b,lo,hi,shift,j,target};
+            ++count;
+        }
+    }
+
     // Both leaf boxes are already known to overlap. Their intersection
     // is another box, cut by the tighter of each pair of slab limits.
     __device__ void visit(int leaf,const Box& source,Vec<T> shift) {
@@ -61,6 +87,10 @@ template<class T> struct Query {
             compare(lo,T(box.lo[d]));compare(hi,T(box.hi[d]));
             b.lo[d]=value(lo)>box.lo[d] ? lo:T(box.lo[d]);
             b.hi[d]=value(hi)<box.hi[d] ? hi:T(box.hi[d]);
+        }
+        if(to.fluid.axis>=0) {
+            annular(b,shift,first,end);
+            return;
         }
         auto n=to.slab.normal;
         Vec<T> x,y;
@@ -124,6 +154,21 @@ template<class T> struct Query {
     }
 };
 
+template<class T>
+__device__ bool aligned(const Rings<T>& a,const Rings<T>& b,Vec<T> shift) {
+    for(int d=0;d<3;d++)if(d!=a.axis) {
+        T x=a.centre[d]+shift[d],y=b.centre[d];
+        double eps=32.*DBL_EPSILON;
+        if(!(fabs(value(x-y))<=eps*(1.+fabs(value(x))+fabs(value(y))) &&
+             fabs(tangent(x-y))<=eps*(1.+fabs(tangent(x))+fabs(tangent(y)))))return false;
+    }
+    for(int k=0;k<2;k++) {
+        T x=a.radius[k*a.layers],y=b.radius[k*b.layers];
+        if(value(x)!=value(y) || tangent(x)!=tangent(y))return false;
+    }
+    return true;
+}
+
 template<class T,bool fill>
 __global__ void search(Region<T> from,Region<T> to,Vec<T> shift,const Vec<T>* update,mesh3d::LeafMapView3D map,
                        Offset* counts,const Offset* start,Intersection<T>* pairs,int* status) {
@@ -139,6 +184,7 @@ __global__ void search(Region<T> from,Region<T> to,Vec<T> shift,const Vec<T>* up
                 atomicExch(status,1);
         }
     }
+    if(!i && !fill && to.fluid.axis>=0 && !aligned(from.rings,to.rings,shift))atomicOr(status+1,4);
     auto leaf=to.fluid.cells[i].leaf;
     Query<T> q{from,to,i,leafBox(to.tree,leaf),fill?pairs+start[i]:nullptr,status};
     if(map.newCount) {
@@ -167,6 +213,30 @@ __global__ void search(Region<T> from,Region<T> to,Vec<T> shift,const Vec<T>* up
         if(q.count!=start[i+1]-start[i])atomicOr(status+1,1);
     } else counts[i]=q.count;
 }
+
+template<class T,bool fill>
+__global__ void sections(int n,const Intersection<T>* pairs,Rings<T> rings,Offset* counts,
+                         const Offset* start,radial::Tile<T>* tiles,int* status) {
+    int i=blockDim.x*blockIdx.x+threadIdx.x;
+    if(i>=n)return;
+    auto& a=pairs[i];
+    radial::Writer<T> w{fill?tiles+start[i]:nullptr,i,fill?int(start[i+1]-start[i]):0,status};
+    radial::Rect<T> rect(a.box,rings);
+    w.angular(rect,a.lower,a.upper,a.box.lo[rings.axis],a.box.hi[rings.axis],false);
+    if(!w.count || (fill && w.capacity!=w.count))atomicOr(status,8);
+    if constexpr(!fill)counts[i]=w.count;
+}
+
+int prefix(int n,Offset* counts,Offset* start,gpu::DeviceArray<std::byte>& temp) {
+    std::size_t size=0;
+    gpu::check(cub::DeviceScan::ExclusiveSum(nullptr,size,counts,start,n+1),"size overlap scan");
+    temp.resizeDiscard(size);
+    gpu::check(cub::DeviceScan::ExclusiveSum(temp.data(),size,counts,start,n+1),"overlap scan");
+    Offset length;
+    gpu::check(cudaMemcpy(&length,start+n,sizeof(Offset),cudaMemcpyDeviceToHost),"overlap size");
+    if(!length || length>=INT_MAX)throw std::runtime_error("empty or excessive overlap table");
+    return int(length);
+}
 }
 
 template<class T>
@@ -180,14 +250,25 @@ Overlay<T> Overlaps<T>::buildDevice(Region<T> a,Region<T> b,const Vec<T>* shift)
 }
 template<class T>
 Overlay<T> Overlaps<T>::make(Region<T> a,Region<T> b,Vec<T> shift,const Vec<T>* update) {
-    if(a.fluid.axis>=0 || b.fluid.axis>=0 || !a.tree.count || !b.tree.count || !a.slab.cut || !b.slab.cut ||
+    if(a.fluid.axis!=b.fluid.axis || !a.tree.count || !b.tree.count ||
        !a.fluid.leafStart || !b.fluid.leafStart || !a.fluid.count || !b.fluid.count)
-        throw std::invalid_argument("incomplete slab overlap");
+        throw std::invalid_argument("incompatible overlap regions");
+    bool rings=a.fluid.axis>=0;
+    for(const auto& region:{a,b}) {
+        if(!rings && !region.slab.cut)throw std::invalid_argument("missing slab limits");
+        if(rings && (region.fluid.open || region.rings.axis!=region.fluid.axis ||
+                     !region.rings.radius || region.rings.layers<2 || region.rings.outlet!=-1))
+            throw std::invalid_argument("overlap requires two closed annuli");
+        if(rings)for(int d=0;d<3;d++) {
+            Dual x=region.fluid.centre[d],y=region.rings.centre[d];
+            if(x.v!=y.v || x.d!=y.d)throw std::invalid_argument("inconsistent annular centre");
+        }
+    }
     bool stationary=true,event=a.fluid.contact || b.fluid.contact;
     for(int d=0;d<3;d++) {
         Dual x=a.slab.normal[d],y=b.slab.normal[d],t=shift[d];
-        if(x.v!=y.v || x.d!=y.d || !std::isfinite(t.v) || !std::isfinite(t.d))
-            throw std::invalid_argument("overlap requires parallel planes and a finite displacement");
+        if(!rings && (x.v!=y.v || x.d!=y.d))throw std::invalid_argument("overlap requires parallel planes");
+        if(!std::isfinite(t.v) || !std::isfinite(t.d))throw std::invalid_argument("nonfinite displacement");
         auto& g=a.tree.grid;
         auto& h=b.tree.grid;
         if(g.isPeriodic(d)!=h.isPeriodic(d) || (g.isPeriodic(d) &&
@@ -205,19 +286,31 @@ Overlay<T> Overlaps<T>::make(Region<T> a,Region<T> b,Vec<T> shift,const Vec<T>* 
     counts_.resizeDiscard(n+1);counts_.fillBytes(0);
     start_.resizeDiscard(n+1);status_.resizeDiscard(2);status_.fillBytes(0);
     search<T,false><<<blocks(n),threads>>>(a,b,shift,update,map,counts_.data(),nullptr,nullptr,status_.data());
-    std::size_t size=0;
-    gpu::check(cub::DeviceScan::ExclusiveSum(nullptr,size,counts_.data(),start_.data(),n+1),"size overlap scan");
-    temp_.resizeDiscard(size);
-    gpu::check(cub::DeviceScan::ExclusiveSum(temp_.data(),size,counts_.data(),start_.data(),n+1),"overlap scan");
-    Offset length;
-    gpu::check(cudaMemcpy(&length,start_.data()+n,sizeof(Offset),cudaMemcpyDeviceToHost),"overlap size");
-    if(!length || length>=INT_MAX)throw std::runtime_error("empty or excessive slab overlap");
+    int length=prefix(n,counts_.data(),start_.data(),temp_);
     pairs_.resizeDiscard(length);
     search<T,true><<<blocks(n),threads>>>(a,b,shift,update,map,counts_.data(),start_.data(),pairs_.data(),status_.data());
     gpu::check(cudaGetLastError(),"index common refinement");
     auto status=status_.download();
-    if(status[1])throw std::runtime_error("overlap count changed");
-    return {a,b,pairs_.data(),start_.data(),int(length),bool(status[0]||event)};
+    if(status[1]&4)throw std::invalid_argument("material translation must map both cylindrical walls");
+    if(status[1])throw std::runtime_error("invalid overlap count or displacement");
+    Overlay<T> result{a,b,pairs_.data(),start_.data(),length,bool(status[0]||event)};
+    if(rings) {
+        status_.fillBytes(0);
+        counts_.resizeDiscard(length+1);counts_.fillBytes(0);
+        tileStart_.resizeDiscard(length+1);
+        sections<T,false><<<blocks(length),threads>>>(length,pairs_.data(),b.rings,counts_.data(),
+                                                       nullptr,nullptr,status_.data());
+        int count=prefix(length,counts_.data(),tileStart_.data(),temp_);
+        tiles_.resizeDiscard(count);
+        sections<T,true><<<blocks(length),threads>>>(length,pairs_.data(),b.rings,nullptr,
+                                                     tileStart_.data(),tiles_.data(),status_.data());
+        gpu::check(cudaGetLastError(),"tile annular intersections");
+        status=status_.download();
+        if(status[0])throw std::runtime_error("invalid annular intersection tiling");
+        result.contact|=bool(status[1]);
+        result.tileStart=tileStart_.data();result.tiles=tiles_.data();
+    }
+    return result;
 }
 
 template class Overlaps<double>;

@@ -1,16 +1,18 @@
 #pragma once
-#include "slab.cuh"
+#include "ring_clip.cuh"
 #include <LeafMap3D.hpp>
 
 namespace arborflow::three::sharp {
 using Offset=unsigned long long;
 
 // All input device views, including cut coordinates, stay alive until the
-// overlay is no longer used. Planes must have a common unit normal.
+// overlay is no longer used. Use slab for planes, rings for closed
+// cylinders. The mesh axis identifies the geometry.
 template<class T> struct Region {
     octree::OcTreeDeviceView tree;
-    Slab<T> slab;
+    Slab<T> slab{};
     Mesh<T> fluid;
+    Rings<T> rings{};
 };
 template<class T> struct Bounds {
     Vec<T> lo,hi;
@@ -27,6 +29,9 @@ template<class T> struct Overlay {
     const Offset* start; // target piece -> range of pairs
     int count;
     bool contact; // change of a clipping or transport active set
+    // For a common circular section only, pair -> integration tiles.
+    const Offset* tileStart=nullptr;
+    const radial::Tile<T>* tiles=nullptr;
 };
 
 // Conservative transfer requires both source and destination coverage.
@@ -39,10 +44,11 @@ public:
 private:
     Overlay<T> make(Region<T>,Region<T>,Vec<T>,const Vec<T>*);
     mesh3d::LeafMap3D leafMap_;
-    gpu::DeviceArray<Offset> counts_,start_;
+    gpu::DeviceArray<Offset> counts_,start_,tileStart_;
     gpu::DeviceArray<int> status_;
     gpu::DeviceArray<std::byte> temp_;
     gpu::DeviceArray<Intersection<T>> pairs_;
+    gpu::DeviceArray<radial::Tile<T>> tiles_;
 };
 
 } // namespace arborflow::three::sharp

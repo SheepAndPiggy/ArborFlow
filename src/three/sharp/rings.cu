@@ -50,6 +50,24 @@ __device__ int lower(Rings<T> r,double h,bool strict,int* status) {
 }
 
 template<class T>
+__global__ void mark(Tree tree,Rings<T> r,std::uint8_t* mask,int* status) {
+    unsigned i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=tree.count)return;
+    mask[i]=0;
+    radial::Rect<T> rect(bounds(tree,i),r);
+    // Inside one quadrant radius is monotone in both coordinates.
+    // Only leaves straddling a coordinate line can split a radial layer.
+    if(!(value(rect.x0)<0. && value(rect.x1)>0.) &&
+       !(value(rect.y0)<0. && value(rect.y1)>0.))return;
+    int first=max(0,lower(r,rect.near2(),true,status)-1);
+    int last=min(r.layers,lower(r,rect.far2(),false,status));
+    radial::Writer<T> w{nullptr,0,0,status};
+    for(int k=first;k<last && !w.disjoint;k++)
+        w.angular(rect,r.radius[k],r.radius[k+1],T(0.),T(0.),false,true);
+    mask[i]=w.disjoint;
+}
+
+template<class T>
 __global__ void plan(Tree tree,Table table,Rings<T> r,int* first,int* count,int* status) {
     int i=blockIdx.x*blockDim.x+threadIdx.x,n=tree.count,p=table.count;
     if(i>=n+p)return;
@@ -178,6 +196,7 @@ __global__ void assign(Tree tree,Table table,Rings<T> r,Ranges rows,const Facet<
                    rect.far2()<=value(r.radius[k+1]*r.radius[k+1]);
         radial::Writer<T> w{nullptr,0,0,status};
         w.angular(rect,r.radius[k],r.radius[k+1],T(0.),T(0.),false,true);
+        if(w.disjoint)atomicOr(status,8);
         Vec<T> first{};
         T area=0.;
         for(int d=0;d<6;d++) {
@@ -227,6 +246,20 @@ void check(const int* status) {
 }
 }
 
+template<class T>
+const std::uint8_t* RingMesh<T>::markDisconnected(Tree tree,Rings<T> rings) {
+    if(!tree.count || tree.count>=INT_MAX || !rings.radius || rings.layers<2 ||
+       rings.axis<0 || rings.axis>2 || rings.outlet< -1 || rings.outlet>=6 ||
+       (rings.outlet>=0 && rings.outlet/2==rings.axis))
+        throw std::invalid_argument("invalid ring preflight");
+    status_.resizeDiscard(2);status_.fillBytes(0);
+    validate<<<blocks(rings.layers+1),threads>>>(tree.grid,rings,status_.data());
+    check(status_.data());
+    split_.resizeDiscard(tree.count);
+    mark<<<blocks(tree.count),threads>>>(tree,rings,split_.data(),status_.data());
+    gpu::check(cudaGetLastError(),"find disconnected sections");
+    return split_.data();
+}
 template<class T>
 Mesh<T> RingMesh<T>::build(Tree tree,Table table,Rings<T> rings) {
     if(!tree.count || table.leaves!=tree.count || !table.patches || !table.first ||
