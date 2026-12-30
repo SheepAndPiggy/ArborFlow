@@ -221,8 +221,8 @@ Integral<Dual> measure(Space<T> s,const AffineRings<T>& flow,Swirl<T> data) {
 
 template<class T>
 void transfer(RingSpace<T>& grid,Coupling<T> target,AffineRings<T>& flow,
-              Swirl<T> data,int donor,double dt) {
-    RingSpace<T> old(donor,2,.5,.5,{inner,.21,.252,.38,outer},true,3,.4,false,true);
+              Swirl<T> data,int donor,double dt,RingBand band) {
+    RingSpace<T> old(donor,2,.5,.5,{inner,.21,.252,.38,outer},true,3,.4,false,true,band);
     arborflow::three::sharp::Gradient<T> matrix;
     auto op=matrix.build(old.s,true);
     AffineRings<T> source(op,{nu,0.});
@@ -295,11 +295,11 @@ __global__ void splitDownstream(octree::OcTreeDeviceView tree,std::uint8_t* flag
 }
 
 template<class T>
-Result<T> run(int n,Swirl<T> data,int steps,double dt,bool predict=false,int donor=0) {
+Result<T> run(int n,Swirl<T> data,int steps,double dt,RingBand band,bool predict=false,int donor=0) {
     auto setup=std::chrono::steady_clock::now();
     double h=.18/n;
     RingSpace<T> grid(n,2,.5,.5,{inner,inner+h,inner+3*h,outer-3*h,outer-h,outer},
-                      true,n/2,.4,false,true);
+                      true,n/2,.4,false,true,band);
     if(donor) {
         auto& r=grid.channel;
         auto t=r.tree.deviceView();
@@ -309,7 +309,7 @@ Result<T> run(int n,Swirl<T> data,int steps,double dt,bool predict=false,int don
         r.tree.balance();
         t=r.tree.deviceView();
         r.cut=r.mesh.build(t,r.patches.build(t),r.rings);
-        grid.s=grid.modal.build(grid.groups.build(t,r.rings,r.cut,.4),r.rings,2);
+        grid.s=grid.modal.build(grid.groups.build(t,r.rings,r.cut,.4),r.rings,2,false,band);
     }
     auto s=grid.s;
     auto& mesh=s.domain.mesh;
@@ -317,7 +317,7 @@ Result<T> run(int n,Swirl<T> data,int steps,double dt,bool predict=false,int don
     auto op=matrix.build(s,true);
     AffineRings<T> flow(op,{nu,0.});
     if(predict)flow.enablePressurePrediction();
-    if(donor)transfer(grid,op,flow,data,donor,dt);
+    if(donor)transfer(grid,op,flow,data,donor,dt,band);
     else flow.initialize(data,.141);
     gpu::check(cudaDeviceSynchronize(),"initialize affine vortex");
     int iterations=0,guesses=0;
@@ -372,12 +372,12 @@ Result<T> run(int n,Swirl<T> data,int steps,double dt,bool predict=false,int don
     return result;
 }
 
-void directions(int donor=0) {
+void directions(RingBand band,int donor=0) {
     constexpr double a=1.3,b=.37,da=.19,db=-.21,dt=2.5e-5;
-    auto ad=run<Dual>(8,{{a,da},{b,db}},4,dt,donor!=0,donor);
+    auto ad=run<Dual>(8,{{a,da},{b,db}},4,dt,band,donor!=0,donor);
     for(double h:{1.e-4,2.e-5}) {
-        auto x=run<double>(8,{a-h*da,b-h*db},4,dt,donor!=0,donor);
-        auto y=run<double>(8,{a+h*da,b+h*db},4,dt,donor!=0,donor);
+        auto x=run<double>(8,{a-h*da,b-h*db},4,dt,band,donor!=0,donor);
+        auto y=run<double>(8,{a+h*da,b+h*db},4,dt,band,donor!=0,donor);
         require(!ad.wall.empty() && ad.groups==x.groups && ad.groups==y.groups &&
                 ad.wall==x.wall && ad.wall==y.wall,"shape signature changed");
         double error[6]{},norm[6]{};
@@ -404,7 +404,7 @@ void directions(int donor=0) {
     }
 }
 
-void temporal(Swirl<double> data) {
+void temporal(Swirl<double> data,RingBand band) {
     // Keep the same discrete space, end time and total deformation.
     // Same-space coefficient differences are physical mass norms after F.
     constexpr double span=.0016;
@@ -418,10 +418,10 @@ void temporal(Swirl<double> data) {
         }
         return sqrt(value);
     };
-    auto previous=run<double>(8,data,8,span/8,true);
+    auto previous=run<double>(8,data,8,span/8,band,true);
     double last=0.;
     for(int count:{16,32,64}) {
-        auto current=run<double>(8,data,count,span/count,true);
+        auto current=run<double>(8,data,count,span/count,band,true);
         double change=distance(current,previous);
         std::cout<<"steps="<<count<<" velocity_difference="<<change;
         if(last>0.) {
@@ -434,7 +434,7 @@ void temporal(Swirl<double> data) {
         previous=std::move(current);
         last=change;
     }
-    auto cold=run<double>(8,data,64,span/64);
+    auto cold=run<double>(8,data,64,span/64,band);
     double d=distance(previous,cold);
     std::cout<<"prediction_delta="<<d<<'\n';
     require(d<1.e-8,"prediction changed converged field");
@@ -453,17 +453,23 @@ int main(int argc,char** argv) {
     }
     std::cout<<"source_fd="<<peak<<'\n';
     require(peak<1.e-7,"manufactured ALE equations");
-    if(argc==1)directions();
-    else if(std::string_view(argv[1])=="remap") {
-        directions(10);
-        run(12,data,4,2.5e-5,true,8);
+    auto band=RingBand::Quadratic;
+    if(argc>1 && std::string_view(argv[argc-1])=="band") {
+        band=RingBand::TangentialCubic;
+        --argc;
     }
-    else if(std::string_view(argv[1])=="temporal")temporal(data);
+    if(argc==1)directions(band);
+    else if(std::string_view(argv[1])=="remap") {
+        directions(band,10);
+        run(12,data,4,2.5e-5,band,true,8);
+    }
+    else if(std::string_view(argv[1])=="temporal")temporal(data,band);
     else {
-        const bool warm=std::string_view(argv[1])=="warm";
-        require(warm || std::string_view(argv[1])=="sweep","use sweep, warm, temporal or remap");
+        bool full=std::string_view(argv[1])=="full";
+        const bool warm=full || std::string_view(argv[1])=="warm";
+        require(warm || std::string_view(argv[1])=="sweep","use sweep, warm, full, temporal or remap [band]");
         for(int n:{8,12,16,24}) {
-            auto v=run(n,data,16,2.5e-5,warm);
+            auto v=run(n,data,full?160:16,2.5e-5,band,warm);
             if(n==24)for(auto& e:v.error)
                 require(e[0]<.001 && e[1]<.01 && e[2]<.001,"fine affine wall accuracy");
         }

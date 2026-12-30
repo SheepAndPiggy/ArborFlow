@@ -15,6 +15,7 @@ struct Options {
     double dt=.0002,re=20.,depth=.017,threshold=.35,stageAtol=1.e-12;
     std::string history,wall;
     bool recovery=true,predict=true,rotating=false;
+    RingBand band=RingBand::Quadratic;
     Penalty penalty=Penalty::Area;
 };
 struct Trace {
@@ -129,7 +130,8 @@ void run(Options o) {
         throw std::invalid_argument("invalid cylinder configuration");
     double U=o.re*viscosity/(2.*radius);
     double q=.5*U*U,scale=1./(span*2.*radius*q);
-    Domain<double> grid(o.rows,o.levels,{radius,radius+o.depth,radius+2.*o.depth,3.},o.threshold,o.recovery,o.rotating);
+    Domain<double> grid(o.rows,o.levels,{radius,radius+o.depth,radius+2.*o.depth,3.},o.threshold,
+                        o.recovery,o.rotating,o.band);
     auto& op=grid.op;
     auto& m=op.space.domain;
     auto tree=grid.tree.deviceView();
@@ -157,6 +159,7 @@ void run(Options o) {
              <<tree.grid.rootCount[1]<<"x"<<tree.grid.rootCount[2]<<" leaves="<<tree.count
              <<" groups="<<m.count<<" wall_depth="<<o.depth<<" support="<<o.threshold
              <<" recovery="<<o.recovery<<" predict="<<o.predict<<" rotating="<<o.rotating
+             <<" cubic_band="<<(o.band==RingBand::TangentialCubic)
              <<" trace_penalty="<<(o.penalty==Penalty::Trace)<<" stage_atol="<<o.stageAtol<<" dt="<<o.dt<<'\n';
     out<<"step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step,"
          "stage_iterations,predicted_stages,wake_length,wake_pockets,wake_group_change,wake_du\n"
@@ -218,11 +221,12 @@ int main(int argc,char** argv) try {
         if(name=="--q1") {o.recovery=false;continue;}
         if(name=="--cold") {o.predict=false;continue;}
         if(name=="--rotating-basis") {o.rotating=true;continue;}
+        if(name=="--cubic-band") {o.band=cylinder::RingBand::TangentialCubic;continue;}
         if(name=="--trace-penalty") {o.penalty=cylinder::Penalty::Trace;continue;}
         if(name=="--help") {
             std::cout<<"arborflow_cylinder [--re UmeanD/nu] [--rows N] [--levels N] [--depth D] [--support S] "
                        "[--dt T] [--steps N] [--report N] [--history FILE] [--wall FILE] [--q1] [--cold] "
-                       "[--rotating-basis] [--trace-penalty] [--stage-atol X]\n";
+                       "[--rotating-basis] [--cubic-band] [--trace-penalty] [--stage-atol X]\n";
             return 0;
         }
         if(++i>=argc)throw std::invalid_argument("missing option value");

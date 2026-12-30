@@ -71,8 +71,8 @@ __global__ void inspect(Space<T> s,const Field<T>* field,Result<T>* result) {
 }
 
 template<class T>
-void test(int n,int axis,T x,T y,std::vector<T> radii,bool rotating) {
-    RingSpace<T> g(n,axis,x,y,radii,true,2,.2,rotating);
+void test(int n,int axis,T x,T y,std::vector<T> radii,bool rotating,RingBand band) {
+    RingSpace<T> g(n,axis,x,y,radii,true,2,.2,rotating,false,band);
     auto s=g.s;
     int count=s.domain.count;
     gpu::DeviceArray<Vec<T>> v(count*nodes);
@@ -123,7 +123,8 @@ void test(int n,int axis,T x,T y,std::vector<T> radii,bool rotating) {
         err=std::max(err,std::abs(energy/expected-1.));
         de=std::max(de,std::abs((denergy-tangentEnergy)/expected));
     }
-    std::cout<<"n="<<n<<" axis="<<axis<<" frame="<<rotating<<" groups="<<count<<" wall="<<walls<<" mass="<<mass
+    std::cout<<"n="<<n<<" axis="<<axis<<" frame="<<rotating<<" cubic="<<(band==RingBand::TangentialCubic)
+             <<" groups="<<count<<" wall="<<walls<<" mass="<<mass
              <<" energy="<<err<<" derivative="<<de<<" mean="<<mean<<" dmean="<<dm
              <<" ibp="<<ibp<<" dibp="<<dg<<" slip="<<slip<<" dslip="<<dslip<<'\n';
     require(walls>0 && mass<1.e-11 && err<1.e-7 && de<1.e-5,"annulus mass or tangent");
@@ -133,10 +134,10 @@ void test(int n,int axis,T x,T y,std::vector<T> radii,bool rotating) {
 }
 int main(int argc,char**) {
     std::cout<<std::unitbuf<<std::setprecision(9);
-    for(bool rotating:{false,true}) {
-        test<double>(4,0,.5,.5,{.1871,.224,.261,.32,.361,.421},rotating);
+    for(auto band:{RingBand::Quadratic,RingBand::TangentialCubic})for(bool rotating:{false,true}) {
+        test<double>(4,0,.5,.5,{.1871,.224,.261,.32,.361,.421},rotating,band);
         test<Dual>(8,2,{.49,.12},{.503,-.07},
-                   {{.1871,.04},{.224,-.02},{.261,.014},{.32,.009},{.361,.03},{.421,-.03}},rotating);
-        if(argc>1)for(int n:{8,12,16,24})test<double>(n,2,.5,.5,{.181,.199,.212,.38,.401,.423},rotating);
+                   {{.1871,.04},{.224,-.02},{.261,.014},{.32,.009},{.361,.03},{.421,-.03}},rotating,band);
+        if(argc>1)for(int n:{8,12,16,24})test<double>(n,2,.5,.5,{.181,.199,.212,.38,.401,.423},rotating,band);
     }
 }

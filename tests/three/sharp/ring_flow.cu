@@ -67,9 +67,9 @@ struct Error {
 };
 template<class T>
 Error run(int n,int axis,T x,T y,std::vector<T> r,double speed,int steps,double dt,
-          bool recovery=true,double threshold=.2,bool rotating=false) {
+          bool recovery=true,double threshold=.2,bool rotating=false,RingBand band=RingBand::Quadratic) {
     using Clock=std::chrono::steady_clock;
-    RingSpace<T> grid(n,axis,x,y,r,true,2,threshold,rotating);
+    RingSpace<T> grid(n,axis,x,y,r,true,2,threshold,rotating,false,band);
     auto s=grid.s;
     auto& m=s.domain;
     double gravity=.37;
@@ -138,13 +138,13 @@ Error run(int n,int axis,T x,T y,std::vector<T> r,double speed,int steps,double 
     return e;
 }
 
-void shape(bool rotating) {
+void shape(bool rotating,RingBand band) {
     std::vector<Dual> rings{{.1871,.04},{.224,-.02},{.261,.014},{.32,.009},{.361,.03},{.421,-.03}};
-    auto ad=run<Dual>(8,2,{.49,.12},{.503,-.07},rings,8.,4,.000025,true,.2,rotating);
+    auto ad=run<Dual>(8,2,{.49,.12},{.503,-.07},rings,8.,4,.000025,true,.2,rotating,band);
     auto solve=[&](double h) {
         std::vector<double> r;
         for(auto a:rings)r.push_back(a.v+h*a.d);
-        return run(8,2,.49+.12*h,.503-.07*h,r,8.,4,.000025,true,.2,rotating);
+        return run(8,2,.49+.12*h,.503-.07*h,r,8.,4,.000025,true,.2,rotating,band);
     };
     for(double h:{1.e-5,2.e-6}) {
         auto a=solve(-h),b=solve(h);
@@ -192,7 +192,8 @@ int main(int argc,char** argv) {
         auto e=run(n,2,.5,.5,radii,8.,4,.0001);
         require(e.velocity<.005 && e.shear<.015 && e.pressure<1.e-6,"coarse annulus");
     }
-    for(bool rotating:{false,true})shape(rotating);
+    for(auto band:{RingBand::Quadratic,RingBand::TangentialCubic})for(bool rotating:{false,true})
+        shape(rotating,band);
     Error previous{};
     if(argc>1)for(int n:{8,12,16,24}) {
         double h=.12/n;

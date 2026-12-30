@@ -52,15 +52,15 @@ std::vector<Vec<T>> integrate(Space<T> space,const Field<T>* field,int repeats) 
 }
 
 template<class T>
-void compare(int axis,bool frame,T x,T y,const std::vector<T>& radii,int repeats) {
-    RingSpace<T> grid(8,axis,x,y,radii,true,3,.35,frame);
+void compare(int axis,bool frame,T x,T y,const std::vector<T>& radii,int repeats,RingBand band) {
+    RingSpace<T> grid(8,axis,x,y,radii,true,3,.35,frame,false,band);
     auto s=grid.s;
     int n=s.domain.count;
     gpu::DeviceArray<Vec<T>> u(n*nodes);
     gpu::DeviceArray<Field<T>> field(n);
     initialize<<<n,32>>>(s,u.data());
     reconstruct(s,u.data(),field.data());
-    std::cout<<"axis="<<axis<<" frame="<<frame<<" groups="<<n;
+    std::cout<<"axis="<<axis<<" frame="<<frame<<" cubic="<<(band==RingBand::TangentialCubic)<<" groups="<<n;
     auto a=integrate<false>(s,field.data(),repeats);
     auto b=integrate<true>(s,field.data(),repeats);
     double error=0.,norm=0.,dError=0.,dNorm=0.;
@@ -81,9 +81,10 @@ void compare(int axis,bool frame,T x,T y,const std::vector<T>& radii,int repeats
 
 int main(int argc,char**) {
     std::cout<<std::unitbuf<<std::setprecision(10);
+    for(auto band:{RingBand::Quadratic,RingBand::TangentialCubic})
     for(bool frame:{false,true})for(int axis=0;axis<3;axis++) {
-        compare<double>(axis,frame,.49,.503,{.1871,.224,.261,.32,.361,.421},argc>1?20:0);
+        compare<double>(axis,frame,.49,.503,{.1871,.224,.261,.32,.361,.421},argc>1?20:0,band);
         compare<Dual>(axis,frame,{.49,.12},{.503,-.07},
-                      {{.1871,.04},{.224,-.02},{.261,.014},{.32,.009},{.361,.03},{.421,-.03}},0);
+                      {{.1871,.04},{.224,-.02},{.261,.014},{.32,.009},{.361,.03},{.421,-.03}},0,band);
     }
 }

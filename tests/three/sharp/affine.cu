@@ -185,8 +185,10 @@ __global__ void perturb(Space<double> s,Point* u) {
     u[j]=Point{sin(.17*j),cos(.23*j),sin(.39*j)}*w;
 }
 
-void budget(double rate) {
-    RingSpace<double> grid(8,2,.5,.5,{inner,.23,.37,outer},true,2,.35,false,true);
+void budget(double rate,RingBand band) {
+    std::vector<double> radii{inner,.23,.37,outer};
+    if(band==RingBand::TangentialCubic)radii={inner,.21,.23,.37,.40,outer};
+    RingSpace<double> grid(8,2,.5,.5,radii,true,2,.35,false,true,band);
     auto s=grid.s;
     arborflow::three::sharp::Gradient<double> matrix;
     auto op=matrix.build(s,true);
@@ -222,7 +224,8 @@ void budget(double rate) {
             gridWork+=2.*x.x*rate*v[j].y;
         }
         double balance=work+gridWork+upwind;
-        std::cout<<"rate="<<rate<<" nu="<<transport.viscosity<<" cw="<<transport.cw
+        std::cout<<"cubic="<<(band==RingBand::TangentialCubic)
+                 <<" rate="<<rate<<" nu="<<transport.viscosity<<" cw="<<transport.cw
                  <<" raw="<<work<<" geometric="<<gridWork<<" upwind="<<upwind
                  <<" viscous="<<balance<<" pressure="<<pressure<<'\n';
         require(upwind>0. && std::abs(pressure)<1.e-9,"pressure work");
@@ -238,7 +241,9 @@ int main(int argc,char**) {
     for(int d:{2,1,0})hydro(d,2.4,.15,4,true);
     hydro(2,2.4,.15,4,false);
     hydro<Dual>(2,{2.4,.7},.15,4,true);
-    budget(0.);
-    budget(.43);
+    for(auto band:{RingBand::Quadratic,RingBand::TangentialCubic}) {
+        budget(0.,band);
+        budget(.43,band);
+    }
     if(argc>1)hydro(2,40.,0.,100,true);
 }

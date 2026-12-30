@@ -211,6 +211,8 @@ if(EXISTS "${ARBOR}/include/FacePatches3D.hpp")
         add_test(NAME sharp_cylinder_smoke COMMAND arborflow_cylinder --steps 2 --report 1)
         add_test(NAME sharp_pressure_recovery COMMAND test_sharp_spatial recover)
         add_test(NAME sharp_affine_remap COMMAND test_sharp_affine_swirl remap)
+        add_test(NAME sharp_affine_band_remap COMMAND test_sharp_affine_swirl remap band)
+        add_test(NAME sharp_vortex_band COMMAND test_sharp_ring_vortex band)
     endif()
 endif()
 

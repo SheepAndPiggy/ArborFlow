@@ -52,10 +52,10 @@ __device__ Sample<T> evaluate(const Field<T>& f,Vec<T> x,const Axes<T>& d,bool c
         #pragma unroll
         for(int j=2;j>=0;j--) {
             auto a=f.coefficient+9*k+3*j;
-            auto sq=f.lift.frame && k==2 ? Vec<T>{}:a[2]*x.x;
+            auto sq=f.lift.tangentialCubic() && k==2 ? Vec<T>{}:a[2]*x.x;
             Vec<T> r=a[1]+sq;
             auto rx=r+sq;
-            if(f.lift.frame && k==0) {
+            if(f.lift.tangentialCubic() && k==0) {
                 auto extra=a[20]*(x.x*x.x);
                 r=r+extra;
                 rx=rx+extra*3.;

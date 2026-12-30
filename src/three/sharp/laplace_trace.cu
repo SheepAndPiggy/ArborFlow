@@ -33,7 +33,7 @@ __device__ Derivative<T> basis(const Mass<T>& a,Mode mode,int j,Vec<T> p) {
     bool normal=j>=9;
     // Omit the constant across the section on unconstrained groups.
     int i=j%9+int(!a.wall);
-    bool cubic=l.frame && i==8;
+    bool cubic=l.tangentialCubic() && i==8;
     int m=cubic?3:i%3;
     int k=cubic?0:i/3;
     T x=p.x,z=l.frame?l.factor(p):p.z;
@@ -127,7 +127,7 @@ __device__ T build(const Space<T>& s,int c,Mode field,bool mixed,T* mem,int* sta
     auto& a=s.mass[c];
     auto& g=m.groups[c];
     int axis=m.mesh.axis,tid=threadIdx.x;
-    int d=field==Mode::Pair?18:field==Mode::Axial?9:a.wall?6:8;
+    int d=field==Mode::Pair?18:field==Mode::Axial?9:a.wall?(a.lift.enriched()?9:6):8;
     int ay=value(a.chart.grad.e[1][axis])!=0.?1:axis;
     int ax=ay==0?1:0,az=ay==2?1:2;
     auto e=a.chart.grad.e;

@@ -186,13 +186,13 @@ __global__ void energy(const Point* u,int n,double* value) {
     if(!k)*value=.5*partial[0];
 }
 
-void flight(int n,int steps,int interval,double dt,TransferFit fit) {
+void flight(int n,int steps,int interval,double dt,TransferFit fit,RingBand band) {
     constexpr bool frame=true;
     double h=.16/n;
     gpu::DeviceArray<double> radius;
     radius.upload({inner,inner+h,inner+3*h,outer-3*h,outer-h,outer});
     Rings<double> rings{{.5,.5,0.},2,radius.data(),5};
-    TranslatingRings<double> flow(rings,2,{nu,0.,Diffusion::Laplace,Penalty::Trace},frame,true,.4);
+    TranslatingRings<double> flow(rings,2,{nu,0.,Diffusion::Laplace,Penalty::Trace},frame,true,.4,band);
     flow.setTransferFit(fit);
     double end=steps*dt;
     Flight data{{1.},{.0511/end,-.0235/end,.1037/end}};
@@ -290,11 +290,11 @@ void flight(int n,int steps,int interval,double dt,TransferFit fit) {
     std::cout<<"moving_steps="<<steps<<" step_ms="<<movingMs/steps<<" cuts_ms="<<cutMs<<'\n';
 }
 
-Norms run(int n,int steps,double dt,double axial,bool rotating,Penalty method,double thickness=.16,double support=.4) {
+Norms run(int n,int steps,double dt,double axial,bool rotating,Penalty method,RingBand band,double thickness=.16,double support=.4) {
     Flow data{axial};
     double h=thickness/n;
     int z=axial?std::max(2,n/2):2;
-    RingSpace<double> grid(n,2,.5,.5,{inner,inner+h,inner+3*h,outer-3*h,outer-h,outer},true,z,support,rotating);
+    RingSpace<double> grid(n,2,.5,.5,{inner,inner+h,inner+3*h,outer-3*h,outer-h,outer},true,z,support,rotating,false,band);
     auto s=grid.s;
     auto& m=s.domain;
     arborflow::three::sharp::Gradient<double> grad;
@@ -354,6 +354,12 @@ Norms run(int n,int steps,double dt,double axial,bool rotating,Penalty method,do
 }
 int main(int argc,char** argv) {
     std::cout<<std::unitbuf<<std::setprecision(9);
+    auto band=RingBand::Quadratic;
+    if(argc>1 && std::string_view(argv[argc-1])=="band") {
+        band=RingBand::TangentialCubic;
+        --argc;
+    }
+    std::cout<<"cubic_band="<<(band==RingBand::TangentialCubic)<<'\n';
     gpu::DeviceArray<double> errors(threads);
     for(double axial:{0.,1.}) {
         checkSource<<<1,threads>>>(Flow{axial},errors.data());
@@ -367,11 +373,11 @@ int main(int argc,char** argv) {
     }
     if(argc==1) {
         for(bool rotating:{false,true})for(auto method:{Penalty::Area,Penalty::Trace}) {
-            auto v=run(8,4,.000025,1.,rotating,method);
+            auto v=run(8,4,.000025,1.,rotating,method,band);
             require(v.shear<.04*.04*v.stress && v.normal<.1*.1*v.stress && v.wrong<.025*v.area &&
                     v.pressure<.04*.04*v.p && v.slope<.2*.2*v.g,"coarse vortex wall resolution");
         }
-        flight(8,4,2,.000025,TransferFit::WallGradient);
+        flight(8,4,2,.000025,TransferFit::WallGradient,band);
         return 0;
     }
     if(std::string_view(argv[1])=="moving") {
@@ -379,9 +385,9 @@ int main(int argc,char** argv) {
         require(argc==2 || (argc==3 && full),"use moving [full]");
         int steps=full?160:16;
         for(int n:{8,12,16,24}) {
-            flight(n,steps,0,.000025,TransferFit::Mass);
+            flight(n,steps,0,.000025,TransferFit::Mass,band);
             for(auto fit:{TransferFit::Mass,TransferFit::WallGradient})
-                flight(n,steps,steps/4,.000025,fit);
+                flight(n,steps,steps/4,.000025,fit,band);
         }
         return 0;
     }
@@ -393,7 +399,7 @@ int main(int argc,char** argv) {
     if(std::string_view(argv[1])=="offset") {
         require(argc==2,"use offset [trace]");
         for(int n:{10,14,20})for(bool frame:{false,true})
-            run(n,40,.000025,1.,frame,method,.19,.45);
+            run(n,40,.000025,1.,frame,method,band,.19,.45);
         return 0;
     }
     bool full=std::string_view(argv[1])=="full";
@@ -402,7 +408,7 @@ int main(int argc,char** argv) {
     for(double axial:{0.,1.}) {
         Norms first{};
         for(int n:{8,12,16,24}) {
-            auto v=run(n,full?160:16,.000025,axial,argc>2,method);
+            auto v=run(n,full?160:16,.000025,axial,argc>2,method,band);
             if(n==8)first=v;
             if(n==24)require(v.shear<.005*.005*v.stress && v.normal<.01*.01*v.stress &&
                              v.pressure<.002*.002*v.p && v.slope<.015*.015*v.g &&

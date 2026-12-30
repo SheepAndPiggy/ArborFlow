@@ -8,7 +8,7 @@ constexpr int nq=TriangleRule::count;
 
 template<class T>
 __global__ void charts(Partition<T> part,Rings<T> rings,int bulk,Axes<T>* frame,
-                       Mass<T>* mass,T* extra,int* error) {
+                       Mass<T>* mass,bool rotating,RingBand band,int* error) {
     int c=blockIdx.x,k=threadIdx.x;
     auto& group=part.groups[c];
     auto& m=part.mesh;
@@ -76,8 +76,13 @@ __global__ void charts(Partition<T> part,Rings<T> rings,int bulk,Axes<T>* frame,
         if(group.wall) {
             T scale=-double(group.wall)/(2.*radius*size.z);
             a.lift={scale*size.z*size.z,scale*size.x*size.x,nullptr};
-            if(extra)a.extra=extra+c*extraMoments;
-            else atomicAdd(error+1,1);
+        }
+        // The rotating wall already has a cubic tangential mode. Its
+        // neighbours can use the same order with scalar components.
+        if(group.wall && rotating)atomicAdd(error+1,1);
+        else {
+            if(!outer)a.lift.band=band;
+            if(group.wall || a.lift.enriched())atomicAdd(error+2,1);
         }
     }
 }
@@ -143,14 +148,29 @@ __global__ void __launch_bounds__(960) frameMoments(Partition<T> m,Mass<T>* mass
 // Divergence theorem for affine chart monomials. On an arc the signed
 // height includes the quadrature-point normal, not the mean face normal.
 template<class T>
-__global__ void momentsOnArcs(Partition<T> m,Mass<T>* mass) {
+__global__ void momentsOnArcs(Partition<T> m,Mass<T>* mass,bool rotating,T* extra,int* slot) {
     int c=blockIdx.x,i=threadIdx.x;
     auto& group=m.groups[c];
     auto& a=mass[c];
+    bool extended=(a.wall && !rotating) || a.lift.enriched();
+    if(!i && extended)a.extra=extra+std::size_t(atomicAdd(slot,1))*extraMoments;
+    __syncthreads();
+    int limit=moments+(extended?extraMoments:0);
     bool high=i>=moments;
-    int j=high?i-moments:i,width=high?4:5;
-    int x=j%width+(high?5:0),y=j/width%5,z=j/(5*width);
-    int limit=moments+(a.extra?extraMoments:0);
+    int j=high?i-moments:i;
+    int x=i%5,y=i/5%5,z=i/25;
+    if(high && i<limit) {
+        // Invert the packing of Mass::raw for x+z <= 10.
+        int pair=j/5;
+        y=j%5;
+        if(pair<21) {
+            x=5;z=pair;
+            while(z>=11-x){z-=11-x;++x;}
+        } else {
+            x=pair-(pair<25?21:25);
+            z=pair<25?7:8;
+        }
+    }
     T total=0.;
     extern __shared__ double buf[];
     auto power=reinterpret_cast<T*>(buf);
@@ -167,15 +187,15 @@ __global__ void momentsOnArcs(Partition<T> m,Mass<T>* mass) {
                     if(id<0)p=p-Vec<T>{face.shift.x,face.shift.y,face.shift.z};
                     auto xi=a.chart.grad.project(p);
                     power[i]=q.weight*dot(q.normal,p)*(id>0?1.:-1.);
-                    power[9*nq+i]=power[14*nq+i]=1.;
-                    for(int r=1;r<=8;r++)power[r*nq+i]=power[(r-1)*nq+i]*xi.x;
-                    for(int r=1;r<=4;r++)power[(9+r)*nq+i]=power[(8+r)*nq+i]*xi.y;
-                    for(int r=1;r<=6;r++)power[(14+r)*nq+i]=power[(13+r)*nq+i]*xi.z;
+                    power[11*nq+i]=power[16*nq+i]=1.;
+                    for(int r=1;r<=(extended?10:4);r++)power[r*nq+i]=power[(r-1)*nq+i]*xi.x;
+                    for(int r=1;r<=4;r++)power[(11+r)*nq+i]=power[(10+r)*nq+i]*xi.y;
+                    for(int r=1;r<=(extended?8:6);r++)power[(16+r)*nq+i]=power[(15+r)*nq+i]*xi.z;
                 }
                 __syncthreads();
                 if(i<limit) {
                     T v=0.;
-                    for(int q=0;q<nq;q++)v=v+power[x*nq+q]*power[(9+y)*nq+q]*power[(14+z)*nq+q];
+                    for(int q=0;q<nq;q++)v=v+power[x*nq+q]*power[(11+y)*nq+q]*power[(16+z)*nq+q];
                     total=total+v;
                 }
                 __syncthreads();
@@ -191,21 +211,21 @@ __global__ void momentsOnArcs(Partition<T> m,Mass<T>* mass) {
 }
 
 template<class T>
-Space<T> ModalSpace<T>::build(Partition<T> part,Rings<T> rings,int bulk,bool rotating) {
+Space<T> ModalSpace<T>::build(Partition<T> part,Rings<T> rings,int bulk,bool rotating,RingBand band) {
     if(part.mesh.axis!=rings.axis || rings.axis<0 || rings.axis>2 || part.count<=0 ||
        !rings.radius || bulk<0 || bulk>=rings.layers)
         throw std::invalid_argument("invalid annular domain");
     mass_.resizeDiscard(part.count);mass_.fillBytes(0);
-    if(!rotating)extra_.resizeDiscard(std::size_t(part.count)*extraMoments);
-    frame_.resizeDiscard(1);errors_.resizeDiscard(2);errors_.fillBytes(0);
+    frame_.resizeDiscard(1);errors_.resizeDiscard(3);errors_.fillBytes(0);
     charts<<<part.count,nq,nq*sizeof(Vec<T>)>>>(part,rings,bulk,frame_.data(),mass_.data(),
-                                               rotating?nullptr:extra_.data(),errors_.data());
+                                               rotating,band,errors_.data());
     auto status=errors_.download();
     if(status[0])throw std::runtime_error("undefined local cylinder chart");
-    momentsOnArcs<<<part.count,320,21*nq*sizeof(T)>>>(part,mass_.data());
+    extra_.resizeDiscard(std::size_t(status[2])*extraMoments);
+    errors_.fillBytes(0);
+    momentsOnArcs<<<part.count,320,25*nq*sizeof(T)>>>(part,mass_.data(),rotating,extra_.data(),errors_.data()+2);
     if(rotating) {
         cylinders_.resizeDiscard(status[1]);
-        errors_.fillBytes(0);
         frameMoments<<<part.count,960,24*nq*sizeof(T)>>>(part,mass_.data(),cylinders_.data(),errors_.data()+1);
     }
     gpu::check(cudaGetLastError(),"annular moments");
@@ -214,6 +234,6 @@ Space<T> ModalSpace<T>::build(Partition<T> part,Rings<T> rings,int bulk,bool rot
     return space;
 }
 
-template Space<double> ModalSpace<double>::build(Partition<double>,Rings<double>,int,bool);
-template Space<Dual> ModalSpace<Dual>::build(Partition<Dual>,Rings<Dual>,int,bool);
+template Space<double> ModalSpace<double>::build(Partition<double>,Rings<double>,int,bool,RingBand);
+template Space<Dual> ModalSpace<Dual>::build(Partition<Dual>,Rings<Dual>,int,bool,RingBand);
 } // namespace arborflow::three::sharp

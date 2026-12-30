@@ -147,9 +147,9 @@ public:
             throw std::invalid_argument("invalid material layers");
     }
     TranslatingLayers(Rings<T> rest,int bulk,Transport<T> transport,bool rotating,bool recovery,
-                      double support=.2) requires curved
+                      double support=.2,RingBand band=RingBand::Quadratic) requires curved
         :rest_(rest),bulk_(bulk),transport_(transport),enriched_(rotating),
-         recovery_(recovery),support_(support) {
+         recovery_(recovery),support_(support),band_(band) {
         if(!rest.radius || rest.layers<2 || rest.axis<0 || rest.axis>2 || rest.outlet!=-1 ||
            rest.deviceCentre || bulk<0 || bulk>=rest.layers || !(support>=0. && support<=1.))
             throw std::invalid_argument("expected a closed material annulus");
@@ -257,7 +257,7 @@ private:
             rings.deviceCentre=a.centre.data();
             a.region={tree,{},a.mesh.build(tree,patches,rings),rings};
             auto part=a.groups.build(tree,rings,a.region.fluid,support_);
-            space=a.modes.build(part,rings,bulk_,enriched_);
+            space=a.modes.build(part,rings,bulk_,enriched_,band_);
         } else {
             a.cuts.resizeDiscard(rest_.layers+1);
             motion::posePlanes<<<blocks(rest_.layers+1),threads>>>(rest_,a.origin.data(),previous,
@@ -284,6 +284,7 @@ private:
     Transport<T> transport_;
     bool enriched_,recovery_,ready_=false;
     double support_=.2;
+    RingBand band_=RingBand::Quadratic;
     TransferFit fit_=TransferFit::Mass;
     int active_=0;
     double time_=0.;

@@ -1,5 +1,7 @@
 # 浸入圆柱外流
 
+`--cubic-band` 可在已有贴壁层与相邻径向层启用[切向三次基](sharp-cubic-band.md)，可以与 `--rotating-basis` 合用。历史表格未使用这个选项。
+
 [程序](../../apps/sharp/channel_cylinder.cu)及[八叉树与初场](../../apps/sharp/cylinder.cuh)使用三维 DG 投影，轴向周期。参考 [Schäfer 与 Turek 的原始算例](https://www.mathematik.tu-dortmund.de/lsiii/cms/papers/SchaeferTurek1996.pdf#page=4) 与 [FeatFlow 2D-1，Re=20](https://wwwold.mathematik.tu-dortmund.de/~featflow/en/benchmarks/cfdbenchmarking/flow/dfg_benchmark1_re20.html)。这是三维程序对二维层流的挤出试验。没有采用经验壁面模型，关闭亚格子黏度。
 
 基准几何为长 2.2、高 0.41 的通道，直径 D=0.1 的圆柱位于 (0.2,0.2)。展长取 0.1。ν=0.001，入口抛物线峰值 0.3，平均速度 U=0.2。上下边界弱式无滑移，圆柱用[曲面函数](sharp-rings.md)强制无滑移。初场把入口流函数减去圆心处常数，再乘一个局部光滑因子并取旋度。圆柱和初场在平面上没有额外掩膜。初始流动不是稳态。

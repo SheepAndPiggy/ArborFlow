@@ -32,7 +32,8 @@ template<class T> struct Domain {
     arborflow::three::sharp::Gradient<T> gradient;
     gpu::DeviceArray<T> radiusTable;
     Coupling<T> op;
-    Domain(int rows,int levels,const std::vector<T>& radii,double threshold,bool recovery,bool rotating=false)
+    Domain(int rows,int levels,const std::vector<T>& radii,double threshold,bool recovery,bool rotating=false,
+           RingBand band=RingBand::Quadratic)
         :tree({{0.,0.,0.},{length,height,span}},
               {mesh::rootSpacing(length,6*rows),mesh::rootSpacing(height,rows),span},octree::PeriodicAxes::Z) {
         for(int pass=0;pass<levels;pass++) {
@@ -47,7 +48,7 @@ template<class T> struct Domain {
         Rings<T> layers{{cx,cy,0.},2,radiusTable.data(),int(radii.size()-1),1};
         auto faces=mesh.build(a,patches.build(a),layers);
         auto cells=group.build(a,layers,faces,threshold);
-        auto space=modal.build(cells,layers,layers.layers-1,rotating);
+        auto space=modal.build(cells,layers,layers.layers-1,rotating,band);
         op=gradient.build(space,recovery);
     }
 };

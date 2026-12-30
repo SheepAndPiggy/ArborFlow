@@ -1,5 +1,6 @@
 #pragma once
 #include "groups.cuh"
+#include <cstdint>
 
 namespace arborflow::three::sharp {
 
@@ -22,7 +23,11 @@ template<class T> struct Chart {
 // Moments of the physical aggregate. Powers are at most (4,4,6)
 // because the first-layer normal component may be cubic.
 constexpr int moments=5*5*7;
-constexpr int extraMoments=4*5*7; // tangential powers 5 to 8 in the curved wall mass
+// The product of two lifted cubics has transverse degree <= 10.
+// Outside the 5 x 7 table, 21 powers have x>=5 and 7 have z>=7.
+constexpr int extraMoments=(21+7)*5;
+// Field downloads copy the entire aligned record, including this tag.
+enum class RingBand : std::uint64_t { Quadratic, TangentialCubic };
 // Linear continuation of tangent and normal. The squared length of
 // either direction is r^2/R^2 = 1 + 4*a*chi.
 template<class T> struct CylinderFrame {
@@ -42,14 +47,17 @@ template<class T> struct WallMap {
 template<class T> struct CurvedWall {
     T a,b;
     CylinderFrame<T>* frame;
+    RingBand band=RingBand::Quadratic;
+    __device__ bool enriched() const {return band==RingBand::TangentialCubic;}
+    __device__ bool tangentialCubic() const {return frame || enriched();}
     // P3 in the tangent-normal plane without the pure cubic normal
     // mode. Reuse x^2 chi^2 for x^3, retaining three axial modes.
-    __device__ bool cubicTrace(int i) const {return frame && i>=18 && i%3==2;}
+    __device__ bool cubicTrace(int i) const {return tangentialCubic() && i>=18 && i%3==2;}
     __device__ int surfaceOrder(int i) const {return cubicTrace(i)?3:i%3;}
     __device__ int radialOrder(int i) const {return cubicTrace(i)?0:i/9;}
     __device__ T factor(Vec<T> p) const {return p.z*(1.+a*p.z)+b*p.x*p.x;}
     __device__ bool active() const {return value(a)!=0.;}
-    __device__ bool skipsConstant() const {return active() && !frame;}
+    __device__ bool skipsConstant() const {return active() && !tangentialCubic();}
     // Columns are chi*T, chi*axis, chi^2*N. Both the trial and
     // adjoint maps need the derivatives of the rotating directions.
     __device__ WallMap<T> mapping(Vec<T> p) const {
@@ -77,7 +85,7 @@ template<class T> struct Mass {
     CurvedWall<T> lift;
     T* extra;
 
-    __device__ int first() const {return wall && !lift.frame ? 9:0;}
+    __device__ int first() const {return wall && !lift.tangentialCubic() ? 9:0;}
     __device__ int power(int j,int component) const {return exponent(j,cubic && component==2);}
     __device__ T* triangle(int component) {
         if(lift.frame)return component?lift.frame->inverse[component-1]:factor;
@@ -91,14 +99,20 @@ template<class T> struct Mass {
         return factor[(cubic && component==2?171:0)+k];
     }
     __device__ T raw(int x,int y,int z) const {
-        return x<5 ? integral[x+5*y+25*z]:extra[x-5+4*y+20*z];
+        if(x<5 && z<7)return integral[x+5*y+25*z];
+        // x = 5..10 has 6,5,...,1 admissible z powers. At z = 7,8
+        // the remaining powers are respectively x = 0..3 and 0..2.
+        int pair=x>=5 ? (x-5)*(18-x)/2+z:(z==7?21:25)+x;
+        return extra[5*pair+y];
     }
     // On a cylindrical wall replace one normal factor z by
     // chi = z + a*z^2 + b*x^2. Pressure still uses affine coordinates.
     __device__ T testMoment(int i,int component,int add=0) const {
         if(!extra)return integral[power(i,component)+add];
-        if(i<9)return T(0.);
-        int x=i%3+add%5,y=i/3%3+add/5%5,z=i/9+add/25;
+        if(i<first())return T(0.);
+        int x=lift.surfaceOrder(i)+add%5,y=i/3%3+add/5%5,z=lift.radialOrder(i)+add/25;
+        if(!wall)return raw(x,y,z);
+        z+=int(lift.enriched());
         return raw(x,y,z)+lift.a*raw(x,y,z+1)+lift.b*raw(x+2,y,z-1);
     }
     __device__ T entry(int i,int j,int component) const {
@@ -110,8 +124,11 @@ template<class T> struct Mass {
             return m[0]+(component==1?T(0.):4.*lift.a*m[step]);
         }
         if(!extra)return integral[power(i,component)+power(j,component)];
-        if(i<9 || j<9)return T(0.);
-        int x=i%3+j%3,y=i/3%3+j/3%3,z=i/9+j/9;
+        if(i<first() || j<first())return T(0.);
+        int x=lift.surfaceOrder(i)+lift.surfaceOrder(j),y=i/3%3+j/3%3;
+        int z=lift.radialOrder(i)+lift.radialOrder(j);
+        if(!wall)return raw(x,y,z);
+        z+=2*int(lift.enriched());
         T a=lift.a,b=lift.b;
         return raw(x,y,z)+2.*a*raw(x,y,z+1)+2.*b*raw(x+2,y,z-1)
                +a*a*raw(x,y,z+2)+2.*a*b*raw(x+2,y,z)+b*b*raw(x+4,y,z-2);
@@ -158,7 +175,8 @@ public:
     // The outer layer index indicates the bulk between the two wall bands.
     // Cells touching a plate always use the local frame, regardless of index.
     Space<T> build(Partition<T> domain,Slab<T> slab,Vec<T> tangent,int bulk,bool cubic);
-    Space<T> build(Partition<T> domain,Rings<T> geometry,int bulk,bool rotating=false);
+    Space<T> build(Partition<T> domain,Rings<T> geometry,int bulk,bool rotating=false,
+                   RingBand band=RingBand::Quadratic);
 private:
     Space<T> finish(Partition<T> part);
     gpu::DeviceArray<Mass<T>> mass_;

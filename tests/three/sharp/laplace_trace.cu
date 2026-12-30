@@ -130,18 +130,18 @@ void verify(Space<double> s,bool requireMixed) {
 }
 
 template<class T>
-auto coefficients(const std::vector<T>& radii) {
-    cylinder::Domain<T> domain(4,1,radii,.4,true,true);
+auto coefficients(const std::vector<T>& radii,bool rotating,RingBand band) {
+    cylinder::Domain<T> domain(4,1,radii,.4,true,rotating,band);
     auto s=domain.op.space;
     gpu::DeviceArray<TraceBound<T>> bounds(s.domain.count);
     traceBounds(s,bounds.data());
     return std::pair{copy(s.domain.group,s.domain.mesh.count),bounds.download()};
 }
 
-void derivative() {
+void derivative(bool rotating,RingBand band) {
     constexpr double r=.0501,d=.02;
-    auto [group,ad]=coefficients<Dual>({{r,d},{r+.017,d},{r+.034,d},3.});
-    auto solve=[](double x){return coefficients<double>({x,x+.017,x+.034,3.});};
+    auto [group,ad]=coefficients<Dual>({{r,d},{r+.017,d},{r+.034,d},3.},rotating,band);
+    auto solve=[&](double x){return coefficients<double>({x,x+.017,x+.034,3.},rotating,band);};
     for(double h:{1.e-4,1.e-5,2.e-6}) {
         auto [left,a]=solve(r-h*d);
         auto [right,b]=solve(r+h*d);
@@ -192,14 +192,15 @@ void rebind() {
 
 int main() {
     std::cout<<std::unitbuf<<std::setprecision(9);
-    for(bool rotating:{false,true}) {
+    for(auto band:{RingBand::Quadratic,RingBand::TangentialCubic})for(bool rotating:{false,true}) {
+        std::cout<<"frame="<<rotating<<" cubic="<<(band==RingBand::TangentialCubic)<<'\n';
         for(int axis:{2,0,1}) {
-            RingSpace<double> g(8,axis,.5,.5,{.1871,.2071,.2471,.361,.401,.421},true,4,.4,rotating);
+            RingSpace<double> g(8,axis,.5,.5,{.1871,.2071,.2471,.361,.401,.421},true,4,.4,rotating,false,band);
             verify(g.s,true);
         }
-        cylinder::Domain<double> open(4,1,{.0501,.067,.093,3.},.35,true,rotating);
+        cylinder::Domain<double> open(4,1,{.0501,.067,.093,3.},.35,true,rotating,band);
         verify(open.op.space,false);
+        derivative(rotating,band);
     }
-    derivative();
     rebind();
 }
