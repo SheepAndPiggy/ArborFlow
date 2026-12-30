@@ -29,28 +29,77 @@ __global__ void connect(Coupling<T> op,const Key* first,Key* key,int2* path) {
     }
 }
 
-template<int N,bool weighted=false,class T>
+template<int N,class T>
 __global__ void contract(Coupling<T> op,const Key* keys,const int* offsets,const int2* path,
-                         int* rows,int* col,double* data,const Symmetric<T>* metric=nullptr) {
+                         int* rows,int* col,double* data) {
     int i=blockIdx.x,k=threadIdx.x;
-    if(!weighted && !k) {
+    if(!k) {
         atomicAdd(rows+(keys[i]>>32),1);
         col[i]=int(unsigned(keys[i]));
     }
-    Symmetric<double> h{};
-    if constexpr(weighted)h=primalMetric(*metric);
     double s=0.;
     for(int j=offsets[i];j<offsets[i+1];j++) {
         int x=path[j].x,y=path[j].y;
         auto a=k%N<np ? op.block[x].a[k%N]:op.square[x].a[k%N-np];
         auto v=k/N<np ? op.block[y].a[k/N]:op.square[y].a[k/N-np];
-        for(int t=0;t<nodes;t++) {
-            auto g=value(v[t]);
-            if constexpr(weighted)g=applyMetric(h,g);
-            s+=dot(value(a[t]),g);
-        }
+        for(int t=0;t<nodes;t++)s+=dot(value(a[t]),value(v[t]));
     }
     data[std::size_t(i)*N*N+k]=s;
+}
+
+// The sparsity pattern contains both directions of every path.
+// Number the upper blocks once, in row order, and locate their mirrors.
+__global__ void upperCount(NormalBlocks a,int n,int* first) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=n)return;
+    int count=0;
+    for(int j=a.offsets[i];j<a.offsets[i+1];j++)count+=int(a.columns[j]>=i);
+    first[i]=count;
+}
+
+__global__ void upperPairs(NormalBlocks a,int n,int* first,int2* pairs,int capacity) {
+    int i=blockIdx.x*blockDim.x+threadIdx.x;
+    if(i>=n)return;
+    int next=first[i];
+    for(int j=a.offsets[i];j<a.offsets[i+1];j++) {
+        int c=a.columns[j];
+        if(c<i)continue;
+        int k=a.offsets[c],end=a.offsets[c+1];
+        while(k<end && a.columns[k]!=i)++k;
+        if(k==end || next>=capacity){atomicExch(first+n,-1);return;}
+        pairs[next++]={j,k};
+    }
+}
+
+// Load each vector once. All N rows use the same transformed right
+// column. The pressure mode is the contiguous index in shared memory.
+template<int N,class T>
+__global__ void updateBlocks(const __grid_constant__ Coupling<T> op,const int* offsets,
+                             const int2* path,const int2* pairs,const Symmetric<T>* metric,double* data) {
+    auto pair=pairs[blockIdx.x];
+    int k=threadIdx.x;
+    auto h=primalMetric(*metric);
+    __shared__ double a[N*3*nodes],b[N*3*nodes];
+    double s=0.;
+    for(int j=offsets[pair.x];j<offsets[pair.x+1];j++) {
+        int x=path[j].x,y=path[j].y;
+        for(int t=k;t<N*nodes;t+=blockDim.x) {
+            int r=t/nodes,l=t%nodes;
+            auto left=r<np?op.block[x].a[r]:op.square[x].a[r-np];
+            auto right=r<np?op.block[y].a[r]:op.square[y].a[r-np];
+            auto u=value(left[l]),v=applyMetric(h,value(right[l]));
+            for(int d=0;d<3;d++) {
+                a[(3*l+d)*N+r]=u[d];
+                b[(3*l+d)*N+r]=v[d];
+            }
+        }
+        __syncthreads();
+        #pragma unroll
+        for(int t=0;t<3*nodes;t++)s+=a[t*N+k%N]*b[t*N+k/N];
+        __syncthreads();
+    }
+    data[std::size_t(pair.x)*N*N+k]=s;
+    if(pair.x!=pair.y)data[std::size_t(pair.y)*N*N+(k%N)*N+k/N]=s;
 }
 
 __global__ void quadraticProduct(const int* offsets,const int* col,const double* values,
@@ -141,6 +190,16 @@ void NormalMatrix::build(Coupling<T> op,MatrixWork& scratch,bool keepPaths) {
     if(keepPaths) {
         // These incidence products are independent of the affine pose.
         // Keep indices, not six more pressure matrices.
+        int upper=int((std::size_t(rows)+n)/2);
+        pairs_.resizeDiscard(upper);
+        counts.resizeDiscard(n+1);
+        counts.fillBytes(0);
+        upperCount<<<blocks(n),threads>>>(view(),n,counts.data());
+        prefix(counts,work);
+        upperPairs<<<blocks(n),threads>>>(view(),n,counts.data(),pairs_.data(),upper);
+        int check;
+        gpu::check(cudaMemcpy(&check,counts.data()+n,sizeof(int),cudaMemcpyDeviceToHost),"count upper blocks");
+        if(check!=upper)throw std::runtime_error("asymmetric pressure sparsity");
         pathStart_.swap(offsets);
         paths_.swap(sorted);
     }
@@ -149,14 +208,13 @@ void NormalMatrix::build(Coupling<T> op,MatrixWork& scratch,bool keepPaths) {
 
 template<class T>
 void NormalMatrix::updateMetric(Coupling<T> op,const Symmetric<T>* metric) {
-    int n=int(blockCount());
-    if(!metric || !n || !paths_.size() || pathStart_.size()!=std::size_t(n+1))
+    int n=int(pairs_.size());
+    if(!metric || !n || !paths_.size() || pathStart_.size()!=blockCount()+1)
         throw std::invalid_argument("missing pressure metric paths");
     if(op.square)
-        contract<extended,true><<<n,extended*extended>>>(op,nullptr,pathStart_.data(),paths_.data(),
-                                                        nullptr,nullptr,entries_.data(),metric);
-    else contract<np,true><<<n,np*np>>>(op,nullptr,pathStart_.data(),paths_.data(),
-                                        nullptr,nullptr,entries_.data(),metric);
+        updateBlocks<extended><<<n,extended*extended>>>(op,pathStart_.data(),paths_.data(),
+                                                       pairs_.data(),metric,entries_.data());
+    else updateBlocks<np><<<n,np*np>>>(op,pathStart_.data(),paths_.data(),pairs_.data(),metric,entries_.data());
     gpu::check(cudaGetLastError(),"update affine pressure metric");
 }
 

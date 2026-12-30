@@ -9,7 +9,7 @@ namespace arborflow::three::sharp {
 template<class T> struct FaceLoad {
     Vec<T> flux;             // integrated, including pressure
     Vec<T> shear;            // tangential traction per area, walls only
-    T pressure,normalDerivative;
+    T pressure,normalDerivative,area; // area in the physical configuration
 };
 
 template<class T> struct Balance {
@@ -32,7 +32,7 @@ private:
         return force_.data();
     }
     void assemble(Coupling<T> op,const T* pressure,const Vec<T>* acceleration,
-                  const Exchange<T>* exchange,T meanPressure);
+                  const Exchange<T>* exchange,T meanPressure,const AffineStage<T>* map=nullptr);
     gpu::DeviceArray<Vec<T>> force_;
     gpu::DeviceArray<FaceLoad<T>> faces_;
     gpu::DeviceArray<Balance<T>> cells_;

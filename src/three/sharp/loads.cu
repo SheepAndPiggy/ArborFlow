@@ -37,7 +37,8 @@ __global__ void gauge(Coupling<T> op,const T* pressure,T target,T* shift) {
 // in a rotated chart and its normal derivative over any planar facet.
 template<class T>
 __device__ void pressureIntegral(const Coupling<T>& op,const T* pressure,int c,const Facet<T>& f,
-                                bool right,Vec<T> n,T& p,T& slope,Vec<T>& force) {
+                                bool right,Vec<T> n,T& p,T& slope,Vec<T>& force,
+                                const AffineStage<T>* map,T& area) {
     auto& s=op.space;
     auto& a=s.mass[c].chart;
     auto d=directions(a,*s.frame);
@@ -47,7 +48,7 @@ __device__ void pressureIntegral(const Coupling<T>& op,const T* pressure,int c,c
     constexpr double x[]={.11270166537925831,.5,.8872983346207417};
     constexpr double w[]={5./18.,4./9.,5./18.};
     auto q=pressure+np*c;
-    p=0.;slope=0.;force={};
+    p=0.;slope=0.;force={};area=map?T(0.):f.area;
     if(f.tiles) {
         Vec<T> shift{f.shift.x,f.shift.y,f.shift.z};
         for(int k=0;k<f.tiles*TriangleRule::count;k++) {
@@ -55,7 +56,15 @@ __device__ void pressureIntegral(const Coupling<T>& op,const T* pressure,int c,c
             auto x=a.local(right?sample.x-shift:sample.x);
             auto normal=sample.normal*(f.left<0?-1.:1.);
             T value=sample.weight*pressureValue(q,x,extra,m);
-            p=p+value;
+            if(map) {
+                auto N=map->conormal(normal);
+                T scale=root(dot(N,N));
+                area=area+sample.weight*scale;
+                p=p+value*scale;
+                // H n multiplies the *reference* gradient and pressure.
+                // The surface Jacobian cancels in the slope integral.
+                normal=map->inverse.world(N);
+            } else p=p+value;
             force=force+normal*value;
             slope=slope+sample.weight*dot(pressureGradient(q,x,d,extra,m),normal);
         }
@@ -76,7 +85,7 @@ __device__ void pressureIntegral(const Coupling<T>& op,const T* pressure,int c,c
 
 template<class T>
 __global__ void traces(const __grid_constant__ Coupling<T> op,const T* pressure,const T* shift,
-                       const Exchange<T>* exchange,FaceLoad<T>* loads) {
+                       const Exchange<T>* exchange,FaceLoad<T>* loads,const AffineStage<T>* map) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     auto& m=op.space.domain;
     if(i>=m.mesh.faceCount)return;
@@ -86,29 +95,31 @@ __global__ void traces(const __grid_constant__ Coupling<T> op,const T* pressure,
     int r=m.other(c,flip ? -i-1:i+1);
     if(r==-2) {loads[i]={};return;}
     auto n=op.space.frame->project(f.normal)*(flip ? -1.:1.);
-    T p,g;
+    T p,g,area;
     Vec<T> force;
-    pressureIntegral(op,pressure,c,f,flip,n,p,g,force);
+    pressureIntegral(op,pressure,c,f,flip,n,p,g,force,map,area);
     if(r>=0) {
-        T other,slope;
+        T other,slope,peerArea;
         Vec<T> peer;
-        pressureIntegral(op,pressure,r,f,true,n,other,slope,peer);
+        pressureIntegral(op,pressure,r,f,true,n,other,slope,peer,map,peerArea);
         p=.5*(p+other);g=.5*(g+slope);
         force=(force+peer)*.5;
     }
     auto flux=exchange[i].momentum;
     Vec<T> shear{};
     if(f.boundary==Boundary::Lower || f.boundary==Boundary::Upper)
-        shear=exchange[i].shear*(1./f.area);
-    T datum=(*shift)*f.area;
+        shear=exchange[i].shear*(1./area);
+    T datum=(*shift)*area;
     // The open boundary prescribes zero total traction. Its one-sided
     // pressure is useful as an observation but not another force.
-    loads[i]={f.boundary==Boundary::Outflow ? flux:flux+force+n*datum,shear,(p+datum)/f.area,g/f.area};
+    if(map)flux=map->pose.F.world(flux+force+map->weighted(n)*((*shift)*f.area));
+    else if(f.boundary!=Boundary::Outflow)flux=flux+force+n*datum;
+    loads[i]={flux,shear,(p+datum)/area,g/area,area};
 }
 
 template<class T>
 __global__ void account(Space<T> s,const Vec<T>* acceleration,const Vec<T>* body,
-                        const FaceLoad<T>* face,Balance<T>* result) {
+                        const FaceLoad<T>* face,Balance<T>* result,const AffineStage<T>* map) {
     int c=blockIdx.x*blockDim.x+threadIdx.x;
     auto& m=s.domain;
     if(c>=m.count)return;
@@ -139,13 +150,17 @@ __global__ void account(Space<T> s,const Vec<T>* acceleration,const Vec<T>* body
             else b.openFlux=b.openFlux+flux;
         }
     }
+    if(map) {
+        b.body=map->pose.F.world(b.body);
+        b.rate=map->pose.F.world(b.rate);
+    }
     result[c]=b;
 }
 }
 
 template<class T>
 void Loads<T>::assemble(Coupling<T> op,const T* p,const Vec<T>* acceleration,
-                        const Exchange<T>* x,T meanPressure) {
+                        const Exchange<T>* x,T meanPressure,const AffineStage<T>* map) {
     int n=op.space.domain.count,f=op.space.domain.mesh.faceCount;
     shift_.resizeDiscard(1);faces_.resizeDiscard(f);cells_.resizeDiscard(n);
     if(op.space.domain.mesh.open) {
@@ -153,8 +168,8 @@ void Loads<T>::assemble(Coupling<T> op,const T* p,const Vec<T>* acceleration,
             throw std::invalid_argument("outlet already fixes pressure");
         shift_.fillBytes(0);
     } else gauge<<<1,256,512*sizeof(T)>>>(op,p,meanPressure,shift_.data());
-    traces<<<blocks(f),threads>>>(op,p,shift_.data(),x,faces_.data());
-    account<<<blocks(n),threads>>>(op.space,acceleration,force_.data(),faces_.data(),cells_.data());
+    traces<<<blocks(f),threads>>>(op,p,shift_.data(),x,faces_.data(),map);
+    account<<<blocks(n),threads>>>(op.space,acceleration,force_.data(),faces_.data(),cells_.data(),map);
     gpu::check(cudaGetLastError(),"sharp face and volume momentum budget");
 }
 template class Loads<double>;

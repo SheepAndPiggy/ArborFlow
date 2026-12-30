@@ -1,5 +1,6 @@
 #pragma once
 #include "field.cuh"
+#include "affine_map.cuh"
 #include "laplace_trace.cuh"
 #include "column.cuh"
 #include "tetrahedron.cuh"
@@ -41,15 +42,29 @@ __device__ Vec<T> traction(const three::Gradient<T>& g,Vec<T> n,T mu,Diffusion f
     return apply(strain(g),n)*(2.*mu);
 }
 
-template<class T>
-__device__ void volumeTerm(Term<T>& q,const Field<T>& f,const Axes<T>& d,bool cubic,Transport<T> p) {
+template<bool moving,class T>
+__device__ Vec<T> stressFlux(const three::Gradient<T>& physical,Vec<T> n,T mu,Diffusion form,
+                             const AffineStage<T>* map) {
+    if constexpr(moving)return map->inverse.world(traction(physical,map->conormal(n),mu,form));
+    else return traction(physical,n,mu,form);
+}
+
+template<bool moving,class T>
+__device__ void volumeTerm(Term<T>& q,const Field<T>& f,const Axes<T>& d,bool cubic,Transport<T> p,
+                           const AffineStage<T>* map,T w,Vec<T>* force) {
     auto s=evaluate(f,q.x,d,cubic);
-    auto mu=effective(p,f,s.grad);
+    auto physical=s.grad;
+    if constexpr(moving) {
+        physical=map->gradient(s.grad);
+        q.source=q.source-map->connection(s.u);
+    }
+    if(force)*force=*force+q.source*w;
+    auto mu=effective(p,f,physical);
     // Mean-subtracted skew pair. The matching surface term makes the
     // constant test reduce to the net common flux on every free cell.
     for(int i=0;i<3;i++) {
         q.mean=q.mean+s.grad.col[i]*(.5*s.u[i]);
-        q.flux[i]=(s.u-f.mean)*(.5*dot(s.u,d.e[i]))-traction(s.grad,d.e[i],mu,p.form);
+        q.flux[i]=(s.u-f.mean)*(.5*dot(s.u,d.e[i]))-stressFlux<moving>(physical,d.e[i],mu,p.form,map);
     }
     q.source=q.source-q.mean;
 }
@@ -142,8 +157,8 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
             if constexpr(initial)term.source=data.velocity(s.frame->project(x),time);
             else {
                 term.source=data.force(s.frame->project(x),time);
-                if(integrated)force=force+term.source*w;
-                volumeTerm(term,field[c],d,a.cubic,p);
+                volumeTerm<affine::active<Data>>(term,field[c],d,a.cubic,p,affine::stage<T>(data,time),
+                                                 w,integrated?&force:nullptr);
             }
             term.weight(w,a.cubic,a.lift);
             if constexpr(columns) {
@@ -180,15 +195,16 @@ __device__ Term<T> surfaceTerm(const Field<T>& f,Vec<T> x,const Axes<T>& d,Vec<T
     return q;
 }
 
-template<class T>
+template<bool moving,class T>
 __device__ Exchange<T> numericalFlux(Space<T> s,const Field<T>* field,Transport<T> p,int c,int r,
                                      Vec<T> uB,Vec<T> x,Vec<T> y,Vec<T> n,Term<T>& a,Term<T>& b,
-                                     const TraceBound<T>* bounds) {
+                                     const TraceBound<T>* bounds,const AffineStage<T>* map) {
     auto& l=field[c];
     auto dl=directions(s.mass[c].chart,*s.frame);
     auto u=evaluate(l,x,dl,s.mass[c].cubic);
+    if constexpr(moving)u.grad=map->gradient(u.grad);
     T mu=effective(p,l,u.grad);
-    auto stress=traction(u.grad,n,mu,p.form);
+    auto stress=stressFlux<moving>(u.grad,n,mu,p.form,map);
     auto v=uB;
     T eta=l.penalty*mu,mur=mu;
     Axes<T> dr{};
@@ -196,9 +212,10 @@ __device__ Exchange<T> numericalFlux(Space<T> s,const Field<T>* field,Transport<
         auto& right=field[r];
         dr=directions(s.mass[r].chart,*s.frame);
         auto z=evaluate(right,y,dr,s.mass[r].cubic);
+        if constexpr(moving)z.grad=map->gradient(z.grad);
         v=z.u;
         mur=effective(p,right,z.grad);
-        stress=(stress+traction(z.grad,n,mur,p.form))*.5;
+        stress=(stress+stressFlux<moving>(z.grad,n,mur,p.form,map))*.5;
         T other=right.penalty*mur;
         if(value(other)>value(eta))eta=other;
     }
@@ -212,12 +229,21 @@ __device__ Exchange<T> numericalFlux(Space<T> s,const Field<T>* field,Transport<
     // not a blend with the interior. At an interface h matches K^T.
     T h=dot(r>=0 ? (u.u+v)*.5:v,n);
     Vec<T> j=u.u-v;
-    T alpha=normalPenalty(u.u,v),speed=.5*upwindSpeed(h,alpha,false);
-    auto up=j*speed+n*(alpha*dot(j,n));
-    auto penalty=p.form==Diffusion::Laplace?j:j+n*dot(j,n);
+    Vec<T> normal=n;
+    T alpha,area2=1.;
+    if constexpr(moving) {
+        normal=map->weighted(n);
+        area2=dot(n,normal);
+        alpha=normalPenalty(map->pose.F.world(u.u),map->pose.F.world(v))/root(area2);
+    } else alpha=normalPenalty(u.u,v);
+    T speed=.5*upwindSpeed(h,alpha,false);
+    auto up=j*speed+normal*(alpha*dot(j,n));
+    auto penalty=j*area2;
+    if(p.form==Diffusion::Symmetric)penalty=penalty+normal*dot(j,n);
     auto flux=(u.u+v)*(.5*h)+up-stress+penalty*eta;
-    a=surfaceTerm(l,x,dl,u.u,n,h,flux,j,r>=0 ? .5*mu:mu,p.form);
-    if(r>=0)b=surfaceTerm(field[r],y,dr,v,-n,-h,-flux,-j,.5*mur,p.form);
+    a=surfaceTerm(l,x,dl,u.u,normal,h,flux,j,r>=0 ? .5*mu:mu,p.form);
+    if(r>=0)b=surfaceTerm(field[r],y,dr,v,-normal,-h,-flux,-j,.5*mur,p.form);
+    if constexpr(moving)return {flux,h,dot(map->pose.F.world(up),map->pose.F.world(j))};
     return {flux,h,dot(up,j)};
 }
 
@@ -263,13 +289,21 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
         a.x=x;
         if constexpr(!initial) {
             Exchange<T> trace{};
+            auto map=affine::stage<T>(data,time);
             if(wall) {
                 // Trace of every active test is zero. Only measure the
                 // physical stress; no second wall forcing or penalty.
                 auto d=directions(s.mass[c].chart,*s.frame);
                 auto u=evaluate(field[c],x,d,s.mass[c].cubic);
-                trace.momentum=-traction(u.grad,n,p.viscosity,p.form);
-                local.shear=local.shear+(trace.momentum-n*dot(n,trace.momentum))*w;
+                if constexpr(affine::active<Data>) {
+                    auto N=map->conormal(n);
+                    auto stress=-traction(map->gradient(u.grad),N,p.viscosity,p.form);
+                    trace.momentum=map->inverse.world(stress);
+                    local.shear=local.shear+(stress-N*(dot(N,stress)/dot(N,N)))*w;
+                } else {
+                    trace.momentum=-traction(u.grad,n,p.viscosity,p.form);
+                    local.shear=local.shear+(trace.momentum-n*dot(n,trace.momentum))*w;
+                }
             } else if(open) {
                 // Natural zero traction. Backflow uses the half-flux
                 // that cancels incoming kinetic energy in the skew form.
@@ -283,7 +317,7 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
                 Vec<T> g{},y{};
                 if(r<0)g=data.velocity(s.frame->project(point),time);
                 else y=s.mass[r].chart.local(point-shift);
-                trace=numericalFlux(s,field,p,c,r,g,x,y,n,a,z,bounds);
+                trace=numericalFlux<affine::active<Data>>(s,field,p,c,r,g,x,y,n,a,z,bounds,map);
             }
             local.momentum=local.momentum+trace.momentum*w;
             local.mass=local.mass+trace.mass*w;

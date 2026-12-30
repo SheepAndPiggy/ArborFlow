@@ -2,6 +2,7 @@
 #include "normal_matrix.cuh"
 
 namespace arborflow::three::sharp {
+template<class T> class Advance;
 
 struct Iteration {
     double initial,remaining,rho,alpha,beta,compatibility;
@@ -26,6 +27,7 @@ public:
     const T* impulse() const {return q_.data();}
     Iteration stats(bool derivative=false) const {return stats_[derivative];}
 private:
+    friend class Advance<T>;
     int grid_=0;
     int coarseSteps_=0;
     void apply(const double* p);

@@ -50,14 +50,14 @@ public:
     std::size_t blockCount() const {return columns_.size();}
     std::size_t bytes() const {
         return sizeof(int)*(offsets_.size()+columns_.size()+pathStart_.size())+
-               sizeof(int2)*paths_.size()+sizeof(double)*entries_.size();
+               sizeof(int2)*(paths_.size()+pairs_.size())+sizeof(double)*entries_.size();
     }
 private:
     int width_=np;
     gpu::DeviceArray<int> offsets_,columns_;
     gpu::DeviceArray<double> entries_;
     gpu::DeviceArray<int> pathStart_;
-    gpu::DeviceArray<int2> paths_;
+    gpu::DeviceArray<int2> paths_,pairs_;
 };
 
 } // namespace arborflow::three::sharp

@@ -34,14 +34,18 @@ enum class TransferFit { Mass, WallGradient };
 // leaves the last accepted state unchanged.
 template<class T> class Advance {
 public:
-    Advance(Coupling<T> op,Transport<T> p,bool cache=true,MatrixWork* scratch=nullptr)
-        :n_(op.space.domain.count*nodes),p_(p),momentum_(op),pressure_(op,cache,scratch),
+    Advance(Coupling<T> op,Transport<T> p,bool cache=true,MatrixWork* scratch=nullptr,
+            const AffineStage<T>* map=nullptr)
+        :n_(op.space.domain.count*nodes),p_(p),momentum_(op),
+         pressure_(op,cache,scratch,map?&map->metric:nullptr),
          state_(n_),stage_(n_),rhs_(n_) {
         if(!(scalar(p.viscosity)>=0. && scalar(p.cw)>=0. &&
              std::isfinite(scalar(p.viscosity)+scalar(p.cw))))
             throw std::invalid_argument("invalid sharp transport parameters");
         if(p.form==Diffusion::Laplace && (scalar(p.cw)!=0. || Dual(p.cw).d!=0.))
             throw std::invalid_argument("the Laplace benchmark uses constant viscosity");
+        if(map && (op.space.domain.mesh.open || p.penalty==Penalty::Trace))
+            throw std::invalid_argument("affine motion requires a closed domain and area penalty");
     }
     // Called on the inactive frame. Invalidate all state and recompute
     // the operators, retaining only storage capacity.
@@ -56,6 +60,7 @@ public:
     template<class Data>
     void initialize(Data data,double t,TransferFit fit=TransferFit::Mass) {
         if(!std::isfinite(t))throw std::invalid_argument("invalid initial time");
+        selectFrame(data,t);
         depth_=0;
         momentum_.initialize(stage_.data(),data,t);
         if(fit==TransferFit::WallGradient)fitTrace();
@@ -69,6 +74,8 @@ public:
     void transfer(const Advance& source,Overlay<T> map,Remap<T>& transfer,Data data,double t,
                   TransferFit fit=TransferFit::Mass) {
         if(!source.ready_ || !std::isfinite(t))throw std::invalid_argument("invalid transfer state");
+        if(source.pressure_.metric_ || pressure_.metric_)
+            throw std::invalid_argument("affine transfer requires a common physical mass metric");
         depth_=0;
         auto to=momentum_.coupling().space;
         transfer.apply(map,source.momentum_.coupling().space,source.velocity(),to,stage_.data());
@@ -106,6 +113,7 @@ public:
             double w=i==0 ? 1.:i==1 ? .25:2./3.;
             double at=i==0 ? t:i==1 ? t+dt:t+.5*dt;
             double target=i==1 ? t+.5*dt:t+dt;
+            selectFrame(data,at);
             momentum_.residual(i ? stage_.data():state_.data(),rhs_.data(),data,at,target,p_);
             weak::combine<<<blocks(n_),threads>>>(n_,state_.data(),stage_.data(),rhs_.data(),dt,w);
             auto next=predict_?older_.data()+i*count:nullptr;
@@ -132,12 +140,13 @@ public:
         if(!ready_)throw std::logic_error("initialize before sampling pressure");
         if(!std::isfinite(t))throw std::invalid_argument("invalid sample time");
         auto op=momentum_.coupling();
+        auto map=selectFrame(data,t);
         auto force=loads ? loads->prepare(op.space.domain.mesh.faceCount):nullptr;
         momentum_.template residual<true>(state_.data(),rhs_.data(),data,t,t,p_,force);
         project(rhs_.data());
         // A prescribed volume mean fixes only the reported absolute load.
         // The solver's own pressure gauge and state remain unchanged.
-        if(loads)loads->assemble(op,pressure_.impulse(),rhs_.data(),momentum_.exchanges(),meanPressure);
+        if(loads)loads->assemble(op,pressure_.impulse(),rhs_.data(),momentum_.exchanges(),meanPressure,map);
         return pressure_.impulse();
     }
     const Vec<T>* velocity() const {return state_.data();}
@@ -145,6 +154,20 @@ public:
     const Exchange<T>* exchanges() const {return momentum_.exchanges();}
     Iteration stats(bool derivative=false) const {return pressure_.stats(derivative);}
 private:
+    // The Piola velocity satisfies the same divergence constraint at
+    // every stage. Its pressure correction uses the metric at the RHS
+    // evaluation time, including for the non-autonomous third stage.
+    template<class Data>
+    const AffineStage<T>* selectFrame(const Data& data,double t) {
+        if(affine::active<Data>!=bool(pressure_.metric_))
+            throw std::invalid_argument("pressure and momentum frames differ");
+        if constexpr(affine::active<Data>) {
+            auto map=data.affineMap(t);
+            pressure_.metric_=&map->metric;
+            return map;
+        }
+        return nullptr;
+    }
     void fitTrace() {
         auto space=momentum_.coupling().space;
         if(!space.rotating || space.domain.mesh.open)
