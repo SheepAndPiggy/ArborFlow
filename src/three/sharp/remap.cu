@@ -64,8 +64,8 @@ __global__ void mixedRings(const __grid_constant__ Overlay<T> map,Space<T> from,
     coverageOf(map,i,rows,coverage,error);
 }
 
-// One CTA per common polytope. The eight polygons, never the entire
-// mixed matrix, live in shared memory. Integrate in destination space.
+// One CTA per common polytope. Only its boundary polygons live in
+// shared memory. Integrate in destination space.
 template<class T>
 __global__ void mixed(Overlay<T> map,Space<T> from,const Field<T>* field,Space<T> to,
                       weak::Moments<T>* rows,double* coverage,int* error) {
@@ -74,15 +74,34 @@ __global__ void mixed(Overlay<T> map,Space<T> from,const Field<T>* field,Space<T
     auto n=map.current.slab.normal;
     extern __shared__ double buf[];
     auto faces=reinterpret_cast<Polygon<T>*>(buf);
-    auto tmp=reinterpret_cast<weak::Term<T>*>(faces+8);
-    if(k<8)common::polygon(pair,n,k,faces[k],error);
+    int sides=pair.strip<0?8:10;
+    auto tmp=reinterpret_cast<weak::Term<T>*>(faces+sides);
+    if(pair.strip<0) {
+        if(k<8)common::polygon(pair,n,k,faces[k],error);
+    } else if(k<10)common::plateFace(pair,n,map.current.plate,k,faces[k],error);
     auto o=common::anchor(pair,n);
     int old=from.domain.group[pair.source],current=to.domain.group[pair.target];
     auto& a=from.mass[old];
     auto& b=to.mass[current];
     weak::Sum<T> sum;
     __syncthreads();
-    for(int face=0;face<8;face++) {
+    if(pair.strip>=0) {
+        // The old centre line can pass outside a clipped tip. A convex
+        // combination of the retained vertices stays on the fluid side.
+        if(!k) {
+            Vec<T> sum{};
+            int count=0;
+            for(int i=0;i<sides;i++)for(int j=0;j<faces[i].count;j++) {
+                sum=sum+(faces[i].point[j]-o);++count;
+            }
+            if(!count)atomicOr(error,16);
+            tmp[0].source=count?o+sum*(1./count):o;
+        }
+        __syncthreads();
+        o=tmp[0].source;
+        __syncthreads();
+    }
+    for(int face=0;face<sides;face++) {
         auto& p=faces[face];
         for(int j=2;j<p.count;j++) {
             auto x=p.point[0]-o,y=p.point[j-1]-o,z=p.point[j]-o;
@@ -330,7 +349,8 @@ void Remap<T>::apply(Overlay<T> map,Space<T> from,const Vec<T>* u,Space<T> to,Ve
         mixedRings<<<map.count,weak::nq,bytes>>>(
             map,from,field_.data(),to,moments_.data(),coverage_.data(),status_.data(),frame!=nullptr);
     } else {
-        mixed<<<map.count,weak::nq,bytes+8*sizeof(Polygon<T>)>>>(
+        int sides=map.current.fluid.plate<0?8:10;
+        mixed<<<map.count,weak::nq,bytes+sides*sizeof(Polygon<T>)>>>(
             map,from,field_.data(),to,moments_.data(),coverage_.data(),status_.data());
     }
     verify<<<blocks(n),threads>>>(map.old.fluid,map.current.fluid,coverage_.data(),status_.data());

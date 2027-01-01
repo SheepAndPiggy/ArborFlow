@@ -24,7 +24,7 @@ __device__ int lower(Slab<T> s,Vec<T> x,bool strict) {
 }
 
 template<class T>
-__global__ void validate(Slab<T> s,octree::GridGeometry grid,int* err) {
+__global__ void validate(Slab<T> s,octree::GridGeometry grid,int* err,bool joinOuterLayers) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i<=s.layers) {
         auto x=s.cut[i];
@@ -39,7 +39,17 @@ __global__ void validate(Slab<T> s,octree::GridGeometry grid,int* err) {
         auto l=dot(s.normal,s.normal);
         if(!(fabs(value(l)-1.)<1.e-12 && fabs(tangent(l))<1.e-12))atomicOr(err,2);
         for(int a=0;a<3;a++)if(grid.isPeriodic(a) &&
-            (value(s.normal[a])!=0. || tangent(s.normal[a])!=0.))atomicOr(err,4);
+            (value(s.normal[a])!=0. || tangent(s.normal[a])!=0.)) {
+            // A finite plate can join the exterior layers through one
+            // periodic seam. No layer boundary may cut across this seam.
+            double n=value(s.normal[a]);
+            double lo=n>0.?grid.origin[a]:-grid.upper[a],hi=n>0.?grid.upper[a]:-grid.origin[a];
+            if(!joinOuterLayers || s.layers<3 || fabs(n)!=1. ||
+               !(value(s.cut[0])<lo && value(s.cut[1])>lo &&
+                 value(s.cut[s.layers-1])<hi && value(s.cut[s.layers])>hi))atomicOr(err,4);
+            for(int d=0;d<3;d++)if(tangent(s.normal[d])!=0. || (d!=a && value(s.normal[d])!=0.))
+                atomicOr(err,4);
+        }
     }
 }
 
@@ -110,6 +120,7 @@ __global__ void facets(Tree tree,Table table,Slab<T> s,Runs r,Facet<T>* faces,in
             bool domain=patch.neighbor==mesh3d::missing;
             f.boundary=domain ? Boundary::Box : Boundary::Interior;
             int l=layer,h=layer;
+            if(f.shift[axis] && value(s.normal[axis])!=0.)h=l?0:s.layers-1;
             if(layer<0) {
                 int k=-1-layer;
                 l=k-(sign*value(s.normal[axis])>0.);
@@ -154,10 +165,11 @@ __global__ void pieces(Tree tree,Table table,Slab<T> s,Runs r,const Facet<T>* fa
                 int face=fan.first+part,id=n+face;
                 if(r.start[id]==r.start[id+1])continue;
                 bool right=table.patches[face].direction!=dir;
-                int row=r.first[id]<0 ? r.start[id]:r.index(id,k);
+                bool seam=table.patches[face].shift(tree.grid)!=0. && value(s.normal[dir/2])!=0.;
+                int row=r.first[id]<0 || seam ? r.start[id]:r.index(id,k);
                 if(row<0)continue;
                 int f=row-r.start[n];
-                if(r.first[id]<0 && (right?faces[f].right:faces[f].left)!=c)continue;
+                if((r.first[id]<0 || seam) && (right?faces[f].right:faces[f].left)!=c)continue;
                 clip::attach(a,c,f,right,faces,origin,err);
             }
         }
@@ -173,14 +185,14 @@ __global__ void pieces(Tree tree,Table table,Slab<T> s,Runs r,const Facet<T>* fa
 }
 
 template<class T>
-Mesh<T> SlabMesh<T>::build(Tree tree,Table table,Slab<T> slab) {
+Mesh<T> SlabMesh<T>::build(Tree tree,Table table,Slab<T> slab,bool joinOuterLayers) {
     if(!tree.count || !table.patches || !table.first || tree.count!=table.leaves ||
        !slab.cut || slab.layers<1 || slab.layers>INT_MAX/2 ||
        (2LL*tree.count+table.count)*(slab.layers+1LL)>INT_MAX-256)
         throw std::invalid_argument("invalid slab or excessive index range");
     int n=tree.count,p=table.count,items=2*n+p;
     status_.resizeDiscard(2);status_.fillBytes(0);
-    validate<<<blocks(slab.layers+1),threads>>>(slab,tree.grid,status_.data());
+    validate<<<blocks(slab.layers+1),threads>>>(slab,tree.grid,status_.data(),joinOuterLayers);
     if(status_.download()[0])throw std::invalid_argument("invalid slab normal, periodicity or layer order");
     first_.resizeDiscard(items);
     size_.resizeDiscard(items+1);

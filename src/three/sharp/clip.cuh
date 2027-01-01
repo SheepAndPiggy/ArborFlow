@@ -76,6 +76,17 @@ __device__ void rectangle(Polygon<T>& p,const Box& b,int axis,int sign) {
     p.point[3]=corner<T>(b,1<<k);
 }
 
+template<class T>
+__device__ void strip(const Polygon<T>& src,Polygon<T>& dst,Vec<T> t,T a,T b,int part,int* error) {
+    if(!part)half(src,dst,t,a,-1,error);
+    else if(part==2)half(src,dst,t,b,1,error);
+    else {
+        Polygon<T> tmp;
+        half(src,tmp,t,a,1,error);
+        half(tmp,dst,t,b,-1,error);
+    }
+}
+
 // Build a convex section by enumerating each vertex and edge exactly once.
 // Sort on the best-conditioned coordinate projection. Ordering is discrete,
 // while coordinates, areas and volume moments retain their tangents.

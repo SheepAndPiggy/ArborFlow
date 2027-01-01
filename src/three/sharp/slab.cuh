@@ -78,7 +78,8 @@ template<class T> class SlabMesh {
 public:
     // The background and its complete patch table must refer to the same
     // balanced tree. Output is owned until rebuild or destruction.
-    Mesh<T> build(octree::OcTreeDeviceView tree,mesh3d::FacePatchView3D patches,Slab<T> slab);
+    Mesh<T> build(octree::OcTreeDeviceView tree,mesh3d::FacePatchView3D patches,Slab<T> slab,
+                  bool joinOuterLayers=false);
 private:
     gpu::DeviceArray<int> start_,first_,size_,status_;
     gpu::DeviceArray<std::byte> scratch_;

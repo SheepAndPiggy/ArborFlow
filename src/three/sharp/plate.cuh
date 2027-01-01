@@ -10,6 +10,7 @@ template<class T> struct Plate {
     int plane;
     Vec<T> tangent;
     T begin,end;
+    __device__ bool adjacent(int layer) const {return layer==plane-1 || layer==plane;}
 };
 
 template<class T> class PlateMesh {

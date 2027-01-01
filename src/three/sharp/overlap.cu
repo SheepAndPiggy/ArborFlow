@@ -50,6 +50,45 @@ template<class T> struct Query {
             atomicExch(event,1);
     }
 
+    __device__ int chordSides(Vec<T> x) const {
+        auto& p=to.plate;
+        T a=clip::distance(p.tangent,x,p.begin),b=clip::distance(p.tangent,x,p.end);
+        if constexpr(std::is_same_v<T,Dual>) {
+            if(!value(a))compare(p.begin,dot(p.tangent,x));
+            if(!value(b))compare(p.end,dot(p.tangent,x));
+        }
+        return int(value(a)<0.)+2*int(value(a)>0.)+4*int(value(b)<0.)+8*int(value(b)>0.);
+    }
+
+    // A normal slice's chord extrema occur at retained box corners or
+    // at intersections of a box edge with one of the two layer limits.
+    // A test of the uncut box alone would admit zero-volume donors.
+    __device__ bool plateOverlap(Intersection<T>& pair) const {
+        const auto& a=from.fluid.cells[pair.source];
+        const auto& b=to.fluid.cells[target];
+        bool old=from.plate.adjacent(a.layer),current=to.plate.adjacent(b.layer);
+        if(!old && !current)return true;
+        if(old && current && a.strip!=b.strip)return false;
+        int strip=current?b.strip:a.strip;
+        auto n=to.slab.normal;
+        int sides=0;
+        for(int k=0;k<8;k++) {
+            auto p=clip::corner<T>(pair.box,k);
+            T low=clip::distance(n,p,pair.lower),high=clip::distance(n,p,pair.upper);
+            if(value(low)>=0. && value(high)<=0.)sides|=chordSides(p);
+            for(int d=0;d<3;d++)if(!(k&(1<<d)) && value(n[d])!=0.) {
+                auto q=clip::corner<T>(pair.box,k|(1<<d));
+                T x=clip::distance(n,q,pair.lower),y=clip::distance(n,q,pair.upper);
+                if(clip::opposite(low,x))sides|=chordSides(clip::crossing(p,q,low,x));
+                if(clip::opposite(high,y))sides|=chordSides(clip::crossing(p,q,high,y));
+            }
+        }
+        int required=strip==0?1:strip==1?6:8;
+        if((sides&required)!=required)return false;
+        if(sides&(strip==0?2:strip==1?9:4))pair.strip=strip;
+        return true;
+    }
+
     // In the translated material frame only the radial limits differ.
     // The common box may contain several disjoint angular intervals.
     __device__ void annular(const Bounds<T>& b,Vec<T> shift,int first,int end) {
@@ -118,7 +157,9 @@ template<class T> struct Query {
                 T p=dot(vertex,n);
                 compare(p,lo);compare(p,hi);
             }
-            if(pairs)pairs[count]={b,lo,hi,shift,j,target};
+            Intersection<T> pair{b,lo,hi,shift,j,target};
+            if(to.fluid.plate>=0 && !plateOverlap(pair))continue;
+            if(pairs)pairs[count]=pair;
             ++count;
         }
     }
@@ -169,6 +210,23 @@ __device__ bool aligned(const Rings<T>& a,const Rings<T>& b,Vec<T> shift) {
     return true;
 }
 
+template<class T>
+__device__ bool sameCoordinate(T x,T y) {
+    constexpr double eps=32.*DBL_EPSILON;
+    return fabs(value(x-y))<=eps*(1.+fabs(value(x))+fabs(value(y))) &&
+           fabs(tangent(x-y))<=eps*(1.+fabs(tangent(x))+fabs(tangent(y)));
+}
+
+template<class T>
+__device__ bool alignedPlate(const Region<T>& a,const Region<T>& b,Vec<T> shift) {
+    auto& p=a.plate;
+    auto& q=b.plate;
+    for(int d=0;d<3;d++)if(!sameCoordinate(p.tangent[d],q.tangent[d]))return false;
+    T delta=dot(p.tangent,shift);
+    return sameCoordinate(a.slab.cut[p.plane]+dot(a.slab.normal,shift),b.slab.cut[q.plane]) &&
+           sameCoordinate(p.begin+delta,q.begin) && sameCoordinate(p.end+delta,q.end);
+}
+
 template<class T,bool fill>
 __global__ void search(Region<T> from,Region<T> to,Vec<T> shift,const Vec<T>* update,mesh3d::LeafMapView3D map,
                        Offset* counts,const Offset* start,Intersection<T>* pairs,int* status) {
@@ -185,6 +243,7 @@ __global__ void search(Region<T> from,Region<T> to,Vec<T> shift,const Vec<T>* up
         }
     }
     if(!i && !fill && to.fluid.axis>=0 && !aligned(from.rings,to.rings,shift))atomicOr(status+1,4);
+    if(!i && !fill && to.fluid.plate>=0 && !alignedPlate(from,to,shift))atomicOr(status+1,16);
     auto leaf=to.fluid.cells[i].leaf;
     Query<T> q{from,to,i,leafBox(to.tree,leaf),fill?pairs+start[i]:nullptr,status};
     if(map.newCount) {
@@ -254,8 +313,11 @@ Overlay<T> Overlaps<T>::make(Region<T> a,Region<T> b,Vec<T> shift,const Vec<T>* 
        !a.fluid.leafStart || !b.fluid.leafStart || !a.fluid.count || !b.fluid.count)
         throw std::invalid_argument("incompatible overlap regions");
     bool rings=a.fluid.axis>=0;
+    if((a.fluid.plate>=0)!=(b.fluid.plate>=0))throw std::invalid_argument("incompatible plate regions");
     for(const auto& region:{a,b}) {
-        if(region.fluid.plate>=0)throw std::invalid_argument("plane overlap omits finite plate tips");
+        if(region.fluid.plate>=0 && (region.plate.plane!=region.fluid.plate ||
+           region.plate.plane<1 || region.plate.plane>=region.slab.layers || rings))
+            throw std::invalid_argument("missing finite plate footprint");
         if(!rings && !region.slab.cut)throw std::invalid_argument("missing slab limits");
         if(rings && (region.fluid.open || region.rings.axis!=region.fluid.axis ||
                      region.fluid.deviceCentre!=region.rings.deviceCentre ||
@@ -294,6 +356,7 @@ Overlay<T> Overlaps<T>::make(Region<T> a,Region<T> b,Vec<T> shift,const Vec<T>* 
     gpu::check(cudaGetLastError(),"index common refinement");
     auto status=status_.download();
     if(status[1]&4)throw std::invalid_argument("material translation must map both cylindrical walls");
+    if(status[1]&16)throw std::invalid_argument("material translation must map the plate and both tips");
     if(status[1])throw std::runtime_error("invalid overlap count or displacement");
     Overlay<T> result{a,b,pairs_.data(),start_.data(),length,bool(status[0]||event)};
     if(rings) {

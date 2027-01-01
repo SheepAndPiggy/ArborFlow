@@ -13,6 +13,11 @@ template<class T> struct Translation {
     Vec<T> position,velocity,acceleration;
 };
 
+template<class T> struct PlateLayers {
+    Slab<T> layers;
+    Plate<T> plate;
+};
+
 template<class T> struct MovingView {
     Region<T> region;
     Space<T> space;
@@ -81,6 +86,25 @@ __device__ bool contained(const octree::GridGeometry& grid,const Rings<T>& refer
     return !grid.isPeriodic(d) && c-r>grid.origin[d] && c+r<grid.upper[d];
 }
 
+// A displacement is allowed along periodic directions only. A normal
+// translation may cross interior leaves but not the periodic seam or
+// move an artificial layer into it. The chord is stationary in its axis.
+template<class T>
+__device__ bool contained(const octree::GridGeometry& g,const PlateLayers<T>& reference,
+                          const Translation<T>& state,int d) {
+    const auto& s=reference.layers;
+    if(!g.isPeriodic(d)) {
+        T x=state.position[d],v=state.velocity[d],a=state.acceleration[d];
+        return !value(x) && !value(v) && !value(a) && !tangent(x) && !tangent(v) && !tangent(a);
+    }
+    double n=value(s.normal[d]);
+    if(!n)return true;
+    T shift=dot(s.normal,state.position);
+    double lo=n>0.?g.origin[d]:-g.upper[d],hi=n>0.?g.upper[d]:-g.origin[d];
+    return value(s.cut[0]+shift)<lo && value(s.cut[1]+shift)>lo &&
+           value(s.cut[s.layers-1]+shift)<hi && value(s.cut[s.layers]+shift)>hi;
+}
+
 template<class T,class Shape,class Data>
 __global__ void stages(octree::GridGeometry grid,Shape reference,Data data,double t,double dt,
                        Translation<T>* poses,const Translation<T>* accepted,int* status) {
@@ -122,10 +146,11 @@ __global__ void posePlanes(Slab<T> rest,const Translation<T>* pose,const Transla
 // usable until the entire successor, including transfer, has succeeded.
 template<class T,class Shape> class TranslatingLayers {
     static constexpr bool curved=std::is_same_v<Shape,Rings<T>>;
+    static constexpr bool plate=std::is_same_v<Shape,PlateLayers<T>>;
     using Tree=octree::OcTreeDeviceView;
     using Patches=mesh3d::FacePatchView3D;
     struct Frame {
-        std::conditional_t<curved,RingMesh<T>,SlabMesh<T>> mesh;
+        std::conditional_t<curved,RingMesh<T>,std::conditional_t<plate,PlateMesh<T>,SlabMesh<T>>> mesh;
         gpu::DeviceArray<Vec<T>> centre;
         Aggregates<T> groups;
         ModalSpace<T> modes;
@@ -140,11 +165,19 @@ public:
     // The rest cut array and current tree stay borrowed. If a mesh
     // update overwrites its previous arrays, call captureTree() first.
     TranslatingLayers(Slab<T> rest,Vec<T> tangent,int bulk,Transport<T> transport,
-                      bool cubic,bool recovery) requires (!curved)
+                      bool cubic,bool recovery) requires (!curved && !plate)
         :rest_(rest),tangent_(tangent),bulk_(bulk),transport_(transport),
          enriched_(cubic),recovery_(recovery) {
         if(!rest.cut || rest.layers<1 || bulk<0 || bulk>=rest.layers)
             throw std::invalid_argument("invalid material layers");
+    }
+    TranslatingLayers(PlateLayers<T> rest,Transport<T> transport,bool cubic,bool recovery,
+                      double support=.2) requires plate
+        :rest_(rest),tangent_(rest.plate.tangent),bulk_(0),transport_(transport),
+         enriched_(cubic),recovery_(recovery),support_(support) {
+        if(!rest.layers.cut || rest.layers.layers<3 || rest.plate.plane<1 ||
+           rest.plate.plane>=rest.layers.layers || !(support>=0. && support<=1.))
+            throw std::invalid_argument("invalid finite plate reference");
     }
     TranslatingLayers(Rings<T> rest,int bulk,Transport<T> transport,bool rotating,bool recovery,
                       double support=.2,RingBand band=RingBand::Quadratic) requires curved
@@ -227,6 +260,10 @@ public:
         requireState();
         return frames_[active_].op;
     }
+    const Exchange<T>* exchanges() const {
+        requireState();
+        return frames_[active_].flow->exchanges();
+    }
     const TransferReport<T>* report() const {return remap_.report();}
     double time() const {return time_;}
 private:
@@ -259,12 +296,16 @@ private:
             auto part=a.groups.build(tree,rings,a.region.fluid,support_);
             space=a.modes.build(part,rings,bulk_,enriched_,band_);
         } else {
-            a.cuts.resizeDiscard(rest_.layers+1);
-            motion::posePlanes<<<blocks(rest_.layers+1),threads>>>(rest_,a.origin.data(),previous,
+            Slab<T> slab;
+            if constexpr(plate)slab=rest_.layers;
+            else slab=rest_;
+            a.cuts.resizeDiscard(slab.layers+1);
+            motion::posePlanes<<<blocks(slab.layers+1),threads>>>(slab,a.origin.data(),previous,
                                                                    a.cuts.data(),delta_.data());
-            Slab<T> slab{rest_.normal,a.cuts.data(),rest_.layers};
-            a.region={tree,slab,a.mesh.build(tree,patches,slab)};
-            auto part=a.groups.build(tree,slab,a.region.fluid);
+            slab.cut=a.cuts.data();
+            if constexpr(plate)a.region={tree,slab,a.mesh.build(tree,patches,slab,rest_.plate),{},rest_.plate};
+            else a.region={tree,slab,a.mesh.build(tree,patches,slab)};
+            auto part=a.groups.build(tree,slab,a.region.fluid,support_);
             space=a.modes.build(part,slab,tangent_,bulk_,enriched_);
         }
         a.op=a.gradient.build(space,recovery_);
@@ -300,5 +341,6 @@ private:
 };
 
 template<class T> using TranslatingSlab=TranslatingLayers<T,Slab<T>>;
+template<class T> using TranslatingPlate=TranslatingLayers<T,PlateLayers<T>>;
 template<class T> using TranslatingRings=TranslatingLayers<T,Rings<T>>;
 } // namespace arborflow::three::sharp

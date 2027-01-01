@@ -8,11 +8,6 @@ namespace arborflow::three::sharp {
 namespace {
 using Tree=octree::OcTreeDeviceView;
 
-template<class T>
-__device__ bool near(int layer,Plate<T> p) {
-    return layer==p.plane-1 || layer==p.plane;
-}
-
 // The strict and non-strict limits distinguish a genuine crossing
 // from a face lying exactly on a tip plane. Use the same rounding
 // tests in the counting, clipping and reconstruction kernels.
@@ -66,7 +61,7 @@ __global__ void plan(Mesh<T> m,Plate<T> p,int* first,int* size,int* status) {
     if(i<n) {
         const auto& a=m.cells[i];
         Range r;
-        if(near(a.layer,p)) {
+        if(p.adjacent(a.layer)) {
             for(int k=0;k<a.count;k++)
                 r.visit(m.faces[abs(a.face[k])-1].polygon,p,status+1);
         } else r.lo=0;
@@ -78,8 +73,8 @@ __global__ void plan(Mesh<T> m,Plate<T> p,int* first,int* size,int* status) {
     }
     const auto& f=m.faces[i-n];
     Range r;
-    if((f.left>=0 && near(m.cells[f.left].layer,p)) ||
-       (f.right>=0 && near(m.cells[f.right].layer,p)))r.visit(f.polygon,p,status+1);
+    if((f.left>=0 && p.adjacent(m.cells[f.left].layer)) ||
+       (f.right>=0 && p.adjacent(m.cells[f.right].layer)))r.visit(f.polygon,p,status+1);
     else r.lo=0;
     first[i]=r.lo>r.hi?-1-r.hi:r.lo;
     size[i]=max(1,r.hi-r.lo+1);
@@ -98,22 +93,11 @@ struct Rows {
     __device__ int cell(Mesh<T> m,Plate<T> p,int i,int strip,int* error) const {
         if(i<0)return -1;
         int c=start[i];
-        if(near(m.cells[i].layer,p))c+=strip-first[i];
+        if(p.adjacent(m.cells[i].layer))c+=strip-first[i];
         if(c<start[i] || c>=start[i+1]){atomicOr(error,32);return -1;}
         return c;
     }
 };
-
-template<class T>
-__device__ void restrictFace(Polygon<T>& result,const Polygon<T>& src,Plate<T> p,int strip,int* error) {
-    if(!strip)clip::half(src,result,p.tangent,p.begin,-1,error);
-    else if(strip==2)clip::half(src,result,p.tangent,p.end,1,error);
-    else {
-        Polygon<T> tmp;
-        clip::half(src,tmp,p.tangent,p.begin,1,error);
-        clip::half(tmp,result,p.tangent,p.end,-1,error);
-    }
-}
 
 template<class T>
 __global__ void facets(Tree tree,Mesh<T> m,Slab<T> s,Plate<T> p,Rows r,Facet<T>* out,int* error) {
@@ -150,7 +134,7 @@ __global__ void facets(Tree tree,Mesh<T> m,Slab<T> s,Plate<T> p,Rows r,Facet<T>*
             l=k+int(value(dot(f.normal,p.tangent))<0.);
             h=2*k+1-l;
         } else if(!single) {
-            restrictFace(f.polygon,original.polygon,p,strip,error);
+            clip::strip(original.polygon,f.polygon,p.tangent,p.begin,p.end,strip,error);
             f.area=clip::measure(f.polygon,f.normal,f.centre,error);
         }
         f.left=r.cell(m,p,original.left,l,error);
@@ -212,7 +196,7 @@ Mesh<T> PlateMesh<T>::build(Tree tree,mesh3d::FacePatchView3D patches,Slab<T> la
     status_.resizeDiscard(4);status_.fillBytes(0);
     validate<<<1,1>>>(tree.grid,layers,p,status_.data());
     if(status_.download()[0])throw std::invalid_argument("invalid plate, layer envelope or periodicity");
-    auto base=base_.build(tree,patches,layers);
+    auto base=base_.build(tree,patches,layers,true);
     int n=base.count,h=base.faceCount;
     if(5ll*n+4ll*h>INT_MAX-256)throw std::overflow_error("plate subdivision too large");
     int rows=2*n+h;

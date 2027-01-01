@@ -1,5 +1,6 @@
 #pragma once
 #include "ring_clip.cuh"
+#include "plate.cuh"
 #include <LeafMap3D.hpp>
 
 namespace arborflow::three::sharp {
@@ -13,6 +14,7 @@ template<class T> struct Region {
     Slab<T> slab{};
     Mesh<T> fluid;
     Rings<T> rings{};
+    Plate<T> plate{};
 };
 template<class T> struct Bounds {
     Vec<T> lo,hi;
@@ -22,6 +24,8 @@ template<class T> struct Intersection {
     T lower,upper;
     Vec<T> shift; // includes any periodic image: old point + shift = new point
     int source,target;
+    // Fill the aligned trailing slot even on a complete record download.
+    std::int64_t strip=-1; // -1 without a chord cut; 0,1,2 as on the plate
 };
 template<class T> struct Overlay {
     Region<T> old,current;
