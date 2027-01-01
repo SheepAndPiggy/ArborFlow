@@ -1,5 +1,5 @@
 #pragma once
-#include "advance.cuh"
+#include "tip_advance.cuh"
 #include <optional>
 #include <type_traits>
 
@@ -18,10 +18,15 @@ template<class T> struct PlateLayers {
     Plate<T> plate;
 };
 
-template<class T> struct MovingView {
+template<class T> struct TipLayers : PlateLayers<T> {
+    int direction;
+    T radius;
+};
+
+template<class T,class Field=const Vec<T>*> struct MovingView {
     Region<T> region;
     Space<T> space;
-    const Vec<T>* relative;
+    Field relative;
     const Translation<T> *origin,*current;
     __device__ Vec<T> position(Vec<T> atCut) const {
         return atCut+(current->position-origin->position);
@@ -122,6 +127,15 @@ __global__ void stages(octree::GridGeometry grid,Shape reference,Data data,doubl
         if(!isfinite(value(x)+value(v)+value(a)) || !isfinite(tangent(x)+tangent(v)+tangent(a)))
             atomicOr(status,1);
         if(!contained(grid,reference,state,d))atomicOr(status,2);
+        if constexpr(std::is_same_v<Shape,TipLayers<T>>) {
+            auto& s=reference.layers;
+            double n=value(s.normal[d]);
+            if(grid.isPeriodic(d) && n!=0.) {
+                T height=s.cut[reference.plate.plane]+dot(s.normal,state.position);
+                double x=n*value(height),r=value(reference.radius);
+                if(!(x-r>grid.origin[d] && x+r<grid.upper[d]))atomicOr(status,2);
+            }
+        }
     }
 }
 
@@ -146,7 +160,8 @@ __global__ void posePlanes(Slab<T> rest,const Translation<T>* pose,const Transla
 // usable until the entire successor, including transfer, has succeeded.
 template<class T,class Shape> class TranslatingLayers {
     static constexpr bool curved=std::is_same_v<Shape,Rings<T>>;
-    static constexpr bool plate=std::is_same_v<Shape,PlateLayers<T>>;
+    static constexpr bool tip=std::is_same_v<Shape,TipLayers<T>>;
+    static constexpr bool plate=tip || std::is_same_v<Shape,PlateLayers<T>>;
     using Tree=octree::OcTreeDeviceView;
     using Patches=mesh3d::FacePatchView3D;
     struct Frame {
@@ -159,7 +174,7 @@ template<class T,class Shape> class TranslatingLayers {
         gpu::DeviceArray<Translation<T>> origin{1};
         Region<T> region{};
         Coupling<T> op{};
-        std::optional<Advance<T>> flow;
+        std::optional<std::conditional_t<tip,TipAdvance<T>,Advance<T>>> flow;
     };
 public:
     // The rest cut array and current tree stay borrowed. If a mesh
@@ -171,13 +186,18 @@ public:
         if(!rest.cut || rest.layers<1 || bulk<0 || bulk>=rest.layers)
             throw std::invalid_argument("invalid material layers");
     }
-    TranslatingLayers(PlateLayers<T> rest,Transport<T> transport,bool cubic,bool recovery,
-                      double support=.2) requires plate
+    TranslatingLayers(Shape rest,Transport<T> transport,bool cubic,bool recovery,
+                      double support=tip?.45:.2) requires plate
         :rest_(rest),tangent_(rest.plate.tangent),bulk_(0),transport_(transport),
          enriched_(cubic),recovery_(recovery),support_(support) {
         if(!rest.layers.cut || rest.layers.layers<3 || rest.plate.plane<1 ||
            rest.plate.plane>=rest.layers.layers || !(support>=0. && support<=1.))
             throw std::invalid_argument("invalid finite plate reference");
+        if constexpr(tip) {
+            if(Dual(transport.cw).v!=0. || Dual(transport.cw).d!=0. ||
+               transport.form!=Diffusion::Symmetric || transport.penalty!=Penalty::Area)
+                throw std::invalid_argument("tip modes require constant symmetric diffusion");
+        }
     }
     TranslatingLayers(Rings<T> rest,int bulk,Transport<T> transport,bool rotating,bool recovery,
                       double support=.2,RingBand band=RingBand::Quadratic) requires curved
@@ -203,7 +223,9 @@ public:
         sample(tree.grid,data,t,0.,true);
         auto& frame=frames_[1-active_];
         build(frame,tree,patches,nullptr);
-        frame.flow->initialize(relative(frame,data,trial_.data(),t,t),t,fit_);
+        auto input=relative(frame,data,trial_.data(),t,t);
+        if constexpr(tip)frame.flow->initialize(input,t);
+        else frame.flow->initialize(input,t,fit_);
         accept(t);
         active_=1-active_;ready_=true;
     }
@@ -213,7 +235,9 @@ public:
         if(!(dt>0.))throw std::invalid_argument("invalid moving time step");
         auto& a=frames_[active_];
         sample(a.region.tree.grid,data,time_,dt);
-        a.flow->step(relative(a,data,trial_.data(),time_,time_+dt),time_,dt);
+        auto input=relative(a,data,trial_.data(),time_,time_+dt);
+        if constexpr(tip)a.flow->step(input,dt);
+        else a.flow->step(input,time_,dt);
         accept(time_+dt);
     }
     template<class Data>
@@ -224,7 +248,9 @@ public:
         sample(tree.grid,data,time_,0.);
         build(b,tree,patches,a.origin.data());
         auto map=overlaps_.buildDevice(a.region,b.region,delta_.data());
-        b.flow->transfer(*a.flow,map,remap_,relative(b,data,b.origin.data(),time_,time_),time_,fit_);
+        auto input=relative(b,data,b.origin.data(),time_,time_);
+        if constexpr(tip)b.flow->transfer(*a.flow,map,remap_,input);
+        else b.flow->transfer(*a.flow,map,remap_,input,time_,fit_);
         active_=1-active_;
         return map;
     }
@@ -246,24 +272,38 @@ public:
         tree.flags=nullptr;tree.zones=nullptr;
     }
     template<class Data>
-    const T* pressure(Data data,Loads<T>& loads,T mean=0.) {
+    const T* pressure(Data data,Loads<T>& loads,T mean=0.) requires (!tip) {
         requireState();
         auto& f=frames_[active_];
         return f.flow->pressure(relative(f,data,current_.data(),time_,time_),time_,&loads,mean);
     }
-    MovingView<T> view() const {
+    template<class Data>
+    const Vec<T>* wall(Data data) requires tip {
         requireState();
         auto& f=frames_[active_];
-        return {f.region,f.op.space,f.flow->velocity(),f.origin.data(),current_.data()};
+        return f.flow->wall(relative(f,data,current_.data(),time_,time_));
+    }
+    const T* energy() requires tip {
+        requireState();
+        return frames_[active_].flow->energy();
+    }
+    auto view() const {
+        requireState();
+        auto& f=frames_[active_];
+        if constexpr(tip)
+            return MovingView<T,TipView<T>>{f.region,f.op.space,f.flow->view(),f.origin.data(),current_.data()};
+        else return MovingView<T>{f.region,f.op.space,f.flow->velocity(),f.origin.data(),current_.data()};
     }
     Coupling<T> coupling() const {
         requireState();
         return frames_[active_].op;
     }
-    const Exchange<T>* exchanges() const {
+    const Exchange<T>* exchanges() const requires (!tip) {
         requireState();
         return frames_[active_].flow->exchanges();
     }
+    // Remap acts on the regular part. For enriched flows use energy()
+    // on the two frames for a comparison including the common lift.
     const TransferReport<T>* report() const {return remap_.report();}
     double time() const {return time_;}
 private:
@@ -309,7 +349,12 @@ private:
             space=a.modes.build(part,slab,tangent_,bulk_,enriched_);
         }
         a.op=a.gradient.build(space,recovery_);
-        if(a.flow)a.flow->rebind(a.op,matrixWork_);
+        if constexpr(tip) {
+            T end=rest_.direction>0?rest_.plate.end:rest_.plate.begin;
+            Tip<T> mode{end,0.,rest_.radius,rest_.direction,a.cuts.data()+rest_.plate.plane};
+            a.flow.emplace(a.op,tree.grid,mode,transport_.viscosity);
+            a.flow->enablePressurePrediction();
+        } else if(a.flow)a.flow->rebind(a.op,matrixWork_);
         else a.flow.emplace(a.op,transport_,true,&matrixWork_);
     }
     template<class Data>
@@ -342,5 +387,6 @@ private:
 
 template<class T> using TranslatingSlab=TranslatingLayers<T,Slab<T>>;
 template<class T> using TranslatingPlate=TranslatingLayers<T,PlateLayers<T>>;
+template<class T> using TranslatingTip=TranslatingLayers<T,TipLayers<T>>;
 template<class T> using TranslatingRings=TranslatingLayers<T,Rings<T>>;
 } // namespace arborflow::three::sharp

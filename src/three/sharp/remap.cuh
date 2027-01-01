@@ -18,6 +18,7 @@ template<class T> struct TransferReport {
     T mappedEnergy,projectedEnergy,finalEnergy;
 };
 template<class T> class Advance;
+template<class T> class TipAdvance;
 
 // Conservative mixed mass on the common refinement. Source and target
 // are relative velocities, with homogeneous wall traces in their own
@@ -30,8 +31,24 @@ public:
     const TransferReport<T>* report() const {return report_.data();}
 private:
     friend class Advance<T>;
-    void constrain(Overlay<T> map,Space<T> target,Projection<T>& pressure,Vec<T>* u,const T* bc,
-                   const AffineStage<T>* frame);
+    friend class TipAdvance<T>;
+    Vec<T>* representative(Space<T> s,int axis,gpu::DeviceArray<Vec<T>>& column);
+    void compensate(Space<T> s,Vec<T>* u,int x,int y,const AffineStage<T>* frame);
+    // Correction directions must satisfy the same homogeneous pressure
+    // constraints as the target velocity, including any extra tip modes.
+    template<class Project>
+    void constrain(Overlay<T> map,Space<T> s,Vec<T>* u,const T* bc,const AffineStage<T>* frame,
+                   Project project) {
+        int x=-1,y=-1;
+        for(int d=0;d<3;d++)if(map.current.tree.grid.isPeriodic(d)) {
+            if(x<0)x=d;
+            else y=d;
+        }
+        if(x>=0)project(representative(s,x,first_),nullptr);
+        if(y>=0)project(representative(s,y,second_),nullptr);
+        project(u,bc);
+        compensate(s,u,x,y,frame);
+    }
     gpu::DeviceArray<Vec<T>> first_,second_;
     gpu::DeviceArray<TransferReport<T>> report_;
     gpu::DeviceArray<T> coefficients_;

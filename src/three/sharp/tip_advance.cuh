@@ -11,11 +11,12 @@ __global__ void check(Space<T> s,Tip<T> tip,octree::GridGeometry box,int* flags)
     auto& m=s.domain.mesh;
     auto& frame=*s.frame;
     if(!i) {
-        auto x=frame.world({tip.end,0.,tip.level});
+        auto x=frame.world({tip.end,0.,tip.height()});
         for(int d=0;d<3;d++) {
-            if(box.isPeriodic(d)) {
+            if(box.isPeriodic(d) && value(frame.e[1][d])!=0.) {
                 if(value(frame.e[0][d])!=0. || value(frame.e[2][d])!=0. ||
                    tangent(frame.e[0][d])!=0. || tangent(frame.e[2][d])!=0.)atomicOr(flags,1);
+                flags[2]=d+1;
             } else if(value(frame.e[1][d])!=0. ||
                       !(value(x[d])>box.origin[d]+value(tip.radius) &&
                         value(x[d])<box.upper[d]-value(tip.radius)))atomicOr(flags,1);
@@ -27,8 +28,8 @@ __global__ void check(Space<T> s,Tip<T> tip,octree::GridGeometry box,int* flags)
     for(int j=0;j<f.polygon.count;j++) {
         auto p=frame.project(f.polygon.point[j]);
         T distance=(tip.end-p.x)*double(tip.direction);
-        double eps=1.e-12*(1.+fabs(value(tip.end))+fabs(value(tip.level)));
-        if(!(fabs(value(p.z-tip.level))<eps && fabs(tangent(p.z-tip.level))<eps &&
+        double eps=1.e-12*(1.+fabs(value(tip.end))+fabs(value(tip.height())));
+        if(!(fabs(value(p.z-tip.height()))<eps && fabs(tangent(p.z-tip.height()))<eps &&
              value(distance)>=-eps))atomicOr(flags,2);
         if(fabs(value(distance))<eps && fabs(tangent(distance))<eps)atomicOr(flags+1,1);
         if(value(distance)>value(tip.radius))atomicOr(flags+1,2);
@@ -141,6 +142,7 @@ template<class T> struct TipView {
     const Field<T>* field;
     const T *pressure,*shift,*mean;
     const TipVector<T> *alpha,*beta;
+    const Vec<T>* regular; // polynomial coefficients only, for constraint checks
 
     __device__ bool sample(int c,Vec<T> X,Sample<T>& u,T& p,Vec<T>& dp,bool wall=false) const {
         auto& s=op.space;
@@ -148,7 +150,7 @@ template<class T> struct TipView {
         auto& group=s.domain.groups[c];
         auto point=s.frame->project(X);
         if(wall && !group.wall)return false;
-        if((wall || value(point.z)==value(tip.level)) &&
+        if((wall || value(point.z)==value(tip.height())) &&
            fabs(value(point.x-tip.end))<=32.*DBL_EPSILON*(1.+fabs(value(tip.end))))return false;
         auto& a=s.mass[c];
         auto d=directions(a.chart,*s.frame);
@@ -174,11 +176,9 @@ template<class T> struct TipView {
 template<class T> class TipAdvance {
 public:
     TipAdvance(Coupling<T> op,octree::GridGeometry grid,Tip<T> tip,T nu)
-        :n_(op.space.domain.count*nodes),op_(op),tip_(validate(op.space,grid,tip,nu)),nu_(nu),
+        :n_(op.space.domain.count*nodes),op_(op),tip_(validate(op.space,grid,tip,nu,section_)),nu_(nu),
          momentum_(op),projection_(op,true),correction_(op,tip_,momentum_,projection_),
-         u_(n_),stage_(n_),rhs_(n_),pressure_(op.space.domain.count*np),wall_(op.space.domain.mesh.faceCount) {
-        for(int d=0;d<3;d++)if(!grid.isPeriodic(d))section_*=grid.upper[d]-grid.origin[d];
-    }
+         u_(n_),stage_(n_),rhs_(n_),pressure_(op.space.domain.count*np),wall_(op.space.domain.mesh.faceCount) {}
 
     template<class Data>
     void initialize(Data data,double time=0.) {
@@ -189,6 +189,25 @@ public:
         edge::update<T><<<1,1>>>(correction_.coefficients(),speed_.data());
         gpu::check(cudaGetLastError(),"initialize tip coefficients");
         u_.swap(rhs_);time_=time;ready_=true;sampled_=false;
+    }
+
+    // Overlaps validates the same material plate and common frame.
+    // Keeping the analytic lift fixed leaves only the regular field in
+    // the mixed mass objective. Its constraints include all tip pressures.
+    template<class Data>
+    void transfer(const TipAdvance& source,Overlay<T> map,Remap<T>& transfer,Data data) {
+        Dual radius=tip_.radius,previous=source.tip_.radius;
+        if(!source.ready_ || map.old.fluid.plate<0 || map.current.fluid.plate<0 ||
+           tip_.direction!=source.tip_.direction || radius.v!=previous.v || radius.d!=previous.d)
+            throw std::invalid_argument("incompatible material tip");
+        history_.reset();
+        transfer.apply(map,source.op_.space,source.regular(),op_.space,stage_.data());
+        momentum_.boundary(data,source.time_);
+        transfer.constrain(map,op_.space,stage_.data(),momentum_.prescribed(),nullptr,
+            [this](Vec<T>* v,const T* bc){correction_.projectRegular(projection_,v,bc);});
+        gpu::check(cudaMemcpyAsync(speed_.data(),source.strength(),sizeof(TipVector<T>),
+                                   cudaMemcpyDeviceToDevice),"transfer material tip amplitudes");
+        u_.swap(stage_);time_=source.time_;ready_=true;sampled_=false;
     }
 
     template<class Data>
@@ -250,7 +269,7 @@ public:
     TipView<T> view() const {
         auto beta=pressureStrength();
         return {op_,tip_,momentum_.field_.data(),pressure_.data(),loads_.pressureShift(),
-                mean_.data(),speed_.data(),beta};
+                mean_.data(),speed_.data(),beta,u_.data()};
     }
     double time() const {return time_;}
     void enablePressurePrediction() {history_.enable();}
@@ -258,15 +277,17 @@ public:
     int predictedStages() const {return history_.accepted();}
 
 private:
-    static Tip<T> validate(Space<T> s,octree::GridGeometry grid,Tip<T> tip,T nu) {
+    static Tip<T> validate(Space<T> s,octree::GridGeometry grid,Tip<T> tip,T nu,double& section) {
         if(s.domain.mesh.plate<0 || (tip.direction!=1 && tip.direction!=-1) || !(Dual(nu).v>0. &&
            std::isfinite(Dual(nu).v+Dual(nu).d) && Dual(tip.radius).v>0. &&
            std::isfinite(Dual(tip.radius).v+Dual(tip.radius).d)))
             throw std::invalid_argument("invalid tip, support or viscosity");
-        gpu::DeviceArray<int> flags(2);flags.fillBytes(0);
+        gpu::DeviceArray<int> flags(3);flags.fillBytes(0);
         edge::check<<<blocks(s.domain.mesh.faceCount),threads>>>(s,tip,grid,flags.data());
         auto v=flags.download();
-        if(v[0] || v[1]!=3)throw std::invalid_argument("unsupported tip coverage or span");
+        if(v[0] || v[1]!=3 || !v[2])throw std::invalid_argument("unsupported tip coverage or span");
+        section=1.;
+        for(int d=0;d<3;d++)if(d!=v[2]-1)section*=grid.upper[d]-grid.origin[d];
         return tip;
     }
     template<class Data>
@@ -275,6 +296,7 @@ private:
     }
     int n_;
     Coupling<T> op_;
+    double section_;
     Tip<T> tip_;
     T nu_;
     Momentum<T> momentum_;
@@ -286,7 +308,7 @@ private:
     gpu::DeviceArray<Vec<T>> wall_;
     Loads<T> loads_;
     weak::StageHistory history_;
-    double time_=0.,section_=1.;
+    double time_=0.;
     bool ready_=false,sampled_=false;
 };
 } // namespace arborflow::three::sharp

@@ -1,5 +1,5 @@
 #include "plate_fixture.cuh"
-#include "three/sharp/tip_advance.cuh"
+#include "tip_check.cuh"
 #include "check.hpp"
 #include <algorithm>
 #include <iomanip>
@@ -222,31 +222,13 @@ Result<T> run(int direction,double h,int axis=2) {
     }
     out.a=copy(flow.strength(),1).front();
     out.p=copy(flow.pressureStrength(),1).front();
-    gpu::DeviceArray<T> div(part.count*np);
-    divergence(op,flow.regular(),div.data());
-    double defect=0.,linear=0.,power=0.,peak=0.;
-    for(Dual x:div.download()){defect+=x.v*x.v;linear+=x.d*x.d;}
-    gpu::DeviceArray<weak::Moments<T>> tmp(2*m.faceCount);
-    gpu::DeviceArray<Vec<T>> g(part.count*nodes);
-    tmp.fillBytes(0);
-    for(int k=0;k<tipCount;k++) {
-        edge::Probe<T> probe{tip,k,nullptr};
-        edge::pressureMoments<<<2*m.faceCount,weak::nq,weak::nq*sizeof(weak::Term<T>)>>>(s,probe,tmp.data());
-        weak::collect<<<part.count,32,32*sizeof(Vec<T>)>>>(s,tmp.data(),g.data(),div.data(),np);
-        auto coefficients=g.download();
-        double work=0.,dwork=0.;
-        for(std::size_t i=0;i<out.u.size();i++)for(int j=0;j<3;j++) {
-            Dual a=coefficients[i][j],b=out.u[i][j];
-            work+=a.v*b.v;
-            dwork+=a.v*b.d+a.d*b.v;
-        }
-        power=std::max(power,std::abs(work)+std::abs(dwork));
-        peak=std::max(peak,std::abs(Dual(out.a[k]).v));
-    }
-    std::cout<<"axis="<<axis<<" end="<<direction<<" h="<<h<<" strength="<<peak<<" div="<<sqrt(defect)
-             <<" tangent="<<sqrt(linear)<<" pressure_work="<<power
+    auto error=constraints(flow.view(),out.u);
+    double peak=0.;
+    for(int k=0;k<tipCount;k++)peak=std::max(peak,std::abs(Dual(out.a[k]).v));
+    std::cout<<"axis="<<axis<<" end="<<direction<<" h="<<h<<" strength="<<peak<<" div="<<error.div
+             <<" tangent="<<error.linear<<" pressure_work="<<error.work
              <<" trace="<<wallError<<" dtrace="<<dWallError<<'\n';
-    require(defect<1.e-18 && linear<1.e-16 && power<1.e-11 && peak>1.e-10,"augmented divergence or forcing");
+    require(error.div<1.e-9 && error.linear<1.e-8 && error.work<1.e-11 && peak>1.e-10,"augmented divergence or forcing");
     require(wallError<1.e-9 && dWallError<1.e-8,"inconsistent one-sided tractions");
     bool rejected=false;
     auto bad=tip;

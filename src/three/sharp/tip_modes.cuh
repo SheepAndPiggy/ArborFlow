@@ -23,9 +23,11 @@ template<class T> struct TipMode {
 template<class T> struct Tip {
     T end,level,radius;
     int direction;          // +1 at the high chord end, -1 at the low end
+    const T* plane=nullptr; // borrowed device cut in a rezoned frame
+    __device__ T height() const {return plane?*plane:level;}
 
     __device__ bool sample(Vec<T> X,TipMode<T> (&m)[tipCount],int side=0) const {
-        T x=double(direction)*(X.x-end),y=X.z-level;
+        T x=double(direction)*(X.x-end),y=X.z-height();
         if(side)y=0.; // explicit, one-sided evaluation on the physical plate
         T rr=x*x+y*y;
         if(!(value(rr)>0. && value(rr)<value(radius*radius)))return false;

@@ -127,7 +127,8 @@ public:
         transfer.apply(map,source.momentum_.coupling().space,source.velocity(),to,stage_.data(),frame);
         momentum_.boundary(data,t);
         if(fit==TransferFit::WallGradient)fitTrace();
-        transfer.constrain(map,to,pressure_,stage_.data(),momentum_.prescribed(),frame);
+        transfer.constrain(map,to,stage_.data(),momentum_.prescribed(),frame,
+                           [this](Vec<T>* v,const T* bc){pressure_.project(v,bc,1.e-11,1.e-12,4096);});
         stage_.swap(state_);
         ready_=true;
     }

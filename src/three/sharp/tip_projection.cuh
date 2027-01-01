@@ -45,7 +45,7 @@ __global__ void pressureMoments(Space<T> s,Probe<T> probe,weak::Moments<T>* out)
     int count=f.polygon.count;
     for(int j=0;j<count;j++) {
         auto x=s.frame->project(f.vertex(j,right));
-        T r2=(x.x-tip.end)*(x.x-tip.end)+(x.z-tip.level)*(x.z-tip.level);
+        T r2=(x.x-tip.end)*(x.x-tip.end)+(x.z-tip.height())*(x.z-tip.height());
         if(!j || value(r2)<value(best)){best=r2;start=j;}
     }
     auto o=f.vertex(start,right);
@@ -165,29 +165,31 @@ template<class T> struct Coefficients {
     TipVector<T> pressure,speed;
 };
 
-template<class T>
+template<int size=order,class T>
 __global__ void solve(const T* a,T* y,Coefficients<T>* x) {
-    for(int i=0;i<order;i++)for(int j=0;j<i;j++)y[i]=y[i]-a[i*order+j]*y[j];
-    for(int i=order-1;i>=0;i--) {
+    for(int i=0;i<size;i++)for(int j=0;j<i;j++)y[i]=y[i]-a[i*order+j]*y[j];
+    for(int i=size-1;i>=0;i--) {
         y[i]=y[i]/a[i*order+i];
-        for(int j=i+1;j<order;j++)y[i]=y[i]-a[j*order+i]*y[j];
-        if(i<tipCount)x->pressure[i]=y[i];
-        else x->speed[i-tipCount]=y[i];
+        for(int j=i+1;j<size;j++)y[i]=y[i]-a[j*order+i]*y[j];
+        if constexpr(size==order) {
+            if(i<tipCount)x->pressure[i]=y[i];
+            else x->speed[i-tipCount]=y[i];
+        }
     }
 }
 
-template<class T>
+template<int size=order,class T>
 __global__ void subtract(int n,int np,const Vec<T>* QL,const T* impulses,const T* y,
                          Vec<T>* u,const T* base,T* pressure) {
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i<n) {
         auto v=u[i];
-        for(int j=0;j<order;j++)v=v-QL[n*j+i]*y[j];
+        for(int j=0;j<size;j++)v=v-QL[n*j+i]*y[j];
         u[i]=v;
     }
     if(pressure && i<np) {
         T q=base[i];
-        for(int j=0;j<order;j++)q=q-impulses[np*j+i]*y[j];
+        for(int j=0;j<size;j++)q=q-impulses[np*j+i]*y[j];
         pressure[i]=q;
     }
 }
@@ -241,6 +243,18 @@ public:
     }
     TipVector<T>* integrals(){return loads_.data();}
     const Coefficients<T>* coefficients() const {return coeff_.data();}
+    // During a rigid rezone S alpha is already in the new space. The
+    // leading LDL block is exactly -G^T Q G. Project only the regular
+    // field and the periodic momentum representatives with this block.
+    void projectRegular(Projection<T>& solver,Vec<T>* u,const T* bc) {
+        solver.project(u,bc,1.e-12,1.e-13,4096);
+        moments<T><<<tipCount,lanes,lanes*sizeof(T)>>>(n_,raw_.data(),u,nullptr,0,y_.data(),
+                                                        nullptr,nullptr,0.,0.);
+        solve<tipCount,T><<<1,1>>>(factors_.data(),y_.data(),nullptr);
+        subtract<tipCount,T><<<blocks(n_),threads>>>(n_,0,projected_.data(),nullptr,y_.data(),
+                                                    u,nullptr,nullptr);
+        gpu::check(cudaGetLastError(),"transfer with slit pressure tests");
+    }
     void energy(const Vec<T>* u,const TipVector<T>* a,T* out) const {
         kinetic<<<1,lanes,lanes*sizeof(T)>>>(n_,u,a,raw_.data()+tipCount*n_,mass_.data(),out);
         gpu::check(cudaGetLastError(),"enriched kinetic energy");

@@ -365,24 +365,20 @@ void Remap<T>::apply(Overlay<T> map,Space<T> from,const Vec<T>* u,Space<T> to,Ve
 }
 
 template<class T>
-void Remap<T>::constrain(Overlay<T> map,Space<T> s,Projection<T>& solver,Vec<T>* u,const T* bc,
-                         const AffineStage<T>* frame) {
-    int n=s.domain.count,x=-1,y=-1;
-    for(int d=0;d<3;d++)if(map.current.tree.grid.isPeriodic(d)) {
-        if(x<0)x=d;
-        else y=d;
-    }
-    report_.resizeDiscard(1);coefficients_.resizeDiscard(2);status_.fillBytes(0);
+Vec<T>* Remap<T>::representative(Space<T> s,int axis,gpu::DeviceArray<Vec<T>>& column) {
     // Q is orthogonal in G. For the invariant periodic axis G^-1 M = M,
     // so Q M still gives the constrained integral representative. Its
     // squared norm in totals must use G, even if M itself is unchanged.
-    for(int d:{x,y})if(d>=0) {
-        auto& column=d==x?first_:second_;
-        column.resizeDiscard(n*nodes);
-        integral<<<n,32>>>(s,d,column.data());
-        solver.project(column.data(),nullptr,1.e-11,1.e-12,4096);
-    }
-    solver.project(u,bc,1.e-11,1.e-12,4096);
+    column.resizeDiscard(s.domain.count*nodes);
+    integral<<<s.domain.count,32>>>(s,axis,column.data());
+    gpu::check(cudaGetLastError(),"periodic momentum representative");
+    return column.data();
+}
+
+template<class T>
+void Remap<T>::compensate(Space<T> s,Vec<T>* u,int x,int y,const AffineStage<T>* frame) {
+    int n=s.domain.count;
+    report_.resizeDiscard(1);coefficients_.resizeDiscard(2);status_.fillBytes(0);
     auto a=first_.data(),b=second_.data();
     auto w=coefficients_.data();
     constexpr auto bytes=threads*sizeof(Partial<T>);
