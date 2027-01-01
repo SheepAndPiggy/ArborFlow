@@ -120,10 +120,14 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
     bool box=compact && a.rectangular;
     int axis=s.domain.mesh.axis;
     bool extrude=axis>=0 && !box;
+    bool prism=tipModes<Data> && compact && !box;
     // A single rectangular piece can be integrated once, without
     // pyramids. Its remaining incidences still receive surface terms.
+    // A straight slit is prismatic along the span verified by
+    // TipAdvance. Integrate all subfaces on one cap, also at 2:1.
     if((box && piece.face[0]!=(right ? -1:1)*(id/2+1)) ||
-       (extrude && value(f.normal[axis])*(right ? -1.:1.)<.5)) {
+       (extrude && value(f.normal[axis])*(right ? -1.:1.)<.5) ||
+       (prism && value(dot(f.normal,s.frame->e[1]))*(right ? -1.:1.)<.5)) {
         if(tid<=nodes)out[id].v[tid]={};
         if(tid<extended)out[id].prescribed[tid]=0.;
         if(!tid && integrated)integrated[id]={};
@@ -144,6 +148,7 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
     // extrusion axis is local y, in a bulk chart the axes coincide.
     if constexpr(columns) {
         if(extrude)direction=value(a.chart.grad.e[1][axis])!=0.?1:axis;
+        if(prism)for(int j=0;j<3;j++)if(value(dot(a.chart.grad.e[j],f.normal))!=0.)direction=j;
     }
     for(int i=0;i<patches;i++) {
         Column<T> column{};
@@ -152,14 +157,23 @@ __global__ void volume(Space<T> s,const Field<T>* field,Transport<T> p,Data data
         T jac=0.;
         if(!box && !extrude) {
             b=f.vertex(i+1,right);e=f.vertex(i+2,right);
-            jac=h*dot(f.normal,cross(b-v,e-v));
-            ray=q.point(v,b,e)-centre;
+            if(prism) {
+                ray=q.point(v,b,e);
+                jac=(2.*h*q.w)*dot(f.normal,cross(b-v,e-v));
+            } else {
+                jac=h*dot(f.normal,cross(b-v,e-v));
+                ray=q.point(v,b,e)-centre;
+            }
         }
         #pragma unroll 1
-        for(int k=0;k<(compact && !box && !extrude ? (tetraPoints+nq-1)/nq:8);k++) {
+        for(int k=0;k<(compact && !box && !extrude && !prism ? (tetraPoints+nq-1)/nq:8);k++) {
             Vec<T> x;
             T w;
-            if(extrude) {
+            if(prism) {
+                Gauss8 g(k);
+                x=ray-f.normal*((right?-2.:2.)*h*g.point);
+                w=jac*g.w;
+            } else if(extrude) {
                 auto node=f.samples[i*nq+tid];
                 Gauss8 gauss(k);
                 x=node.x;
@@ -302,10 +316,21 @@ __global__ void surface(Space<T> s,const Field<T>* field,Transport<T> p,Data dat
     extern __shared__ double buf[];
     auto tmp=reinterpret_cast<Term<T>*>(buf);
     TriangleRule q(tid);
-    for(int i=0;i<(f.tiles?f.tiles:f.polygon.count-2);i++) {
+    bool quad=tipModes<Data> && !f.tiles && f.polygon.count==4;
+    int patches=f.tiles ? f.tiles:quad ? 1:f.polygon.count-2;
+    for(int i=0;i<patches;i++) {
         Vec<T> point,n;
         T w;
-        if(f.tiles) {
+        if(quad) {
+            // Map a convex planar quadrilateral once. Opposite edges
+            // need not be parallel, so retain the variable Jacobian.
+            Gauss8 a(tid&7),b(tid>>3);
+            auto u=f.vertex(1,flip)-v,t=f.vertex(3,flip)-v;
+            auto k=f.vertex(2,flip)-v-u-t;
+            point=v+u*a.point+t*b.point+k*(a.point*b.point);
+            w=dot(f.normal,cross(u+k*b.point,t+k*a.point))*(a.w*b.w);
+            n=s.frame->project(f.normal)*(flip ? -1.:1.);
+        } else if(f.tiles) {
             auto node=f.samples[i*nq+tid];
             w=node.weight;
             point=flip?node.x-shift:node.x;
@@ -454,7 +479,7 @@ private:
     void assemble(Vec<T>* y,Data data,double time,double target,Transport<T> p,Vec<T>* integrated=nullptr) {
         int faces=s_.domain.mesh.faceCount;
         constexpr auto bytes=weak::nq*sizeof(weak::Term<T>);
-        if(!initial && compact_ && s_.domain.mesh.axis>=0) {
+        if(!initial && compact_ && (s_.domain.mesh.axis>=0 || weak::tipModes<Data>)) {
             weak::volume<initial,true><<<2*faces,weak::nq,sizeof(weak::Stack<T>)>>>(
                 s_,field_.data(),p,data,time,moments_.data(),true,integrated);
         } else {

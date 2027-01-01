@@ -222,6 +222,7 @@ if(EXISTS "${ARBOR}/include/FacePatches3D.hpp")
         add_test(NAME sharp_affine_band_remap COMMAND test_sharp_affine_swirl remap band)
         add_test(NAME sharp_vortex_band COMMAND test_sharp_ring_vortex band)
         add_test(NAME sharp_tip_oscillation COMMAND test_sharp_tip_motion oscillate 24 20)
+        add_test(NAME sharp_tip_coarse_reversal COMMAND test_sharp_tip_motion oscillate 16 20)
     endif()
 endif()
 

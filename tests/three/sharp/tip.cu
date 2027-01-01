@@ -95,6 +95,60 @@ __global__ void traces(TipView<T> v,T nu,Vec<T>* out,int* error) {
     out[i]=integral*(1./(b-a));
 }
 
+// With a zero enrichment amplitude, both integration paths must give
+// the same weak polynomial operator. Use a continuous velocity with
+// zero wall trace, so numerical upwinding introduces no sign kink.
+struct Polynomial {
+    double level;
+    __device__ Point velocity(Point x,double) const {
+        double d=x.z-level;
+        return {d*(1.+.17*x.x),.3*d*d,-.2*d*d};
+    }
+    __device__ Point force(Point x,double) const {
+        return {x.x*x.y*x.y,x.y*x.z,x.z*x.z*x.x};
+    }
+};
+
+void compareIntegration(int axis) {
+    PlateGrid<double> grid(5,axis,.371,.0137,.467,1,.029);
+    Aggregates<double> groups;
+    auto part=groups.build(grid.tree.deviceView(),grid.layers,grid.fluid,.2);
+    ModalSpace<double> basis;
+    auto space=basis.build(part,grid.layers,grid.plate.tangent,0,true);
+    arborflow::three::sharp::Gradient<double> gradient;
+    auto op=gradient.build(space,true);
+    Momentum<double> fan(op,false),prism(op);
+    int n=nodes*part.count,faces=part.mesh.faceCount;
+    gpu::DeviceArray<Point> state(n),base(n),fast(n);
+    gpu::DeviceArray<TipVector<double>> alpha(1),moments(3*faces);
+    alpha.fillBytes(0);
+    Polynomial profile{grid.level};
+    Tip<double> tip{grid.plate.end,grid.level,.18,1};
+    edge::Lift<double,Polynomial> input{profile,tip,.002,alpha.data(),moments.data()};
+    fan.initialize(state.data(),profile,0.);
+    prism.initialize(fast.data(),input,0.);
+    auto difference=[](const auto& a,const auto& b) {
+        double delta=0.,scale=0.;
+        for(std::size_t i=0;i<a.size();i++)for(int j=0;j<3;j++) {
+            delta+=std::pow(a[i][j]-b[i][j],2);
+            scale+=std::pow(a[i][j],2);
+        }
+        return std::sqrt(delta/scale);
+    };
+    double mass=difference(state.download(),fast.download());
+    fan.residual(state.data(),base.data(),profile,0.,0.,{.002,0.});
+    prism.residual(state.data(),fast.data(),input,0.,0.,{.002,0.});
+    double residual=difference(base.download(),fast.download());
+    auto x=copy(fan.exchanges(),faces),y=copy(prism.exchanges(),faces);
+    double flux=0.;
+    for(int i=0;i<faces;i++) {
+        flux=std::max(flux,std::abs(x[i].mass-y[i].mass));
+        for(int j=0;j<3;j++)flux=std::max(flux,std::abs(x[i].momentum[j]-y[i].momentum[j]));
+    }
+    std::cout<<"span="<<axis<<" mass="<<mass<<" residual="<<residual<<" flux="<<flux<<'\n';
+    require(mass<1.e-10 && residual<1.e-9 && flux<1.e-11,"prismatic volume or common flux");
+}
+
 // Independent polar integral for a compact, unforced initial field.
 // Integrate the half-integer Fourier harmonics analytically. No slip and
 // solenoidality give integral |grad u|^2 = integral |curl u|^2 here.
@@ -242,6 +296,7 @@ Result<T> run(int direction,double h,int axis=2) {
 
 int main() {
     std::cout<<std::unitbuf<<std::setprecision(10);
+    for(int axis=0;axis<3;axis++)compareIntegration(axis);
     decay();
     for(int axis:{0,1}) {
         run<double>(1,0.,axis);

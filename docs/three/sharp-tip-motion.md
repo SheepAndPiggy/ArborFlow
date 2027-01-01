@@ -2,6 +2,8 @@
 
 [TranslatingTip](../../src/three/sharp/translation.cuh) 把[静止尖端](sharp-tip.md)的八个附加未知量接入[有限板的运动与换树](sharp-plate-motion.md)。使用单个尖端、固定半径、恒定运动黏度和对称梯度。真实壁面只用原有速度强约束。板外开口仍有质量和动量通量。常黏度下才可使用当前解析 Stokes 消去，接口拒绝 WALE 和其他黏性形式。
 
+本文记录 6ace537 的固定层厚和四面体求积对照。当前振荡例的层厚、步长选择及性能见[柱体积分和往返复核](sharp-tip-integration.md)。
+
 ## 换树时保持哪些自由度
 
 [Besier 和 Wollner 第 17 页](https://www.edit.fis.uni-hamburg.de/ws/files/22135110/BesierWollner_2012.pdf#page=17)讨论换网格前后离散无散空间不一致造成的压力误差。另可参照[变网格的瞬态稳定有限元](https://www.sciencedirect.com/science/article/pii/S0045782512002563)和 [GetFEM 的局部奇异函数](https://github.com/getfem/getfem/blob/939815debc972745c27fadbfa7726d75d82ddea5/contrib/crack_plate/crack_bilaplacian_problem.cc#L71-L80)。下面是本实现针对刚性平移的选择。
@@ -69,6 +71,6 @@ n=16 的四次与八次转移未通过终点剪切 0.3% 的检查，增加换树
 
 ```sh
 build/test_sharp_tip_motion oscillate 24 20
-# 原 n=16 反例，触发剪切检查
+# 仅在 6ace537 的固定层厚配置上触发剪切检查
 build/test_sharp_tip_motion oscillate 16 20
 ```

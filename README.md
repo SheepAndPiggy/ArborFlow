@@ -8,8 +8,8 @@
 
 ## 选择入口
 
-- [圆柱外流](docs/three/sharp-cylinder.md)可用 `arborflow_cylinder` 导出周向压力和剪切。`--rotating-basis` 让速度基向量沿静止圆弧转向，强制壁面法向速度和它的法向导数为零。[同网格对照](docs/three/sharp-rings.md#随圆弧旋转的向量基)中不同局部量各有得失，默认保留原空间。另有[跨格平移与形变圆环](docs/three/sharp-affine.md)的制造解检验。
-- [有限薄板](docs/three/sharp-plate.md)允许压力在两侧不连续，板外保持连通。用 `test_sharp_plate_edge holdout` 比较[尖端富集](docs/three/sharp-tip.md)对反向剪切和压差的影响，`test_sharp_tip` 核对自由衰减、三种展向和方向导数。
+- [圆柱外流](docs/three/sharp-cylinder.md)可用 `arborflow_cylinder` 导出周向压力和剪切。`--rotating-basis` 让速度基向量沿静止圆弧转向，强制壁面法向速度和它的法向导数为零。[同网格对照](docs/three/sharp-rings.md#随圆弧旋转的向量基)中不同局部量各有得失，默认保留原空间。可用 [Re=100 对照](docs/three/sharp-cycle.md)比较同一升力相位的 720 个周向站位。另有[跨格平移与形变圆环](docs/three/sharp-affine.md)的制造解检验。
+- [有限薄板](docs/three/sharp-plate.md)允许压力在两侧不连续，板外保持连通。用 `test_sharp_plate_edge holdout` 比较[尖端富集](docs/three/sharp-tip.md)对反向剪切和压差的影响，`test_sharp_tip` 核对自由衰减、三种展向和方向导数。用 `test_sharp_tip_motion oscillate 24 20` 在动态八叉树上做[随动尖端的八次转移](docs/three/sharp-tip-integration.md)。该分支限单端、展向周期和恒定黏度。
 - [固定通道长时间对照](docs/three/resolved-validation.md#两档雷诺数的长时间对照)覆盖标称 Reτ=180、550。应同时检查最近点与整个内层的脉动、雷诺剪切、压力和 Cf，四分片细网格还需留意[显式时间步](docs/three/resolved-validation.md#黏性模态和时间步)。
 - [斜切平板](docs/three/sharp-slab.md)使用 ArborMesh 的 `FacePatches3D`、真实流体片和多层 DG 空间。用 `test_sharp_spatial duration recover` 检查非定常压力和壁面剪切，用 `test_sharp_spatial isolate recover` 检查纯梯度体力产生的虚假流动。去掉 `recover` 可比较原 Q1 压力。当前为单卡研究入口。
 - 检验固定通道内壁带与核心的有限元耦合时，运行 [arborflow_resolved_channel](docs/three/resolved-channel.md)。壁带与核心共同求解三维非定常动量和压力，可在 GPU 上累计[两壁的冲量及方向导数](docs/three/resolved-channel.md#可微的壁面冲量)。这个平板通道算例使用真实无滑移边界，关闭经验壁面模型和自适应。

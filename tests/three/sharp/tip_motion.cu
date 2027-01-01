@@ -84,9 +84,9 @@ template<class T> struct Grid {
     gpu::DeviceArray<mesh::Vec3d> point{4};
     gpu::DeviceArray<T> h;
     octree::Refinement3D targets;
-    explicit Grid(int n,bool band) : tree(domain(n),
+    explicit Grid(int n,bool band,double width=.042) : tree(domain(n),
         mesh::Geometry{{{.25,.5,0.},{.75,.5,0.},{.75,.5,1.},{.25,.5,1.}},{{0,2,1},{0,3,2}}},true) {
-        h.upload({-2.,.39,.458,.5,.542,.61,3.});
+        h.upload({-2.,.39,.5-width,.5,.5+width,.61,3.});
         if(band) {
             octree::DistanceBand3D request{.24,.24,2};
             targets.setBands({&request,1});
@@ -138,10 +138,10 @@ __global__ void normalize(int n,Point* u,Modes* alpha,const double* E) {
 
 // A diagnostic lower estimate, not an unconditional stability bound.
 // Include the velocity lift and its cross mass in every norm.
-void spectrum(int n,double phase,double support) {
-    Grid<double> mesh(n,true);
+void spectrum(int n,double phase,double support,double width,double R) {
+    Grid<double> mesh(n,true,width);
     Profile data{{.17231,1.},false};
-    auto layers=mesh.layers(.235);
+    auto layers=mesh.layers(R);
     TranslatingTip<double> flow(layers,{visc,0.},true,true,support);
     vertices<double><<<1,32>>>(data,phase,mesh.point.data());
     octree::VertexFrame3D frame{{mesh.point.data(),4},{},octree::VertexMemory::Device};
@@ -178,7 +178,8 @@ void spectrum(int n,double phase,double support) {
         if(i==16 || i==32) {
             double norm=std::sqrt(2.*energy.download()[0]);
             require(std::isfinite(norm) && norm>0.,"invalid tip diffusion norm");
-            std::cout<<"n="<<n<<" phase="<<phase<<" support="<<support<<" groups="<<s.domain.count
+            std::cout<<"n="<<n<<" phase="<<phase<<" support="<<support<<" width="<<width
+                     <<" R="<<R<<" groups="<<s.domain.count
                      <<" iteration="<<i<<" norm="<<norm<<" dt_visc="<<2.5127453266/norm<<'\n';
         }
     }
@@ -324,7 +325,11 @@ void manufactured(int n,int steps,int interval,double R,bool alternate,bool band
                   double support=.45,double dt=.0001,bool oscillate=false) {
     using Clock=std::chrono::steady_clock;
     Profile data{{.17231,steps*dt,oscillate},alternate};
-    Grid<double> mesh(n,band);
+    // In the reversal study, keep the wall interval no thicker than
+    // one refined background cell. The translating controls retain
+    // their fixed physical interval across mesh resolutions.
+    double width=oscillate?std::min(.042,.5/n):.042;
+    Grid<double> mesh(n,band,width);
     TranslatingTip<double> flow(mesh.layers(R),{visc,0.},true,true,support);
     mesh.build(flow,data,true);
     auto initial=measure(flow,data),last=initial;
@@ -355,7 +360,7 @@ void manufactured(int n,int steps,int interval,double R,bool alternate,bool band
     if(!interval || steps%interval)last=measure(flow,data);
     peakP=std::max(peakP,last.p);peakT=std::max(peakT,last.tau);
     std::cout<<"n="<<n<<" steps="<<steps<<" cuts="<<updates<<" dt="<<dt<<" support="<<support
-             <<" R="<<R<<" alternate="<<alternate<<" oscillate="<<oscillate
+             <<" width="<<width<<" R="<<R<<" alternate="<<alternate<<" oscillate="<<oscillate
              <<" band="<<band<<" p0="<<initial.p<<" tau0="<<initial.tau<<" p="<<last.p<<" tau="<<last.tau
              <<" peak_p="<<peakP<<" peak_tau="<<peakT<<" gap="<<gap<<" dE="<<energy
              <<" step_ms="<<advance/steps<<" cut_ms="<<(updates?transfer/updates:0.)<<'\n';
@@ -371,14 +376,16 @@ void manufactured(int n,int steps,int interval,double R,bool alternate,bool band
 
 int main(int argc,char** argv) try {
     std::cout<<std::unitbuf<<std::setprecision(9);
-    if(argc==4 && std::string_view(argv[1])=="oscillate") {
+    if((argc==4 || argc==5) && std::string_view(argv[1])=="oscillate") {
         int n=std::stoi(argv[2]),interval=std::stoi(argv[3]);
-        if(n<4 || interval<0)throw std::invalid_argument("invalid grid or interval");
-        manufactured(n,160,interval,.17,true,true,.45,.0001,true);
+        int steps=argc==5?std::stoi(argv[4]):160;
+        if(n<4 || interval<0 || steps<1)throw std::invalid_argument("invalid grid, steps or interval");
+        manufactured(n,steps,interval,.17,true,true,.45,.016/steps,true);
         return 0;
     }
-    if(argc==5 && std::string_view(argv[1])=="spectrum") {
-        spectrum(std::stoi(argv[2]),std::stod(argv[3]),std::stod(argv[4]));
+    if(argc>=5 && argc<=7 && std::string_view(argv[1])=="spectrum") {
+        spectrum(std::stoi(argv[2]),std::stod(argv[3]),std::stod(argv[4]),
+                 argc>=6?std::stod(argv[5]):.042,argc==7?std::stod(argv[6]):.235);
         return 0;
     }
     if(argc==1) {

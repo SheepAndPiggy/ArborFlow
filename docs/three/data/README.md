@@ -8,6 +8,9 @@
 
 ## 解析与近壁
 
+- [有限板](sharp-plate.txt)及[满展向振荡](sharp-plate-motion.txt)核对双侧压力、开口通量和[极小流体片](sharp-plate-roundoff.txt)。[尖端](sharp-tip.txt)和[随动转移](sharp-tip-motion.txt)有历史反例，[柱体求积](sharp-tip-integration.txt)列出新旧计时与逐次换树的结果。
+- [六条切向三次带轨迹](sharp-cylinder-band.txt)和[三档非定常脱涡](sharp-cycle.txt)分别对应 DFG 2D-1 和 2D-2，见[周期与相位约定](../sharp-cycle.md)。
+
 尖锐物面分支的对照记录包括[曲壁质量、收支和方向导数](sharp-frame.txt)、[未通过的局部空间](sharp-vortex-rejected.txt)、[轴向体积分和整步耗时](sharp-column.txt)、[圆柱外流 Re=20](sharp-cylinder-20.txt)和[压力辅助空间](sharp-auxiliary.txt)。各自的试验条件见[圆环解析涡](../sharp-rings.md)、[圆柱基准](../sharp-cylinder.md)和[联合投影](../sharp-motion.md#聚合单元常数模态的辅助压力空间)。
 
 | 需要验证的量 | 数据和解释 | 程序 |
