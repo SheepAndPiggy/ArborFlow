@@ -50,12 +50,20 @@ def reference(archive):
     return result
 
 
+def stencil(rows, index):
+    i = max(1, min(len(rows)-2, int(index+.5)))
+    t = index-i
+    return i, t
+
+
+def quadratic(a, b, c, t):
+    return b+.5*t*((c-a)+t*(a-2*b+c))
+
+
 def interpolate(rows, key, index):
     """Local quadratic at a fractional sample index inside a complete cycle."""
-    i = max(1, min(len(rows)-2, int(index+.5)))
-    a, b, c = (rows[j][key] for j in (i-1, i, i+1))
-    t = index-i
-    return b+.5*t*((c-a)+t*(a-2*b+c))
+    i, t = stencil(rows, index)
+    return quadratic(rows[i-1][key], rows[i][key], rows[i+1][key], t)
 
 
 def extrema(rows, key):
@@ -104,7 +112,7 @@ def differences(case, other):
     return delta
 
 
-def wall_data(path, rows, cycle):
+def wall_data(path, rows, cycle, samples=None):
     """Validate a complete suffix. Report only resolved, isolated reversals."""
     fields = ("step", "time", "theta_deg", "x", "y", "p", "cp_outlet", "cf_ccw",
               "group_before", "group_after")
@@ -129,6 +137,8 @@ def wall_data(path, rows, cycle):
         check_wall(frame, state["dp"], .5)
         if any(p["time"] != state["time"] for p in frame):
             raise ValueError("wall time mismatch")
+        if samples is not None and t0-2*rows[0]["time"] <= state["time"] <= t1+2*rows[0]["time"]:
+            samples.append((state["time"], [p["cp_outlet"] for p in frame], [p["cf_ccw"] for p in frame]))
         n += 1
         if not t0-tol <= state["time"] < t1-tol:
             continue
@@ -153,6 +163,42 @@ def wall_data(path, rows, cycle):
     return result
 
 
+def phase_wall(samples, cycle, column):
+    """Synchronize by lift minimum, with no smoothing between wall stations."""
+    if len(samples) < 3:
+        raise ValueError("insufficient wall samples for interpolation")
+    start = samples[0][0]
+    dt = (samples[-1][0]-start)/(len(samples)-1)
+    for j in range(PHASES):
+        time = cycle["t0"]+cycle["period"]*j/PHASES
+        index = (time-start)/dt
+        if index < -1.e-9 or index > len(samples)-1+1.e-9:
+            raise ValueError("wall comparison would extrapolate in time")
+        i, t = stencil(samples, index)
+        values = (samples[k][column] for k in (i-1, i, i+1))
+        yield [quadratic(a, b, c, t) for a, b, c in zip(*values)]
+
+
+def wall_differences(samples, cycle, other, other_cycle):
+    result = {}
+    for column, key in enumerate(("cp", "cf"), 1):
+        current = phase_wall(samples, cycle, column)
+        target = phase_wall(other, other_cycle, column)
+        square = 0.
+        peak = (-1., 0, 0)
+        for j, (a, b) in enumerate(zip(current, target)):
+            delta = [abs(x-y) for x, y in zip(a, b)]
+            square += math.fsum(x*x for x in delta)
+            largest = max(delta)
+            if largest > peak[0]:
+                peak = (largest, j, delta.index(largest))
+        result[key+"_rms"] = math.sqrt(square/(PHASES*720))
+        result[key+"_max"] = peak[0]
+        result[key+"_peak_phase"] = peak[1]/PHASES
+        result[key+"_peak_deg"] = .5*peak[2]
+    return result
+
+
 def show(label, stats):
     print(label, " ".join(f"{k}={v:.10g}" for k, v in stats.items()))
 
@@ -162,7 +208,11 @@ def main():
     parser.add_argument("history", type=Path)
     parser.add_argument("--reference", type=Path, help="20141124_dfg_bench2_official.zip")
     parser.add_argument("--wall", type=Path, help="multi-frame wall CSV ending at the last report")
+    parser.add_argument("--against", type=Path, nargs=2, metavar=("HISTORY", "WALL"),
+                        help="compare the last complete cycle at matched phases and wall stations")
     args = parser.parse_args()
+    if args.against and not args.wall:
+        parser.error("--against requires --wall")
     rows = history(args.history)
     series = cycles(rows, 25.)
     if len(series) < 2:
@@ -177,7 +227,17 @@ def main():
         show("reference", bench[-1][0])
         show("last_minus_reference", differences(series[-1], bench[-1]))
     if args.wall:
-        show("shear", wall_data(args.wall, rows, series[-1][0]))
+        samples = [] if args.against else None
+        show("shear", wall_data(args.wall, rows, series[-1][0], samples))
+        if args.against:
+            comparison = history(args.against[0])
+            other = cycles(comparison, 25.)
+            if len(other) < 2:
+                raise ValueError("insufficient cycles in comparison")
+            target = []
+            wall_data(args.against[1], comparison, other[-1][0], target)
+            show("last_minus_other", differences(series[-1], other[-1]))
+            show("wall_delta", wall_differences(samples, series[-1][0], target, other[-1][0]))
 
 
 if __name__ == "__main__":

@@ -46,9 +46,34 @@ def check_cycles():
     header = "step,time,theta_deg,x,y,p,cp_outlet,cf_ccw,group_before,group_after\n"
     frames = ["".join(f"{r['step']},{r['time']},{s}\n" for s in stations) for r in rows[-36:]]
     wall = Table(header+"".join(frames))
-    result = periodic.wall_data(wall, rows, stats)
+    samples = []
+    result = periodic.wall_data(wall, rows, stats, samples)
     assert result["frames"] == 16 and result["upper_unresolved"] == result["lower_unresolved"] == 0
     assert abs(result["upper_resolved_max_deg"]-45.-.005*180/math.pi) < 1.e-5
+    # Each run has a different clock, period and sampling frequency.
+    # After synchronization only two prescribed station offsets remain.
+    def series_at(start, duration, count, offset):
+        data = []
+        for j in range(count+1):
+            phase = j/count
+            p = [phase**2]*720
+            tau = [1.-2.*phase]*720
+            p[127] += offset
+            tau[719] -= 2.*offset
+            data.append((start+phase*duration, p, tau))
+        return data, dict(t0=start, period=duration)
+
+    delta = periodic.wall_differences(*series_at(2., .3, 18, .5), *series_at(5., .31, 21, 0.))
+    assert math.isclose(delta["cp_rms"], .5/math.sqrt(720))
+    assert math.isclose(delta["cf_rms"], 1./math.sqrt(720))
+    assert delta["cp_peak_deg"] == 63.5 and delta["cf_peak_deg"] == 359.5
+    assert periodic.wall_differences(samples, stats, samples, stats)["cp_max"] == 0.
+    try:
+        periodic.wall_differences(samples, stats, samples[5:], stats)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("extrapolated missing wall samples")
     for invalid in (header+"".join(frames[:-1]), header+"".join(frames[30:]),
                     header+"".join(frames[:2]+frames[3:]), wall.rsplit("\n", 2)[0]):
         try:

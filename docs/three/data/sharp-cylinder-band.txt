@@ -1,0 +1,109 @@
+Re=20 --cubic-band. R rotates wall basis, C tangential cubic. FP64. D and E SM89, F SM120.
+arborflow_cylinder --rows 6 --levels 2 --depth .007 --support .45 --dt .00008 --cubic-band --steps 125000 --report 2500 --wall Dcub31.wall
+2d2cf2d5d6cdf6aeefb35d290940359be1d3beafeabd6509304afae76b2d5dff  arborflow_cylinder
+006d7785ae153a715e16fd9013547942164a54468d47b37933477571b81e8b33  Dcub31.wall
+48bd1c327e74dd9fb5ee7faca3a64eac0b6c1600347f4a629e2579599d51324b  Dcub31.out
+re=20 roots=36x6x1 leaves=972 groups=936 wall_depth=0.007 support=0.45 recovery=1 predict=1 rotating=0 cubic_band=1 trace_penalty=0 stage_atol=1e-12 dt=8e-05
+step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step,stage_iterations,predicted_stages,wake_length,wake_pockets,wake_group_change,wake_du
+125000,10,5.584533327474845,0.01031006607154081,0.1172021539124633,5.58664384532118,0.01179235400775834,0.008200000000000002,-5.915407053080912e-15,0.0001610507984363383,0.002187102231283543,134,16.581444775312,45.6212,3,0.08542454263308798,1,0,3.216106082672809e-05
+arborflow_cylinder --rows 6 --levels 2 --depth .007 --support .45 --dt .00008 --cubic-band --rotating-basis --steps 125000 --report 2500 --wall DcubR31.wall
+2d2cf2d5d6cdf6aeefb35d290940359be1d3beafeabd6509304afae76b2d5dff  arborflow_cylinder
+79e04ec8ac7516e2d984f8d81ece74bab65b3b1dc9b4887469ba652bff55cea9  DcubR31.wall
+8ed3c00b36eae70f94ca7e1e7e7a789296c75cf02e8b4e071ba5d86eb8d8403b  DcubR31.out
+re=20 roots=36x6x1 leaves=972 groups=936 wall_depth=0.007 support=0.45 recovery=1 predict=1 rotating=1 cubic_band=1 trace_penalty=0 stage_atol=1e-12 dt=8e-05
+step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step,stage_iterations,predicted_stages,wake_length,wake_pockets,wake_group_change,wake_du
+125000,10,5.563927111870177,0.01385322034592385,0.1170857653503855,5.586677444860024,0.01177575692216275,0.008200000000000002,-6.583275591331983e-15,0.0001610512852557867,0.002187103274919075,139,17.78643780376,45.8388,3,0.08542689608362275,1,0,3.215983074110451e-05
+arborflow_cylinder --rows 8 --levels 2 --depth .005 --support .45 --dt .00005 --cubic-band --steps 200000 --report 4000 --wall Ecub31.wall
+2d2cf2d5d6cdf6aeefb35d290940359be1d3beafeabd6509304afae76b2d5dff  arborflow_cylinder
+195a7749a40a9a38608ee59217fe02a22094c71e6deb77bc6242d9e058bb1f57  Ecub31.wall
+f365970327616edac10fe044d7b18486c517365a6f8ee92e83b92951ba5665ff  Ecub31.out
+re=20 roots=48x8x1 leaves=1630 groups=1518 wall_depth=0.005 support=0.45 recovery=1 predict=1 rotating=0 cubic_band=1 trace_penalty=0 stage_atol=1e-12 dt=5e-05
+step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step,stage_iterations,predicted_stages,wake_length,wake_pockets,wake_group_change,wake_du
+200000,10,5.580175813892038,0.0100703665935377,0.1172756736765343,5.580852450841863,0.01014022487754226,0.008199999999999999,-1.510076785837811e-15,0.0001614253763293616,0.002187006989776694,156,22.158191047175,61.4915,3,0.08489118947179568,1,0,3.10376558738632e-05
+arborflow_cylinder --rows 8 --levels 2 --depth .005 --support .45 --dt .00005 --cubic-band --rotating-basis --steps 200000 --report 4000 --wall EcubR31.wall
+790efc194ec4aaf10e673be7774c500d29cb41a7761d45133466334315046d26  arborflow_cylinder
+75236204e89e76bbe6e1f92e3bbd36209a008e4447d9444d6540a5a54f89166d  EcubR31.wall
+35de87f6dd862d20085e439c16a50b7462abb0c2955e9bb07b0f9317bccf0474  EcubR31.out
+re=20 roots=48x8x1 leaves=1630 groups=1518 wall_depth=0.005 support=0.45 recovery=1 predict=1 rotating=1 cubic_band=1 trace_penalty=0 stage_atol=1e-12 dt=5e-05
+step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step,stage_iterations,predicted_stages,wake_length,wake_pockets,wake_group_change,wake_du
+200000,10,5.573116082581663,0.0112741829886867,0.1172311226122635,5.580855003270901,0.01014654448753041,0.008199999999999999,-2.367897544708342e-16,0.000161425147226872,0.002187007051338935,158,23.84316554328,59.75925,3,0.08489120668810959,1,0,3.103754469456976e-05
+arborflow_cylinder --rows 12 --levels 2 --depth .0035 --support .45 --dt .000025 --cubic-band --steps 400000 --report 4000 --wall Fcub31.wall
+97c2b32b8c88705caf9ed1dde8adde3c7d524635e308ad4c8f31ae033f0cec6d  arborflow_cylinder
+2ce25e3c0a30bfdb4fc5022d486e6924b1543c9b76c963864db33b273850ac58  Fcub31.wall
+229fe2f6eef56fb1b77887f76a60ed5a40499c14b7c8543bda2112709547ca76  Fcub31.out
+re=20 roots=72x12x1 leaves=3307 groups=2975 wall_depth=0.0035 support=0.45 recovery=1 predict=1 rotating=0 cubic_band=1 trace_penalty=0 stage_atol=1e-12 dt=2.5e-05
+step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step,stage_iterations,predicted_stages,wake_length,wake_pockets,wake_group_change,wake_du
+400000,10,5.57966970243154,0.0108881234808978,0.1174405680944751,5.579680471532917,0.01079140587372714,0.008200000000000002,6.47051856539349e-16,7.787797908843786e-05,0.002186960336633883,190,29.78557197611499,80.36225,3,0.08461310933625948,1,0,3.129450398894574e-05
+arborflow_cylinder --rows 12 --levels 2 --depth .0035 --support .45 --dt .000025 --cubic-band --rotating-basis --steps 400000 --report 4000 --wall FcubR31.wall
+97c2b32b8c88705caf9ed1dde8adde3c7d524635e308ad4c8f31ae033f0cec6d  arborflow_cylinder
+27d15398ee3b65d75cbe9c852cec58fca0aaa2b5652378cd543912fc5f0faef5  FcubR31.wall
+e873c931d34037e9bc88e93c4da68ab7abb3dbcc04b750ea87c4eab19ee3a0e8  FcubR31.out
+re=20 roots=72x12x1 leaves=3307 groups=2975 wall_depth=0.0035 support=0.45 recovery=1 predict=1 rotating=1 cubic_band=1 trace_penalty=0 stage_atol=1e-12 dt=2.5e-05
+step,time,cd,cl,dp,cd_reaction,cl_reaction,inflow,net_flux,relative_change,energy,iterations,ms_step,stage_iterations,predicted_stages,wake_length,wake_pockets,wake_group_change,wake_du
+400000,10,5.577762886980199,0.01046483679788826,0.117428990932773,5.579679456149236,0.01079342350975884,0.008200000000000002,-3.023623018627575e-15,7.787794338064866e-05,0.002186960320849697,194,31.05511059815249,78.133,3,0.0846130562434436,1,0,3.129451890527043e-05
+case=DC versus=D
+step=125000 time=10 cd=5.584533327 cl=0.01031006607 dp=0.1172021539 cd_reaction=5.586643845 cl_reaction=0.01179235401 relative_change=0.0001610507984 wake_length=0.08542454263 wake_pockets=1 wake_group_change=0 max_flux_imbalance=1.051762843e-14 cd_rel=0.0008957903168 cd_last_change=-1.344712546e-07 cl_rel=-0.02908782209 cl_last_change=-4.106646029e-06 dp_rel=-0.002706029661 dp_last_change=4.099919987e-10 cp_rms_delta=0.05966411464 cp_max_delta=0.3491077715 cp_peak_deg=153.5 cf_rms_delta=0.03845165027 cf_max_delta=0.1727721246 cf_peak_deg=154
+cf_sign=-+ bracket_deg=[0.5,1] estimate_deg=0.59071835
+cf_sign=+- bracket_deg=[46,46.5] estimate_deg=46.19859
+cf_sign=-+ bracket_deg=[179.5,180] estimate_deg=179.63883
+cf_sign=+- bracket_deg=[314.5,315] estimate_deg=314.81063
+case=DRC versus=DR
+step=125000 time=10 cd=5.563927112 cl=0.01385322035 dp=0.1170857654 cd_reaction=5.586677445 cl_reaction=0.01177575692 relative_change=0.0001610512853 wake_length=0.08542689608 wake_pockets=1 wake_group_change=0 max_flux_imbalance=1.207627748e-14 cd_rel=-0.002797387473 cd_last_change=-1.308614284e-07 cl_rel=0.3045755715 cl_last_change=-4.094874216e-06 dp_rel=-0.003696400633 dp_last_change=4.08998807e-10 cp_rms_delta=0.006264300805 cp_max_delta=0.03169485984 cp_peak_deg=73.5 cf_rms_delta=0.002758512142 cf_max_delta=0.02098432514 cf_peak_deg=54.5
+cf_sign=-+ bracket_deg=[0.5,1] estimate_deg=0.5253567
+cf_sign=+- bracket_deg=[46,46.5] estimate_deg=46.394179
+cf_sign=-+ bracket_deg=[179.5,180] estimate_deg=179.71228
+cf_sign=+- bracket_deg=[314.5,315] estimate_deg=314.71537
+case=EC versus=E
+step=200000 time=10 cd=5.580175814 cl=0.01007036659 dp=0.1172756737 cd_reaction=5.580852451 cl_reaction=0.01014022488 relative_change=0.0001614253763 wake_length=0.08489118947 wake_pockets=1 wake_group_change=0 max_flux_imbalance=9.464651285e-15 cd_rel=0.0001148088551 cd_last_change=-1.281202788e-07 cl_rel=-0.05166063012 cl_last_change=-4.093694831e-06 dp_rel=-0.002080436914 dp_last_change=2.783416969e-10 cp_rms_delta=0.03306855685 cp_max_delta=0.1996423925 cp_peak_deg=235.5 cf_rms_delta=0.02094273748 cf_max_delta=0.08291509688 cf_peak_deg=142.5
+cf_sign=-+ bracket_deg=[0,0.5] estimate_deg=0.41422962
+cf_sign=+- bracket_deg=[46,46.5] estimate_deg=46.489064
+cf_sign=-+ bracket_deg=[179.5,180] estimate_deg=179.77932
+cf_sign=+- bracket_deg=[314.5,315] estimate_deg=314.65801
+case=ERC versus=ER
+step=200000 time=10 cd=5.573116083 cl=0.01127418299 dp=0.1172311226 cd_reaction=5.580855003 cl_reaction=0.01014654449 relative_change=0.0001614251472 wake_length=0.08489120669 wake_pockets=1 wake_group_change=0 max_flux_imbalance=7.118004103e-15 cd_rel=-0.001150481355 cd_last_change=-1.287172564e-07 cl_rel=0.06170430759 cl_last_change=-4.088783803e-06 dp_rel=-0.002459529842 dp_last_change=2.631260904e-10 cp_rms_delta=0.007844060774 cp_max_delta=0.04146249164 cp_peak_deg=96 cf_rms_delta=0.005187643509 cf_max_delta=0.02672040359 cf_peak_deg=89.5
+cf_sign=-+ bracket_deg=[0,0.5] estimate_deg=0.38265158
+cf_sign=+- bracket_deg=[46.5,47] estimate_deg=46.517558
+cf_sign=-+ bracket_deg=[179.5,180] estimate_deg=179.79483
+cf_sign=+- bracket_deg=[314.5,315] estimate_deg=314.64306
+case=FC versus=F
+step=400000 time=10 cd=5.579669702 cl=0.01088812348 dp=0.1174405681 cd_reaction=5.579680472 cl_reaction=0.01079140587 relative_change=7.787797909e-05 wake_length=0.08461310934 wake_pockets=1 wake_group_change=0 max_flux_imbalance=1.074400985e-14 cd_rel=2.410032125e-05 cd_last_change=-5.131315373e-08 cl_rel=0.02534858737 cl_last_change=-2.982281602e-06 dp_rel=-0.0006773209873 dp_last_change=2.986256104e-10 cp_rms_delta=0.01237761795 cp_max_delta=0.1054673081 cp_peak_deg=130 cf_rms_delta=0.009707819535 cf_max_delta=0.05124325638 cf_peak_deg=142.5
+cf_sign=-+ bracket_deg=[0,0.5] estimate_deg=0.30293747
+cf_sign=+- bracket_deg=[46.5,47] estimate_deg=46.613046
+cf_sign=-+ bracket_deg=[179.5,180] estimate_deg=179.80736
+cf_sign=+- bracket_deg=[314.5,315] estimate_deg=314.53261
+case=FRC versus=FR
+step=400000 time=10 cd=5.577762887 cl=0.0104648368 dp=0.1174289909 cd_reaction=5.579679456 cl_reaction=0.01079342351 relative_change=7.787794338e-05 wake_length=0.08461305624 wake_pockets=1 wake_group_change=0 max_flux_imbalance=8.589483291e-15 cd_rel=-0.0003176513429 cd_last_change=-5.167008776e-08 cl_rel=-0.0145128638 cl_last_change=-2.980667016e-06 dp_rel=-0.0007758331151 dp_last_change=2.968187918e-10 cp_rms_delta=0.001821863876 cp_max_delta=0.008827077646 cp_peak_deg=317 cf_rms_delta=0.0007880624966 cf_max_delta=0.002533052058 cf_peak_deg=308.5
+cf_sign=-+ bracket_deg=[0,0.5] estimate_deg=0.30707843
+cf_sign=+- bracket_deg=[46.5,47] estimate_deg=46.601555
+cf_sign=-+ bracket_deg=[179.5,180] estimate_deg=179.80574
+cf_sign=+- bracket_deg=[314.5,315] estimate_deg=314.54482
+case=DC versus=EC
+step=125000 time=10 cd=5.584533327 cl=0.01031006607 dp=0.1172021539 cd_reaction=5.586643845 cl_reaction=0.01179235401 relative_change=0.0001610507984 wake_length=0.08542454263 wake_pockets=1 wake_group_change=0 max_flux_imbalance=1.051762843e-14 cd_rel=0.0008957903168 cd_last_change=-1.344712546e-07 cl_rel=-0.02908782209 cl_last_change=-4.106646029e-06 dp_rel=-0.002706029661 dp_last_change=4.099919987e-10 cp_rms_delta=0.01491403582 cp_max_delta=0.08633494889 cp_peak_deg=153.5 cf_rms_delta=0.008922509919 cf_max_delta=0.04301842287 cf_peak_deg=142.5
+cf_sign=-+ bracket_deg=[0.5,1] estimate_deg=0.59071835
+cf_sign=+- bracket_deg=[46,46.5] estimate_deg=46.19859
+cf_sign=-+ bracket_deg=[179.5,180] estimate_deg=179.63883
+cf_sign=+- bracket_deg=[314.5,315] estimate_deg=314.81063
+case=EC versus=FC
+step=200000 time=10 cd=5.580175814 cl=0.01007036659 dp=0.1172756737 cd_reaction=5.580852451 cl_reaction=0.01014022488 relative_change=0.0001614253763 wake_length=0.08489118947 wake_pockets=1 wake_group_change=0 max_flux_imbalance=9.464651285e-15 cd_rel=0.0001148088551 cd_last_change=-1.281202788e-07 cl_rel=-0.05166063012 cl_last_change=-4.093694831e-06 dp_rel=-0.002080436914 dp_last_change=2.783416969e-10 cp_rms_delta=0.007860908132 cp_max_delta=0.02909870662 cp_peak_deg=189 cf_rms_delta=0.004453048704 cf_max_delta=0.02110130877 cf_peak_deg=83
+cf_sign=-+ bracket_deg=[0,0.5] estimate_deg=0.41422962
+cf_sign=+- bracket_deg=[46,46.5] estimate_deg=46.489064
+cf_sign=-+ bracket_deg=[179.5,180] estimate_deg=179.77932
+cf_sign=+- bracket_deg=[314.5,315] estimate_deg=314.65801
+case=DRC versus=ERC
+step=125000 time=10 cd=5.563927112 cl=0.01385322035 dp=0.1170857654 cd_reaction=5.586677445 cl_reaction=0.01177575692 relative_change=0.0001610512853 wake_length=0.08542689608 wake_pockets=1 wake_group_change=0 max_flux_imbalance=1.207627748e-14 cd_rel=-0.002797387473 cd_last_change=-1.308614284e-07 cl_rel=0.3045755715 cl_last_change=-4.094874216e-06 dp_rel=-0.003696400633 dp_last_change=4.08998807e-10 cp_rms_delta=0.01628048425 cp_max_delta=0.06099832661 cp_peak_deg=193.5 cf_rms_delta=0.006992087991 cf_max_delta=0.02808926691 cf_peak_deg=142.5
+cf_sign=-+ bracket_deg=[0.5,1] estimate_deg=0.5253567
+cf_sign=+- bracket_deg=[46,46.5] estimate_deg=46.394179
+cf_sign=-+ bracket_deg=[179.5,180] estimate_deg=179.71228
+cf_sign=+- bracket_deg=[314.5,315] estimate_deg=314.71537
+case=ERC versus=FRC
+step=200000 time=10 cd=5.573116083 cl=0.01127418299 dp=0.1172311226 cd_reaction=5.580855003 cl_reaction=0.01014654449 relative_change=0.0001614251472 wake_length=0.08489120669 wake_pockets=1 wake_group_change=0 max_flux_imbalance=7.118004103e-15 cd_rel=-0.001150481355 cd_last_change=-1.287172564e-07 cl_rel=0.06170430759 cl_last_change=-4.088783803e-06 dp_rel=-0.002459529842 dp_last_change=2.631260904e-10 cp_rms_delta=0.008986425204 cp_max_delta=0.0379779617 cp_peak_deg=129.5 cf_rms_delta=0.004035930071 cf_max_delta=0.01614457291 cf_peak_deg=82.5
+cf_sign=-+ bracket_deg=[0,0.5] estimate_deg=0.38265158
+cf_sign=+- bracket_deg=[46.5,47] estimate_deg=46.517558
+cf_sign=-+ bracket_deg=[179.5,180] estimate_deg=179.79483
+cf_sign=+- bracket_deg=[314.5,315] estimate_deg=314.64306
+case=FC versus=FRC
+step=400000 time=10 cd=5.579669702 cl=0.01088812348 dp=0.1174405681 cd_reaction=5.579680472 cl_reaction=0.01079140587 relative_change=7.787797909e-05 wake_length=0.08461310934 wake_pockets=1 wake_group_change=0 max_flux_imbalance=1.074400985e-14 cd_rel=2.410032125e-05 cd_last_change=-5.131315373e-08 cl_rel=0.02534858737 cl_last_change=-2.982281602e-06 dp_rel=-0.0006773209873 dp_last_change=2.986256104e-10 cp_rms_delta=0.001449450589 cp_max_delta=0.008200613137 cp_peak_deg=129.5 cf_rms_delta=0.001072900942 cf_max_delta=0.003806157098 cf_peak_deg=142.5
+cf_sign=-+ bracket_deg=[0,0.5] estimate_deg=0.30293747
+cf_sign=+- bracket_deg=[46.5,47] estimate_deg=46.613046
+cf_sign=-+ bracket_deg=[179.5,180] estimate_deg=179.80736
+cf_sign=+- bracket_deg=[314.5,315] estimate_deg=314.53261
