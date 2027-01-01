@@ -93,7 +93,7 @@ __device__ Measure<T> measure(const Intersection<T>& pair,Vec<T> n,int* error,Pl
             m.first=m.first+(a+b+c)*(.25*v);
         }
     }
-    m.first=m.first+o*m.volume;
+    m.first=m.first+(o+n*pair.normalOrigin)*m.volume;
     return m;
 }
 } // namespace arborflow::three::sharp::common

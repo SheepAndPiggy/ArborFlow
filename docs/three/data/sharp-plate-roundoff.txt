@@ -1,0 +1,24 @@
+Before rebasing, one diagnostic row of the n=24 reversal. V = input volume, W = covered volume.
+row=3712 layer=1 old=1 x=0.71875 y=0.47916666666666663 z=0.875 count=6 leaf=3154 V=2.8912057932946836e-19 W=5.7824115865893682e-19
+invalid or incomplete volume transfer: 64
+After rebasing. Volume relative error and first moment error divided by volume, maximum over both grids.
+SM89
+displacement=0.125 slivers=8 relative=8.8817842e-16
+displacement=-0.125 slivers=8 relative=9.99200722e-16
+displacement=0.125 slivers=8 relative=8.8817842e-16
+displacement=-0.125 slivers=8 relative=7.77156117e-16
+SM120
+displacement=0.125 slivers=8 relative=8.8817842e-16
+displacement=-0.125 slivers=8 relative=9.99200722e-16
+displacement=0.125 slivers=8 relative=8.8817842e-16
+displacement=-0.125 slivers=8 relative=7.77156117e-16
+SM89 after rebasing, old volume integration, width=min(.042,.5/n).
+cut=20 p=0.00115637578 -> 0.00123534486 tau=0.000744138274 -> 0.000743803066 E_ratio=1.00000017 groups=5348
+cut=40 p=0.000848940734 -> 0.000952296362 tau=0.0010713576 -> 0.00107150565 E_ratio=1.00000007 groups=4904
+cut=60 p=0.000812096349 -> 0.0007667469 tau=0.00100473862 -> 0.00100464024 E_ratio=1.00000004 groups=5128
+cut=80 p=0.000732550946 -> 0.00178769529 tau=0.000963215179 -> 0.000963199406 E_ratio=1.00000019 groups=4932
+cut=100 p=0.0012524035 -> 0.000572799698 tau=0.00107282691 -> 0.00107317626 E_ratio=1.0000001 groups=5128
+cut=120 p=0.000680439547 -> 0.000815144008 tau=0.000979681875 -> 0.000979760656 E_ratio=1.00000003 groups=4904
+cut=140 p=0.000640976863 -> 0.000666844997 tau=0.00111374125 -> 0.00111354625 E_ratio=1.00000003 groups=5348
+cut=160 p=0.000549546413 -> 0.000507914461 tau=0.00122242164 -> 0.0012229136 E_ratio=1.0000001 groups=4904
+n=24 steps=160 cuts=8 dt=0.0001 support=0.45 R=0.17 alternate=1 oscillate=1 band=1 p0=0.0130625703 tau0=0.000972545181 p=0.000507914461 tau=0.0012229136 peak_p=0.0130625703 peak_tau=0.0012229136 gap=8.88490091e-16 dE=1.91064278e-07 step_ms=167.826526 cut_ms=684.387352

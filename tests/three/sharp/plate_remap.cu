@@ -2,6 +2,7 @@
 #include "three/sharp/advance.cuh"
 #include "three/sharp/common.cuh"
 #include "check.hpp"
+#include <algorithm>
 #include <chrono>
 #include <iomanip>
 
@@ -23,6 +24,96 @@ __global__ void inspect(Overlay<T> map,common::Measure<T>* both,int* error) {
     if(i<map.count) {
         auto& p=map.pairs[i];
         both[i]=common::measure(p,map.current.slab.normal,error,map.current.plate);
+    }
+}
+
+// The first upper layer ends one ulp below y=.5. Translating by
+// .125 rounds that limit to exactly .625 in world coordinates.
+struct Span {
+    double wall;
+    __device__ Point velocity(Point p,double) const {
+        double d=fabs(p.z-wall);
+        return {0.,d*(1.-d),0.};
+    }
+};
+struct Thin {
+    gpu::DeviceArray<double> cut;
+    PlateMesh<double> mesh;
+    Aggregates<double> ag;
+    ModalSpace<double> modal;
+    arborflow::three::sharp::Gradient<double> grad;
+    Region<double> region;
+    Coupling<double> op;
+    Span profile;
+    Thin(octree::OcTreeDeviceView tree,mesh3d::FacePatchView3D patches,int sign,double offset) {
+        std::vector<double> h{-2.,.25,.375,.4375,std::nextafter(.5,0.),.6875,3.};
+        for(auto& x:h)x=sign*(x+offset);
+        if(sign<0)std::reverse(h.begin(),h.end());
+        cut.upload(h);
+        profile={h[3]};
+        Slab<double> s{{0.,double(sign),0.},cut.data(),6};
+        Plate<double> p{3,{1.,0.,0.},.25,.75};
+        auto m=mesh.build(tree,patches,s,p);
+        region={tree,s,m,{},p};
+        op=grad.build(modal.build(ag.build(tree,s,m,.2),s,p.tangent,0,true),true);
+    }
+};
+
+void tiny(Thin& a,Thin& b,double displacement) {
+    Overlaps<double> join;
+    auto map=join.build(a.region,b.region,{0.,displacement,0.});
+    auto pairs=copy(map.pairs,map.count);
+    gpu::DeviceArray<common::Measure<double>> measures(map.count);
+    gpu::DeviceArray<int> err(1);err.fillBytes(0);
+    inspect<<<blocks(map.count),threads>>>(map,measures.data(),err.data());
+    auto values=measures.download();
+    require(!err.download()[0],"invalid translated intersection");
+    int slivers=0;
+    double peak=0.;
+    for(bool old:{false,true}) {
+        auto m=old?a.region.fluid:b.region.fluid;
+        auto pieces=copy(m.cells,m.count);
+        std::vector<common::Measure<double>> sums(m.count);
+        for(int i=0;i<map.count;i++) {
+            auto& pair=pairs[i];
+            auto& z=sums.at(old?pair.source:pair.target);
+            auto q=values[i];
+            require(q.volume>0.,"nonpositive translated overlap");
+            z.volume+=q.volume;
+            for(int j=0;j<3;j++)z.first[j]+=q.first[j]-(old?pair.shift[j]*q.volume:0.);
+        }
+        for(int i=0;i<m.count;i++) {
+            auto& p=pieces[i];
+            if(p.volume<1.e-16)slivers++;
+            peak=std::max(peak,std::abs(sums[i].volume/p.volume-1.));
+            for(int j=0;j<3;j++)
+                peak=std::max(peak,std::abs(sums[i].first[j]/p.volume-p.centre[j]));
+        }
+    }
+    std::cout<<"displacement="<<displacement<<" slivers="<<slivers<<" relative="<<peak<<'\n';
+    require(slivers>0 && peak<1.e-11,"rounded away a one-ulp layer");
+    Remap<double> transfer;
+    Advance<double> source(a.op,{.001,0.}),target(b.op,{.001,0.}),direct(b.op,{.001,0.});
+    source.initialize(a.profile,0.);
+    direct.initialize(b.profile,0.);
+    target.transfer(source,map,transfer,b.profile,0.);
+    auto n=b.op.space.domain.count*nodes;
+    auto x=copy(target.velocity(),n),y=copy(direct.velocity(),n);
+    double e=0.;
+    for(int i=0;i<n;i++)for(int j=0;j<3;j++)e+=std::pow(x[i][j]-y[i][j],2);
+    require(e<1.e-18,"thin fragment field transfer");
+}
+
+void translation() {
+    using namespace octree;
+    OcTreeData grid({{0,0,0},{1,1,1}},{.25,.25,.5},PeriodicAxes::Y|PeriodicAxes::Z);
+    auto tree=grid.deviceView();
+    mesh3d::FacePatches3D faces;
+    auto patches=faces.build(tree);
+    for(int sign:{1,-1}) {
+        Thin old(tree,patches,sign,0.),now(tree,patches,sign,.125);
+        tiny(old,now,.125);
+        tiny(now,old,-.125);
     }
 }
 
@@ -129,6 +220,7 @@ void run(int axis,bool skew,double angle,double offset,double length) {
 
 int main() {
     std::cout<<std::setprecision(9)<<std::unitbuf;
+    translation();
     run<double>(2,false,0.,0.,.5);
     run<Dual>(2,false,.371,.0137,.467);
     run<Dual>(1,true,.371,.0137,.467);

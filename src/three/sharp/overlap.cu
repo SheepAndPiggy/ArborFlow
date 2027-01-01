@@ -115,6 +115,31 @@ template<class T> struct Query {
         }
     }
 
+    // A periodic normal to a plate is a signed coordinate axis. Adding
+    // a displacement to both sides of a one-ulp sliver can double its
+    // width or collapse it. Subtract the same material interface in
+    // each frame before intersecting, using the nearer matched limit.
+    __device__ void rebase(Intersection<T>& pair,const Box& source,int l,int k,int d,
+                           bool lower,bool upper) const {
+        if(!lower && !upper)return;
+        auto n=to.slab.normal;
+        double sign=value(n[d]);
+        bool top=upper;
+        if(lower && upper) {
+            double lo=sign*(sign>0.?value(pair.box.lo[d]):value(pair.box.hi[d]));
+            double hi=sign*(sign>0.?value(pair.box.hi[d]):value(pair.box.lo[d]));
+            top=value(pair.upper)-lo<hi-value(pair.lower);
+        }
+        T old=from.slab.cut[l+top],now=to.slab.cut[k+top];
+        T a=source.lo[d]-sign*old,b=source.hi[d]-sign*old;
+        T x=box.lo[d]-sign*now,y=box.hi[d]-sign*now;
+        pair.box.lo[d]=value(a)>value(x)?a:x;
+        pair.box.hi[d]=value(b)<value(y)?b:y;
+        pair.lower=pair.lower-now;
+        pair.upper=pair.upper-now;
+        pair.normalOrigin=now;
+    }
+
     // Both leaf boxes are already known to overlap. Their intersection
     // is another box, cut by the tighter of each pair of slab limits.
     __device__ void visit(int leaf,const Box& source,Vec<T> shift) {
@@ -136,8 +161,11 @@ template<class T> struct Query {
         clip::extremes(b,n,x,y);
         int k=to.fluid.cells[target].layer;
         T lower=to.slab.cut[k],upper=to.slab.cut[k+1];
-        if(value(clip::distance(n,x,upper))>=0. || value(clip::distance(n,y,lower))<=0.)return;
         T delta=dot(n,shift);
+        int axis=-1;
+        if(to.fluid.plate>=0 && value(delta)!=0.)
+            for(int d=0;d<3;d++)if(to.tree.grid.isPeriodic(d) && value(n[d])!=0.)axis=d;
+        if(axis<0 && (value(clip::distance(n,x,upper))>=0. || value(clip::distance(n,y,lower))<=0.))return;
         for(int j=first;j<end;j++) {
             int l=from.fluid.cells[j].layer;
             T a=from.slab.cut[l]+delta,z=from.slab.cut[l+1]+delta;
@@ -151,13 +179,18 @@ template<class T> struct Query {
             compare(a,lower);compare(z,upper);
             T lo=value(a)>value(lower)+eps?a:lower;
             T hi=value(z)<value(upper)-eps?z:upper;
-            if(value(clip::distance(n,x,hi))>=0. || value(clip::distance(n,y,lo))<=0.)continue;
-            if constexpr(std::is_same_v<T,Dual>)for(int v=0;v<8;v++) {
-                auto vertex=clip::corner<T>(b,v);
-                T p=dot(vertex,n);
-                compare(p,lo);compare(p,hi);
-            }
             Intersection<T> pair{b,lo,hi,shift,j,target};
+            if(axis>=0) {
+                rebase(pair,source,l,k,axis,fabs(value(a-lower))<=eps,fabs(value(z-upper))<=eps);
+                if(value(pair.box.lo[axis])>=value(pair.box.hi[axis]))continue;
+                clip::extremes(pair.box,n,x,y);
+            }
+            if(value(clip::distance(n,x,pair.upper))>=0. || value(clip::distance(n,y,pair.lower))<=0.)continue;
+            if constexpr(std::is_same_v<T,Dual>)for(int v=0;v<8;v++) {
+                auto vertex=clip::corner<T>(pair.box,v);
+                T p=dot(vertex,n);
+                compare(p,pair.lower);compare(p,pair.upper);
+            }
             if(to.fluid.plate>=0 && !plateOverlap(pair))continue;
             if(pairs)pairs[count]=pair;
             ++count;

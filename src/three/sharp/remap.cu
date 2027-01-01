@@ -111,7 +111,7 @@ __global__ void mixed(Overlay<T> map,Space<T> from,const Field<T>* field,Space<T
                 weak::Term<T> term{};
                 if(r<common::mixedCount) {
                     auto q=common::mixedRule[r];
-                    auto sample=o+x*q.x+y*q.y+z*q.z;
+                    auto sample=(o+x*q.x+y*q.y+z*q.z)+n*pair.normalOrigin;
                     auto xi=a.chart.local(sample-pair.shift);
                     auto v=evaluate(field[old],xi,a.chart.grad,a.cubic).u;
                     term.x=b.chart.local(sample);

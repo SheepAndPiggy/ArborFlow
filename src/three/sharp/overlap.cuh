@@ -26,6 +26,9 @@ template<class T> struct Intersection {
     int source,target;
     // Fill the aligned trailing slot even on a complete record download.
     std::int64_t strip=-1; // -1 without a chord cut; 0,1,2 as on the plate
+    // The common box and layer limits can use a local origin along
+    // the normal. The material shift itself stays in world coordinates.
+    T normalOrigin{};
 };
 template<class T> struct Overlay {
     Region<T> old,current;
